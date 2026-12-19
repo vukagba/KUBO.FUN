@@ -8,6 +8,8 @@ export const KUBO_LAUNCH_CONFIG = {
   tokenDecimals: 18,
   targetOpeningMarketCapUsd: 4_000,
   launchFeeStrk: 50n * 10n ** 18n,
+  treasuryLaunchBudgetUsdCents: 400_000,
+  treasuryOracleMaxAgeSeconds: 120,
   // One 1% Ekubo pool fee, shared by all trades through this pool.
   ekuboPoolSwapFeeBps: 100,
   ekuboPoolFeeFixedPoint: KUBO_POOL_FEE_1_PERCENT,
