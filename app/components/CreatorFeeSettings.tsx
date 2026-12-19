@@ -35,6 +35,7 @@ export default function CreatorFeeSettings({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [collecting, setCollecting] = useState(false);
+  const [buyingBack, setBuyingBack] = useState(false);
   const [message, setMessage] = useState("");
 
   const isCreator = Boolean(account?.address && sameAddress(account.address, creator));
@@ -141,6 +142,28 @@ export default function CreatorFeeSettings({
     }
   }
 
+  async function executeBuyback() {
+    if (!wallet || !account?.address || !factoryAddress) {
+      setMessage("Connect the creator wallet to execute the pending buyback.");
+      return;
+    }
+    setBuyingBack(true);
+    setMessage("");
+    try {
+      const transactionHash = await submitWalletTransaction(wallet, [{
+        contract_address: factoryAddress,
+        entry_point: "execute_buyback",
+        calldata: [positionId],
+      }]);
+      await new RpcProvider({ nodeUrl: RPC_URL }).waitForTransaction(transactionHash);
+      setMessage(`Buyback-and-burn confirmed: ${transactionHash}`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not execute the pending buyback.");
+    } finally {
+      setBuyingBack(false);
+    }
+  }
+
   if (!isCreator) return null;
 
   return (
@@ -216,6 +239,16 @@ export default function CreatorFeeSettings({
           >
             {collecting ? "Collecting…" : "Collect LP fees"}
           </button>
+          {burn > 0 && (
+            <button
+              type="button"
+              onClick={() => void executeBuyback()}
+              disabled={buyingBack || collecting || saving || loading || !wallet}
+              className="rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-[#F4F0E6] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {buyingBack ? "Buying back…" : "Execute pending buyback"}
+            </button>
+          )}
         </div>
       </div>
 
