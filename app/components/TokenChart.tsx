@@ -350,7 +350,7 @@ export default function TokenChart({
               ))}
             </div>
             <span className="text-[11px] text-slate-400">
-              {tradeCount.toLocaleString()} indexed trades
+              {tradeCount.toLocaleString()} trades in chart window
             </span>
           </div>
 
