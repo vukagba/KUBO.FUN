@@ -78,7 +78,7 @@ export default function ExternalTokenTrade({
       </div>
       {!wallet ? <WalletConnect /> : (
         <div className="grid grid-cols-2 gap-2">
-          <a href={buyHref} className="stark-primary-cta rounded-lg px-3 py-3 text-center text-sm">Buy {tokenSymbol}</a>
+          <a href={buyHref} className="kubo-primary-cta rounded-lg px-3 py-3 text-center text-sm">Buy {tokenSymbol}</a>
           <a href={sellHref} className="rounded-lg border border-white/15 bg-[#17263A] px-3 py-3 text-center text-sm font-semibold text-[#F4F0E6] hover:border-[#D8B66C]">Sell {tokenSymbol}</a>
         </div>
       )}
