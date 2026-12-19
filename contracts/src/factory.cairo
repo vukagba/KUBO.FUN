@@ -306,6 +306,7 @@ pub mod KuboFactory {
             name.serialize(ref constructor_calldata);
             symbol.serialize(ref constructor_calldata);
             get_contract_address().serialize(ref constructor_calldata);
+            self.position_custody.read().serialize(ref constructor_calldata);
             let class_hash = self.token_class_hash.read();
             let mut candidate_salt = user_salt;
             let mut attempts = 0_u32;
