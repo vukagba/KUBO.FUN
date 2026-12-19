@@ -366,10 +366,11 @@ pub mod KuboPositionCustody {
             let protocol0 = position_info.fees0 - net0;
             let protocol1 = position_info.fees1 - net1;
 
-            let treasury0 = net0 - (net0 / 2);
-            let treasury1 = net1 - (net1 / 2);
-            let creator_pot0 = net0 / 2;
-            let creator_pot1 = net1 / 2;
+            // Give odd-unit rounding dust to the creator pot, as specified.
+            let treasury0 = net0 / 2;
+            let treasury1 = net1 / 2;
+            let creator_pot0 = net0 - treasury0;
+            let creator_pot1 = net1 - treasury1;
 
             let holder_bps = self.holder_rewards_bps.read(position_id);
             let burn_bps = self.creator_burn_bps.read(position_id);
