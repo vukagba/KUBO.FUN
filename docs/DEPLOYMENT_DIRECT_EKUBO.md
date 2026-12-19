@@ -72,6 +72,7 @@ The factory constructor verifies STRK has 18 decimals and native USDC has 6 deci
 - Verify Pragma STRK/USD feed address, pair configuration, source threshold, and freshness on Sepolia.
 - Test the exact initial tick and token0-only position with Ekubo v5.1.0 on Sepolia.
 - Execute first buyer swaps using STRK and native USDC, verify the quote asset enters the pool, and measure price impact.
+- Test queued buyback execution, partial fills, 5% minimum-output protection, and custody-authorized burning. Verify a failed buyback leaves pending quote funds intact and does not revert LP fee collection.
 - Verify fee collection in both directions: buy fees in quote asset, sell fees in launched token, 20% Ekubo protocol share, 40% creator-controlled allocation, 40% Kubo.
 - Verify creator allocation validation (the three percentages must total 100%), holder funding/epoch claims, launched-token burns, and quote-token buyback-and-burn swaps.
 - Verify custody NFT ownership, no principal withdrawal path, no quote-token dust sweep, and at least 95% supply deposited.
