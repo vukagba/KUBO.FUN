@@ -12,6 +12,7 @@ type KuboTrade = {
   timestamp: number;
   transactionHash: string;
   trader: string | null;
+  poolFeeBps: number;
 };
 
 type TradeResponse = {
@@ -186,7 +187,7 @@ export default function LaunchTradeHistory({
                   </td>
                   <td className="px-3 py-3 text-right font-medium tabular-nums">{formatAmount(trade.tokenAmount)}</td>
                   <td className="px-3 py-3 text-right font-medium tabular-nums">{formatAmount(trade.quoteAmount)}</td>
-                  <td className="px-3 py-3 text-right text-slate-400">1.00%</td>
+                  <td className="px-3 py-3 text-right text-slate-400">{(trade.poolFeeBps / 100).toFixed(2)}%</td>
                   <td className="px-3 py-3 font-mono text-slate-300">{shortAddress(trade.trader)}</td>
                   <td className="px-3 py-3 text-right">
                     <a href={`https://voyager.online/tx/${encodeURIComponent(trade.transactionHash)}`} target="_blank" rel="noopener noreferrer" className="font-medium text-[#D8B66C] hover:underline">
