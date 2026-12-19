@@ -9,6 +9,21 @@ import WalletConnect from "./WalletConnect";
 
 const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
 
+function formatRawAmount(value: bigint, decimals: number) {
+  const scale = 10n ** BigInt(decimals);
+  const whole = value / scale;
+  const fraction = (value % scale).toString().padStart(decimals, "0").replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : whole.toString();
+}
+
+function parseRawAmount(value: string, decimals: number): bigint {
+  const trimmed = value.trim();
+  if (!/^\\d+(\\.\\d+)?$/.test(trimmed)) throw new Error("Enter a valid positive chunk amount.");
+  const [whole, fraction = ""] = trimmed.split(".");
+  if (fraction.length > decimals) throw new Error(`Use no more than ${decimals} decimal places.`);
+  return BigInt(whole) * 10n ** BigInt(decimals) + BigInt((fraction + "0".repeat(decimals)).slice(0, decimals) || "0");
+}
+
 function sameAddress(left: string, right: string) {
   try {
     return BigInt(left) === BigInt(right);
@@ -32,6 +47,7 @@ export default function CreatorFeeSettings({
   const factoryAddress = process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ?? "";
   const network = KUBO_CHAIN_CONFIG.mainnet;
   const quoteTokenAddress = quoteSymbol === "STRK" ? network.strk : network.usdc;
+  const quoteDecimals = quoteSymbol === "STRK" ? 18 : 6;
 
   const [creatorWallet, setCreatorWallet] = useState(100);
   const [holders, setHolders] = useState(0);
@@ -42,6 +58,7 @@ export default function CreatorFeeSettings({
   const [buyingBack, setBuyingBack] = useState(false);
   const [message, setMessage] = useState("");
   const [pendingBuyback, setPendingBuyback] = useState(0n);
+  const [buybackChunkAmount, setBuybackChunkAmount] = useState("");
 
   const isCreator = Boolean(account?.address && sameAddress(account.address, creator));
   const total = creatorWallet + holders + burn;
@@ -71,7 +88,10 @@ export default function CreatorFeeSettings({
       entrypoint: "get_pending_buyback",
       calldata: [quoteTokenAddress, launchTokenAddress],
     });
-    setPendingBuyback(BigInt(pendingResult[0] ?? "0"));
+    const pending = BigInt(pendingResult[0] ?? "0");
+    setPendingBuyback(pending);
+    const suggestedChunk = pending > 0n ? (pending + 99n) / 100n : 0n;
+    if (suggestedChunk > 0n) setBuybackChunkAmount(formatRawAmount(suggestedChunk, quoteDecimals));
   }, [factoryAddress, quoteTokenAddress, launchTokenAddress]);
 
   useEffect(() => {
@@ -197,6 +217,40 @@ export default function CreatorFeeSettings({
     }
   }
 
+  async function executeBuybackChunk() {
+    if (!wallet || !account?.address || !factoryAddress) {
+      setMessage("Connect the creator wallet to execute a buyback chunk.");
+      return;
+    }
+    let amount: bigint;
+    try {
+      amount = parseRawAmount(buybackChunkAmount, quoteDecimals);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Invalid chunk amount.");
+      return;
+    }
+    if (amount <= 0n || amount > pendingBuyback || amount > (1n << 128n) - 1n) {
+      setMessage("Chunk amount must be positive and no greater than the pending buyback.");
+      return;
+    }
+    setBuyingBack(true);
+    setMessage("");
+    try {
+      const transactionHash = await submitWalletTransaction(wallet, [{
+        contract_address: factoryAddress,
+        entry_point: "execute_buyback_chunk",
+        calldata: [positionId, amount.toString()],
+      }]);
+      await new RpcProvider({ nodeUrl: RPC_URL }).waitForTransaction(transactionHash);
+      setMessage(`Buyback chunk confirmed: ${transactionHash}`);
+      await loadPendingBuyback();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not execute the buyback chunk.");
+    } finally {
+      setBuyingBack(false);
+    }
+  }
+
   if (!isCreator) return null;
 
   return (
@@ -253,11 +307,31 @@ export default function CreatorFeeSettings({
             className="rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-[#F4F0E6] disabled:cursor-not-allowed disabled:opacity-50">
             {buyingBack ? "Buying back…" : "Execute pending buyback"}
           </button>
+          <button type="button" onClick={() => void executeBuybackChunk()}
+            disabled={buyingBack || collecting || saving || loading || !wallet || pendingBuyback === 0n}
+            className="rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-[#F4F0E6] disabled:cursor-not-allowed disabled:opacity-50">
+            {buyingBack ? "Buying back…" : "Execute chunk"}
+          </button>
         </div>
       </div>
 
-      <p className="mt-3 text-xs text-slate-400">
-        Pending quote-asset buyback: {pendingBuyback.toString()} raw units. Buybacks are queued during fee collection and executed separately.
+      <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+        <label className="text-xs text-slate-400">
+          Maximum buyback chunk ({quoteSymbol})
+          <input
+            type="number"
+            min="0"
+            step="any"
+            value={buybackChunkAmount}
+            onChange={(event) => setBuybackChunkAmount(event.target.value)}
+            placeholder="Enter a smaller amount if a larger swap fails"
+            className="mt-2 w-full rounded-lg border border-white/10 bg-[#17263A] px-3 py-2 text-sm text-[#F4F0E6]"
+          />
+        </label>
+        <p className="text-xs text-slate-400">Pending: {formatRawAmount(pendingBuyback, quoteDecimals)} {quoteSymbol}</p>
+      </div>
+      <p className="mt-2 text-xs text-slate-400">
+        A suggested 1% chunk is prefilled. Reduce it if the 5% TWAP output guard rejects a larger swap.
       </p>
       {holders > 0 && (
         <p className="mt-3 text-xs leading-5 text-slate-400">
