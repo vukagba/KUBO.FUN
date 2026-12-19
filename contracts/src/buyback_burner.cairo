@@ -17,6 +17,7 @@ struct BuybackData {
     pool_key: PoolKey,
     amount: u128,
     min_output: u128,
+    sqrt_ratio: u256,
     recipient: ContractAddress,
 }
 
@@ -168,15 +169,16 @@ pub mod KuboBuybackBurner {
                 pool_key,
                 amount,
                 min_output,
+                sqrt_ratio,
                 recipient: self.custody.read(),
             };
             let result: BuybackResult = call_core_with_callback(core, @data);
-            assert(result.quote_spent == amount, 'BUYBACK_INPUT_NOT_FULLY_SPENT');
-            assert(result.token_bought >= min_output && result.token_bought > 0, 'BUYBACK_MIN_OUTPUT_NOT_MET');
+            assert(result.quote_spent > 0 && result.token_bought > 0, 'BUYBACK_NO_EXECUTION');
+            assert(result.quote_spent <= amount, 'BUYBACK_OVERSPENT');
 
             IKuboPositionCustodyBurnDispatcher { contract_address: self.custody.read() }
                 .burn_buyback_tokens(launch_token, result.token_bought);
-            self.pending.write(key, 0);
+            self.pending.write(key, amount - result.quote_spent);
             self.emit(BuybackExecuted {
                 quote_token,
                 launch_token,
@@ -209,8 +211,16 @@ pub mod KuboBuybackBurner {
                     skip_ahead: 0,
                 },
             );
-            assert(!delta.amount1.sign && delta.amount1.mag == request.amount, 'QUOTE_NOT_SPENT');
-            assert(delta.amount0.sign && delta.amount0.mag >= request.min_output, 'BUYBACK_MIN_OUTPUT_NOT_MET');
+            assert(!delta.amount1.sign && delta.amount1.mag > 0, 'QUOTE_NOT_SPENT');
+            let expected_part = muldiv(delta.amount1.mag.into(), Q128, request.sqrt_ratio, false)
+                .expect('BUYBACK_PRICE_MATH');
+            let expected_output = muldiv(expected_part, Q128, request.sqrt_ratio, false)
+                .expect('BUYBACK_PRICE_MATH');
+            let min_part: u128 = muldiv(expected_output, BUYBACK_MIN_OUTPUT_BPS, 10_000_u256, false)
+                .expect('BUYBACK_MIN_OUTPUT')
+                .try_into()
+                .expect('BUYBACK_MIN_OUTPUT_OVERFLOW');
+            assert(delta.amount0.sign && delta.amount0.mag >= min_part, 'BUYBACK_MIN_OUTPUT_NOT_MET');
             handle_delta(core, request.pool_key.token1, delta.amount1, get_contract_address());
             handle_delta(core, request.pool_key.token0, delta.amount0, request.recipient);
             let result = BuybackResult {
