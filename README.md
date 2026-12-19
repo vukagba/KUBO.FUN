@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Kubo.fun
 
-## Getting Started
+Kubo.fun is a Starknet token launch and trading application.
 
-First, run the development server:
+## Product direction
+
+- Direct-to-Ekubo token launches: no bonding curve and no graduation phase.
+- Launch flow initializes the token's Ekubo pool and initial liquidity before trading opens.
+- Discover lists Kubo launches; Markets covers the wider Starknet token market.
+- Swap supports external Ekubo markets.
+- Portfolio, creator dashboard, metrics, wallet connection, and account features are retained.
+- Bridge and Bundler are not part of Kubo.fun.
+
+## Current migration status
+
+This repository starts from the separate StarkSwap redesign UI and integration baseline. Legacy launch-factory and curve-dependent routes are migration work, not production-ready Kubo launch infrastructure.
+
+The Kubo launch factory and its Ekubo position custody model must be designed, reviewed, tested, and separately approved before any deployment or funds movement. Existing StarkSwap factories and launched tokens are out of scope and must remain untouched.
+
+## Local development
+
+Requirements: Node.js 20+ and npm.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Create a local `.env.local` from the documented example variables. Never commit secrets, service-role keys, wallet credentials, or provider tokens.
 
-## Learn More
+## Quality checks
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run lint
+npm run build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Add contract and integration tests as the direct-to-Ekubo launch architecture is implemented. A successful build alone is not sufficient for launch readiness.
