@@ -28,6 +28,12 @@ pub trait IKuboBuybackBurner<TContractState> {
         quote_token: ContractAddress,
         launch_token: ContractAddress,
     ) -> u128;
+    fn execute_buyback_chunk(
+        ref self: TContractState,
+        quote_token: ContractAddress,
+        launch_token: ContractAddress,
+        max_quote_amount: u128,
+    ) -> u128;
 }
 
 #[starknet::interface]
@@ -511,6 +517,18 @@ pub mod KuboPositionCustody {
             let launch_token = self.position_token0.read(position_id);
             IKuboBuybackBurnerDispatcher { contract_address: self.buyback_burner_contract.read() }
                 .execute_buyback(quote_token, launch_token)
+        }
+
+        fn execute_buyback_chunk(
+            ref self: ContractState, position_id: u64, max_quote_amount: u128,
+        ) -> u128 {
+            assert(get_caller_address() == self.owner.read(), 'ONLY_FACTORY');
+            assert(self.position_exists.read(position_id), 'UNKNOWN_POSITION');
+            assert(max_quote_amount > 0, 'BUYBACK_CHUNK_ZERO');
+            let quote_token = self.position_token1.read(position_id);
+            let launch_token = self.position_token0.read(position_id);
+            IKuboBuybackBurnerDispatcher { contract_address: self.buyback_burner_contract.read() }
+                .execute_buyback_chunk(quote_token, launch_token, max_quote_amount)
         }
 
         fn set_treasury(ref self: ContractState, treasury: ContractAddress) {
