@@ -617,35 +617,15 @@ function TokenDetailsContent() {
       ? Number(dexData.priceChange24h)
       : null;
 
-  const nativePriceStrk =
-    launchpadData?.curve?.priceSTRK != null &&
-    Number.isFinite(Number(launchpadData.curve.priceSTRK)) &&
-    Number(launchpadData.curve.priceSTRK) > 0
-      ? Number(launchpadData.curve.priceSTRK)
-      : null;
-
-  const nativeMarketCapStrk =
-    launchpadData?.curve?.marketCapSTRK != null &&
-    Number.isFinite(Number(launchpadData.curve.marketCapSTRK)) &&
-    Number(launchpadData.curve.marketCapSTRK) > 0
-      ? Number(launchpadData.curve.marketCapSTRK)
-      : null;
-
-  const nativeFdvUsd = ownLaunch
-    ? token?.usd_price != null && token.total_supply != null
-      ? Number(token.usd_price) * Number(token.total_supply)
-      : null
-    : launchpadData?.curve?.fdvUSD != null &&
-      Number.isFinite(Number(launchpadData.curve.fdvUSD)) &&
-      Number(launchpadData.curve.fdvUSD) > 0
-      ? Number(launchpadData.curve.fdvUSD)
-      : null;
+  const nativeFdvUsd = ownLaunch && token?.usd_price != null && token.total_supply != null
+    ? Number(token.usd_price) * Number(token.total_supply)
+    : null;
 
   const displayedTokenPrice =
     token != null && token.usd_price != null && Number.isFinite(Number(token.usd_price)) && Number(token.usd_price) > 0
       ? formatUsd(Number(token.usd_price))
-      : !ownLaunch && nativePriceStrk != null
-        ? `${formatStrk(nativePriceStrk)} STRK`
+      : !ownLaunch && marketQuote?.estimatedUsdPrice != null && marketQuote.estimatedUsdPrice > 0
+        ? formatUsd(marketQuote.estimatedUsdPrice)
         : "Unavailable";
 
   return (
@@ -724,7 +704,7 @@ function TokenDetailsContent() {
               <div className="rounded-xl border border-[#D8B65C] bg-[#142238] p-4">
                 <p className="text-xs text-[#F4F0E6]">Price</p>
                 <p className="mt-2 text-xl font-bold text-[#F4F0E6]">{displayedTokenPrice}</p>
-                <p className="mt-1 text-[11px] text-[#F4F0E6]">{token?.usd_price != null ? (ownLaunch ? "Kubo Ekubo pool" : dexPriceAvailable ? "DEX Screener" : usingEstimatedPrice ? "Ekubo quote estimate" : "USD indexed price") : ownLaunch ? "Kubo pool price unavailable" : nativePriceStrk != null ? "Live Ekubo pool" : "Price feed unavailable"}</p>
+                <p className="mt-1 text-[11px] text-[#F4F0E6]">{token?.usd_price != null ? (ownLaunch ? "Kubo Ekubo pool" : dexPriceAvailable ? "DEX Screener" : usingEstimatedPrice ? "Ekubo quote estimate" : "USD indexed price") : ownLaunch ? "Kubo pool price unavailable" : marketQuote?.estimatedUsdPrice != null ? "Ekubo quote estimate" : "Price feed unavailable"}</p>
               </div>
             </section>
 
@@ -733,7 +713,6 @@ function TokenDetailsContent() {
                 <TokenChart
                   key={normalizeAddress(address)}
                   tokenAddress={address}
-                  tokenDecimals={token.decimals ?? 18}
                   quoteAsset={ownLaunch?.quoteSymbol ?? null}
                 />
                 {ownLaunch && (
