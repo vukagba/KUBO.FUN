@@ -14,6 +14,11 @@ export const KUBO_LAUNCH_CONFIG = {
   treasuryLiquidityFunding: false,
   creatorLiquidityFunding: false,
   initialLiquidityMode: "ONE_SIDED_CONCENTRATED",
+  ekuboTickSpacing: 1,
+  initialPositionUpperTick: 88_722_883,
+  launchTokenMustBeToken0: true,
+  usdcUsdPricing: "PEG_1_USD",
+  strkUsdPricing: "PRAGMA_MEDIAN_E8_FRESH_120S_2_SOURCES",
   // One 1% Ekubo pool fee, shared by all trades through this pool.
   ekuboPoolSwapFeeBps: 100,
   ekuboPoolFeeFixedPoint: KUBO_POOL_FEE_1_PERCENT,
