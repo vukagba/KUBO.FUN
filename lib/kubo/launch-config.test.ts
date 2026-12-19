@@ -27,7 +27,7 @@ describe("Kubo launch configuration", () => {
     expect(KUBO_LAUNCH_CONFIG.initialPositionUpperTick).toBe(88_722_883);
     expect(KUBO_LAUNCH_CONFIG.launchTokenMustBeToken0).toBe(true);
     expect(KUBO_LAUNCH_CONFIG.usdcUsdPricing).toBe("PEG_1_USD");
-    expect(KUBO_LAUNCH_CONFIG.strkUsdPricing).toBe("PRAGMA_MEDIAN_E8_FRESH_120S_2_SOURCES");
+    expect(KUBO_LAUNCH_CONFIG.strkUsdPricing).toBe("PRAGMA_MEDIAN_E8_FRESH_120S_3_SOURCES");
   });
 
   it("encodes exactly one percent using Ekubo's 0.128 pool-fee format", () => {
