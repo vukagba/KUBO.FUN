@@ -1,0 +1,168 @@
+import { connection } from "next/server";
+import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
+import { KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
+
+const CHAIN_ID = "23448594291968334";
+const Q128 = 2 ** 128;
+const STRK_DECIMALS = 18;
+const USDC_DECIMALS = 6;
+
+async function getJson(url: string, stage: string) {
+  const response = await fetch(url, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) throw new Error(`${stage} returned HTTP ${response.status}`);
+  return response.json();
+}
+
+function normalizeAddress(value: string) {
+  return `0x${BigInt(value).toString(16)}`;
+}
+
+function toTimestamp(value: string | number): number {
+  if (typeof value === "number") return value;
+  const numeric = Number(value);
+  if (Number.isFinite(numeric) && numeric > 0) return numeric;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? Math.floor(parsed / 1000) : 0;
+}
+
+export async function GET(request: Request) {
+  await connection();
+
+  try {
+    if (process.env.NEXT_PUBLIC_STARKNET_NETWORK === "sepolia") {
+      return Response.json(
+        { success: false, error: "Ekubo public pool history is currently available only for Starknet Mainnet." },
+        { status: 503 },
+      );
+    }
+
+    const { searchParams } = new URL(request.url);
+    const tokenAddress = searchParams.get("token");
+    const quoteSymbol = searchParams.get("quoteAsset")?.toUpperCase() ?? "USDC";
+    const interval = Math.max(60, Math.min(86_400, Number(searchParams.get("interval") ?? "300")));
+
+    if (!tokenAddress || !/^0x[0-9a-fA-F]+$/.test(tokenAddress)) {
+      return Response.json({ success: false, error: "A valid token address is required." }, { status: 400 });
+    }
+    if (quoteSymbol !== "STRK" && quoteSymbol !== "USDC") {
+      return Response.json({ success: false, error: "Unsupported Kubo quote asset." }, { status: 400 });
+    }
+
+    const network = KUBO_CHAIN_CONFIG.mainnet;
+    const quoteAddress = quoteSymbol === "STRK" ? network.strk : network.usdc;
+    const quoteDecimals = quoteSymbol === "STRK" ? STRK_DECIMALS : USDC_DECIMALS;
+    const token = await getJson(
+      `https://prod-api.ekubo.org/tokens/${CHAIN_ID}/${tokenAddress}`,
+      "Token metadata",
+    );
+    const tokenDecimals = Number(token.decimals);
+    if (!Number.isInteger(tokenDecimals) || tokenDecimals < 0 || tokenDecimals > 36) {
+      throw new Error("Token decimals are invalid or unavailable.");
+    }
+
+    const poolKeys = await getJson(
+      `https://prod-api.ekubo.org/poolKeys/${CHAIN_ID}/${network.ekuboCore}?tokenA=${encodeURIComponent(tokenAddress)}&tokenB=${encodeURIComponent(quoteAddress)}&extension=0x0&limit=200`,
+      "Ekubo pool-key lookup",
+    );
+
+    const expectedFee = KUBO_POOL_FEE_1_PERCENT.toString();
+    const pool = (poolKeys.pools ?? []).find((candidate: any) => {
+      const key = candidate.pool_key;
+      return (
+        normalizeAddress(key.token0) === normalizeAddress(tokenAddress) &&
+        normalizeAddress(key.token1) === normalizeAddress(quoteAddress) &&
+        BigInt(key.fee) === BigInt(expectedFee) &&
+        Number(key.tick_spacing) === 1 &&
+        BigInt(key.extension) === 0n
+      );
+    });
+
+    if (!pool?.pool_id || !pool.state?.sqrt_ratio) {
+      return Response.json(
+        { success: false, error: "The Kubo 1% token0-only Ekubo pool is not indexed yet." },
+        { status: 404 },
+      );
+    }
+
+    let quoteUsdPrice = 1;
+    if (quoteSymbol === "STRK") {
+      const prices = await getJson(
+        `https://prod-api.ekubo.org/tokens/prices?chainId=${CHAIN_ID}`,
+        "STRK USD price",
+      );
+      const strkEntry = Object.entries(prices).find(
+        ([key]) => normalizeAddress(key) === normalizeAddress(network.strk),
+      );
+      quoteUsdPrice = strkEntry && Number(strkEntry[1]) > 0 ? Number(strkEntry[1]) : 0;
+      if (!quoteUsdPrice) throw new Error("STRK/USD price is unavailable from Ekubo market data.");
+    }
+
+    const end = Math.floor(Date.now() / 1000);
+    const start = end - interval * 180;
+    const history = await getJson(
+      `https://prod-api.ekubo.org/pools/${CHAIN_ID}/${network.ekuboCore}/${pool.pool_id}/price/history?interval=${interval}&start=${start}&end=${end}`,
+      "Ekubo pool price history",
+    );
+
+    const priceScale = 10 ** (tokenDecimals - quoteDecimals) * quoteUsdPrice;
+    const sqrtRatio = Number(BigInt(pool.state.sqrt_ratio)) / Q128;
+    const currentPrice = sqrtRatio * sqrtRatio * priceScale;
+    const candles = (history.data ?? []).map((item: any) => {
+      const time = toTimestamp(item.start);
+      const quoteVolumeRaw = BigInt(item.volume1 ?? "0");
+      const quoteVolume = Number(quoteVolumeRaw) / 10 ** quoteDecimals;
+      return {
+        time,
+        open: Number(item.open) * priceScale,
+        high: Number(item.high) * priceScale,
+        low: Number(item.low) * priceScale,
+        close: Number(item.close) * priceScale,
+        volume: quoteVolume * quoteUsdPrice,
+        trades: Number(item.swap_count ?? 0),
+        buyVolume: 0,
+        sellVolume: 0,
+        buys: 0,
+        sells: 0,
+      };
+    }).filter((item: any) =>
+      item.time > 0 &&
+      [item.open, item.high, item.low, item.close].every((value: number) => Number.isFinite(value) && value > 0),
+    );
+
+    const last24h = candles.filter((item: any) => item.time >= end - 86_400);
+    const volume24h = last24h.reduce((sum: number, item: any) => sum + item.volume, 0);
+    const tradeCount = candles.reduce((sum: number, item: any) => sum + item.trades, 0);
+    const priceChange24h = last24h.length > 1 && last24h[0].open > 0
+      ? ((last24h[last24h.length - 1].close - last24h[0].open) / last24h[0].open) * 100
+      : null;
+
+    return Response.json(
+      {
+        success: true,
+        source: "Ekubo pool OHLC",
+        network: "Starknet Mainnet",
+        token: normalizeAddress(tokenAddress),
+        quoteAsset: quoteSymbol,
+        poolId: pool.pool_id,
+        currentPrice,
+        volume24h,
+        priceChange24h,
+        tradeCount,
+        buyVolume24h: null,
+        sellVolume24h: null,
+        buys24h: null,
+        sells24h: null,
+        candles,
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch (error) {
+    return Response.json(
+      { success: false, error: error instanceof Error ? error.message : "Could not load the Kubo Ekubo pool." },
+      { status: 502, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+}
