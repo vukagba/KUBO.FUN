@@ -16,6 +16,9 @@ use kubo_contracts::factory::{
 use kubo_contracts::twap_extension::{
     IKuboTwapExtensionDispatcher, IKuboTwapExtensionDispatcherTrait,
 };
+use kubo_contracts::rewards_distributor::{
+    IKuboRewardsDistributorDispatcher, IKuboRewardsDistributorDispatcherTrait,
+};
 use kubo_mainnet_fork_tests::trader::{
     IKuboForkTraderDispatcher, IKuboForkTraderDispatcherTrait,
 };
@@ -157,9 +160,10 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
     start_cheat_caller_address(factory_address, creator);
     let (strk_token, strk_position_id, strk_tick) =
         factory.launch("Kubo advanced STRK", "KASTRK", strk_address, 0x2001);
-    let (usdc_token, _usdc_position_id, usdc_tick) =
+    let (usdc_token, usdc_position_id, usdc_tick) =
         factory.launch("Kubo advanced USDC", "KAUSDC", usdc_address, 0x2002);
     factory.set_creator_fee_allocation(strk_position_id, 0, 0, 10_000);
+    factory.set_creator_fee_allocation(usdc_position_id, 0, 10_000, 0);
     stop_cheat_caller_address(factory_address);
 
     assert(factory.get_launch_count() == 2, 'TWO_POOLS_LAUNCHED');
@@ -398,6 +402,36 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
     assert(
         usdc.balanceOf(trader_contract) == usdc_after_buy + usdc_sell_output.into(),
         'USDC_SELL_BALANCE_DELTA',
+    );
+
+    // Exercise the creator-funded holder-reward path on the native-USDC pool.
+    let rewards_address = factory.get_rewards_distributor(usdc_position_id);
+    let rewards = IKuboRewardsDistributorDispatcher { contract_address: rewards_address };
+    factory.collect_position_fees(usdc_position_id);
+    let funded_rewards = rewards.get_undistributed(usdc_address);
+    assert(funded_rewards > 0, 'USDC_HOLDER_REWARDS_NOT_FUNDED');
+
+    start_cheat_caller_address(rewards_address, creator);
+    let reward_epoch = rewards.start_distribution(usdc_address);
+    rewards.set_claimable(usdc_address, reward_epoch, trader_contract, funded_rewards);
+    stop_cheat_caller_address(rewards_address);
+    assert(
+        rewards.get_epoch_allocated(usdc_address, reward_epoch) == funded_rewards,
+        'USDC_HOLDER_REWARDS_ALLOCATION',
+    );
+
+    let holder_usdc_before_claim = usdc.balanceOf(trader_contract);
+    start_cheat_caller_address(rewards_address, trader_contract);
+    let claimed_rewards = rewards.claim_next_batch(usdc_address, 50);
+    stop_cheat_caller_address(rewards_address);
+    assert(claimed_rewards == funded_rewards, 'USDC_HOLDER_REWARDS_CLAIM');
+    assert(
+        usdc.balanceOf(trader_contract) == holder_usdc_before_claim + funded_rewards.into(),
+        'USDC_HOLDER_REWARDS_BALANCE',
+    );
+    assert(
+        rewards.get_claimable_total(usdc_address, trader_contract) == 0,
+        'USDC_HOLDER_CLAIMABLE_NOT_CLEARED',
     );
 
     stop_cheat_block_timestamp_global();
