@@ -82,7 +82,7 @@ export default function PortfolioPage() {
         }),
         fetch("/api/launches", { cache: "no-store" }).then(async (response) => {
           const data = await response.json();
-          if (!response.ok || data.success === false) throw new Error(data.error || "StarkLaunch launch index unavailable");
+          if (!response.ok || data.success === false) throw new Error(data.error || "Kubo launch index unavailable");
           return Array.isArray(data.launches) ? data.launches : [];
         }),
       ]);
@@ -213,7 +213,7 @@ export default function PortfolioPage() {
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Your wallet</p>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Portfolio</h1>
-            <p className="mt-2 text-sm text-slate-400">Your Starknet wallet balances across Ekubo, market-discovered tokens and StarkLaunch launches.</p>
+            <p className="mt-2 text-sm text-slate-400">Your Starknet wallet balances across Ekubo, market-discovered tokens and Kubo launches.</p>
           </div>
           {account?.address ? (
             <button onClick={() => void loadPortfolio()} disabled={loading} className="rounded-xl border border-white/15 bg-[#17263A] px-4 py-2.5 text-sm font-semibold hover:bg-[#1B2B40] disabled:opacity-50">
@@ -285,7 +285,7 @@ export default function PortfolioPage() {
                   })}
                 </div>}
             </section>
-            <p className="mt-4 text-xs leading-5 text-slate-400">Balances are read directly from token contracts for assets found across Ekubo, Starknet market discovery and StarkLaunch Factory launches. Tokens not present in any of these indexes may still be absent. USD values are estimates using the latest available prices; unpriced assets are excluded from the total.</p>
+            <p className="mt-4 text-xs leading-5 text-slate-400">Balances are read directly from token contracts for assets found across Ekubo, Starknet market discovery and Kubo Factory launches. Tokens not present in any of these indexes may still be absent. USD values are estimates using the latest available prices; unpriced assets are excluded from the total.</p>
           </>
         )}
       </div>
