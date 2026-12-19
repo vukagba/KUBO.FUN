@@ -1,6 +1,6 @@
 # Kubo direct-Ekubo deployment configuration
 
-This is a Mainnet-only deployment checklist, not authorization to deploy. Do not deploy contracts or enable launches until the factory and custody contracts compile, pass automated tests and simulations, receive independent review, and you explicitly approve Mainnet deployment.
+This is a Mainnet-only operational guide. The six contract classes and factory have already been deployed with the user's explicit approval. Do not enable token launches or deploy the website to production without separate approval.
 
 ## Required environment
 
@@ -41,7 +41,7 @@ Deploy `KuboFactory` with constructor arguments in this exact order:
 
 The factory constructor deploys its own Kubo TWAP extension, position-custody contract, and shared buyback burner. The TWAP extension registers its Ekubo call points during construction; custody and burner receive its deployed address, and every Kubo pool uses that address in `PoolKey.extension`. Each successful launch deploys a dedicated holder rewards distributor. The token constructor receives the factory as its initial holder and the custody contract as its only authorized burner.
 
-After independent verification, record the factory deployment block and all contract addresses in the deployment manifest. Set the server-side and public factory environment variables only then. Keep the browser launch flag disabled until compilation, automated tests, simulations and independent review pass, and Mainnet deployment is explicitly approved.
+The factory and child addresses are recorded in `MAINNET_DEPLOYMENT_MANIFEST.md`. Set the factory address variables only in the Kubo Vercel project. Do not set the launch flag true until the exact deployment block is recorded and end-to-end launch checks are complete.
 
 ## Network addresses
 
@@ -67,18 +67,18 @@ The factory constructor is Mainnet-only and pins Ekubo Core, canonical Ekubo Pos
 - Launched-token fee allocations to burn call the token's custody-authorized burn function and reduce total supply. Quote-asset burn allocations are queued in the Kubo buyback burner. Buyback execution is permissionless; callers can execute the full pending amount or choose a maximum quote amount per chunk. Smaller chunks allow retrying when a full-size swap would breach the 5% TWAP output guard. Only the actual quote spent is deducted from pending, and acquired launched tokens are burned by custody. A reverted chunk leaves the queued balance unchanged and does not block fee collection.
 - Holder fee allocations are transferred to a dedicated per-launch rewards distributor. The creator starts reward epochs and sets claimable amounts for holders; each holder claims their allocation on-chain.
 
-## Verification status and remaining release gates
+## Verification status and remaining operational gates
 
 ### Completed validation — 19 December 2026
 
 **Production contract source**
-- Historical `scarb test`: **13 passed, 0 failed** at release branch commit `69594a323d5d24209b6248b0814982accefe0e8a`.
+- Current release validation: **14 passed, 0 failed** at the validated release source revision.
 - The suite includes Pedersen hash-on-elements and contract-address derivation checks; the Cairo result was cross-checked against the installed Starknet.js runtime.
-- The production TWAP source has since been updated to use explicit, unit-tested 8,192-observation ring-index helpers. A new wraparound/boundary test was added, so the current contract suite and `scarb --release build` must both be rerun against the latest source. The earlier release build at `a150044a8fed3e508a3fce15231fb46f1f59bee5` is historical and does not validate the new TWAP source.
+- The updated TWAP ring-index helpers and wraparound/boundary tests are included in the validated release build; `scarb --release build` passed. The earlier release build at `a150044a8fed3e508a3fce15231fb46f1f59bee5` is historical and does not validate the new TWAP source.
 
 **Mainnet-fork integration**
-- Historical `snforge test`: 3 passed, 0 failed, 0 ignored on fork-test branch commit `d77838a`.
-- The fork-test branch has now been synchronized with the TWAP ring-index changes and extended to exercise native-USDC holder-reward funding, creator allocation, and batch claims. Rerun the updated fork suite with detailed resource and gas reporting before marking this gate complete.
+- Mainnet fork scenarios: **3 passed, 0 failed** on the updated fork-test branch.
+- The fork-test branch has now been synchronized with the TWAP ring-index changes and extended to exercise native-USDC holder-reward funding, creator allocation, and batch claims. The updated fork suite ran successfully with detailed resource and gas reporting. These are fork simulations, not Mainnet transaction costs.
 - The isolated fork-test branch is based directly on production contract source `a150044a8fed3e508a3fce15231fb46f1f59bee5`; it changes only fork-test files and test/debug configuration.
 - Covers pinned Mainnet dependencies, factory deployment, STRK and native-USDC pool creation, Core buy/sell, TWAP history and manipulation resistance, buyback guard and queue preservation, chunked buybacks, and launched-token burns.
 - **Ekubo Router V3.0.13 integration is now PASS:** the advanced fork scenario quotes and executes both buy and sell directions against the newly created Kubo custom-extension pool, then clears output with a 95% minimum and checks token/quote balance deltas. This closes the prior Router fork gate.
