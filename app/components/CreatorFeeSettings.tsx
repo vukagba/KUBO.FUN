@@ -261,7 +261,7 @@ export default function CreatorFeeSettings({
       </p>
       {holders > 0 && (
         <p className="mt-3 text-xs leading-5 text-slate-400">
-          Holder rewards are funded automatically into your token's rewards distributor when fees are collected.
+          Holder rewards are funded automatically into your token&apos;s rewards distributor when fees are collected.
           You will then create a holder snapshot and assign claim amounts in a distribution epoch.
         </p>
       )}
