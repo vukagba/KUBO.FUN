@@ -633,14 +633,15 @@ function TokenDetailsContent() {
       ? Number(launchpadData.curve.marketCapSTRK)
       : null;
 
-  const nativeFdvUsd =
-    ownLaunch && token?.usd_price != null && token.total_supply != null
+  const nativeFdvUsd = ownLaunch
+    ? token?.usd_price != null && token.total_supply != null
       ? Number(token.usd_price) * Number(token.total_supply)
-      : launchpadData?.curve?.fdvUSD != null &&
-        Number.isFinite(Number(launchpadData.curve.fdvUSD)) &&
-        Number(launchpadData.curve.fdvUSD) > 0
-        ? Number(launchpadData.curve.fdvUSD)
-        : null;
+      : null
+    : launchpadData?.curve?.fdvUSD != null &&
+      Number.isFinite(Number(launchpadData.curve.fdvUSD)) &&
+      Number(launchpadData.curve.fdvUSD) > 0
+      ? Number(launchpadData.curve.fdvUSD)
+      : null;
 
   const displayedTokenPrice =
     token != null && token.usd_price != null && Number.isFinite(Number(token.usd_price)) && Number(token.usd_price) > 0
