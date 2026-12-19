@@ -3,6 +3,7 @@ use core::hash::HashStateTrait;
 use core::num::traits::{Sqrt, Zero};
 use core::pedersen::PedersenTrait;
 use core::serde::Serde;
+use core::traits::TryInto;
 use starknet::storage::{
     Map, StorageMapReadAccess, StorageMapWriteAccess, StoragePointerReadAccess,
     StoragePointerWriteAccess,
@@ -101,7 +102,8 @@ fn normalize_price_e8(price: u128, decimals: u32) -> u128 {
     if decimals == 8 {
         price
     } else if decimals < 8 {
-        price * pow10(8 - decimals).try_into().expect('PRICE_SCALE_OVERFLOW')
+        let scaled: u256 = price.into() * pow10(8 - decimals);
+        scaled.try_into().expect('PRICE_SCALE_OVERFLOW')
     } else {
         price / pow10(decimals - 8).try_into().expect('PRICE_SCALE_OVERFLOW')
     }
@@ -124,17 +126,17 @@ fn opening_tick(quote_usd_price_e8: u128, quote_decimals: u32) -> i129 {
 #[starknet::contract]
 pub mod KuboFactory {
     use super::{
-        Bounds, ClassHash, ContractAddress, DataType, HashStateTrait, IPragmaABIDispatcher,
+        Bounds, ClassHash, ContractAddress, DataType, IPragmaABIDispatcher,
         IPragmaABIDispatcherTrait, IERC20Dispatcher, IERC20DispatcherTrait,
         IKuboPositionCustodyDispatcher, IKuboPositionCustodyDispatcherTrait,
         KUBO_FIXED_SUPPLY, KUBO_LAUNCH_FEE_STRK, KUBO_POOL_FEE_1_PERCENT,
         MAX_ORACLE_AGE_SECONDS, MAX_SALT_ATTEMPTS, Zero,
-        MIN_ORACLE_SOURCES, PRICE_USD_E8_USDC_PEG, Q128, SyscallResultTrait,
-        get_block_timestamp, get_caller_address, get_contract_address, hash_on_elements,
-        max_liquidity_for_token0, max_tick, normalize_price_e8, opening_tick, pow10,
+        MIN_ORACLE_SOURCES, PRICE_USD_E8_USDC_PEG, SyscallResultTrait,
+        get_block_timestamp, get_caller_address, get_contract_address,
+        max_liquidity_for_token0, max_tick, normalize_price_e8, opening_tick,
         predict_deployed_address, tick_to_sqrt_ratio, deploy_syscall,
         Map, StorageMapReadAccess, StorageMapWriteAccess, StoragePointerReadAccess,
-        StoragePointerWriteAccess, ArrayTrait, Serde, SpanTrait,
+        StoragePointerWriteAccess, ArrayTrait, Serde, SpanTrait, TryInto,
     };
 
     #[storage]
