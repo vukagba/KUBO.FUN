@@ -181,10 +181,16 @@ export async function GET(request: Request) {
       [item.open, item.high, item.low, item.close].every((value: number) => Number.isFinite(value) && value > 0),
     );
 
-    const last24h = candles.filter((item: any) => item.time >= end - 86_400);
+    const baseline24h = end - 86_400;
+    const last24h = candles.filter((item: any) => item.time >= baseline24h);
     const volume24h = last24h.reduce((sum: number, item: any) => sum + item.volume, 0);
     const tradeCount = candles.reduce((sum: number, item: any) => sum + item.trades, 0);
-    const priceChange24h = last24h.length > 1 && last24h[0].open > 0
+    // Do not call a recent first trade a 24-hour baseline. If the first
+    // interval after the baseline has no swap, report no 24h change.
+    const has24hBaseline = last24h.length > 1 &&
+      last24h[0].time <= baseline24h + interval &&
+      last24h[0].open > 0;
+    const priceChange24h = has24hBaseline
       ? ((last24h[last24h.length - 1].close - last24h[0].open) / last24h[0].open) * 100
       : null;
 
