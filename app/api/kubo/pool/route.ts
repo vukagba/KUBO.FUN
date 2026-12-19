@@ -32,13 +32,6 @@ export async function GET(request: Request) {
   await connection();
 
   try {
-    if (process.env.NEXT_PUBLIC_STARKNET_NETWORK === "sepolia") {
-      return Response.json(
-        { success: false, error: "Ekubo public pool history is currently available only for Starknet Mainnet." },
-        { status: 503 },
-      );
-    }
-
     const { searchParams } = new URL(request.url);
     const tokenAddress = searchParams.get("token");
     const quoteSymbol = searchParams.get("quoteAsset")?.toUpperCase() ?? "USDC";
