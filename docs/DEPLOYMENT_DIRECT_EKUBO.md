@@ -71,7 +71,7 @@ The factory constructor is Mainnet-only and pins Ekubo Core, canonical Ekubo Pos
 
 - Compile all Cairo contracts with Scarb 2.22.0.
 - Run Cairo tests, including address derivation test vectors against Starknet's deployment-address calculation.
-- Verify the Pragma STRK/USD feed address, pair configuration, source threshold, and freshness against Starknet Mainnet.
+- Confirm the constructor's pinned Pragma reference address matches the documented Mainnet constant. No live feed, publisher quorum, price freshness, or oracle response is required for deployment or either launch asset; the factory never calls the oracle in its launch path.
 - Simulate the exact initial tick and token0-only position with Ekubo v5.1.0 locally; after explicit approval, verify it on Starknet Mainnet.
 - After explicit Mainnet deployment approval, execute small first-buyer swaps using STRK and native USDC, verify the quote asset enters the pool, and measure price impact.
 - Test TWAP initialization and observation accumulation against known tick/time vectors, including multiple swaps at one timestamp, a swap after a long idle period, and a price change immediately before buyback. Verify the buyback reverts before 30 minutes of history exists and that its 5% minimum-output check uses the 30-minute TWAP rather than spot price.
