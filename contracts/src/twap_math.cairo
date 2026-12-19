@@ -49,3 +49,8 @@ pub fn lower_bound_step(
 pub fn should_record_observation(last_timestamp: u64, now: u64) -> bool {
     now > last_timestamp
 }
+
+/// Zero-amount price reads must not consume TWAP observation capacity.
+pub fn should_record_swap(amount: u128, last_timestamp: u64, now: u64) -> bool {
+    amount > 0 && now > last_timestamp
+}
