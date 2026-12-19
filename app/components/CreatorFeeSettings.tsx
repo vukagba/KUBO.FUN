@@ -303,7 +303,7 @@ export default function CreatorFeeSettings({
             {collecting ? "Collecting…" : "Collect LP fees"}
           </button>
           <button type="button" onClick={() => void executeBuyback()}
-            disabled={buyingBack || collecting || saving || loading || !wallet}
+            disabled={buyingBack || collecting || saving || loading || !wallet || pendingBuyback === 0n}
             className="rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-[#F4F0E6] disabled:cursor-not-allowed disabled:opacity-50">
             {buyingBack ? "Buying back…" : "Execute pending buyback"}
           </button>
