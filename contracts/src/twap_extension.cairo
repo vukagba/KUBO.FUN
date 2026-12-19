@@ -33,7 +33,7 @@ pub mod KuboTwapExtension {
     use ekubo::types::i129::i129;
     use ekubo::types::keys::PoolKey;
     use ekubo::types::snapshot::Snapshot;
-    use crate::twap_math::{average_tick, interpolate_tick_cumulative};
+    use crate::twap_math::{average_tick, interpolate_tick_cumulative, should_record_observation};
     use super::{
         IKuboTwapExtension, KUBO_POOL_FEE_1_PERCENT, BUYBACK_TWAP_PERIOD_SECONDS,
         TWAP_OBSERVATION_CAPACITY,
@@ -251,7 +251,7 @@ pub mod KuboTwapExtension {
 
             // Only the first swap at a new timestamp records the prior tick.
             // Further swaps in the same timestamp cannot rewrite elapsed history.
-            if elapsed > 0 {
+            if should_record_observation(last_snapshot.block_timestamp, now) {
                 let tick = core.get_pool_price(pool_key).tick;
                 entry.snapshots.write(
                     count % TWAP_OBSERVATION_CAPACITY,
