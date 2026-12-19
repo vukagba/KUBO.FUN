@@ -17,22 +17,31 @@ Never put private keys, wallet credentials, or API secrets in public environment
 
 ## Factory constructor arguments
 
-Deploy the declared \`KuboToken\`, \`KuboPositionCustody\`, and \`KuboFactory\` classes in this order:
+Declare these contract classes before deploying the factory:
 
-1. Declare \`KuboToken\`, \`KuboPositionCustody\`, and \`KuboFactory\` class hashes.
-2. Deploy \`KuboFactory\` with:
-   - owner address;
-   - treasury address;
-   - \`KuboToken\` class hash;
-   - \`KuboPositionCustody\` class hash;
-   - Ekubo Core address;
-   - Ekubo Positions address;
-   - STRK token address;
-   - native USDC token address;
-   - Pragma oracle address for the selected network.
-4. The factory constructor deploys its own position-custody contract and shared buyback burner. Each launch deploys a dedicated holder rewards distributor. No manually supplied custody or router address is required.
-5. Record the factory deployment block and addresses in the deployment manifest. Set the server-side and public factory environment variables only after independent verification.
-5. Keep the browser launch flag disabled until the end-to-end Sepolia launch and buy tests pass.
+- `KuboToken`
+- `KuboPositionCustody`
+- `KuboBuybackBurner`
+- `KuboRewardsDistributor`
+- `KuboFactory`
+
+Deploy `KuboFactory` with constructor arguments in this exact order:
+
+1. owner address;
+2. treasury address;
+3. `KuboToken` class hash;
+4. `KuboPositionCustody` class hash;
+5. `KuboBuybackBurner` class hash;
+6. `KuboRewardsDistributor` class hash;
+7. Ekubo Core address;
+8. Ekubo Positions address;
+9. STRK token address;
+10. native USDC token address;
+11. Pragma oracle address for the selected network.
+
+The factory constructor deploys its own position-custody contract and shared buyback burner. Each successful launch deploys a dedicated holder rewards distributor. The token constructor receives the factory as its initial holder and the custody contract as its only authorized burner.
+
+After independent verification, record the factory deployment block and all contract addresses in the deployment manifest. Set the server-side and public factory environment variables only then. Keep the browser launch flag disabled until the end-to-end Sepolia launch and buy tests pass.
 
 ## Network addresses
 
