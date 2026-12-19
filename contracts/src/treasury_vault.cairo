@@ -9,7 +9,6 @@ use pragma_lib::types::DataType;
 
 const STRK_USD_FEED: felt252 = 6004514686061859652;
 const USDC_USD_FEED: felt252 = 6148332971638477636;
-const USD_PRICE_SCALE: u256 = 100000000;
 const MAX_LAUNCH_BUDGET_USD_E8: u256 = 400000000000;
 const MAX_ORACLE_AGE_SECONDS: u64 = 120;
 const MIN_ORACLE_SOURCES: u32 = 2;
@@ -57,7 +56,7 @@ pub mod KuboTreasuryVault {
         IQuoteTokenMetadataDispatcherTrait, IKuboTreasuryVault, Map,
         MAX_LAUNCH_BUDGET_USD_E8, MAX_ORACLE_AGE_SECONDS, MAX_ORACLE_PRICE_USD_E8,
         MIN_ORACLE_SOURCES,
-        STRK_USD_FEED, USDC_USD_FEED, USD_PRICE_SCALE, get_block_timestamp,
+        STRK_USD_FEED, USDC_USD_FEED, get_block_timestamp,
         get_caller_address, pow10,
     };
     use starknet::storage::{
@@ -208,8 +207,11 @@ pub mod KuboTreasuryVault {
                     <= MAX_LAUNCH_BUDGET_USD_E8 * pow10(quote_decimals),
                 'TREASURY_CAP',
             );
+            let quote_value_numerator = amount.into() * price_usd_e8;
+            let quote_value_denominator = pow10(quote_decimals);
             let quote_value_usd_e8 =
-                amount.into() * price_usd_e8 / pow10(quote_decimals);
+                (quote_value_numerator + quote_value_denominator - 1_u256)
+                    / quote_value_denominator;
 
             let daily_cap = self.daily_budget_cap_usd_e8.read();
             assert(daily_cap > 0, 'TREASURY_LAUNCHES_PAUSED');
