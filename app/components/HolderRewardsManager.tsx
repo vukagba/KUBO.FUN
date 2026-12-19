@@ -7,9 +7,7 @@ import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
 import { useWallet } from "./WalletProvider";
 
-const RPC_URL =
-  process.env.NEXT_PUBLIC_STARKNET_RPC_URL ??
-  "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
+const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
 
 function sameAddress(left: string, right: string) {
   try {
