@@ -32,7 +32,10 @@ pub mod KuboTwapExtension {
     use crate::types::i129::i129;
     use crate::types::keys::PoolKey;
     use crate::types::snapshot::Snapshot;
-    use super::{IKuboTwapExtension, KUBO_POOL_FEE_1_PERCENT, BUYBACK_TWAP_PERIOD_SECONDS};
+    use super::{
+        IKuboTwapExtension, KUBO_POOL_FEE_1_PERCENT, BUYBACK_TWAP_PERIOD_SECONDS,
+        TWAP_OBSERVATION_CAPACITY,
+    };
 
     #[starknet::storage_node]
     struct PoolState {
@@ -90,11 +93,16 @@ pub mod KuboTwapExtension {
             current_tick: i129,
             time: u64,
         ) -> i129 {
-            let mut left = 0_u64;
+            let oldest_index = if count > TWAP_OBSERVATION_CAPACITY {
+                count - TWAP_OBSERVATION_CAPACITY
+            } else {
+                0_u64
+            };
+            let mut left = oldest_index;
             let mut right = count;
             let (index, snapshot) = loop {
                 let middle = (left + right) / 2;
-                let candidate = entry.snapshots.read(middle);
+                let candidate = entry.snapshots.read(middle % TWAP_OBSERVATION_CAPACITY);
                 if candidate.block_timestamp == time {
                     break (middle, candidate);
                 } else if candidate.block_timestamp > time {
@@ -105,7 +113,7 @@ pub mod KuboTwapExtension {
                     if next_index >= count {
                         break (middle, candidate);
                     } else {
-                        let next_snapshot = entry.snapshots.read(next_index);
+                        let next_snapshot = entry.snapshots.read(next_index % TWAP_OBSERVATION_CAPACITY);
                         if next_snapshot.block_timestamp > time {
                             break (middle, candidate);
                         } else {
@@ -121,7 +129,7 @@ pub mod KuboTwapExtension {
                 let tick = if index == count - 1 {
                     current_tick
                 } else {
-                    let next = entry.snapshots.read(index + 1);
+                    let next = entry.snapshots.read((index + 1) % TWAP_OBSERVATION_CAPACITY);
                     (next.tick_cumulative - snapshot.tick_cumulative)
                         / i129 {
                             mag: (next.block_timestamp - snapshot.block_timestamp).into(),
@@ -149,7 +157,12 @@ pub mod KuboTwapExtension {
             let entry = self.pool_state.entry(key);
             let count = entry.count.read();
             assert(count > 0, 'TWAP_POOL_NOT_INITIALIZED');
-            let first = entry.snapshots.read(0);
+            let oldest_index = if count > TWAP_OBSERVATION_CAPACITY {
+                count - TWAP_OBSERVATION_CAPACITY
+            } else {
+                0_u64
+            };
+            let first = entry.snapshots.read(oldest_index % TWAP_OBSERVATION_CAPACITY);
             assert(start_time >= first.block_timestamp, 'TWAP_HISTORY_TOO_SHORT');
 
             let current_tick = self.core.read().get_pool_price(pool_key).tick;
@@ -237,7 +250,7 @@ pub mod KuboTwapExtension {
             if elapsed > 0 {
                 let tick = core.get_pool_price(pool_key).tick;
                 entry.snapshots.write(
-                    count,
+                    count % TWAP_OBSERVATION_CAPACITY,
                     Snapshot {
                         block_timestamp: now,
                         tick_cumulative: last_snapshot.tick_cumulative
@@ -311,3 +324,7 @@ pub mod KuboTwapExtension {
 
 const KUBO_POOL_FEE_1_PERCENT: u128 = 3402823669209384634633746074317682114;
 const BUYBACK_TWAP_PERIOD_SECONDS: u64 = 1_800;
+// Bound per-pool storage while retaining far more than the expected number of
+// Starknet block observations in a 30-minute window. If overwritten history is
+// needed, TWAP reads fail closed rather than silently shortening the window.
+const TWAP_OBSERVATION_CAPACITY: u64 = 8_192;
