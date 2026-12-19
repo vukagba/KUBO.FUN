@@ -67,18 +67,34 @@ The factory constructor is Mainnet-only and pins Ekubo Core, canonical Ekubo Pos
 - Launched-token fee allocations to burn call the token's custody-authorized burn function and reduce total supply. Quote-asset burn allocations are queued in the Kubo buyback burner. Buyback execution is permissionless; callers can execute the full pending amount or choose a maximum quote amount per chunk. Smaller chunks allow retrying when a full-size swap would breach the 5% TWAP output guard. Only the actual quote spent is deducted from pending, and acquired launched tokens are burned by custody. A reverted chunk leaves the queued balance unchanged and does not block fee collection.
 - Holder fee allocations are transferred to a dedicated per-launch rewards distributor. The creator starts reward epochs and sets claimable amounts for holders; each holder claims their allocation on-chain.
 
-## Verification still required
+## Verification status and remaining release gates
 
-- Compile all Cairo contracts with Scarb 2.22.0.
-- Run Cairo tests, including address derivation test vectors against Starknet's deployment-address calculation.
-- Confirm the constructor's pinned Pragma reference address matches the documented Mainnet constant. No live feed, publisher quorum, price freshness, or oracle response is required for deployment or either launch asset; the factory never calls the oracle in its launch path.
-- Simulate the exact initial tick and token0-only position with Ekubo v5.1.0 locally; after explicit approval, verify it on Starknet Mainnet.
-- After explicit Mainnet deployment approval, execute small first-buyer swaps using STRK and native USDC, verify the quote asset enters the pool, and measure price impact.
-- Test TWAP initialization and observation accumulation against known tick/time vectors, including multiple swaps at one timestamp, a swap after a long idle period, and a price change immediately before buyback. Verify the buyback reverts before 30 minutes of history exists and that its 5% minimum-output check uses the 30-minute TWAP rather than spot price.
-- Verify Ekubo's Quoter API returns Kubo pools with the custom extension address and that the standard router executes swaps against that exact pool key. The extension must remain passive and must not require a Kubo-only swap callback path.
-- Test queued buyback execution both as a full-pending swap and as caller-bounded chunks; exercise chunk sizes above and below the 5% TWAP guard, partial fills, realistic price impact, TWAP manipulation over short and sustained windows, and custody-authorized burning. Verify a failed chunk leaves pending quote funds intact, successful chunks decrement only actual quote spent, and buyback failure does not revert LP fee collection.
-- Benchmark extension storage writes and TWAP reads for high-activity pools. The extension retains a bounded ring of 8,192 observations per pool and fails closed if that ring no longer covers the full 30-minute window. Verify this capacity against observed Mainnet block cadence and measure gas before deployment approval.
-- Verify fee collection in both directions: buy fees in quote asset, sell fees in launched token, 20% Ekubo protocol share, 40% creator-controlled allocation, 40% Kubo.
-- Verify creator allocation validation (the three percentages must total 100%), holder funding/epoch claims, launched-token burns, and quote-token buyback-and-burn swaps.
-- Verify custody NFT ownership, no principal withdrawal path, no quote-token dust sweep, and at least 95% supply deposited.
-- Only after independent review and explicit production approval may the factory be deployed to mainnet and the launch flag enabled.
+### Completed on 19 December 2026
+
+The full Starknet Mainnet-fork suite passed **3 tests, 0 failures** against the production contract source at `a150044a8fed3e508a3fce15231fb46f1f59bee5`. The isolated fork-test branch is based directly on that commit and changes only fork-test files plus test debug settings. See [MAINNET_FORK_VALIDATION.md](./MAINNET_FORK_VALIDATION.md) for the exact result and scope.
+
+The passing fork suite covers:
+- Pinned Mainnet dependency reads.
+- Factory deployment and STRK/native-USDC pool creation against real Ekubo Core in a fork.
+- Buy and sell directions for STRK and native USDC.
+- 30-minute TWAP readiness, history boundaries, and resistance to a short-lived spot manipulation.
+- Buyback execution after the TWAP window, the 5% minimum-output guard, failed-buyback queue preservation, and chunked execution with correct pending-balance accounting.
+- Launched-token burning after successful buyback.
+
+The release contract package also passed `scarb test` (11 passed, 0 failed) and `scarb --release build` at the recorded release source commit. Do not rerun these successful checks unless a later contract-source change requires it.
+
+### Still required before Mainnet
+
+- Independently verify the Starknet contract-address derivation routine against official Starknet deployment-address test vectors.
+- Verify the standard Ekubo Quoter and Router can quote and execute swaps against a newly initialized Kubo pool using the custom TWAP extension and exact pool key. This is not established by Core-level fork swaps.
+- Review frontend launch, wallet signing, quote approvals, buy/sell, fee collection, creator allocation, holder rewards, charts, portfolio and token indexing end-to-end against the final factory ABI.
+- Verify the factory event indexer, deployment start block handling, API failure behavior, and launch-discovery isolation when no factory address is configured.
+- Benchmark TWAP extension storage writes, 30-minute reads, 8,192-observation ring behavior, and gas costs under realistic Mainnet activity.
+- Complete an independent security review of factory authorization, token burn authority, custody NFT ownership, fee accounting, reward epochs, buyback accounting and TWAP manipulation assumptions.
+- Rebuild the exact final release source and record Sierra class hashes, CASM hashes, artifact filenames and SHA-256 checksums in the deployment manifest. Never reuse hashes after any contract-source change.
+- Confirm final owner and treasury addresses and verify all constructor calldata against the manifest.
+- Confirm production RPC/indexer reliability, monitoring, alerting, and an incident-response procedure.
+
+CI on GitHub has also been observed failing before any job steps or runner logs are created (runner allocation/account-level failure). This is not evidence of a code-test failure. The local contract and fork results above are separate evidence; the frontend test/lint/build gate must still be completed in a working environment or by a functioning CI runner.
+
+Only after all remaining gates are resolved, and after explicit user approval, may declarations, factory deployment, Mainnet transactions, launch enablement or funds movement proceed.
