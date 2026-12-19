@@ -382,6 +382,9 @@ pub mod KuboFactory {
                     now - response.last_updated_timestamp <= MAX_ORACLE_AGE_SECONDS,
                     'ORACLE_STALE',
                 );
+                if let Option::Some(expiration) = response.expiration_timestamp {
+                    assert(expiration >= now, 'ORACLE_EXPIRED');
+                };
                 normalize_price_e8(response.price, response.decimals)
             };
 
