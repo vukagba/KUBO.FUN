@@ -59,7 +59,7 @@ The factory constructor is Mainnet-only and pins Ekubo Core, canonical Ekubo Pos
 - A three-source count is not proof of independent upstream data. Confirm live feed status, publisher/source composition and price sanity against an independent Mainnet reference before enabling STRK launches.
 - The position starts at its inclusive lower tick with tick spacing 1 and token0-only liquidity. The upper bound is Ekubo's maximum valid tick.
 - The custody deposits only the explicit token0 amount and never clears or sweeps the shared quote-token balance in Ekubo Positions.
-- At least 95% of the fixed supply must be in the position. The factory currently targets the full supply.
+- At least 95% of the fixed supply must be in the position. The factory currently targets the full supply. Creator first-buy is not implemented and must remain unavailable in the UI.
 - The LP NFT remains owned by Kubo custody. There is no creator or factory-owner method to transfer it or withdraw principal.
 - The pool fee is 1%; Ekubo's canonical Positions protocol share is collected first. Kubo custody sends 50% of the remaining 80% to the treasury and reserves 50% for creator-controlled allocation, implementing the intended 40/40/20 gross economics.
 - Only the creator can change the net-fee allocation, which must total 10,000 basis points across wallet, holder rewards, and burn/buyback. Fee collection is permissionless so a creator cannot block the treasury share; custody fixes all destinations. Execution of an already-queued buyback is also permissionless and its output is always burned.
