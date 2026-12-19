@@ -193,18 +193,6 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
     // This mirrors the frontend's quote -> transfer -> multi-hop swap -> clear flow.
     let router_address: ContractAddress = EKUBO_ROUTER.try_into().unwrap();
     let router = IRouterForkTestDispatcher { contract_address: router_address };
-    let router_buy_route = RouteNode {
-        pool_key: strk_pool,
-        sqrt_ratio_limit: 0,
-        skip_ahead: 0,
-    };
-    let router_buy = Swap {
-        route: array![router_buy_route],
-        token_amount: TokenAmount {
-            token: strk_address,
-            amount: i129 { mag: ONE_STRK, sign: false },
-        },
-    };
     let buy_quote = router.quote_multi_multihop_swap(array![Swap {
         route: array![RouteNode { pool_key: strk_pool, sqrt_ratio_limit: 0, skip_ahead: 0 }],
         token_amount: TokenAmount {
@@ -213,8 +201,8 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
         },
     }]);
     let buy_delta = buy_quote.at(0).at(0);
-    assert(!buy_delta.amount1.sign && buy_delta.amount1.mag == ONE_STRK, 'ROUTER_BUY_QUOTE_INPUT');
-    assert(buy_delta.amount0.sign && buy_delta.amount0.mag > 0, 'ROUTER_BUY_QUOTE_OUTPUT');
+    assert(!(*buy_delta.amount1.sign) && *buy_delta.amount1.mag == ONE_STRK, 'ROUTER_BUY_QUOTE_INPUT');
+    assert(*buy_delta.amount0.sign && *buy_delta.amount0.mag > 0, 'ROUTER_BUY_QUOTE_OUTPUT');
     let trader_token = IERC20Dispatcher { contract_address: strk_token };
     let token_before_router_buy = trader_token.balanceOf(trader_address);
     let quote_before_router_buy = strk.balanceOf(trader_address);
@@ -229,7 +217,7 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
             amount: i129 { mag: ONE_STRK, sign: false },
         },
     }]);
-    let router_buy_minimum: u256 = (buy_delta.amount0.mag.into() * 9_500_u256) / 10_000_u256;
+    let router_buy_minimum: u256 = ((*buy_delta.amount0.mag).into() * 9_500_u256) / 10_000_u256;
     let router_buy_output = router.clear_minimum_to_recipient(
         strk_token, router_buy_minimum, trader_address,
     );
@@ -245,18 +233,6 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
     );
 
     let router_sell_amount: u128 = (router_buy_output.try_into().unwrap()) / 10;
-    let router_sell_route = RouteNode {
-        pool_key: strk_pool,
-        sqrt_ratio_limit: 0,
-        skip_ahead: 0,
-    };
-    let router_sell = Swap {
-        route: array![router_sell_route],
-        token_amount: TokenAmount {
-            token: strk_token,
-            amount: i129 { mag: router_sell_amount, sign: false },
-        },
-    };
     let sell_quote = router.quote_multi_multihop_swap(array![Swap {
         route: array![RouteNode { pool_key: strk_pool, sqrt_ratio_limit: 0, skip_ahead: 0 }],
         token_amount: TokenAmount {
@@ -265,8 +241,8 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
         },
     }]);
     let sell_delta = sell_quote.at(0).at(0);
-    assert(!sell_delta.amount0.sign && sell_delta.amount0.mag == router_sell_amount, 'ROUTER_SELL_QUOTE_INPUT');
-    assert(sell_delta.amount1.sign && sell_delta.amount1.mag > 0, 'ROUTER_SELL_QUOTE_OUTPUT');
+    assert(!(*sell_delta.amount0.sign) && *sell_delta.amount0.mag == router_sell_amount, 'ROUTER_SELL_QUOTE_INPUT');
+    assert(*sell_delta.amount1.sign && *sell_delta.amount1.mag > 0, 'ROUTER_SELL_QUOTE_OUTPUT');
     let quote_before_router_sell = strk.balanceOf(trader_address);
     start_cheat_caller_address(strk_token, trader_address);
     assert(trader_token.transfer(router_address, router_sell_amount.into()), 'ROUTER_SELL_FUNDING');
@@ -279,7 +255,7 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
             amount: i129 { mag: router_sell_amount, sign: false },
         },
     }]);
-    let router_sell_minimum: u256 = (sell_delta.amount1.mag.into() * 9_500_u256) / 10_000_u256;
+    let router_sell_minimum: u256 = ((*sell_delta.amount1.mag).into() * 9_500_u256) / 10_000_u256;
     let router_sell_output = router.clear_minimum_to_recipient(
         strk_address, router_sell_minimum, trader_address,
     );
