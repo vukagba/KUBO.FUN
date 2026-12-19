@@ -182,7 +182,7 @@ export async function GET(request: Request) {
     }).filter((item: any) =>
       item.time > 0 &&
       [item.open, item.high, item.low, item.close].every((value: number) => Number.isFinite(value) && value > 0),
-    );
+    ).sort((left: { time: number }, right: { time: number }) => left.time - right.time);
 
     const baseline24h = end - 86_400;
     const last24h = candles.filter((item: any) => item.time >= baseline24h);
