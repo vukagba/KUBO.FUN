@@ -6,7 +6,6 @@ This is a Mainnet-only deployment checklist, not authorization to deploy. Do not
 
 | Variable | Purpose |
 |---|---|
-| \`NEXT_PUBLIC_STARKNET_NETWORK\` | \`sepolia\` for testnet or \`mainnet\` for production |
 | \`NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS\` | Factory address used by the browser wallet |
 | \`KUBO_DIRECT_EKUBO_FACTORY_ADDRESS\` | Same factory address for server-side event indexing |
 | \`KUBO_FACTORY_START_BLOCK\` | Block where the factory was deployed |
