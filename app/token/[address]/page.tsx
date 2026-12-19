@@ -598,7 +598,7 @@ function TokenDetailsContent() {
     <main className="min-h-screen bg-[#101A2A] text-[#F4F0E6]">
       <header className="border-b border-white/10 bg-[#101A2A]">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-          <a
+          <Link
             href="/"
             className="ml-auto rounded-lg border border-white/10 px-4 py-2 text-sm text-[#F4F0E6] hover:bg-[#101A2A]"
           >
