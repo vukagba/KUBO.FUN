@@ -29,7 +29,7 @@ pub trait IKuboPositionCustody<TContractState> {
         amount0: u128,
         amount1: u128,
         min_liquidity: u128,
-    ) -> u64;
+    ) -> (u64, u128);
 
     fn collect_position_fees(ref self: TContractState, position_id: u64) -> (u128, u128);
 
@@ -144,7 +144,7 @@ pub mod KuboPositionCustody {
             amount0: u128,
             amount1: u128,
             min_liquidity: u128,
-        ) -> u64 {
+        ) -> (u64, u128) {
             assert(get_caller_address() == self.owner.read(), 'ONLY_OWNER');
             assert(!creator.is_zero(), 'CREATOR_ZERO');
             assert(!launch_token.is_zero(), 'LAUNCH_TOKEN_ZERO');
@@ -272,7 +272,7 @@ pub mod KuboPositionCustody {
                 },
             );
 
-            position_id
+            (position_id, deposited_amount0)
         }
 
         fn collect_position_fees(
