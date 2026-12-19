@@ -114,8 +114,13 @@ pub mod KuboForkTrader {
                 assert(delta.amount0.mag > 0 && !delta.amount0.sign, 'TOKEN_NOT_SOLD');
                 assert(delta.amount1.mag > 0 && delta.amount1.sign, 'QUOTE_NOT_RECEIVED');
             }
-            handle_delta(core, request.pool_key.token0, delta.amount0, get_contract_address());
-            handle_delta(core, request.pool_key.token1, delta.amount1, request.recipient);
+            if request.is_token1 {
+                handle_delta(core, request.pool_key.token1, delta.amount1, get_contract_address());
+                handle_delta(core, request.pool_key.token0, delta.amount0, request.recipient);
+            } else {
+                handle_delta(core, request.pool_key.token0, delta.amount0, get_contract_address());
+                handle_delta(core, request.pool_key.token1, delta.amount1, request.recipient);
+            }
             let result = TradeResult {
                 token_bought: if request.is_token1 { delta.amount0.mag } else { delta.amount1.mag },
                 quote_spent: if request.is_token1 { delta.amount1.mag } else { delta.amount0.mag },
