@@ -249,15 +249,23 @@ export default function SwapPage() {
   }, []);
 
   const tokenIn = useMemo(() => tokens.find(t => t.address.toLowerCase() === tokenInAddress.toLowerCase()) ??
-    (tokenInAddress === STRK ? { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 } :
-      tokenInAddress === USDC ? { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6 } :
-      tokenInAddress === ETH ? { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 } : null), [tokens, tokenInAddress]);
+    (() => {
+      const launched = factoryLaunches.find(t => t.token.toLowerCase() === tokenInAddress.toLowerCase());
+      if (launched) return { address: normalizeAddress(launched.token), name: launched.name, symbol: launched.symbol, decimals: launched.decimals };
+      return tokenInAddress === STRK ? { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 } :
+        tokenInAddress === USDC ? { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6 } :
+        tokenInAddress === ETH ? { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 } : null;
+    })(), [tokens, tokenInAddress, factoryLaunches]);
   const tokenOut = useMemo(() => tokens.find(t => t.address.toLowerCase() === tokenOutAddress.toLowerCase()) ??
-    (tokenOutAddress === STRK ? { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 } :
-      tokenOutAddress === USDC ? { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6 } :
-      tokenOutAddress === ETH ? { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 } : null), [tokens, tokenOutAddress]);
+    (() => {
+      const launched = factoryLaunches.find(t => t.token.toLowerCase() === tokenOutAddress.toLowerCase());
+      if (launched) return { address: normalizeAddress(launched.token), name: launched.name, symbol: launched.symbol, decimals: launched.decimals };
+      return tokenOutAddress === STRK ? { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 } :
+        tokenOutAddress === USDC ? { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6 } :
+        tokenOutAddress === ETH ? { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 } : null;
+    })(), [tokens, tokenOutAddress, factoryLaunches]);
 
-  // Factory metadata is for display only. Ekubo routing still uses `tokens`.
+  // Factory event data adds Kubo tokens to the selector; a fresh Ekubo quote is still required to trade them.
   const tokenInLaunch = factoryLaunches.find(
     launch => launch.token.toLowerCase() === tokenInAddress.toLowerCase()
   ) ?? null;
