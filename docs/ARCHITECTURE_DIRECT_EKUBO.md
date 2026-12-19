@@ -7,7 +7,9 @@ Status: design baseline; not audited and not deployable.
 - Kubo launches do not use a bonding curve or a graduation stage.
 - A successful launch creates the token, initializes its Ekubo pool at the configured opening price, and creates the initial liquidity position before public trading is enabled.
 - Target opening market capitalization: approximately USD 4,000. The calculation must use a documented token supply and a fresh STRK/USD reference; do not hard-code a legacy factory's reserves or fee.
+- Fixed token supply: exactly 1,000,000,000 tokens per launch; no alternative supply presets.
 - Creators do not choose or calculate a separate STRK liquidity contribution. The launch flow uses a simple platform-defined preset. The actual funding and allocation policy remains a product decision and must be explicit before implementation.
+- No temporary opening-buy protection or 15-minute per-buy limit.
 - The initial Ekubo liquidity position is held by Kubo's factory/position-custody contract. There must be no creator-controlled transfer, withdrawal, or position-management path.
 - Existing StarkSwap factories, deployed tokens, and production data are out of scope and must remain untouched.
 
@@ -42,6 +44,13 @@ Official references:
 
 The sequence must be atomic where the chain and contract interfaces allow it. Any failure must revert the launch rather than leave a token advertised as live without its pool and position.
 
+## Kubo trading fee denomination
+
+- Buy fee is charged and collected in STRK.
+- Sell fee is charged and collected in the token being sold.
+- The fee denomination is a product invariant and must be reflected consistently in contract accounting, quote calculations, transaction previews, fee events, treasury balances, analytics, and UI labels.
+- Do not silently convert either fee into the other asset. Exact fee rates and any creator/treasury split remain separate decisions and must be explicitly approved before implementation.
+
 ## Security requirements
 
 - No creator path to transfer, approve, withdraw, close, or alter the Kubo-owned LP NFT.
@@ -63,7 +72,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 
 ## Decisions still required before contract implementation
 
-- Fixed token supply presets and allocation percentages.
+- Allocation percentages for the fixed 1,000,000,000-token supply.
 - Quote asset for launches (STRK or another approved asset).
 - Initial liquidity funding source and amount under the simple preset model.
 - Ekubo fee tier, tick spacing, and price-range width.
@@ -73,9 +82,9 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 
 ## Launchy reference observed 2026-12-19 (reference only; not Kubo defaults)
 
-The current Launchy create flow exposes 1B, 5B, and 10B supply presets; optional first buy up to 5% of supply; selectable STRK, ZEC, and strkBTC pairs; and a displayed $5,000 starting market cap. Its launch screen describes at least 95% of supply starting in the Ekubo pool. The token page says the initial position is held by the factory and principal withdrawal is not exposed. Its public rules describe a 1% pool fee split as 0.50% creator, 0.30% Launchy, and 0.20% Ekubo, plus a temporary 15-minute per-buy limit of 2% of initial supply.
+The current Launchy create flow exposes multiple supply presets and a temporary 15-minute per-buy limit. Kubo will not adopt those settings: Kubo supply is fixed at 1,000,000,000 tokens and has no 15-minute opening-buy protection. Kubo's buy fee is denominated in STRK; its sell fee is denominated in the token being sold. Launchy's other settings remain reference points only and are not Kubo defaults.
 
-Kubo's confirmed target opening market cap is approximately $4,000, not Launchy's $5,000. The other Launchy settings are reference points only; do not copy them into Kubo without explicit product approval and contract-level verification.
+Kubo's confirmed target opening market cap is approximately $4,000, not Launchy's $5,000.
 
 References:
 - https://starklaunchy.fun/create
