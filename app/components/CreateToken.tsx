@@ -452,7 +452,7 @@ export default function CreateToken() {
                   </div>
 
                   <p className="text-xs leading-5 text-slate-400">
-                    Kubo and the creator deposit no STRK or USDC. The token-only concentrated position is initialized at the $4,000 opening price; buyers bring the quote asset when they trade.
+                    Kubo and the creator deposit no STRK or USDC. The token-only concentrated position starts at the selected fixed quote-asset valuation; buyers bring the quote asset when they trade.
                   </p>
                   <p className="text-xs leading-5 text-slate-400">
                     Optional creator first buy of up to 5% will be enabled only when it is implemented as a real, funded Ekubo swap.
