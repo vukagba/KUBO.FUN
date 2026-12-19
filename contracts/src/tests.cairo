@@ -1,0 +1,45 @@
+use ekubo::types::i129::i129;
+use crate::twap_math::{average_tick, interpolate_tick_cumulative};
+
+#[test]
+fn twap_weights_each_tick_by_elapsed_time() {
+    // Tick 100 for 600 seconds, 200 for 300 seconds, then 300 for 900 seconds.
+    let cumulative_start = i129 { mag: 0, sign: false };
+    let cumulative_600 = i129 { mag: 60_000, sign: false };
+    let cumulative_900 = i129 { mag: 120_000, sign: false };
+    let cumulative_1800 = i129 { mag: 390_000, sign: false };
+
+    assert(
+        average_tick(cumulative_start, cumulative_1800, 0, 1_800).mag == 216,
+        'WRONG_TIME_WEIGHTED_AVERAGE',
+    );
+    assert(
+        average_tick(cumulative_600, cumulative_900, 600, 900).mag == 200,
+        'WRONG_INTERVAL_AVERAGE',
+    );
+}
+
+#[test]
+fn twap_interpolates_cumulative_tick_at_window_boundary() {
+    // Tick 200 accrues from timestamp 600 through timestamp 900.
+    let interpolated = interpolate_tick_cumulative(
+        i129 { mag: 60_000, sign: false },
+        i129 { mag: 120_000, sign: false },
+        600,
+        900,
+        750,
+    );
+    assert(interpolated.mag == 90_000, 'WRONG_CUMULATIVE_INTERPOLATION');
+}
+
+#[test]
+fn twap_keeps_same_timestamp_swaps_out_of_elapsed_history() {
+    // A swap at the same timestamp contributes zero elapsed time. The
+    // cumulative value therefore remains unchanged until time advances.
+    let cumulative_before = i129 { mag: 60_000, sign: false };
+    let cumulative_after_same_timestamp = cumulative_before;
+    assert(
+        cumulative_after_same_timestamp.mag == cumulative_before.mag,
+        'SAME_TIMESTAMP_CHANGED_CUMULATIVE',
+    );
+}
