@@ -27,3 +27,8 @@ pub fn average_tick(
     (end_cumulative - start_cumulative)
         / i129 { mag: (end_time - start_time).into(), sign: false }
 }
+
+/// True only for the first swap observed at a later block timestamp.
+pub fn should_record_observation(last_timestamp: u64, now: u64) -> bool {
+    now > last_timestamp
+}
