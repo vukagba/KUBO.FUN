@@ -2,6 +2,7 @@
 "use client";
 import CreateToken from "./components/CreateToken";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 type EkuboToken = {
@@ -544,27 +545,27 @@ setExternalSearchLoading(false);
           </p>
 
           <div className="cosmic-actions">
-            <a href="#create-token" className="cosmic-action">
+            <Link href="#create-token" className="cosmic-action">
               <span className="cosmic-action-icon">âœ¦</span>
               <span>
                 <span className="cosmic-action-title block">Launch</span>
                 <span className="cosmic-action-subtitle block mt-1">Create a token on Starknet</span>
               </span>
-            </a>
-            <a href="/swap" className="cosmic-action">
+            </Link>
+            <Link href="/swap" className="cosmic-action">
               <span className="cosmic-action-icon">â‡„</span>
               <span>
                 <span className="cosmic-action-title block">Swap</span>
                 <span className="cosmic-action-subtitle block mt-1">Trade tokens across markets</span>
               </span>
-            </a>
-            <a href="/markets" className="cosmic-action">
+            </Link>
+            <Link href="/markets" className="cosmic-action">
               <span className="cosmic-action-icon">â—Ž</span>
               <span>
                 <span className="cosmic-action-title block">Explore</span>
                 <span className="cosmic-action-subtitle block mt-1">Discover tokens and markets</span>
               </span>
-            </a>
+            </Link>
           </div>
 
           <div id="create-token" className="mt-7 flex flex-wrap gap-4">
@@ -607,19 +608,19 @@ setExternalSearchLoading(false);
             <h2 className="mt-2 text-3xl font-bold">Markets</h2>
             <p className="mt-2 text-sm text-[#6B7280]">A live snapshot of tokens trading across Starknet, including Kubo launches.</p>
           </div>
-          <a href="/markets" className="stark-primary-cta rounded-xl px-5 py-3 text-sm shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C49A35]">View all markets <span aria-hidden="true">â†’</span></a>
+          <Link href="/markets" className="stark-primary-cta rounded-xl px-5 py-3 text-sm shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C49A35]">View all markets <span aria-hidden="true">â†’</span></Link>
         </div>
 
         {marketPreviewLoading ? (
           <div className="rounded-2xl border border-[#D8C79F] bg-[#17263A] px-5 py-12 text-center text-sm text-slate-400">Loading Starknet marketsâ€¦</div>
         ) : marketPreviewError && marketPreview.length === 0 ? (
-          <div className="rounded-2xl border border-[#D8C79F] bg-[#17263A] px-5 py-12 text-center text-sm text-slate-400">{marketPreviewError} <a href="/markets" className="ml-1 font-semibold text-[#8A6718] underline">Open Markets</a></div>
+          <div className="rounded-2xl border border-[#D8C79F] bg-[#17263A] px-5 py-12 text-center text-sm text-slate-400">{marketPreviewError} <Link href="/markets" className="ml-1 font-semibold text-[#8A6718] underline">Open Markets</Link></div>
         ) : marketPreview.length === 0 ? (
-          <div className="rounded-2xl border border-[#D8C79F] bg-[#17263A] px-5 py-12 text-center text-sm text-slate-400">No market tokens are available right now. <a href="/markets" className="font-semibold text-[#8A6718] underline">Open Markets</a></div>
+          <div className="rounded-2xl border border-[#D8C79F] bg-[#17263A] px-5 py-12 text-center text-sm text-slate-400">No market tokens are available right now. <Link href="/markets" className="font-semibold text-[#8A6718] underline">Open Markets</Link></div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {marketPreview.map((token) => (
-              <a key={token.address} href={tokenDetailsLink(token.address)} className="group min-w-0 rounded-2xl border border-[#D8C79F] bg-[#17263A] p-4 shadow-[0_2px_10px_rgba(21,23,26,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-[#C49A35] hover:shadow-[0_10px_28px_rgba(21,23,26,0.09)]">
+              <Link key={token.address} href={tokenDetailsLink(token.address)} className="group min-w-0 rounded-2xl border border-[#D8C79F] bg-[#17263A] p-4 shadow-[0_2px_10px_rgba(21,23,26,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-[#C49A35] hover:shadow-[0_10px_28px_rgba(21,23,26,0.09)]">
                 <div className="flex min-w-0 items-center gap-3">
                   {token.logo_url ? <img src={token.logo_url} alt="" className="h-11 w-11 shrink-0 rounded-full border border-[#E8E1D2] bg-[#17263A] object-cover" /> : <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#E8E1D2] bg-[#F7F3E8] text-sm font-bold text-[#6D5520]">{token.symbol?.slice(0, 1) || "?"}</div>}
                   <div className="min-w-0 flex-1">
@@ -634,7 +635,7 @@ setExternalSearchLoading(false);
                   <div><p className="text-[10px] font-semibold uppercase tracking-wider text-[#8B8170]">24h volume</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-[#222222]">{formatCompactUsd(token.volume24hUsd)}</p></div>
                   <div><p className="text-[10px] font-semibold uppercase tracking-wider text-[#8B8170]">Liquidity</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-[#222222]">{formatCompactUsd(token.liquidityUsd)}</p></div>
                 </div>
-              </a>
+              </Link>
             ))}
           </div>
         )}
@@ -670,7 +671,7 @@ setExternalSearchLoading(false);
         <div className="trending-ticker-shell mb-5 overflow-hidden rounded-2xl border border-[#D8C79F] py-4">
           <div className="flex min-w-max items-stretch gap-4 ticker-track px-4">
             {[...marketPreview.slice(0, 8), ...marketPreview.slice(0, 8)].map((token, index) => (
-              <a key={`${token.address}-${index}`} href={tokenDetailsLink(token.address)} className="group flex w-64 shrink-0 flex-col rounded-2xl border border-[#D8C79F] bg-[#17263A] p-4 shadow-[0_2px_10px_rgba(21,23,26,0.04)] transition hover:border-[#C49A35] hover:shadow-[0_8px_22px_rgba(21,23,26,0.09)]">
+              <Link key={`${token.address}-${index}`} href={tokenDetailsLink(token.address)} className="group flex w-64 shrink-0 flex-col rounded-2xl border border-[#D8C79F] bg-[#17263A] p-4 shadow-[0_2px_10px_rgba(21,23,26,0.04)] transition hover:border-[#C49A35] hover:shadow-[0_8px_22px_rgba(21,23,26,0.09)]">
                 <div className="flex min-w-0 items-center gap-3">
                   {token.logo_url ? <img src={token.logo_url} alt="" className="h-11 w-11 shrink-0 rounded-full border border-[#E8E1D2] bg-[#17263A] object-cover" /> : <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#E8E1D2] bg-[#F7F3E8] text-sm font-bold text-[#6D5520]">{token.symbol?.slice(0, 1) || "?"}</div>}
                   <div className="min-w-0 flex-1">
@@ -684,7 +685,7 @@ setExternalSearchLoading(false);
                   <div><p className="text-[10px] font-semibold uppercase tracking-wider text-[#8B8170]">24h volume</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-[#222222]">{formatCompactUsd(token.volume24hUsd)}</p></div>
                   <div><p className="text-[10px] font-semibold uppercase tracking-wider text-[#8B8170]">Liquidity</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-[#222222]">{formatCompactUsd(token.liquidityUsd)}</p></div>
                 </div>
-              </a>
+              </Link>
             ))}
           </div>
         </div>
@@ -743,7 +744,7 @@ setExternalSearchLoading(false);
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                 {paginatedNewTokens.map((token) => (
-                  <a
+                  <Link
                     key={token.address}
                     href={tokenDetailsLink(token.address)}
                     className="group flex min-w-0 items-center gap-3 rounded-2xl border border-[#D8C79F] bg-[#17263A] p-4 shadow-[0_2px_10px_rgba(21,23,26,0.04)] transition hover:-translate-y-0.5 hover:border-[#C49A35] hover:shadow-[0_10px_28px_rgba(21,23,26,0.09)]"
@@ -766,7 +767,7 @@ setExternalSearchLoading(false);
                       <span className="block text-[10px] font-medium uppercase tracking-wider text-[#F4F0E6]">FDV</span>
                       <span className="mt-1 block text-sm font-bold text-[#F4F0E6]">{formatTokenValuation(token.fdv_usd, token.market_cap_strk)}</span>
                     </span>
-                  </a>
+                  </Link>
                 ))}
               </div>
             )}
