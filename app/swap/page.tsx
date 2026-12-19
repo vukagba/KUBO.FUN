@@ -199,8 +199,8 @@ export default function SwapPage() {
   const [factoryLaunches, setFactoryLaunches] = useState<FactoryLaunch[]>([]);
   const { wallet, account } = useWallet();
   const [tokens, setTokens] = useState<Token[]>([]);
-  const [tokenInAddress, setTokenInAddress] = useState(STRK);
-  const [tokenOutAddress, setTokenOutAddress] = useState(ETH);
+  const [tokenInAddress, setTokenInAddress] = useState<string>(STRK);
+  const [tokenOutAddress, setTokenOutAddress] = useState<string>(ETH);
   const [amount, setAmount] = useState("1");
   const [quote, setQuote] = useState<EkuboQuote | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
