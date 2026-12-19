@@ -16,8 +16,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "StarkLaunch",
-  description: "Discover, launch and trade tokens on Starknet with StarkLaunch.",
+  title: "Kubo.fun",
+  description: "Discover, launch and trade tokens on Starknet with Kubo.fun.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
