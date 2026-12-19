@@ -84,6 +84,17 @@ After deploying custody, the factory registers it once with the TWAP extension. 
 - Ekubo deposit rounding: the deposit amount rounds up while the read-only principal view rounds down; these can differ by one base unit. Any unspent token0 remainder stays in the shared Positions contract. Custody measures the actual token0 balance delta and enforces at least 95% of supply in the position.
 - Separate launch fee: 50 STRK. No creator or treasury quote liquidity.
 
+## First-buyer single-pool swap math (Ekubo v5.1.0)
+
+The regression test `first_strk_and_usdc_buyer_swaps_match_ekubo_v5_1_math` calls Ekubo's own `swap_result` function with the exact opening square-root ratio, calculated liquidity, 1% fee and token1-input direction. These are deterministic single-pool math simulations, not RPC/router transaction traces:
+
+| First buyer input | Pool fee | Token0 output | Price impact vs spot output after fee |
+|---|---:|---:|---:|
+| 1 STRK | 0.01 STRK | 19,799.607967665070977159 tokens | approximately 0.00198% |
+| 1 USDC | 0.01 USDC | 430,249.588207557551966655 tokens | approximately 0.04303% |
+
+Both swaps consume the requested quote-token input, deduct the 1% fee in the quote asset, and return launched token0. The tests also assert the exact post-swap Q128 square-root ratios. Router quoting and account-level `starknet_simulateTransactions` remain a separate post-pool-creation gate: the pool does not exist on Mainnet yet, so a live Quoter/Router simulation cannot honestly be reported as completed before a Mainnet pool is created.
+
 ## Required final-build record
 
 Before any declaration or deployment, replace all six pending class-hash entries above with hashes derived from the exact final release artifacts, record each artifact filename and SHA-256, and attach the final `scarb test` and `scarb --release build` outputs. Do not use hashes from a prior commit.
