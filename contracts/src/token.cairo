@@ -56,9 +56,9 @@ pub mod KuboToken {
     #[derive(Drop, starknet::Event)]
     pub struct Transfer {
         #[key]
-        from_address: ContractAddress,
+        from: ContractAddress,
         #[key]
-        to_address: ContractAddress,
+        to: ContractAddress,
         value: u256,
     }
 
@@ -88,8 +88,8 @@ pub mod KuboToken {
         self.balances.write(initial_holder, KUBO_FIXED_SUPPLY);
         self.emit(
             Transfer {
-                from_address: Zero::zero(),
-                to_address: initial_holder,
+                from: Zero::zero(),
+                to: initial_holder,
                 value: KUBO_FIXED_SUPPLY,
             },
         );
@@ -143,8 +143,8 @@ pub mod KuboToken {
             self.balances.write(recipient, self.balances.read(recipient) + amount);
             self.emit(
                 Transfer {
-                    from_address: sender,
-                    to_address: recipient,
+                    from: sender,
+                    to: recipient,
                     value: amount,
                 },
             );
