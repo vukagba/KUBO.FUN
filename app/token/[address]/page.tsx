@@ -2,6 +2,7 @@
 "use client";
 
 import LaunchTradeHistory from "@/app/components/LaunchTradeHistory";
+import CreatorFeeSettings from "@/app/components/CreatorFeeSettings";
 
 import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
@@ -132,7 +133,7 @@ function TokenDetailsContent() {
   const [token, setToken] = useState<Token | null>(null);
   const [marketQuote, setMarketQuote] = useState<MarketQuote | null>(null);
   const [dexData, setDexData] = useState<DexScreenerData | null>(null);
-  const [ownLaunch, setOwnLaunch] = useState<{ sale: string; creator: string; totalSupply: string; blockNumber: number } | null>(null);
+  const [ownLaunch, setOwnLaunch] = useState<{ sale: string | null; creator: string; totalSupply: string; blockNumber: number; positionId: string; quoteSymbol: "STRK" | "USDC" } | null>(null);
   const [launchpadData, setLaunchpadData] = useState<any>(null);
   const [native24hChange, setNative24hChange] = useState<number | null>(null);
   const [native24hVolumeStrk, setNative24hVolumeStrk] = useState<number | null>(null);
@@ -517,10 +518,12 @@ function TokenDetailsContent() {
           symbol: finalToken.symbol === "UNKNOWN" && ownLaunchMatch ? (ownLaunchMatch.symbol || "UNKNOWN") : finalToken.symbol,
         });
         setOwnLaunch(ownLaunchMatch ? {
-          sale: ownLaunchMatch.sale,
+          sale: ownLaunchMatch.sale ?? null,
           creator: ownLaunchMatch.creator,
-          totalSupply: ownLaunchMatch.totalSupply,
+          totalSupply: ownLaunchMatch.tokenSupply ?? ownLaunchMatch.totalSupply,
           blockNumber: Number(ownLaunchMatch.blockNumber),
+          positionId: String(ownLaunchMatch.positionId),
+          quoteSymbol: ownLaunchMatch.quoteSymbol === "STRK" ? "STRK" : "USDC",
         } : null);
         setMarketQuote(fetchedMarketQuote);
         setDexData(dex);
@@ -717,7 +720,14 @@ function TokenDetailsContent() {
                   saleAddress={ownLaunch?.sale ?? null}
                   launchBlock={ownLaunch?.blockNumber ?? null}
                   tokenDecimals={token.decimals ?? 18}
+                  quoteAsset={ownLaunch?.quoteSymbol ?? null}
                 />
+                {ownLaunch && (
+                  <CreatorFeeSettings
+                    creator={ownLaunch.creator}
+                    positionId={ownLaunch.positionId}
+                  />
+                )}
 
                 <section className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-[#101A2A]">
                   <div className="flex flex-wrap gap-1 border-b border-white/10 p-3">
