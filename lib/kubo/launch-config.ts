@@ -8,10 +8,11 @@ export const KUBO_LAUNCH_CONFIG = {
   tokenDecimals: 18,
   targetOpeningMarketCapUsd: 4_000,
   launchFeeStrk: 50n * 10n ** 18n,
-  treasuryLaunchBudgetUsdCents: 400_000,
-  treasuryOracleMaxAgeSeconds: 120,
-  // Zero keeps treasury-funded launches paused until the owner configures a daily limit.
-  treasuryDailyBudgetUsdCents: 0,
+  // $4,000 is the implied opening market capitalization, not cash or liquidity.
+  initialQuoteCapitalUsdCents: 0,
+  treasuryLiquidityFunding: false,
+  creatorLiquidityFunding: false,
+  initialLiquidityMode: "ONE_SIDED_CONCENTRATED",
   // One 1% Ekubo pool fee, shared by all trades through this pool.
   ekuboPoolSwapFeeBps: 100,
   ekuboPoolFeeFixedPoint: KUBO_POOL_FEE_1_PERCENT,
