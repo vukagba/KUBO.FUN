@@ -111,7 +111,7 @@ pub mod KuboPositionCustody {
     pub struct Storage {
         owner: ContractAddress,
         treasury: ContractAddress,
-        buyback_burner: ContractAddress,
+        buyback_burner_contract: ContractAddress,
         core: ContractAddress,
         positions: ContractAddress,
         position_exists: Map<u64, bool>,
@@ -129,7 +129,7 @@ pub mod KuboPositionCustody {
         holder_rewards_bps: Map<u64, u16>,
         creator_burn_bps: Map<u64, u16>,
         rewards_distributor: Map<u64, ContractAddress>,
-        buyback_burner: Map<u64, ContractAddress>,
+        position_buyback_burner: Map<u64, ContractAddress>,
     }
 
     #[event]
@@ -373,7 +373,7 @@ pub mod KuboPositionCustody {
             let holder_bps = self.holder_rewards_bps.read(position_id);
             let burn_bps = self.creator_burn_bps.read(position_id);
             let holder_address = self.rewards_distributor.read(position_id);
-            let burner_address = self.buyback_burner.read(position_id);
+            let burner_address = self.position_buyback_burner.read(position_id);
 
             let holder0 = bps_amount(creator_pot0, holder_bps);
             let burn0 = bps_amount(creator_pot0, burn_bps);
@@ -466,7 +466,7 @@ pub mod KuboPositionCustody {
             self.holder_rewards_bps.write(position_id, holder_rewards_bps);
             self.creator_burn_bps.write(position_id, burn_bps);
             self.rewards_distributor.write(position_id, rewards_distributor);
-            self.buyback_burner.write(position_id, buyback_burner);
+            self.position_buyback_burner.write(position_id, buyback_burner);
         }
 
         fn get_creator_fee_allocation(
@@ -484,14 +484,14 @@ pub mod KuboPositionCustody {
         fn set_buyback_burner(ref self: ContractState, burner: ContractAddress) {
             assert(get_caller_address() == self.owner.read(), 'ONLY_OWNER');
             assert(!burner.is_zero(), 'BUYBACK_BURNER_ZERO');
-            assert(self.buyback_burner.read().is_zero(), 'BUYBACK_BURNER_ALREADY_SET');
-            self.buyback_burner.write(burner);
+            assert(self.buyback_burner_contract.read().is_zero(), 'BUYBACK_BURNER_ALREADY_SET');
+            self.buyback_burner_contract.write(burner);
         }
 
         fn burn_buyback_tokens(
             ref self: ContractState, token: ContractAddress, amount: u128,
         ) {
-            assert(get_caller_address() == self.buyback_burner.read(), 'ONLY_BUYBACK_BURNER');
+            assert(get_caller_address() == self.buyback_burner_contract.read(), 'ONLY_BUYBACK_BURNER');
             assert(!token.is_zero() && amount > 0, 'INVALID_BUYBACK_BURN');
             IKuboTokenBurnDispatcher { contract_address: token }.burn_from_custody(amount.into());
         }
@@ -503,7 +503,7 @@ pub mod KuboPositionCustody {
             assert(self.position_exists.read(position_id), 'UNKNOWN_POSITION');
             let quote_token = self.position_token1.read(position_id);
             let launch_token = self.position_token0.read(position_id);
-            IKuboBuybackBurnerDispatcher { contract_address: self.buyback_burner.read() }
+            IKuboBuybackBurnerDispatcher { contract_address: self.buyback_burner_contract.read() }
                 .execute_buyback(quote_token, launch_token)
         }
 
