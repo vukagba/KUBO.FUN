@@ -125,18 +125,40 @@ fn factory_deploys_and_launches_strk_and_usdc_pools_on_real_ekubo() {
     assert(strk_supply == FIXED_SUPPLY, 'STRK_FIXED_SUPPLY');
     assert(usdc_supply == FIXED_SUPPLY, 'USDC_FIXED_SUPPLY');
 
-    let strk_custody_allocation = IERC20Dispatcher {
-        contract_address: strk_token,
-    }.balanceOf(positions_address);
-    let usdc_custody_allocation = IERC20Dispatcher {
-        contract_address: usdc_token,
-    }.balanceOf(positions_address);
+    // Positions holds only rounding dust after deposit. Measure the actual
+    // deposited principal from the position accounting, not its residual
+    // ERC-20 balance.
+    let positions = IPositionsDispatcher { contract_address: positions_address };
+    let strk_bounds = Bounds { lower: strk_tick, upper: max_tick() };
+    let usdc_bounds = Bounds { lower: usdc_tick, upper: max_tick() };
+    let strk_deposited = positions.get_token_info(
+        strk_position_id,
+        PoolKey {
+            token0: strk_token,
+            token1: strk_address,
+            fee: POOL_FEE_1_PERCENT,
+            tick_spacing: 1,
+            extension: factory.get_twap_extension(),
+        },
+        strk_bounds,
+    ).amount0;
+    let usdc_deposited = positions.get_token_info(
+        usdc_position_id,
+        PoolKey {
+            token0: usdc_token,
+            token1: usdc_address,
+            fee: POOL_FEE_1_PERCENT,
+            tick_spacing: 1,
+            extension: factory.get_twap_extension(),
+        },
+        usdc_bounds,
+    ).amount0;
     assert(
-        (FIXED_SUPPLY - strk_custody_allocation) * 10_000 < FIXED_SUPPLY * 500,
+        strk_deposited.into() * 10_000_u256 >= FIXED_SUPPLY * 9_500_u256,
         'STRK_POS_ALLOC_LOW',
     );
     assert(
-        (FIXED_SUPPLY - usdc_custody_allocation) * 10_000 < FIXED_SUPPLY * 500,
+        usdc_deposited.into() * 10_000_u256 >= FIXED_SUPPLY * 9_500_u256,
         'USDC_POS_ALLOC_LOW',
     );
 
