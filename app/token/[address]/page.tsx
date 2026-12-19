@@ -809,7 +809,7 @@ function TokenDetailsContent() {
                     className="mt-1 block break-all font-mono text-xs text-[#F4F0E6] hover:text-[#c58a08]"
                   >
                     {shortAddress(ownLaunch.creator)}
-                  </Link>
+                  </a>
                 ) : (
                   <p className="mt-1 text-sm text-[#F4F0E6]">Creator address is not currently indexed.</p>
                 )}
