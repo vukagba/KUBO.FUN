@@ -22,13 +22,14 @@ describe("Kubo launch configuration", () => {
     expect(KUBO_LAUNCH_CONFIG.sellFeeCurrency).toBe("TOKEN");
     expect(KUBO_LAUNCH_CONFIG.kuboPlatformFeeBps).toBe(100);
     expect(KUBO_LAUNCH_CONFIG.ekuboPoolFeeTier).toBeNull();
+    expect(KUBO_LAUNCH_CONFIG.ekuboPoolFeesIncludedInKuboPlatformFee).toBe(false);
   });
 
   it("allocates the trading fee 50/30/20", () => {
     expect(KUBO_LAUNCH_CONFIG.feeSplitBps).toEqual({
       creator: 5_000,
       kubo: 3_000,
-      ekubo: 2_000,
+      ekuboPlatformShare: 2_000,
     });
     expect(validateKuboFeeSplit()).toBe(true);
   });
