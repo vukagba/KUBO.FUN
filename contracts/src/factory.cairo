@@ -67,6 +67,7 @@ pub trait IKuboFactory<TContractState> {
     fn is_launched(self: @TContractState, token: ContractAddress) -> bool;
     fn get_launch_count(self: @TContractState) -> u64;
     fn get_buyback_burner(self: @TContractState) -> ContractAddress;
+    fn get_twap_extension(self: @TContractState) -> ContractAddress;
     fn get_rewards_distributor(self: @TContractState, position_id: u64) -> ContractAddress;
     fn get_creator_fee_allocation(self: @TContractState, position_id: u64) -> (u16, u16, u16, ContractAddress, ContractAddress);
     fn set_treasury(ref self: TContractState, treasury: ContractAddress);
@@ -176,6 +177,7 @@ pub mod KuboFactory {
         token_class_hash: ClassHash,
         position_custody: ContractAddress,
         buyback_burner: ContractAddress,
+        twap_extension: ContractAddress,
         rewards_distributor_class_hash: ClassHash,
         rewards_distributors: Map<u64, ContractAddress>,
         strk_token: ContractAddress,
@@ -225,6 +227,7 @@ pub mod KuboFactory {
         position_custody_class_hash: ClassHash,
         buyback_burner_class_hash: ClassHash,
         rewards_distributor_class_hash: ClassHash,
+        twap_extension_class_hash: ClassHash,
         ekubo_core: ContractAddress,
         ekubo_positions: ContractAddress,
         strk_token: ContractAddress,
@@ -239,6 +242,7 @@ pub mod KuboFactory {
         assert(position_custody_class_hash.into() != 0, 'CUSTODY_CLASS_ZERO');
         assert(buyback_burner_class_hash.into() != 0, 'BUYBACK_CLASS_ZERO');
         assert(rewards_distributor_class_hash.into() != 0, 'REWARDS_CLASS_ZERO');
+        assert(twap_extension_class_hash.into() != 0, 'TWAP_CLASS_ZERO');
         assert(!ekubo_core.is_zero(), 'CORE_ZERO');
         assert(!ekubo_positions.is_zero(), 'POSITIONS_ZERO');
         assert(!strk_token.is_zero(), 'STRK_ZERO');
@@ -257,6 +261,20 @@ pub mod KuboFactory {
         self.treasury.write(treasury);
         self.token_class_hash.write(token_class_hash);
         self.rewards_distributor_class_hash.write(rewards_distributor_class_hash);
+
+        // Deploy one passive, Kubo-specific TWAP extension for every launch
+        // created by this factory. Its address becomes part of each pool key.
+        let mut twap_calldata: Array<felt252> = array![];
+        ekubo_core.serialize(ref twap_calldata);
+        let (twap_extension_address, _) = deploy_syscall(
+            twap_extension_class_hash,
+            0x4b55424f5f545741505f455854454e53494f4e,
+            twap_calldata.span(),
+            false,
+        ).unwrap_syscall();
+        assert(!twap_extension_address.is_zero(), 'TWAP_DEPLOY_FAILED');
+        self.twap_extension.write(twap_extension_address);
+
         let mut custody_calldata: Array<felt252> = array![];
         // Custody's privileged caller is this factory contract, not the
         // external factory owner EOA. Factory entrypoints enforce the EOA
@@ -265,6 +283,7 @@ pub mod KuboFactory {
         treasury.serialize(ref custody_calldata);
         ekubo_core.serialize(ref custody_calldata);
         ekubo_positions.serialize(ref custody_calldata);
+        twap_extension_address.serialize(ref custody_calldata);
         let (custody_address, _) = deploy_syscall(
             position_custody_class_hash,
             0x4b55424f5f504f534954494f4e5f435553544f4459,
@@ -278,6 +297,7 @@ pub mod KuboFactory {
         owner.serialize(ref buyback_calldata);
         custody_address.serialize(ref buyback_calldata);
         ekubo_core.serialize(ref buyback_calldata);
+        twap_extension_address.serialize(ref buyback_calldata);
         let (buyback_address, _) = deploy_syscall(
             buyback_burner_class_hash,
             0x4b55424f5f4255594241434b5f4255524e4552,
@@ -407,7 +427,7 @@ pub mod KuboFactory {
                 token1: quote_asset,
                 fee: KUBO_POOL_FEE_1_PERCENT,
                 tick_spacing: 1,
-                extension: 0.try_into().unwrap(),
+                extension: self.twap_extension.read(),
             };
             let min_liquidity = max_liquidity_for_token0(
                 tick_to_sqrt_ratio(initial_tick),
@@ -481,6 +501,10 @@ pub mod KuboFactory {
 
         fn get_buyback_burner(self: @ContractState) -> ContractAddress {
             self.buyback_burner.read()
+        }
+
+        fn get_twap_extension(self: @ContractState) -> ContractAddress {
+            self.twap_extension.read()
         }
 
         fn get_rewards_distributor(self: @ContractState, position_id: u64) -> ContractAddress {
