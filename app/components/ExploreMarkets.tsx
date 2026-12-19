@@ -279,7 +279,7 @@ export default function ExploreMarkets({
           <>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
               {paginatedTokens.map((token) => (
-                <a key={token.address} href={`/token/${encodeURIComponent(token.address)}`} className="group min-w-0 rounded-xl border border-white/10 bg-[#202E40] p-4 shadow-[0_2px_10px_rgba(21,23,26,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-[#D6B66C] hover:shadow-[0_10px_28px_rgba(21,23,26,0.09)]">
+                <Link key={token.address} href={`/token/${encodeURIComponent(token.address)}`} className="group min-w-0 rounded-xl border border-white/10 bg-[#202E40] p-4 shadow-[0_2px_10px_rgba(21,23,26,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-[#D6B66C] hover:shadow-[0_10px_28px_rgba(21,23,26,0.09)]">
                   <div className="flex items-start gap-3">
                     {token.logo_url ? <img src={token.logo_url} alt="" className="h-10 w-10 shrink-0 rounded-full border border-white/15 bg-[#202E40] object-cover" /> : <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#26364B] text-sm font-bold text-[#D6B66C]">{token.symbol.slice(0, 1)}</div>}
                     <div className="min-w-0 flex-1">
