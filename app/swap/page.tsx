@@ -233,6 +233,7 @@ export default function SwapPage() {
             symbol: launch.symbol as string,
             decimals: 18,
             blockNumber: Number.isSafeInteger(launch.blockNumber) ? launch.blockNumber as number : 0,
+            logoUrl: typeof launch.logoUrl === "string" ? launch.logoUrl : null,
           }));
         if (active) setFactoryLaunches(launches);
       } catch {
@@ -251,7 +252,7 @@ export default function SwapPage() {
   const tokenIn = useMemo(() => tokens.find(t => t.address.toLowerCase() === tokenInAddress.toLowerCase()) ??
     (() => {
       const launched = factoryLaunches.find(t => t.token.toLowerCase() === tokenInAddress.toLowerCase());
-      if (launched) return { address: normalizeAddress(launched.token), name: launched.name, symbol: launched.symbol, decimals: launched.decimals };
+      if (launched) return { address: normalizeAddress(launched.token), name: launched.name, symbol: launched.symbol, decimals: launched.decimals, logo_url: launched.logoUrl ?? null };
       return tokenInAddress === STRK ? { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 } :
         tokenInAddress === USDC ? { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6 } :
         tokenInAddress === ETH ? { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 } : null;
@@ -259,7 +260,7 @@ export default function SwapPage() {
   const tokenOut = useMemo(() => tokens.find(t => t.address.toLowerCase() === tokenOutAddress.toLowerCase()) ??
     (() => {
       const launched = factoryLaunches.find(t => t.token.toLowerCase() === tokenOutAddress.toLowerCase());
-      if (launched) return { address: normalizeAddress(launched.token), name: launched.name, symbol: launched.symbol, decimals: launched.decimals };
+      if (launched) return { address: normalizeAddress(launched.token), name: launched.name, symbol: launched.symbol, decimals: launched.decimals, logo_url: launched.logoUrl ?? null };
       return tokenOutAddress === STRK ? { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 } :
         tokenOutAddress === USDC ? { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6 } :
         tokenOutAddress === ETH ? { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 } : null;
