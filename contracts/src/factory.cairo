@@ -1,6 +1,6 @@
 use core::array::{ArrayTrait, SpanTrait};
 use core::hash::HashStateTrait;
-use core::num::traits::Sqrt;
+use core::num::traits::{Sqrt, Zero};
 use core::pedersen::PedersenTrait;
 use core::serde::Serde;
 use starknet::storage::{
@@ -128,7 +128,7 @@ pub mod KuboFactory {
         IPragmaABIDispatcherTrait, IERC20Dispatcher, IERC20DispatcherTrait,
         IKuboPositionCustodyDispatcher, IKuboPositionCustodyDispatcherTrait,
         KUBO_FIXED_SUPPLY, KUBO_LAUNCH_FEE_STRK, KUBO_POOL_FEE_1_PERCENT,
-        MAX_ORACLE_AGE_SECONDS, MAX_SALT_ATTEMPTS,
+        MAX_ORACLE_AGE_SECONDS, MAX_SALT_ATTEMPTS, Zero,
         MIN_ORACLE_SOURCES, PRICE_USD_E8_USDC_PEG, Q128, SyscallResultTrait,
         get_block_timestamp, get_caller_address, get_contract_address, hash_on_elements,
         max_liquidity_for_token0, max_tick, normalize_price_e8, opening_tick, pow10,
