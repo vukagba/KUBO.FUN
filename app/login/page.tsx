@@ -65,7 +65,7 @@ export default function LoginPage() {
               Email address
               <input type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className="mt-2 h-12 w-full rounded-xl border border-white/15 px-3 text-sm font-normal outline-none focus:border-gray-700" />
             </label>
-            <button type="submit" disabled={loading || !email.trim()} className="stark-primary-cta flex h-12 w-full items-center justify-center rounded-xl px-5 text-sm transition disabled:opacity-50">
+            <button type="submit" disabled={loading || !email.trim()} className="kubo-primary-cta flex h-12 w-full items-center justify-center rounded-xl px-5 text-sm transition disabled:opacity-50">
               {loading ? "Sending link..." : "Email me a sign-in link"}
             </button>
           </form>
