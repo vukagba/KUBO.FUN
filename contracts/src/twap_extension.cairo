@@ -39,7 +39,7 @@ pub mod KuboTwapExtension {
     use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, should_record_swap};
     use super::{
         IKuboTwapExtension, KUBO_POOL_FEE_1_PERCENT, BUYBACK_TWAP_PERIOD_SECONDS,
-        TWAP_OBSERVATION_CAPACITY,
+        TWAP_OBSERVATION_CAPACITY, is_authorized_pool_initializer,
     };
 
     const STARKNET_MAINNET_CHAIN_ID: felt252 = 0x534e5f4d41494e;
