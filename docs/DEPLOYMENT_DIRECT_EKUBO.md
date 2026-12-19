@@ -36,7 +36,7 @@ Deploy `KuboFactory` with constructor arguments in this exact order:
 8. Ekubo Positions address;
 9. STRK token address;
 10. native USDC token address;
-11. Pragma oracle address for the selected network.
+11. Pragma Starknet Mainnet oracle address: `0x02a85bd616f912537c50a49a4076db02c00b29b2cdc8a197ce92ed1837fa875b`.
 
 The factory constructor deploys its own position-custody contract and shared buyback burner. Each successful launch deploys a dedicated holder rewards distributor. The token constructor receives the factory as its initial holder and the custody contract as its only authorized burner.
 
