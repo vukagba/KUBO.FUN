@@ -1,5 +1,5 @@
 use ekubo::types::i129::i129;
-use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, should_record_observation};
+use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, should_record_observation, should_record_swap};
 
 #[test]
 fn twap_weights_each_tick_by_elapsed_time() {
@@ -71,4 +71,12 @@ fn twap_preserves_negative_tick_direction() {
         150,
     );
     assert(interpolated.sign && interpolated.mag == 15_000, 'NEG_INTERP');
+}
+
+#[test]
+fn twap_ignores_zero_amount_price_reads() {
+    assert(!should_record_swap(0, 1_000, 1_001), 'ZERO_SWAP_RECORDED');
+    assert(!should_record_swap(0, 1_000, 1_000), 'ZERO_SWAP_SAME_TIME');
+    assert(should_record_swap(1, 1_000, 1_001), 'REAL_SWAP_NOT_RECORDED');
+    assert(!should_record_swap(1, 1_000, 1_000), 'SAME_TIME_REAL_SWAP_RECORDED');
 }
