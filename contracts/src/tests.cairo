@@ -1,5 +1,5 @@
 use ekubo::types::i129::i129;
-use crate::twap_math::{average_tick, interpolate_tick_cumulative, should_record_observation};
+use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, should_record_observation};
 
 #[test]
 fn twap_weights_each_tick_by_elapsed_time() {
@@ -36,4 +36,19 @@ fn twap_interpolates_cumulative_tick_at_window_boundary() {
 fn twap_keeps_same_timestamp_swaps_out_of_elapsed_history() {
     assert(!should_record_observation(1_000, 1_000), 'SAME_TIMESTAMP_RECORDED');
     assert(should_record_observation(1_000, 1_001), 'NEW_TIMESTAMP_NOT_RECORDED');
+}
+
+#[test]
+fn twap_lower_bound_search_terminates_with_two_observations() {
+    let timestamps = array![100_u64, 200_u64];
+    let mut low = 0_u64;
+    let mut high = 2_u64;
+    while low < high {
+        let middle = low + (high - low) / 2;
+        let candidate = *timestamps.at(middle);
+        let (next_low, next_high) = lower_bound_step(low, high, candidate, 100);
+        low = next_low;
+        high = next_high;
+    };
+    assert(low == 1, 'LOWER_BOUND_TWO_ITEM_RESULT');
 }
