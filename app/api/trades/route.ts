@@ -1,9 +1,9 @@
 import { connection } from "next/server";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
+import { KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
 
 const CHAIN_ID = "23448594291968334";
-const MAX_EVENTS = 100;
 const MAX_TRADES = 30;
 
 type EkuboPairEvent = {
@@ -131,7 +131,7 @@ export async function GET(request: Request) {
         return key &&
           normalizeAddress(key.token0) === tokenAddress &&
           normalizeAddress(key.token1) === normalizeAddress(quoteAddress) &&
-          BigInt(key.fee) === BigInt("3402823669209384634633746074317682115") &&
+          BigInt(key.fee) === KUBO_POOL_FEE_1_PERCENT &&
           Number(key.tick_spacing) === 1 &&
           BigInt(key.extension) === BigInt(extensionAddress);
       }) ?? null;
