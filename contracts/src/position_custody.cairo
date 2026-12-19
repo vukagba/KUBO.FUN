@@ -114,6 +114,7 @@ pub mod KuboPositionCustody {
         buyback_burner_contract: ContractAddress,
         core: ContractAddress,
         positions: ContractAddress,
+        twap_extension: ContractAddress,
         position_exists: Map<u64, bool>,
         position_creator: Map<u64, ContractAddress>,
         position_token0: Map<u64, ContractAddress>,
@@ -188,16 +189,19 @@ pub mod KuboPositionCustody {
         treasury: ContractAddress,
         core: ContractAddress,
         positions: ContractAddress,
+        twap_extension: ContractAddress,
     ) {
         assert(!owner.is_zero(), 'OWNER_ZERO');
         assert(!treasury.is_zero(), 'TREASURY_ZERO');
         assert(!core.is_zero(), 'CORE_ZERO');
         assert(!positions.is_zero(), 'POSITIONS_ZERO');
+        assert(!twap_extension.is_zero(), 'TWAP_EXTENSION_ZERO');
 
         self.owner.write(owner);
         self.treasury.write(treasury);
         self.core.write(core);
         self.positions.write(positions);
+        self.twap_extension.write(twap_extension);
     }
 
     #[abi(embed_v0)]
@@ -221,7 +225,7 @@ pub mod KuboPositionCustody {
             assert(pool_key.tick_spacing == 1, 'TICK_SPACING_MUST_BE_ONE');
             assert(bounds.lower == initial_tick, 'PRICE_MUST_EQUAL_LOWER_BOUND');
             assert(pool_key.fee == KUBO_POOL_FEE_1_PERCENT, 'POOL_FEE');
-            assert(pool_key.extension.is_zero(), 'EXTENSION_DISABLED');
+            assert(pool_key.extension == self.twap_extension.read(), 'TWAP_EXTENSION_MISMATCH');
             assert(amount0 > 0, 'TOKEN0_LIQUIDITY_REQUIRED');
             assert(amount1 == 0, 'QUOTE_LIQUIDITY_FORBIDDEN');
             assert(min_liquidity > 0, 'MIN_LIQUIDITY_ZERO');
