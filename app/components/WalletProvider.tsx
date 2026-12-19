@@ -87,6 +87,7 @@ function assertMainnetAccount(account: StarknetWalletAccount) {
           return;
         }
         setAccount(nextAccount);
+        if (nextAccount) setError("");
         if (!nextAccount) setWallet(null);
       },
     );
