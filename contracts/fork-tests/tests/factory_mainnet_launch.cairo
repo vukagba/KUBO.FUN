@@ -53,11 +53,11 @@ fn deploy_factory(
     let mut calldata: Array<felt252> = array![];
     owner.serialize(ref calldata);
     treasury.serialize(ref calldata);
-    let token_hash: ClassHash = token_class.class_hash;
-    let custody_hash: ClassHash = custody_class.class_hash;
-    let burner_hash: ClassHash = burner_class.class_hash;
-    let rewards_hash: ClassHash = rewards_class.class_hash;
-    let twap_hash: ClassHash = twap_class.class_hash;
+    let token_hash: ClassHash = *token_class.class_hash;
+    let custody_hash: ClassHash = *custody_class.class_hash;
+    let burner_hash: ClassHash = *burner_class.class_hash;
+    let rewards_hash: ClassHash = *rewards_class.class_hash;
+    let twap_hash: ClassHash = *twap_class.class_hash;
     token_hash.serialize(ref calldata);
     custody_hash.serialize(ref calldata);
     burner_hash.serialize(ref calldata);
@@ -133,11 +133,11 @@ fn factory_deploys_and_launches_strk_and_usdc_pools_on_real_ekubo() {
     }.balanceOf(positions_address);
     assert(
         (FIXED_SUPPLY - strk_custody_allocation) * 10_000 < FIXED_SUPPLY * 500,
-        'STRK_POSITION_ALLOCATION_BELOW_95',
+        'STRK_POS_ALLOC_LOW',
     );
     assert(
         (FIXED_SUPPLY - usdc_custody_allocation) * 10_000 < FIXED_SUPPLY * 500,
-        'USDC_POSITION_ALLOCATION_BELOW_95',
+        'USDC_POS_ALLOC_LOW',
     );
 
     let twap = factory.get_twap_extension();
