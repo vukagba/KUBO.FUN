@@ -22,9 +22,11 @@ function normalizeAddress(value: string) {
 }
 
 function toTimestamp(value: string | number): number {
-  if (typeof value === "number") return value;
+  if (typeof value === "number") return Number.isFinite(value) && value > 0
+    ? Math.floor(value > 1e12 ? value / 1000 : value)
+    : 0;
   const numeric = Number(value);
-  if (Number.isFinite(numeric) && numeric > 0) return numeric;
+  if (Number.isFinite(numeric) && numeric > 0) return Math.floor(numeric > 1e12 ? numeric / 1000 : numeric);
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? Math.floor(parsed / 1000) : 0;
 }
