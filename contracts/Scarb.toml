@@ -14,6 +14,8 @@ pragma_lib = { git = "https://github.com/astraly-labs/pragma-lib", rev = "ff4c51
 cairo_test = "2.22.0"
 
 [lib]
+name = "kubo_contracts"
+sierra = true
 
 [[target.starknet-contract]]
 casm = true
