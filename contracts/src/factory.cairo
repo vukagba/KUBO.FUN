@@ -63,6 +63,7 @@ pub trait IKuboFactory<TContractState> {
     fn get_treasury(self: @TContractState) -> ContractAddress;
     fn is_launched(self: @TContractState, token: ContractAddress) -> bool;
     fn get_launch_count(self: @TContractState) -> u64;
+    fn get_buyback_burner(self: @TContractState) -> ContractAddress;
     fn set_treasury(ref self: TContractState, treasury: ContractAddress);
     fn set_creator_fee_allocation(
         ref self: TContractState,
@@ -71,7 +72,6 @@ pub trait IKuboFactory<TContractState> {
         holder_rewards_bps: u16,
         burn_bps: u16,
         rewards_distributor: ContractAddress,
-        buyback_burner: ContractAddress,
     );
 }
 
@@ -168,6 +168,7 @@ pub mod KuboFactory {
         treasury: ContractAddress,
         token_class_hash: ClassHash,
         position_custody: ContractAddress,
+        buyback_burner: ContractAddress,
         strk_token: ContractAddress,
         usdc_token: ContractAddress,
         pragma_oracle: ContractAddress,
@@ -213,6 +214,7 @@ pub mod KuboFactory {
         treasury: ContractAddress,
         token_class_hash: ClassHash,
         position_custody_class_hash: ClassHash,
+        buyback_burner_class_hash: ClassHash,
         ekubo_core: ContractAddress,
         ekubo_positions: ContractAddress,
         strk_token: ContractAddress,
@@ -223,6 +225,7 @@ pub mod KuboFactory {
         assert(!treasury.is_zero(), 'TREASURY_ZERO');
         assert(token_class_hash.into() != 0, 'TOKEN_CLASS_ZERO');
         assert(position_custody_class_hash.into() != 0, 'CUSTODY_CLASS_ZERO');
+        assert(buyback_burner_class_hash.into() != 0, 'BUYBACK_CLASS_ZERO');
         assert(!ekubo_core.is_zero(), 'CORE_ZERO');
         assert(!ekubo_positions.is_zero(), 'POSITIONS_ZERO');
         assert(!strk_token.is_zero(), 'STRK_ZERO');
@@ -253,6 +256,19 @@ pub mod KuboFactory {
         ).unwrap_syscall();
         assert(!custody_address.is_zero(), 'CUSTODY_DEPLOY_FAILED');
         self.position_custody.write(custody_address);
+
+        let mut buyback_calldata: Array<felt252> = array![];
+        owner.serialize(ref buyback_calldata);
+        custody_address.serialize(ref buyback_calldata);
+        ekubo_core.serialize(ref buyback_calldata);
+        let (buyback_address, _) = deploy_syscall(
+            buyback_burner_class_hash,
+            0x4b55424f5f4255594241434b5f4255524e4552,
+            buyback_calldata.span(),
+            false,
+        ).unwrap_syscall();
+        assert(!buyback_address.is_zero(), 'BUYBACK_DEPLOY_FAILED');
+        self.buyback_burner.write(buyback_address);
         self.strk_token.write(strk_token);
         self.usdc_token.write(usdc_token);
         self.pragma_oracle.write(pragma_oracle);
@@ -431,6 +447,10 @@ pub mod KuboFactory {
             self.launch_count.read()
         }
 
+        fn get_buyback_burner(self: @ContractState) -> ContractAddress {
+            self.buyback_burner.read()
+        }
+
         fn set_creator_fee_allocation(
             ref self: ContractState,
             position_id: u64,
@@ -453,7 +473,7 @@ pub mod KuboFactory {
                 holder_rewards_bps,
                 burn_bps,
                 rewards_distributor,
-                buyback_burner,
+                self.buyback_burner.read(),
             );
         }
 
