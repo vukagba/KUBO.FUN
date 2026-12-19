@@ -285,7 +285,10 @@ pub mod KuboPositionCustody {
             assert(pool_price.tick == initial_tick, 'INITIAL_TICK_MISMATCH');
             let position_info = positions.get_token_info(position_id, pool_key, bounds);
             assert(position_info.liquidity == liquidity, 'POSITION_LIQUIDITY_MISMATCH');
-            assert(position_info.amount0 == deposited_amount0, 'TOKEN0_POSITION_AMOUNT');
+            // Ekubo rounds deposits up and read-only principal amounts down.
+            // The two views can therefore differ by one smallest token unit.
+            assert(position_info.amount0 <= deposited_amount0, 'TOKEN0_POSITION_AMOUNT');
+            assert(deposited_amount0 - position_info.amount0 <= 1, 'TOKEN0_ROUNDING_EXCESS');
             assert(position_info.amount1 == 0, 'TOKEN1_POSITION_AMOUNT');
 
             // The Positions manager mints the NFT to its direct caller. That
