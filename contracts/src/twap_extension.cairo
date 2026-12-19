@@ -41,6 +41,7 @@ pub mod KuboTwapExtension {
     };
 
     const STARKNET_MAINNET_CHAIN_ID: felt252 = 0x534e5f4d41494e;
+    const EKUBO_MAINNET_CORE: felt252 = 0x00000005dd3D2F4429AF886cD1a3b08289DBcEa99A294197E9eB43b0e0325b4b;
 
     #[starknet::storage_node]
     struct PoolState {
@@ -61,6 +62,7 @@ pub mod KuboTwapExtension {
             'MAINNET_ONLY',
         );
         assert(!core.is_zero(), 'CORE_ZERO');
+        assert(core.into() == EKUBO_MAINNET_CORE, 'EKUBO_CORE_MISMATCH');
         self.core.write(ICoreDispatcher { contract_address: core });
         self.core.read().set_call_points(
             CallPoints {
