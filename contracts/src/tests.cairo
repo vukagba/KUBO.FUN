@@ -1,14 +1,15 @@
+use core::array::ArrayTrait;
 use ekubo::types::i129::i129;
 use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, should_record_observation, should_record_swap};
 use crate::rewards_distributor::eligible_claim_epoch_end;
 use crate::twap_extension::is_authorized_pool_initializer;
-use crate::factory::{opening_sqrt_ratio, opening_tick};
+use crate::factory::{opening_sqrt_ratio, opening_tick, predict_deployed_address};
 use ekubo::math::ticks::{max_tick, tick_to_sqrt_ratio};
 use ekubo::math::max_liquidity::max_liquidity_for_token0;
 use ekubo::math::delta::amount0_delta;
 use ekubo::math::swap::swap_result;
 use ekubo::math::ticks::max_sqrt_ratio;
-use starknet::ContractAddress;
+use starknet::{ClassHash, ContractAddress};
 use core::traits::TryInto;
 
 #[test]
@@ -230,4 +231,26 @@ fn first_strk_and_usdc_buyer_swaps_match_ekubo_v5_1_math() {
         usdc.sqrt_ratio_next == 516_285_892_642_208_846_109_773_760_950,
         'USDC_FIRST_BUY_PRICE',
     );
+}
+
+
+#[test]
+fn contract_address_derivation_matches_starknet_js_reference_vector() {
+    // Reference vector published in Starknet.js hash API documentation:
+    // calculateContractAddressFromHash(1234, class_hash, [1234, true, false], deployer).
+    let deployer: ContractAddress =
+        0x052fb1a9ab0db3c4f81d70fea6a2f6e55f57c709a46089b25eeec0e959db3695
+            .try_into()
+            .unwrap();
+    let class_hash: ClassHash =
+        0x1cf4fe5d37868d25524cdacb89518d88bf217a9240a1e6fde71cc22c429e0e3
+            .try_into()
+            .unwrap();
+    let calldata: Array<felt252> = array![1234, 1, 0];
+    let actual = predict_deployed_address(deployer, 1234, class_hash, calldata.span());
+    let expected: ContractAddress =
+        0x5fb03d3a88d8e474976932f927ff6a9e332e06ed36642ea3e8c7e38bf010f76
+            .try_into()
+            .unwrap();
+    assert(actual == expected, 'ADDRESS_VECTOR_MISMATCH');
 }
