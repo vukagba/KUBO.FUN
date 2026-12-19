@@ -279,7 +279,7 @@ export default function CreateToken() {
         id="open-create-token-modal"
         type="button"
         onClick={openCreateToken}
-        className="stark-primary-cta rounded-xl px-6 py-3 text-sm transition"
+        className="kubo-primary-cta rounded-xl px-6 py-3 text-sm transition"
       >
         <span className="mr-2 text-[#F4F0E6]">+</span>
         Create a token
@@ -501,7 +501,7 @@ export default function CreateToken() {
                   type="button"
                   onClick={launchToken}
                   disabled={loading || !DIRECT_EKUBO_READY || !FACTORY}
-                  className="stark-primary-cta w-full rounded-xl py-4 text-sm transition disabled:cursor-not-allowed disabled:opacity-50"
+                  className="kubo-primary-cta w-full rounded-xl py-4 text-sm transition disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {loading ? "Submitting launch…" : DIRECT_EKUBO_READY && FACTORY ? "Launch token · 50 STRK" : "Direct Ekubo launch coming soon"}
                 </button>
