@@ -6,7 +6,7 @@ import { useWallet } from "./WalletProvider";
 import WalletConnect from "./WalletConnect";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 
-const RPC_URL = "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
+const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
 const STRK = KUBO_CHAIN_CONFIG.mainnet.strk;
 const USDC = KUBO_CHAIN_CONFIG.mainnet.usdc;
 
