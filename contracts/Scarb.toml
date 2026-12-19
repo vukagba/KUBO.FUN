@@ -10,6 +10,9 @@ openzeppelin_token = "3.0.0"
 ekubo = { git = "https://github.com/EkuboProtocol/starknet-contracts", tag = "v5.1.0" }
 pragma_lib = { git = "https://github.com/astraly-labs/pragma-lib", rev = "ff4c51a2da21591722a7e023971af1bdbf386ae4" }
 
+[dev-dependencies]
+cairo_test = "2.22.0"
+
 [[target.starknet-contract]]
 casm = true
 allowed-libfuncs-list.name = "audited"
