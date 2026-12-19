@@ -64,14 +64,10 @@ function formatRelativeTime(timestamp: number) {
 
 export default function TokenChart({
   tokenAddress,
-  saleAddress,
-  launchBlock,
   quoteAsset,
   tokenDecimals = 18,
 }: {
   tokenAddress: string;
-  saleAddress?: string | null;
-  launchBlock?: number | null;
   quoteAsset?: "STRK" | "USDC" | null;
   tokenDecimals?: number;
 }) {
@@ -88,18 +84,17 @@ export default function TokenChart({
   const [sellVolume24h, setSellVolume24h] = useState(0);
   const [buys24h, setBuys24h] = useState(0);
   const [sells24h, setSells24h] = useState(0);
-  const [loading, setLoading] = useState(Boolean(saleAddress || quoteAsset));
+  const [loading, setLoading] = useState(Boolean(quoteAsset));
   const [error, setError] = useState("");
   const [dexPairAddress, setDexPairAddress] = useState("");
-  const [dexPairLoading, setDexPairLoading] = useState(!(saleAddress || quoteAsset));
+  const [dexPairLoading, setDexPairLoading] = useState(!quoteAsset);
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<any>(null);
   const volumeSeriesRef = useRef<any>(null);
 
-  const isFactoryToken = Boolean(saleAddress && launchBlock != null);
   const isKuboPool = Boolean(quoteAsset);
-  const isDirectToken = isFactoryToken || isKuboPool;
+  const isDirectToken = isKuboPool;
   const hasCandles = candles.length > 0;
 
   useEffect(() => {
@@ -113,19 +108,12 @@ export default function TokenChart({
         if (firstLoad) setLoading(true);
         setError("");
 
-        const query = isKuboPool
-          ? new URLSearchParams({
-              token: tokenAddress,
-              quoteAsset: quoteAsset ?? "USDC",
-              interval: String(interval),
-            })
-          : new URLSearchParams({
-              sale: saleAddress ?? "",
-              startBlock: String(launchBlock),
-              decimals: String(tokenDecimals),
-              interval: String(interval),
-            });
-        const endpoint = isKuboPool ? "/api/kubo/pool" : "/api/chart";
+        const query = new URLSearchParams({
+          token: tokenAddress,
+          quoteAsset: quoteAsset ?? "USDC",
+          interval: String(interval),
+        });
+        const endpoint = "/api/kubo/pool";
         const response = await fetch(`${endpoint}?${query.toString()}`, {
           cache: "no-store",
         });
@@ -169,7 +157,7 @@ export default function TokenChart({
       cancelled = true;
       window.clearInterval(refresh);
     };
-  }, [isDirectToken, isKuboPool, tokenAddress, quoteAsset, saleAddress, launchBlock, tokenDecimals, interval]);
+  }, [isDirectToken, isKuboPool, tokenAddress, quoteAsset, interval]);
 
   useEffect(() => {
     if (isDirectToken) return;
@@ -318,7 +306,7 @@ export default function TokenChart({
         <div>
           <h2 className="text-xl font-bold text-[#F4F0E6]">Price chart</h2>
           <p className="mt-1 text-xs text-slate-400">
-            {isKuboPool ? `Live Ekubo pair history · ${quoteAsset} / USD` : isFactoryToken ? "Live price history indexed from the legacy factory · STRK" : "Trading chart powered by DEX Screener."}
+            {isKuboPool ? `Live Kubo Ekubo pair history · ${quoteAsset} / USD` : "Trading chart powered by DEX Screener."}
           </p>
         </div>
         {isDirectToken && (
@@ -398,7 +386,7 @@ export default function TokenChart({
             <div><p className="text-[10px] font-semibold text-slate-400">QUOTE ASSET</p><p className="mt-1 text-sm font-bold text-[#F4F0E6]">STRK</p></div>
           </div>}
           <div className="border-t border-white/10 px-5 py-3 text-[11px] text-slate-400">
-            {isKuboPool ? "OHLC prices are aggregated across Ekubo pools for this token pair; the current price is read from Kubo’s verified 1% pool." : "OHLC and volume are calculated from actual legacy factory buy/sell executions. 24H stats use indexed block timestamps."}
+            {isKuboPool ? "OHLC prices are aggregated from Ekubo market data; the current price is read from Kubo’s verified 1% pool." : "Market chart data is supplied by DEX Screener."}
           </div>
         </>
       ) : dexPairLoading ? (
