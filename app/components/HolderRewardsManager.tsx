@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Call } from "@starknet-io/types-js";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
-import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
+import { submitWalletTransaction, waitForSuccessfulTransaction } from "@/lib/starknet/wallet-transactions";
 import { useWallet } from "./WalletProvider";
 
 const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
@@ -271,7 +271,7 @@ export default function HolderRewardsManager({
       }
 
       const txHash = await submitWalletTransaction(wallet, calls);
-      await provider.waitForTransaction(txHash);
+      await waitForSuccessfulTransaction(provider, txHash);
       setMessage(`Holder distribution confirmed: ${txHash}`);
       setAllocationsText("");
       window.dispatchEvent(new Event("kubo-holder-rewards-updated"));
