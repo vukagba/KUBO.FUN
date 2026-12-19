@@ -7,7 +7,7 @@ import {
   isKuboQuoteAssetEnabled,
   validateKuboFeeSplit,
 } from "./launch-config";
-import { splitNetPositionFees } from "./fee-accounting";
+import { splitCreatorFeePot, splitNetPositionFees } from "./fee-accounting";
 
 describe("Kubo launch configuration", () => {
   it("fixes supply at exactly one billion tokens", () => {
@@ -55,6 +55,44 @@ describe("Kubo launch configuration", () => {
       creator: 4n,
       kubo: 5n,
     });
+  });
+
+  it("splits the creator's net-fee pot according to the selected wallet, holder and burn shares", () => {
+    expect(
+      splitCreatorFeePot(4_000n, {
+        creatorWalletBps: 5_000,
+        holderRewardsBps: 3_000,
+        burnBps: 2_000,
+      }),
+    ).toEqual({
+      creatorWallet: 2_000n,
+      holderRewards: 1_200n,
+      burn: 800n,
+    });
+  });
+
+  it("keeps creator allocation rounding dust with the creator wallet", () => {
+    expect(
+      splitCreatorFeePot(7n, {
+        creatorWalletBps: 3_333,
+        holderRewardsBps: 3_333,
+        burnBps: 3_334,
+      }),
+    ).toEqual({
+      creatorWallet: 3n,
+      holderRewards: 2n,
+      burn: 2n,
+    });
+  });
+
+  it("rejects creator fee allocations that do not total 100 percent", () => {
+    expect(() =>
+      splitCreatorFeePot(100n, {
+        creatorWalletBps: 5_000,
+        holderRewardsBps: 2_000,
+        burnBps: 2_000,
+      }),
+    ).toThrow("totalling 10,000");
   });
 
   it("has no opening-buy restriction, bonding curve, or graduation", () => {
