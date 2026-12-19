@@ -33,6 +33,11 @@ pub trait IQuoteTokenMetadata<TContractState> {
     fn decimals(self: @TContractState) -> u8;
 }
 
+#[starknet::interface]
+pub trait IKuboTwapExtensionAdmin<TContractState> {
+    fn set_custody(ref self: TContractState, custody: ContractAddress);
+}
+
 use crate::position_custody::{
     IKuboPositionCustodyDispatcher, IKuboPositionCustodyDispatcherTrait,
 };
@@ -169,7 +174,7 @@ pub mod KuboFactory {
         IQuoteTokenMetadataDispatcher, IQuoteTokenMetadataDispatcherTrait,
         IKuboTokenVerificationDispatcher, IKuboTokenVerificationDispatcherTrait,
         IKuboPositionCustodyDispatcher, IKuboPositionCustodyDispatcherTrait,
-        IKuboTwapExtensionDispatcher, IKuboTwapExtensionDispatcherTrait,
+        IKuboTwapExtensionAdminDispatcher, IKuboTwapExtensionAdminDispatcherTrait,
         KUBO_FIXED_SUPPLY, KUBO_LAUNCH_FEE_STRK, KUBO_POOL_FEE_1_PERCENT,
         MAX_ORACLE_AGE_SECONDS, MAX_SALT_ATTEMPTS, Zero,
         MIN_ORACLE_SOURCES, PRICE_USD_E8_USDC_PEG, STARKNET_MAINNET_CHAIN_ID,
@@ -310,7 +315,7 @@ pub mod KuboFactory {
             false,
         ).unwrap_syscall();
         assert(!custody_address.is_zero(), 'CUSTODY_DEPLOY_FAILED');
-        IKuboTwapExtensionDispatcher { contract_address: twap_extension_address }
+        IKuboTwapExtensionAdminDispatcher { contract_address: twap_extension_address }
             .set_custody(custody_address);
         self.position_custody.write(custody_address);
 
