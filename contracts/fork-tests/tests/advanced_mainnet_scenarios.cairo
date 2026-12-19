@@ -3,9 +3,6 @@ use core::result::ResultTrait;
 use core::serde::Serde;
 use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait};
 use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
-use ekubo::math::ticks::max_tick;
-use ekubo::types::bounds::Bounds;
-use ekubo::types::i129::i129;
 use ekubo::types::keys::PoolKey;
 use kubo_contracts::buyback_burner::{
     IKuboBuybackBurnerDispatcher, IKuboBuybackBurnerDispatcherTrait,
@@ -32,8 +29,6 @@ use starknet::{ClassHash, ContractAddress, get_execution_info};
 const SN_MAIN: felt252 = 0x534e5f4d41494e;
 const EKUBO_CORE: felt252 =
     0x00000005dd3D2F4429AF886cD1a3b08289DBcEa99A294197E9eB43b0e0325b4b;
-const EKUBO_POSITIONS: felt252 =
-    0x02e0af29598b407c8716b17f6d2795eca1b471413fa03fb145a5e33722184067;
 const STRK: felt252 =
     0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d;
 const USDC: felt252 =
@@ -129,7 +124,7 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
     start_cheat_caller_address(factory_address, creator);
     let (strk_token, strk_position_id, strk_tick) =
         factory.launch("Kubo advanced STRK", "KASTRK", strk_address, 0x2001);
-    let (usdc_token, usdc_position_id, usdc_tick) =
+    let (usdc_token, _usdc_position_id, usdc_tick) =
         factory.launch("Kubo advanced USDC", "KAUSDC", usdc_address, 0x2002);
     factory.set_creator_fee_allocation(strk_position_id, 0, 0, 10_000);
     stop_cheat_caller_address(factory_address);
