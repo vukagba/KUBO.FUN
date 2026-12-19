@@ -42,7 +42,7 @@ pub mod KuboPositionCustody {
     use super::{
         Bounds, BoundsTrait, ContractAddress, ICoreDispatcher, ICoreDispatcherTrait,
         IERC20Dispatcher, IERC20DispatcherTrait, IPositionsDispatcher,
-        IPositionsDispatcherTrait, IKuboPositionCustody, IKuboPositionCustodyTrait,
+        IPositionsDispatcherTrait, IKuboPositionCustody,
         KUBO_POOL_FEE_1_PERCENT, Map, PoolKey, StorageMapReadAccess,
         StorageMapWriteAccess, StoragePointerReadAccess, StoragePointerWriteAccess,
         Zero, get_caller_address, i129,
