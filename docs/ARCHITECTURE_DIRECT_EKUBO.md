@@ -72,7 +72,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 
 - Added a Scarb workspace under `contracts/` pinned to Ekubo Starknet contracts `v5.1.0` and Cairo `>=2.15.0`.
 - Added an initial `KuboPositionCustody` contract that initializes a 1% pool, transfers the exact token amounts into the canonical Positions manager, mints the position NFT to Kubo custody, deposits liquidity, and lets anyone trigger fee collection with fixed 50/50 net distribution to creator and treasury.
-- The custody contract deliberately has no entrypoint for NFT transfer, position withdrawal, or principal recovery. This is an initial implementation draft and has not yet been compiled, audited, or testnet-tested.
+- The custody contract deliberately has no entrypoint for NFT transfer, position withdrawal, or principal recovery. These are initial implementation drafts and have not yet been compiled, audited, or testnet-tested.
 - Added exact 0.128 fixed-point fee encoding and unit tests for net fee splitting in the TypeScript configuration layer.
 
 ## Migration work still required
