@@ -132,8 +132,8 @@ describe("Kubo launch configuration", () => {
     expect(KUBO_CHAIN_CONFIG.mainnet.pragmaOracle).toBe("0x02a85bd616f912537c50a49a4076db02c00b29b2cdc8a197ce92ed1837fa875b");
   });
 
-  it("keeps SOL unavailable until its on-chain metadata is verified", () => {
-    expect(isKuboQuoteAssetEnabled("STRK")).toBe(true);
+  it("keeps STRK unavailable until its Mainnet oracle is verified and SOL until token metadata is verified", () => {
+    expect(isKuboQuoteAssetEnabled("STRK")).toBe(false);
     expect(isKuboQuoteAssetEnabled("USDC")).toBe(true);
     expect(isKuboQuoteAssetEnabled("SOL")).toBe(false);
   });
