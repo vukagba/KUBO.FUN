@@ -235,7 +235,7 @@ function GlobalSearch() {
               <div className="mt-2 max-h-64 overflow-y-auto">
                 {matches.length ? (
                   matches.map((token) => (
-                    <a
+                    <Link
                       key={token.address}
                       href={`/token/${encodeURIComponent(token.address)}`}
                       onClick={() => setSearchOpen(false)}
@@ -261,7 +261,7 @@ function GlobalSearch() {
                           {token.symbol || "UNKNOWN"} Â· {shortAddress(token.address)}
                         </span>
                       </span>
-                    </a>
+                    </Link>
                   ))
                 ) : (
                   <p className="px-2 py-3 text-xs text-slate-500">
