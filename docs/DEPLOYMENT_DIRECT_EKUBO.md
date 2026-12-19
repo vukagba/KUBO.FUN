@@ -123,6 +123,6 @@ These are source-review observations, not an independent audit or proof against 
 5. **Final artifacts and deployment manifest:** rebuild the exact final release contract source, then record Sierra and CASM class hashes, artifact filenames, SHA-256 checksums, dependency versions, and the exact constructor calldata. Existing class hashes are historical build outputs and must not be reused after any contract-source change.
 6. **Owner/treasury and operations:** confirm the final owner and treasury addresses, independently verify constructor calldata, and prepare production RPC/indexer reliability checks, monitoring, alerts, and an incident-response procedure.
 
-The current GitHub CI runner has previously failed before job steps or runner logs were created. Treat that as an infrastructure issue, not a passing CI result. The successful local frontend and Cairo/fork checks above are the available validation evidence.
+GitHub Actions run 535 and its retry failed without exposing job steps or downloadable logs. Do not count CI as passing. Successful local validation is the available evidence.
 
-No declarations, factory deployment, production deployment, Mainnet transactions, launch enablement, or funds movement may proceed without explicit user approval.
+The six declarations and factory deployment have already been explicitly approved and completed. A first token launch, launch enablement, production website deployment, and any further funds movement require separate explicit approval.
