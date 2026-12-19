@@ -106,16 +106,12 @@ export async function GET() {
   }
 
   try {
-    const network = process.env.NEXT_PUBLIC_STARKNET_NETWORK === "sepolia" ? "sepolia" : "mainnet";
     const rpcUrl =
       process.env.STARKNET_RPC_URL ??
-      (network === "sepolia"
-        ? "https://api.zan.top/public/starknet-sepolia/rpc/v0_10"
-        : "https://api.zan.top/public/starknet-mainnet/rpc/v0_10");
+      "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
     const provider = new RpcProvider({ nodeUrl: rpcUrl });
-    const strkTokenAddress = network === "sepolia"
-      ? "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d"
-      : "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
+    const strkTokenAddress =
+      "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
     const startBlockValue = process.env.KUBO_FACTORY_START_BLOCK;
     if (!startBlockValue) throw new Error("KUBO_FACTORY_START_BLOCK must be set to the verified factory deployment block.");
     const fromBlock = Number(startBlockValue);
@@ -149,7 +145,7 @@ export async function GET() {
         success: true,
         source: "kubo-direct-ekubo-factory-events",
         configured: true,
-        network: network === "sepolia" ? "Starknet Sepolia" : "Starknet Mainnet",
+        network: "Starknet Mainnet",
         count: launches.length,
         launches,
         strk_usd_price: null,
