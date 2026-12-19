@@ -45,7 +45,7 @@ fn twap_lower_bound_search_terminates_with_two_observations() {
     let mut high = 2_u64;
     while low < high {
         let middle = low + (high - low) / 2;
-        let candidate = *timestamps.at(middle);
+        let candidate = *timestamps.at(middle.into());
         let (next_low, next_high) = lower_bound_step(low, high, candidate, 100);
         low = next_low;
         high = next_high;
