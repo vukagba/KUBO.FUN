@@ -21,6 +21,11 @@ use ekubo::types::i129::i129;
 use ekubo::types::keys::PoolKey;
 use pragma_lib::abi::{IPragmaABIDispatcher, IPragmaABIDispatcherTrait};
 use pragma_lib::types::DataType;
+#[starknet::interface]
+pub trait IQuoteTokenMetadata<TContractState> {
+    fn decimals(self: @TContractState) -> u8;
+}
+
 use crate::position_custody::{
     IKuboPositionCustodyDispatcher, IKuboPositionCustodyDispatcherTrait,
 };
@@ -128,6 +133,7 @@ pub mod KuboFactory {
     use super::{
         Bounds, ClassHash, ContractAddress, DataType, IPragmaABIDispatcher,
         IPragmaABIDispatcherTrait, IERC20Dispatcher, IERC20DispatcherTrait,
+        IQuoteTokenMetadataDispatcher, IQuoteTokenMetadataDispatcherTrait,
         IKuboPositionCustodyDispatcher, IKuboPositionCustodyDispatcherTrait,
         KUBO_FIXED_SUPPLY, KUBO_LAUNCH_FEE_STRK, KUBO_POOL_FEE_1_PERCENT,
         MAX_ORACLE_AGE_SECONDS, MAX_SALT_ATTEMPTS, Zero,
@@ -145,6 +151,8 @@ pub mod KuboFactory {
         treasury: ContractAddress,
         token_class_hash: ClassHash,
         position_custody: ContractAddress,
+        strk_token: ContractAddress,
+        usdc_token: ContractAddress,
         pragma_oracle: ContractAddress,
         launch_count: u64,
         launched_tokens: Map<ContractAddress, bool>,
@@ -188,6 +196,8 @@ pub mod KuboFactory {
         position_custody_class_hash: ClassHash,
         ekubo_core: ContractAddress,
         ekubo_positions: ContractAddress,
+        strk_token: ContractAddress,
+        usdc_token: ContractAddress,
         pragma_oracle: ContractAddress,
     ) {
         assert(!owner.is_zero(), 'OWNER_ZERO');
@@ -196,6 +206,9 @@ pub mod KuboFactory {
         assert(position_custody_class_hash.into() != 0, 'CUSTODY_CLASS_ZERO');
         assert(!ekubo_core.is_zero(), 'CORE_ZERO');
         assert(!ekubo_positions.is_zero(), 'POSITIONS_ZERO');
+        assert(!strk_token.is_zero(), 'STRK_ZERO');
+        assert(!usdc_token.is_zero(), 'USDC_ZERO');
+        assert(strk_token != usdc_token, 'QUOTE_ASSETS_SAME');
         assert(!pragma_oracle.is_zero(), 'PRAGMA_ZERO');
         self.owner.write(owner);
         self.treasury.write(treasury);
@@ -213,6 +226,8 @@ pub mod KuboFactory {
         ).unwrap_syscall();
         assert(!custody_address.is_zero(), 'CUSTODY_DEPLOY_FAILED');
         self.position_custody.write(custody_address);
+        self.strk_token.write(strk_token);
+        self.usdc_token.write(usdc_token);
         self.pragma_oracle.write(pragma_oracle);
         self.launch_count.write(0);
     }
@@ -232,12 +247,8 @@ pub mod KuboFactory {
             assert(user_salt != 0, 'SALT_ZERO');
             assert(!self.used_launch_salts.read(user_salt), 'SALT_ALREADY_USED');
 
-            let strk_address: ContractAddress =
-                0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d
-                    .try_into().unwrap();
-            let usdc_address: ContractAddress =
-                0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb
-                    .try_into().unwrap();
+            let strk_address = self.strk_token.read();
+            let usdc_address = self.usdc_token.read();
             assert(
                 (quote_asset == strk_address) | (quote_asset == usdc_address),
                 'QUOTE_ASSET_DISABLED',
@@ -245,7 +256,10 @@ pub mod KuboFactory {
 
             // STRK needs a fresh on-chain USD oracle value to preserve the
             // $4,000 opening market-cap target. Native USDC uses its $1 peg.
-            let quote_decimals: u32 = if quote_asset == strk_address { 18 } else { 6 };
+            let quote_metadata = IQuoteTokenMetadataDispatcher { contract_address: quote_asset };
+            let expected_decimals: u8 = if quote_asset == strk_address { 18 } else { 6 };
+            assert(quote_metadata.decimals() == expected_decimals, 'QUOTE_DECIMALS_MISMATCH');
+            let quote_decimals: u32 = expected_decimals.into();
             let quote_usd_price_e8: u128 = if quote_asset == usdc_address {
                 PRICE_USD_E8_USDC_PEG
             } else {
