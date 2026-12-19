@@ -87,7 +87,7 @@ The factory constructor is Mainnet-only and pins Ekubo Core, canonical Ekubo Pos
 - `npm test`: 14 passed, 0 failed, on release branch source before the final type-only swap selector correction.
 - `npm run lint`: 0 errors, 85 warnings on that same source state. Warnings include existing React hook, unused-variable, `any`, and image optimization warnings.
 - After the final swap selector type correction in commit `a2f02d79eb7339049ee88ae423f466306aafbf58`, `npm run build` passed: TypeScript completed and all 39 pages generated.
-- The final build includes the factory-launch selector integration, full event pagination, and the corrected launch-token logo metadata type.
+- That build predates the later pool-specific chart/TVL and swap-history UI/API changes. It is historical validation evidence, not a passing build of the current branch head; rerun frontend validation once against the consolidated current head.
 
 ### Code-review observations
 
