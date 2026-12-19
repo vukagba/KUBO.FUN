@@ -116,8 +116,10 @@ export async function GET() {
     const strkTokenAddress = network === "sepolia"
       ? "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d"
       : "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
-    const fromBlock = Math.max(0, Number(process.env.KUBO_FACTORY_START_BLOCK ?? "0"));
-    if (!Number.isSafeInteger(fromBlock)) throw new Error("KUBO_FACTORY_START_BLOCK is invalid.");
+    const startBlockValue = process.env.KUBO_FACTORY_START_BLOCK;
+    if (!startBlockValue) throw new Error("KUBO_FACTORY_START_BLOCK must be set to the verified factory deployment block.");
+    const fromBlock = Number(startBlockValue);
+    if (!Number.isSafeInteger(fromBlock) || fromBlock < 0) throw new Error("KUBO_FACTORY_START_BLOCK is invalid.");
 
     const eventSelector = hash.getSelectorFromName("TokenLaunched");
     const events: StarknetEvent[] = [];
