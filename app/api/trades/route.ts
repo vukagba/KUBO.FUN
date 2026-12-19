@@ -97,20 +97,24 @@ export async function GET(request: Request) {
     }
 
     const provider = new RpcProvider({ nodeUrl: network.rpcUrl });
-    const [extensionResult, tokenMetadata] = await Promise.all([
+    const [extensionResult, decimalsResult] = await Promise.all([
       provider.callContract({
         contractAddress: factoryAddress,
         entrypoint: "get_twap_extension",
         calldata: [],
       }, "latest"),
-      getJson(`https://prod-api.ekubo.org/tokens/${CHAIN_ID}/${tokenAddress}`, "Kubo token metadata"),
+      provider.callContract({
+        contractAddress: tokenAddress,
+        entrypoint: "decimals",
+        calldata: [],
+      }, "latest"),
     ]);
 
     const extensionAddress = normalizeAddress(extensionResult[0] ?? "0x0");
     if (BigInt(extensionAddress) === 0n) throw new Error("Kubo factory returned no TWAP extension.");
-    const tokenDecimals = Number(tokenMetadata?.decimals);
+    const tokenDecimals = Number(BigInt(decimalsResult[0] ?? "0"));
     if (!Number.isInteger(tokenDecimals) || tokenDecimals < 0 || tokenDecimals > 36) {
-      throw new Error("Kubo token decimals are invalid or unavailable.");
+      throw new Error("On-chain Kubo token decimals are invalid or unavailable.");
     }
     const quoteDecimals = quoteSymbol === "STRK" ? 18 : 6;
 
