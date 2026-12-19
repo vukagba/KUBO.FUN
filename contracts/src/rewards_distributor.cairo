@@ -127,7 +127,7 @@ pub mod KuboRewardsDistributor {
                 assert(
                     self.epoch_allocated.read((reward_token, previous_epoch))
                         == self.epoch_funded.read((reward_token, previous_epoch)),
-                    'PREVIOUS_EPOCH_NOT_FULLY_ALLOCATED',
+                    'PREV_EPOCH_OPEN',
                 );
             }
             let funded = self.undistributed.read(reward_token);
