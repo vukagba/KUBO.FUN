@@ -18,7 +18,8 @@ Status: design baseline; not audited and not deployable.
 ## Verified Ekubo Starknet integration facts
 
 - Ekubo uses a singleton Core contract. Token-moving actions run inside Core's `lock` callback and settle net deltas before the lock closes.
-- A Cairo locker implements `ILocker#locked`; positive deltas are paid into Core and negative deltas are withdrawn to the chosen recipient.
+- Kubo delegates LP NFT minting and liquidity deposits to Ekubo's canonical Positions manager. Its `deposit_amounts` implementation calls Core.lock and handles the `locked` callback internally; Kubo custody does not reimplement the LP accounting.
+- Kubo's dedicated buyback burner implements `ILocker#locked` for creator-selected quote-fee buybacks. It swaps quote token for the launched token through the same Ekubo pool, returns the bought tokens to custody, and custody invokes the token's authorized burn function.
 - Pool identity includes token0, token1, fee, tick_spacing, and extension. Starknet uses a u128 0.128 fixed-point pool fee and u256 64.128 sqrt ratio.
 - Starknet mainnet official addresses (verify again against the official docs at release time):
   - Core: `0x00000005dd3D2F4429AF886cD1a3b08289DBcEa99A294197E9eB43b0e0325b4b`
@@ -60,8 +61,10 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Kubo uses one 1% Ekubo pool swap fee per trade. There is no additional 1% Kubo platform surcharge.
 - The gross 1% pool fee is economically allocated as 40% creator / 40% Kubo treasury / 20% Ekubo protocol. On a $1,000 trade: $4 creator, $4 Kubo, and $2 Ekubo. This fee split is independent of launch liquidity funding.
 - On canonical Starknet Ekubo Positions, the protocol fee is 20% of the swap fees earned by the liquidity position when those fees are collected. It is taken from LP-earned swap fees, not added as a second charge on the trader and not taken from deposited/withdrawn principal.
-- Under the intended 40/40/20 accounting, the position's gross 1% swap-fee accrual is $10 per $1,000 trade; Ekubo's 20% protocol share is $2, leaving $8 net LP fees. The remaining $8 is split equally: $4 creator and $4 Kubo. This assumes the Kubo position/custody and fee-claim contracts can direct the net LP proceeds to those two beneficiaries. Verify this exact flow against deployed Starknet contracts before implementation.
-- The split must apply to swaps executed through any interface against the Kubo-created pool, not only swaps routed through the Kubo website. A frontend-only surcharge is not equivalent.
+- For a $1,000 trade, the 1% pool fee is $10. Ekubo's Positions manager deducts 20% ($2) when LP fees are collected, leaving $8. Kubo custody sends half ($4) to the treasury and allocates the other half ($4) according to the creator's configured percentages. The creator allocation can be divided among the creator wallet, holder rewards, and burn/buyback; its three percentages must total 100%.
+- The split applies to LP fees accrued by swaps through any interface against the Kubo-created pool, not only swaps routed through the Kubo website. A frontend-only surcharge is not equivalent.
+- Holder rewards are funded into a dedicated distributor deployed for each launch. The creator opens distribution epochs and assigns claimable amounts to holders; holders claim directly from the distributor. A production UI must generate those allocations from a verified holder snapshot.
+- Creator token-fee burn allocations reduce the launched token's actual total supply. Creator quote-fee burn allocations are used by the Core-lock buyback burner to acquire the launched token and burn it.
 - Do not configure an extra 0.2% trader surcharge for Ekubo. Ekubo Core charges no protocol fee on swaps; the canonical Starknet Positions contract takes its protocol share when LP fees are collected.
 - The trader's costs are the pool swap fee (1% for the Kubo pool) and network gas. A route through additional pools can incur those pools' own fees; configured pool extensions may also add fees. Do not add an extension surcharge unless explicitly selected and disclosed.
 - Show the single 1% pool fee and its 40/40/20 economic allocation clearly in the trade preview and analytics. Report Ekubo's protocol share separately from Kubo treasury revenue.
@@ -87,7 +90,10 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Kubo custody uses `mint_v2` plus `deposit_amounts` with an explicit token0 amount and zero token1 amount. It clears only the unique launch token's leftover balance back to custody and verifies the shared quote-token balance in Ekubo Positions is unchanged. This avoids sweeping another LP's quote-token dust.
 - Kubo custody verifies the pool tick, position amounts, non-zero liquidity, at least 95% supply allocation, and NFT ownership. The NFT is held by custody, which exposes no transfer or principal-withdrawal method.
 - The custody contract deliberately has no entrypoint for NFT transfer, position withdrawal, or principal recovery. These are initial implementation drafts and have not yet been compiled, audited, or testnet-tested.
-- Added exact 0.128 fixed-point fee encoding and unit tests for net fee splitting in the TypeScript configuration layer.
+- Added exact 0.128 fixed-point fee encoding and unit tests for the net fee split and creator wallet/holder/burn allocation math in the TypeScript configuration layer.
+- Added a custody-authorized burn method to KuboToken; the factory includes custody in each token's constructor calldata as its only burn controller.
+- Added a dedicated Kubo buyback burner that uses Ekubo Core.lock/locked to spend quote fees buying the launch token, and a per-launch rewards distributor with creator-managed claim epochs.
+- Kubo custody now fixes treasury to 50% of net collected LP fees and lets each creator configure the remaining 50% across wallet, holder rewards, and burn/buyback. The allocation is restricted through the factory to the launch creator.
 - Removed the rejected treasury quote-budget calculator, vault contract, and treasury budget tests. Pragma is included only as a read-only STRK/USD price source; it does not fund or transfer quote liquidity. No treasury-funded launch path remains in this branch.
 - The replacement launch path must be compiled, audited, and proven with Starknet Sepolia swaps: a token-only concentrated position must establish the target initial price and accept buyer-funded quote assets without hidden quote reserves.
 
@@ -103,13 +109,13 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 ## Approved Kubo launch settings
 
 - Fixed supply: exactly 1,000,000,000 tokens; no other supply presets.
-- Target opening market capitalization: approximately USD 4,000.
+- Target opening market capitalization: USD 4,000 implied valuation; initial price is USD 0.000004 per token at a 1 billion fixed supply. This is not deposited liquidity.
 - Supported quote assets in the current factory draft: STRK and native USDC. The factory receives the network-specific token addresses at deployment and verifies their decimals (STRK 18, USDC 6). Mainnet native USDC is `0x033068F6539f8e6e6b131e6B2B814e6c34A5224bC66947c47DaB9dFeE93b35fb`; Sepolia native USDC is `0x0512feAc6339Ff7889822cb5aA2a86C848e9D392bB0E3E237C008674feeD8343`. SOL remains disabled pending token metadata, decimals, and live Ekubo route verification. Do not label USDC.e as native USDC.
 - Launch creation fee: 50 STRK.
 - Optional creator first buy: up to 5% of supply.
 - Initial pool allocation: at least 95% of supply; full supply participates in the launch allocation model.
-- Single Ekubo pool swap fee: 1%, economically allocated 40% creator / 40% Kubo / 20% Ekubo.
-- Buy-side fee is denominated in the pool quote asset; sell-side fee is denominated in the launched token. No second Kubo 1% surcharge.
+- Single Ekubo pool swap fee: 1%; Ekubo takes 20% of LP fees at collection, Kubo treasury receives 50% of the remaining 80%, and the creator controls the other 50% of that net pot (40% of gross fees).
+- Buy-side LP fees are denominated in the pool quote asset; sell-side LP fees are denominated in the launched token. No second Kubo 1% surcharge. The creator can send their net share to their wallet, holders, or burn/buyback.
 - No 15-minute opening-buy protection and no per-buy cap.
 - No bonding curve and no graduation; trading begins directly on Ekubo after pool and custody verification.
 - LP position custody: Kubo factory/custody contract; creator cannot withdraw principal.
@@ -121,7 +127,9 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Add tests proving deterministic address prediction matches `deploy_syscall` and that salt search always yields `token0 < quote token` without leaving orphan deployments.
 - Verify the SOL token's on-chain metadata, decimals, holder/bridge representation, and available Ekubo pool route against the Starknet RPC before enabling launches against it. Native Solana SPL SOL cannot be used directly as an ERC-20-style Starknet Ekubo pool token.
 - Ekubo pool fee encoding, tick spacing, extension, and price-range width for each supported quote asset; the total pool swap fee is the single 1% Launchy-style fee.
-- Verify the current deployed Ekubo Positions class against the reviewed v5.1.0 source; compile and test Kubo's new factory/custody contracts; then test the creator/Kubo/Ekubo 40/40/20 collection flow on Starknet testnet without double-charging.
+- Verify the current deployed Ekubo Positions class against the reviewed v5.1.0 source; compile and test Kubo's new factory/custody/buyback/rewards contracts; then test the creator/Kubo/Ekubo 40/40/20 collection flow on Starknet testnet without double-charging.
+- Add slippage protection and a minimum-output policy to quote-fee buybacks before enabling creator buyback-and-burn allocations. The current router draft does not yet enforce a minimum token output.
+- Add the holder snapshot/export and claim-allocation UI; the distributor contract currently accepts creator-supplied per-holder claim amounts and does not itself take token-balance snapshots.
 - Exact handling of the optional creator first buy so the supply allocation, 95% minimum pool allocation, and $4,000 opening market cap remain mathematically consistent.
 - The current custody design permanently locks LP principal because it exposes no withdrawal, NFT transfer, or close method. Verify this invariant with deployed-contract tests and independent review.
 - Admin upgrade, pause, and emergency-recovery policy, including protection against admin withdrawal of user funds or LP principal.
