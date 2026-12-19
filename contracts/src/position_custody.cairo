@@ -4,9 +4,10 @@ use starknet::storage::{
     Map, StorageMapReadAccess, StorageMapWriteAccess, StoragePointerReadAccess,
     StoragePointerWriteAccess,
 };
-use starknet::{ContractAddress, get_caller_address};
+use starknet::{ContractAddress, get_caller_address, get_contract_address};
 use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait};
 use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
+use ekubo::interfaces::erc721::{IERC721Dispatcher, IERC721DispatcherTrait};
 use ekubo::interfaces::positions::{IPositionsDispatcher, IPositionsDispatcherTrait};
 use ekubo::types::bounds::{Bounds, BoundsTrait};
 use ekubo::types::i129::i129;
@@ -21,6 +22,7 @@ pub trait IKuboPositionCustody<TContractState> {
     fn create_locked_position(
         ref self: TContractState,
         creator: ContractAddress,
+        launch_token: ContractAddress,
         pool_key: PoolKey,
         bounds: Bounds,
         initial_tick: i129,
@@ -42,11 +44,11 @@ pub trait IKuboPositionCustody<TContractState> {
 pub mod KuboPositionCustody {
     use super::{
         Bounds, BoundsTrait, ContractAddress, ICoreDispatcher, ICoreDispatcherTrait,
-        IERC20Dispatcher, IERC20DispatcherTrait, IPositionsDispatcher,
+        IERC20Dispatcher, IERC20DispatcherTrait, IERC721Dispatcher, IERC721DispatcherTrait, IPositionsDispatcher,
         IPositionsDispatcherTrait, IKuboPositionCustody,
         KUBO_POOL_FEE_1_PERCENT, Map, PoolKey, PoolKeyTrait, StorageMapReadAccess,
         StorageMapWriteAccess, StoragePointerReadAccess, StoragePointerWriteAccess,
-        TryInto, Zero, get_caller_address, i129,
+        TryInto, Zero, get_caller_address, get_contract_address, i129,
     };
 
     #[storage]
@@ -135,6 +137,7 @@ pub mod KuboPositionCustody {
         fn create_locked_position(
             ref self: ContractState,
             creator: ContractAddress,
+            launch_token: ContractAddress,
             pool_key: PoolKey,
             bounds: Bounds,
             initial_tick: i129,
@@ -144,10 +147,15 @@ pub mod KuboPositionCustody {
         ) -> u64 {
             assert(get_caller_address() == self.owner.read(), 'ONLY_OWNER');
             assert(!creator.is_zero(), 'CREATOR_ZERO');
+            assert(!launch_token.is_zero(), 'LAUNCH_TOKEN_ZERO');
             pool_key.check_valid();
+            assert(pool_key.token0 == launch_token, 'LAUNCH_TOKEN_MUST_BE_TOKEN0');
+            assert(pool_key.tick_spacing == 1, 'TICK_SPACING_MUST_BE_ONE');
+            assert(bounds.lower == initial_tick, 'PRICE_MUST_EQUAL_LOWER_BOUND');
             assert(pool_key.fee == KUBO_POOL_FEE_1_PERCENT, 'POOL_FEE');
             assert(pool_key.extension.is_zero(), 'EXTENSION_DISABLED');
-            assert(amount0 > 0 || amount1 > 0, 'EMPTY_LIQUIDITY');
+            assert(amount0 > 0, 'TOKEN0_LIQUIDITY_REQUIRED');
+            assert(amount1 == 0, 'QUOTE_LIQUIDITY_FORBIDDEN');
             assert(min_liquidity > 0, 'MIN_LIQUIDITY_ZERO');
             bounds.check_valid(pool_key.tick_spacing);
 
@@ -209,6 +217,22 @@ pub mod KuboPositionCustody {
 
             let deposited_amount0 = amount0 - unused0;
             let deposited_amount1 = amount1 - unused1;
+            assert(deposited_amount0.into() * 10_000_u256 >= amount0.into() * 9_500_u256, 'POOL_ALLOCATION_BELOW_95');
+            assert(deposited_amount1 == 0, 'QUOTE_SIDE_NOT_ZERO');
+
+            // Verify the exact active-boundary invariant. Ekubo's range is
+            // [lower, upper): at lower, token0-only liquidity is active.
+            let pool_price = positions.get_pool_price(pool_key);
+            assert(pool_price.tick == initial_tick, 'INITIAL_TICK_MISMATCH');
+            let position_info = positions.get_token_info(position_id, pool_key, bounds);
+            assert(position_info.liquidity == liquidity, 'POSITION_LIQUIDITY_MISMATCH');
+            assert(position_info.amount0 == deposited_amount0, 'TOKEN0_POSITION_AMOUNT');
+            assert(position_info.amount1 == 0, 'TOKEN1_POSITION_AMOUNT');
+
+            // The Positions manager mints the NFT to its direct caller. That
+            // caller is this custody contract; no user or factory can transfer it.
+            let nft = IERC721Dispatcher { contract_address: positions.get_nft_address() };
+            assert(nft.ownerOf(position_id.into()) == get_contract_address(), 'NFT_NOT_CUSTODY');
             self.position_exists.write(position_id, true);
             self.position_creator.write(position_id, creator);
             self.position_token0.write(position_id, pool_key.token0);
