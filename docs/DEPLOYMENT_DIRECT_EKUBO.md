@@ -1,6 +1,6 @@
 # Kubo direct-Ekubo deployment configuration
 
-This is a deployment checklist, not authorization to deploy. Do not deploy contracts or enable launches until the factory and custody contracts compile, pass tests, receive independent review, and complete testnet trading verification.
+This is a Mainnet-only deployment checklist, not authorization to deploy. Do not deploy contracts or enable launches until the factory and custody contracts compile, pass automated tests and simulations, receive independent review, and you explicitly approve Mainnet deployment.
 
 ## Required environment
 
@@ -41,7 +41,7 @@ Deploy `KuboFactory` with constructor arguments in this exact order:
 
 The factory constructor deploys its own position-custody contract and shared buyback burner. Each successful launch deploys a dedicated holder rewards distributor. The token constructor receives the factory as its initial holder and the custody contract as its only authorized burner.
 
-After independent verification, record the factory deployment block and all contract addresses in the deployment manifest. Set the server-side and public factory environment variables only then. Keep the browser launch flag disabled until the end-to-end Sepolia launch and buy tests pass.
+After independent verification, record the factory deployment block and all contract addresses in the deployment manifest. Set the server-side and public factory environment variables only then. Keep the browser launch flag disabled until compilation, automated tests, simulations and independent review pass, and Mainnet deployment is explicitly approved.
 
 ## Network addresses
 
@@ -69,9 +69,9 @@ The factory constructor verifies STRK has 18 decimals and native USDC has 6 deci
 
 - Compile all Cairo contracts with Scarb 2.22.0.
 - Run Cairo tests, including address derivation test vectors against Starknet's deployment-address calculation.
-- Verify Pragma STRK/USD feed address, pair configuration, source threshold, and freshness on Sepolia.
-- Test the exact initial tick and token0-only position with Ekubo v5.1.0 on Sepolia.
-- Execute first buyer swaps using STRK and native USDC, verify the quote asset enters the pool, and measure price impact.
+- Verify the Pragma STRK/USD feed address, pair configuration, source threshold, and freshness against Starknet Mainnet.
+- Simulate the exact initial tick and token0-only position with Ekubo v5.1.0 locally; after explicit approval, verify it on Starknet Mainnet.
+- After explicit Mainnet deployment approval, execute small first-buyer swaps using STRK and native USDC, verify the quote asset enters the pool, and measure price impact.
 - Test queued buyback execution, partial fills, 5% minimum-output protection, and custody-authorized burning. Verify a failed buyback leaves pending quote funds intact and does not revert LP fee collection.
 - Verify fee collection in both directions: buy fees in quote asset, sell fees in launched token, 20% Ekubo protocol share, 40% creator-controlled allocation, 40% Kubo.
 - Verify creator allocation validation (the three percentages must total 100%), holder funding/epoch claims, launched-token burns, and quote-token buyback-and-burn swaps.
