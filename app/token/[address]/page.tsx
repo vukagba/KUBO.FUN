@@ -822,8 +822,8 @@ function TokenDetailsContent() {
 
       <footer className="mt-16 border-t border-white/10 bg-[#101A2A] px-5 py-8">
         <div className="mx-auto max-w-6xl">
-          <p className="font-black">
-            STARK<span className="text-[#C99A2E]">SWAP</span>
+          <p className="font-black tracking-tight">
+            KUBO<span className="text-[#C99A2E]">.FUN</span>
           </p>
           <p className="mt-2 text-xs text-[#F4F0E6]">
             Built for the Starknet ecosystem.
