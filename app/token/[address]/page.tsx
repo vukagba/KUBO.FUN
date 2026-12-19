@@ -728,11 +728,17 @@ function TokenDetailsContent() {
 
                   {activeTab === "trades" && (
                     <div className="p-6">
-                      <LaunchTradeHistory
-                        tokenAddress={address}
-                        tokenSymbol={token.symbol}
-                        quoteAsset={ownLaunch?.quoteSymbol ?? "STRK"}
-                      />
+                      {ownLaunch ? (
+                        <LaunchTradeHistory
+                          tokenAddress={address}
+                          tokenSymbol={token.symbol}
+                          quoteAsset={ownLaunch.quoteSymbol}
+                        />
+                      ) : (
+                        <p className="py-8 text-center text-sm text-slate-400">
+                          This trade-history view indexes Kubo factory launches. External-token trades are not indexed here.
+                        </p>
+                      )}
                     </div>
                   )}
 
