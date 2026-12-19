@@ -114,8 +114,9 @@ describe("Kubo launch configuration", () => {
     expect(KUBO_LAUNCH_CONFIG.graduationEnabled).toBe(false);
   });
 
-  it("sets the creator first-buy and initial pool allocation limits", () => {
-    expect(KUBO_LAUNCH_CONFIG.creatorFirstBuyMaxBps).toBe(500);
+  it("keeps creator first-buy unavailable and enforces the initial pool allocation limits", () => {
+    expect(KUBO_LAUNCH_CONFIG.creatorFirstBuyEnabled).toBe(false);
+    expect("creatorFirstBuyMaxBps" in KUBO_LAUNCH_CONFIG).toBe(false);
     expect(KUBO_LAUNCH_CONFIG.initialPoolAllocationBps).toBe(10_000);
     expect(KUBO_LAUNCH_CONFIG.minimumPoolAllocationBps).toBe(9_500);
   });
