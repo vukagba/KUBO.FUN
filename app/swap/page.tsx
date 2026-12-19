@@ -549,6 +549,7 @@ export default function SwapPage() {
   const selectClass = "w-full appearance-none rounded-lg border border-white/15 bg-[#182333] px-3 py-3 text-sm font-semibold text-[#F3F0E8] outline-none focus:border-[#D6B66C]";
   const pinnedTokens: Token[] = [
     { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 },
+    { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6 },
     { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 },
   ];
   // Enrich existing Ekubo tokens with verified factory metadata.
