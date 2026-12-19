@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   KUBO_LAUNCH_CONFIG,
+  KUBO_POOL_FEE_1_PERCENT,
   KUBO_QUOTE_ASSETS,
   isKuboQuoteAssetEnabled,
   validateKuboFeeSplit,
 } from "./launch-config";
+import { splitNetPositionFees } from "./fee-accounting";
 
 describe("Kubo launch configuration", () => {
   it("fixes supply at exactly one billion tokens", () => {
@@ -17,20 +19,31 @@ describe("Kubo launch configuration", () => {
     expect(KUBO_LAUNCH_CONFIG.launchFeeStrk).toBe(50n * 10n ** 18n);
   });
 
-  it("uses one 1% Ekubo pool swap fee, not a second Kubo platform fee", () => {
+  it("encodes exactly one percent using Ekubo's 0.128 pool-fee format", () => {
+    expect(KUBO_POOL_FEE_1_PERCENT).toBe(3_402_823_669_209_384_634_633_746_074_317_682_114n);
     expect(KUBO_LAUNCH_CONFIG.ekuboPoolSwapFeeBps).toBe(100);
-    expect(KUBO_LAUNCH_CONFIG.buyFeeCurrency).toBe("QUOTE_ASSET");
-    expect(KUBO_LAUNCH_CONFIG.sellFeeCurrency).toBe("TOKEN");
-    expect("kuboPlatformFeeBps" in KUBO_LAUNCH_CONFIG).toBe(false);
+    expect(KUBO_LAUNCH_CONFIG.ekuboPoolFeeFixedPoint).toBe(KUBO_POOL_FEE_1_PERCENT);
   });
 
-  it("allocates the 1% pool fee 40/40/20", () => {
+  it("allocates the gross pool fee 40/40/20 without a second Kubo surcharge", () => {
     expect(KUBO_LAUNCH_CONFIG.feeSplitBps).toEqual({
       creator: 4_000,
       kubo: 4_000,
       ekuboProtocol: 2_000,
     });
     expect(validateKuboFeeSplit()).toBe(true);
+    expect("kuboPlatformFeeBps" in KUBO_LAUNCH_CONFIG).toBe(false);
+  });
+
+  it("splits the net LP fees equally after Ekubo's protocol deduction", () => {
+    expect(splitNetPositionFees(8_000n)).toEqual({
+      creator: 4_000n,
+      kubo: 4_000n,
+    });
+    expect(splitNetPositionFees(9n)).toEqual({
+      creator: 4n,
+      kubo: 5n,
+    });
   });
 
   it("has no opening-buy restriction, bonding curve, or graduation", () => {
