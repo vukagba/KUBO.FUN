@@ -1,0 +1,345 @@
+type TokenRecord = {
+  name: string;
+  symbol: string;
+  address: string;
+  decimals: number;
+  logo_url: string | null;
+  fdv_usd: number | null;
+  usd_price: number | null;
+  total_supply: number | string | null;
+  volume24hRaw: string;
+  volume24hUsd: number;
+  liquidityUsd: number;
+  trades24h: number;
+  views24h: number;
+  dexes: Set<string>;
+  sources: Set<string>;
+};
+
+type Resource = {
+  id?: string;
+  attributes?: Record<string, any>;
+  relationships?: Record<string, { data?: { id?: string } | null }>;
+};
+
+type DexPair = {
+  chainId?: string;
+  dexId?: string;
+  pairAddress?: string;
+  baseToken?: { address?: string; name?: string; symbol?: string };
+  quoteToken?: { address?: string; name?: string; symbol?: string };
+  priceUsd?: string;
+  volume?: { h24?: number };
+  txns?: { h24?: { buys?: number; sells?: number } };
+  liquidity?: { usd?: number };
+  fdv?: number;
+  info?: { imageUrl?: string };
+};
+
+type LaunchyToken = {
+  address?: string;
+  name?: string;
+  symbol?: string;
+  decimals?: number;
+  logoImageUrl?: string | null;
+  imageUrl?: string | null;
+  fdv?: number;
+  marketCap?: number;
+  priceUsd?: number;
+};
+
+function normalizeAddress(value: string) {
+  return value.toLowerCase().replace(/^0x0+/, "0x");
+}
+
+function addressFromId(id?: string) {
+  if (!id) return "";
+  const value = id.includes("_") ? id.slice(id.indexOf("_") + 1) : id;
+  return value.startsWith("0x") ? value : "";
+}
+
+function validAddress(value?: string) {
+  return typeof value === "string" && /^0x[0-9a-fA-F]{1,64}$/.test(value);
+}
+
+function ensureToken(
+  map: Map<string, TokenRecord>,
+  address: string,
+  details: Partial<TokenRecord> = {},
+  source?: string
+) {
+  if (!validAddress(address)) return null;
+  const key = normalizeAddress(address);
+  let token = map.get(key);
+  if (!token) {
+    token = {
+      name: details.name || "Unknown token",
+      symbol: details.symbol || "UNKNOWN",
+      address,
+      decimals: Number.isInteger(details.decimals) ? Number(details.decimals) : 18,
+      logo_url: details.logo_url || null,
+      fdv_usd: details.fdv_usd ?? null,
+      usd_price: details.usd_price ?? null,
+      total_supply: details.total_supply ?? null,
+      volume24hRaw: "0",
+      volume24hUsd: 0,
+      liquidityUsd: 0,
+      trades24h: 0,
+      views24h: 0,
+      dexes: new Set<string>(),
+      sources: new Set<string>(),
+    };
+    map.set(key, token);
+  } else {
+    if ((token.name === "Unknown token" || !token.name) && details.name) token.name = details.name;
+    if ((token.symbol === "UNKNOWN" || !token.symbol) && details.symbol) token.symbol = details.symbol;
+    if ((!token.logo_url || !token.logo_url.trim()) && details.logo_url) token.logo_url = details.logo_url;
+    if ((!token.usd_price || token.usd_price <= 0) && details.usd_price && details.usd_price > 0) token.usd_price = details.usd_price;
+    if ((!token.fdv_usd || token.fdv_usd <= 0) && details.fdv_usd && details.fdv_usd > 0) token.fdv_usd = details.fdv_usd;
+    if ((!token.total_supply || Number(token.total_supply) <= 0) && details.total_supply != null) token.total_supply = details.total_supply;
+  }
+  if (source) token.sources.add(source);
+  return token;
+}
+
+async function fetchJson(url: string, revalidate = 60) {
+  const response = await fetch(url, {
+    headers: { Accept: "application/json" },
+    next: { revalidate },
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status} from ${new URL(url).hostname}`);
+  return response.json();
+}
+
+async function loadEkubo(map: Map<string, TokenRecord>) {
+  const chainId = "23448594291968334";
+  const [tokensData, volumeData] = await Promise.all([
+    fetchJson(`https://prod-api.ekubo.org/tokens?chainId=${chainId}&pageSize=1000&includePrices=true`),
+    fetchJson(`https://prod-api.ekubo.org/overview/volume?chainId=${chainId}`),
+  ]);
+  const ekuboTokens = Array.isArray(tokensData) ? tokensData : Array.isArray(tokensData?.tokens) ? tokensData.tokens : [];
+  const volumeItems = Array.isArray(volumeData?.volumeByToken_24h) ? volumeData.volumeByToken_24h : [];
+  const volumeMap = new Map<string, bigint>();
+
+  for (const item of volumeItems) {
+    if (!validAddress(String(item?.token || "")) || item.volume == null) continue;
+    try {
+      const key = normalizeAddress(String(item.token));
+      volumeMap.set(key, (volumeMap.get(key) || BigInt(0)) + BigInt(String(item.volume)));
+    } catch {}
+  }
+
+  for (const item of ekuboTokens) {
+    const address = String(item.address || "");
+    if (!validAddress(address)) continue;
+    const token = ensureToken(map, address, {
+      name: item.name,
+      symbol: item.symbol,
+      decimals: Number(item.decimals ?? 18),
+      logo_url: item.logo_url || item.logoUrl || null,
+      usd_price: Number(item.usd_price) > 0 ? Number(item.usd_price) : null,
+      total_supply: item.total_supply ?? null,
+    }, "Ekubo");
+    if (!token) continue;
+    const raw = volumeMap.get(normalizeAddress(address)) || BigInt(0);
+    const volume = Number(raw) / Math.pow(10, token.decimals);
+    if (Number.isFinite(volume) && token.usd_price && token.usd_price > 0) {
+      token.volume24hUsd = Math.max(token.volume24hUsd, volume * token.usd_price);
+    }
+    if (raw > BigInt(0) && token.volume24hRaw === "0") token.volume24hRaw = raw.toString();
+  }
+  return ekuboTokens.length;
+}
+
+async function loadLaunchy(map: Map<string, TokenRecord>) {
+  let cursor = "";
+  let added = 0;
+  for (let page = 0; page < 5; page++) {
+    const url = new URL("https://starklaunchy.fun/api/ui/tokens");
+    url.searchParams.set("sort", "newest");
+    url.searchParams.set("status", "all");
+    url.searchParams.set("pair", "all");
+    if (cursor) url.searchParams.set("cursor", cursor);
+    const result = await fetchJson(url.toString());
+    const items: LaunchyToken[] = [
+      ...(Array.isArray(result.items) ? result.items : []),
+      ...(page === 0 && Array.isArray(result.overview?.trending) ? result.overview.trending : []),
+    ];
+    for (const item of items) {
+      const address = String(item.address || "");
+      if (!validAddress(address)) continue;
+      const token = ensureToken(map, address, {
+        name: item.name,
+        symbol: item.symbol,
+        decimals: Number(item.decimals ?? 18),
+        logo_url: item.logoImageUrl || item.imageUrl || null,
+        fdv_usd: Number(item.fdv || item.marketCap) > 0 ? Number(item.fdv || item.marketCap) : null,
+        usd_price: Number(item.priceUsd) > 0 ? Number(item.priceUsd) : null,
+      }, "Launchy");
+      if (token) added++;
+    }
+    if (!result.nextCursor || result.nextCursor === cursor) break;
+    cursor = String(result.nextCursor);
+  }
+  return added;
+}
+
+async function loadDexScreenerDiscovery(map: Map<string, TokenRecord>) {
+  const endpoints = [
+    "https://api.dexscreener.com/token-profiles/latest/v1",
+    "https://api.dexscreener.com/token-boosts/latest/v1",
+  ];
+  let discovered = 0;
+  for (const endpoint of endpoints) {
+    try {
+      const data = await fetchJson(endpoint, 45);
+      const items = Array.isArray(data) ? data : [];
+      for (const item of items) {
+        if (String(item.chainId || "").toLowerCase() !== "starknet") continue;
+        const address = String(item.tokenAddress || "");
+        if (!validAddress(address)) continue;
+        const token = ensureToken(map, address, {
+          logo_url: item.icon || null,
+        }, "DEX Screener");
+        if (token) discovered++;
+      }
+    } catch {
+      // Discovery endpoints are optional.
+    }
+  }
+  return discovered;
+}
+
+async function enrichWithDexScreener(map: Map<string, TokenRecord>) {
+  // Enrich the most active and newly discovered addresses without making an
+  // unbounded number of requests to the public API.
+  const candidates = Array.from(map.values())
+    .sort((a, b) => (b.volume24hUsd + b.liquidityUsd * 0.001) - (a.volume24hUsd + a.liquidityUsd * 0.001))
+    .slice(0, 180)
+    .map((token) => token.address);
+
+  for (let index = 0; index < candidates.length; index += 30) {
+    const batch = candidates.slice(index, index + 30);
+    try {
+      const pairs: DexPair[] = await fetchJson(
+        `https://api.dexscreener.com/tokens/v1/starknet/${batch.map(encodeURIComponent).join(",")}`,
+        60
+      );
+      for (const pair of Array.isArray(pairs) ? pairs : []) {
+        if (pair.chainId?.toLowerCase() !== "starknet") continue;
+        const volume = Math.max(0, Number(pair.volume?.h24 || 0) || 0);
+        const liquidity = Math.max(0, Number(pair.liquidity?.usd || 0) || 0);
+        const trades = Math.max(0, Number(pair.txns?.h24?.buys || 0) + Number(pair.txns?.h24?.sells || 0));
+        const entries = [
+          { data: pair.baseToken, price: Number(pair.priceUsd), image: pair.info?.imageUrl },
+          { data: pair.quoteToken, price: 0, image: undefined },
+        ];
+        for (const entry of entries) {
+          const address = String(entry.data?.address || "");
+          if (!validAddress(address)) continue;
+          const token = ensureToken(map, address, {
+            name: entry.data?.name,
+            symbol: entry.data?.symbol,
+            logo_url: entry.image || null,
+            usd_price: entry.price > 0 ? entry.price : null,
+            fdv_usd: Number(pair.fdv) > 0 ? Number(pair.fdv) : null,
+          }, "DEX Screener");
+          if (!token) continue;
+          token.volume24hUsd = Math.max(token.volume24hUsd, volume);
+          token.liquidityUsd = Math.max(token.liquidityUsd, liquidity);
+          token.trades24h = Math.max(token.trades24h, trades);
+          if (pair.dexId) token.dexes.add(pair.dexId);
+        }
+      }
+    } catch {
+      // Keep other source data if a batch fails or is rate-limited.
+    }
+  }
+}
+
+export async function GET() {
+  try {
+    const map = new Map<string, TokenRecord>();
+    const sourceStatus: Record<string, string | number> = {};
+
+    const [ekuboCount, launchyCount, dexDiscoveryCount] = await Promise.all([
+      loadEkubo(map).catch(() => 0),
+      loadLaunchy(map).catch(() => 0),
+      loadDexScreenerDiscovery(map).catch(() => 0),
+    ]);
+
+    sourceStatus.ekuboTokens = ekuboCount;
+    sourceStatus.launchyEntries = launchyCount;
+    sourceStatus.dexScreenerDiscovered = dexDiscoveryCount;
+
+    await enrichWithDexScreener(map);
+
+    const tokens = Array.from(map.values());
+
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    let viewCountsAvailable = false;
+
+    if (supabaseUrl && supabaseKey) {
+      try {
+        const response = await fetch(
+          `${supabaseUrl}/rest/v1/rpc/get_token_view_counts`,
+          {
+            method: "POST",
+            headers: {
+              apikey: supabaseKey,
+              Authorization: `Bearer ${supabaseKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({}),
+            cache: "no-store",
+          }
+        );
+        if (response.ok) {
+          const rows: Array<{ token_address: string; view_count: number }> = await response.json();
+          const counts = new Map(rows.map((row) => [normalizeAddress(String(row.token_address)), Number(row.view_count) || 0]));
+          for (const token of tokens) token.views24h = counts.get(normalizeAddress(token.address)) || 0;
+          viewCountsAvailable = true;
+        }
+      } catch {}
+    }
+
+    const output = tokens
+      .filter((token) =>
+        token.volume24hUsd > 0 ||
+        token.trades24h > 0 ||
+        token.views24h > 0 ||
+        token.liquidityUsd > 0 ||
+        token.sources.has("Launchy")
+      )
+      .map((token) => ({
+        ...token,
+        dexes: Array.from(token.dexes).sort(),
+        sources: Array.from(token.sources).sort(),
+      }))
+      .sort((a, b) => {
+        const score = (token: typeof a) =>
+          Math.log1p(token.volume24hUsd) * 3 +
+          Math.log1p(token.trades24h) * 2 +
+          Math.log1p(token.views24h) * 2.5 +
+          Math.log1p(token.liquidityUsd) * 0.35;
+        return score(b) - score(a);
+      });
+
+    return Response.json({
+      success: true,
+      network: "Starknet",
+      source: "Ekubo + Launchy + DEX Screener",
+      coverage: "Merged token discovery and market data from multiple Starknet sources. Provider coverage and indexing may differ; this is not a guarantee of every Starknet DEX or token.",
+      count: output.length,
+      viewCountsAvailable,
+      sourceStatus,
+      tokens: output,
+    });
+  } catch (error) {
+    return Response.json({
+      success: false,
+      error: error instanceof Error ? error.message : "Unable to load Starknet token activity.",
+    }, { status: 502 });
+  }
+}

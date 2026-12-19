@@ -1,0 +1,64 @@
+import { NextRequest, NextResponse } from "next/server";
+
+export async function POST(request: NextRequest) {
+  try {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!supabaseUrl || !serviceKey) {
+      return NextResponse.json(
+        { success: false, error: "Supabase server configuration is missing." },
+        { status: 500 }
+      );
+    }
+
+    const body = await request.json();
+    const tokenAddress = String(body.tokenAddress || "").toLowerCase();
+
+    if (!/^0x[0-9a-f]{1,64}$/.test(tokenAddress)) {
+      return NextResponse.json(
+        { success: false, error: "Invalid token address." },
+        { status: 400 }
+      );
+    }
+
+    const record = {
+      token_address: tokenAddress,
+      logo_url: body.logoUrl || null,
+      banner_url: body.bannerUrl || null,
+      gallery_urls: Array.isArray(body.galleryUrls) ? body.galleryUrls : [],
+    };
+
+    const response = await fetch(
+      `${supabaseUrl}/rest/v1/token_metadata?on_conflict=token_address`,
+      {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          "Content-Type": "application/json",
+          Prefer: "resolution=merge-duplicates,return=minimal",
+        },
+        body: JSON.stringify(record),
+        cache: "no-store",
+      }
+    );
+
+    if (!response.ok) {
+      const detail = await response.text();
+      console.error("Supabase metadata save failed:", response.status, detail);
+      return NextResponse.json(
+        { success: false, error: "Supabase could not save token metadata. Check the token_metadata table and its token_address unique constraint." },
+        { status: 502 }
+      );
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Token metadata save error:", error);
+    return NextResponse.json(
+      { success: false, error: "Could not save token metadata." },
+      { status: 500 }
+    );
+  }
+}
