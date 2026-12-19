@@ -69,52 +69,48 @@ The factory constructor is Mainnet-only and pins Ekubo Core, canonical Ekubo Pos
 
 ## Verification status and remaining release gates
 
-### Completed on 19 December 2026
+### Completed validation — 19 December 2026
 
-The full Starknet Mainnet-fork suite passed **3 tests, 0 failures** against the production contract source at `a150044a8fed3e508a3fce15231fb46f1f59bee5`. The isolated fork-test branch is based directly on that commit and changes only fork-test files plus test debug settings. See [MAINNET_FORK_VALIDATION.md](./MAINNET_FORK_VALIDATION.md) for the exact result and scope.
+**Production contract source**
+- `scarb test`: 11 passed, 0 failed.
+- `scarb --release build`: successful.
+- Both checks were run at release source commit `a150044a8fed3e508a3fce15231fb46f1f59bee5`. Do not rerun unless production contract source changes.
 
-The passing fork suite covers:
-- Pinned Mainnet dependency reads.
-- Factory deployment and STRK/native-USDC pool creation against real Ekubo Core in a fork.
-- Buy and sell directions for STRK and native USDC.
-- 30-minute TWAP readiness, history boundaries, and resistance to a short-lived spot manipulation.
-- Buyback execution after the TWAP window, the 5% minimum-output guard, failed-buyback queue preservation, and chunked execution with correct pending-balance accounting.
-- Launched-token burning after successful buyback.
+**Mainnet-fork integration**
+- `snforge test`: 3 passed, 0 failed, 0 ignored at fork-test commit `ec38fd46f869d390716c49312e3d02f6c5d8211c`.
+- The isolated fork-test branch is based directly on production contract source `a150044a8fed3e508a3fce15231fb46f1f59bee5`; it changes only fork-test files and test/debug configuration.
+- Covers pinned Mainnet dependencies, factory deployment, STRK and native-USDC pool creation, Core buy/sell, TWAP history and manipulation resistance, buyback guard and queue preservation, chunked buybacks, and launched-token burns.
+- **Ekubo Router V3.0.13 integration is now PASS:** the advanced fork scenario quotes and executes both buy and sell directions against the newly created Kubo custom-extension pool, then clears output with a 95% minimum and checks token/quote balance deltas. This closes the prior Router fork gate.
+- This is fork simulation evidence only. No Mainnet declaration, deployment, or funds movement occurred.
 
-The release contract package also passed `scarb test` (11 passed, 0 failed) and `scarb --release build` at the recorded release source commit. Do not rerun these successful checks unless a later contract-source change requires it.
+**Frontend**
+- `npm test`: 14 passed, 0 failed, on release branch source before the final type-only swap selector correction.
+- `npm run lint`: 0 errors, 85 warnings on that same source state. Warnings include existing React hook, unused-variable, `any`, and image optimization warnings.
+- After the final swap selector type correction in commit `a2f02d79eb7339049ee88ae423f466306aafbf58`, `npm run build` passed: TypeScript completed and all 39 pages generated.
+- The final build includes the factory-launch selector integration, full event pagination, and the corrected launch-token logo metadata type.
 
-### Frontend validation completed on 19 December 2026
+### Code-review observations
 
-At the recorded local source state, the user ran:
+The current source review confirms:
+- The factory pins Starknet Mainnet chain ID and the canonical Ekubo Core, Positions, STRK, native USDC, and Pragma addresses; it checks quote-token decimals.
+- The factory only accepts STRK and native USDC as launch quote assets. SOL remains pending verification and is not launch-enabled.
+- Factory owner authorization is checked before treasury updates and creator allocation changes; custody privileged operations are callable only by the factory.
+- Fee collection and queued buyback execution are permissionless, while fee destinations and buyback output/burn routing are fixed by custody and burner contracts.
+- The LP NFT is minted to custody; the inspected custody interface exposes no principal-withdrawal or NFT-transfer method.
+- Buyback queue accounting reserves aggregate balances by quote token, and failed atomic swaps do not consume pending amounts.
 
-- `npm test`: 14 tests passed, 0 failed.
-- `npm run lint`: 0 errors; 85 warnings remain. These include existing React hook, unused-variable, `any`, and image optimization warnings.
-- `npm run build`: successful production build; TypeScript completed and all 39 pages generated.
-
-After that successful run, the release branch received two narrowly scoped integration fixes:
-- The swap page now loads factory launches from `/api/launches`, resolves those launched tokens in its token state, and adds them to the swap selector. A token still cannot be traded unless Ekubo returns a fresh executable route and the Router/account simulation passes.
-- The factory launch event API now follows all continuation pages, detects repeated cursors, and fails rather than silently returning a truncated launch list.
-
-These two new frontend/API changes require one fresh consolidated `npm test && npm run lint && npm run build` run. The earlier successful run must not be represented as validation of these later edits.
-
-### Ekubo Router integration test in progress
-
-The Router address was checked against Ekubo's official Starknet contract-address page: Router V3.0.13 is the latest Starknet Router at the address configured by Kubo. Kubo's quote-route field encoding matches Ekubo's documented Starknet Quoter route shape.
-
-A new test-only scenario has been added to the isolated `test/kubo-mainnet-fork-suite` branch to exercise Router V3.0.13 quote, buy, sell, expiry and minimum-output clearing directly against Kubo's custom TWAP pool on the Mainnet fork. This additional test has not yet been run and must pass before the Router integration gate can be marked complete.
+These are source-review observations, not an independent audit or proof against all vulnerabilities.
 
 ### Still required before Mainnet
 
-- Independently verify the Starknet contract-address derivation routine against official Starknet deployment-address test vectors.
-- Verify the standard Ekubo Quoter and Router can quote and execute swaps against a newly initialized Kubo pool using the custom TWAP extension and exact pool key. This is not established by Core-level fork swaps.
-- Review frontend launch, wallet signing, quote approvals, buy/sell, fee collection, creator allocation, holder rewards, charts, portfolio and token indexing end-to-end against the final factory ABI.
-- Verify the factory event indexer, deployment start block handling, API failure behavior, and launch-discovery isolation when no factory address is configured.
-- Benchmark TWAP extension storage writes, 30-minute reads, 8,192-observation ring behavior, and gas costs under realistic Mainnet activity.
-- Complete an independent security review of factory authorization, token burn authority, custody NFT ownership, fee accounting, reward epochs, buyback accounting and TWAP manipulation assumptions.
-- Rebuild the exact final release source and record Sierra class hashes, CASM hashes, artifact filenames and SHA-256 checksums in the deployment manifest. Never reuse hashes after any contract-source change.
-- Confirm final owner and treasury addresses and verify all constructor calldata against the manifest.
-- Confirm production RPC/indexer reliability, monitoring, alerting, and an incident-response procedure.
+1. **Address derivation:** independently verify the factory's Pedersen hash-on-elements and address normalization against official Starknet deployment-address test vectors. The launch flow depends on this routine to choose a token salt that places the new token below its quote asset.
+2. **End-to-end wallet/UI review:** test launch, exact 50 STRK approval, launch signing, quote approvals, Router execution and slippage protection, fee collection, creator allocation, holder rewards, charts, portfolio, and token indexing against the final ABI. Use fork/local simulations; do not submit Mainnet transactions.
+3. **Indexer/API review:** verify factory event decoding, pagination under RPC failures, start-block validation, no-factory behavior, and that Kubo discovery cannot fall back to another project's factory or historical launches.
+4. **TWAP/gas review:** benchmark extension storage writes, 30-minute reads, 8,192-observation ring behavior, factory deployment, launch, fee collection, and Router/buyback execution under realistic Mainnet resource bounds.
+5. **Independent security review:** obtain a separate review of factory authorization, token address derivation, token burner authority, custody NFT ownership, fee accounting, reward epochs/cursors, buyback accounting, and TWAP manipulation assumptions.
+6. **Final artifacts and deployment manifest:** rebuild the exact final release contract source, then record Sierra and CASM class hashes, artifact filenames, SHA-256 checksums, dependency versions, and the exact constructor calldata. Existing class hashes are historical build outputs and must not be reused after any contract-source change.
+7. **Owner/treasury and operations:** confirm the final owner and treasury addresses, independently verify constructor calldata, and prepare production RPC/indexer reliability checks, monitoring, alerts, and an incident-response procedure.
 
-CI on GitHub has also been observed failing before any job steps or runner logs are created (runner allocation/account-level failure). This is not evidence of a code-test failure. The local contract and fork results above are separate evidence; the frontend test/lint/build gate must still be completed in a working environment or by a functioning CI runner.
+The current GitHub CI runner has previously failed before job steps or runner logs were created. Treat that as an infrastructure issue, not a passing CI result. The successful local frontend and Cairo/fork checks above are the available validation evidence.
 
-Only after all remaining gates are resolved, and after explicit user approval, may declarations, factory deployment, Mainnet transactions, launch enablement or funds movement proceed.
+No declarations, factory deployment, production deployment, Mainnet transactions, launch enablement, or funds movement may proceed without explicit user approval.
