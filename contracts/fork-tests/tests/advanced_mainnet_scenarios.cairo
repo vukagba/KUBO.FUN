@@ -3,6 +3,7 @@ use core::result::ResultTrait;
 use core::serde::Serde;
 use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait};
 use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
+use ekubo::types::i129::i129;
 use ekubo::types::keys::PoolKey;
 use kubo_contracts::buyback_burner::{
     IKuboBuybackBurnerDispatcher, IKuboBuybackBurnerDispatcherTrait,
@@ -37,6 +38,8 @@ trait IAdvancedTwap<TContractState> {
 const SN_MAIN: felt252 = 0x534e5f4d41494e;
 const EKUBO_CORE: felt252 =
     0x00000005dd3D2F4429AF886cD1a3b08289DBcEa99A294197E9eB43b0e0325b4b;
+const EKUBO_POSITIONS: felt252 =
+    0x02e0af29598b407c8716b17f6d2795eca1b471413fa03fb145a5e33722184067;
 const STRK: felt252 =
     0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d;
 const USDC: felt252 =
