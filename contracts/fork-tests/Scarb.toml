@@ -28,7 +28,7 @@ allow-prebuilt-plugins = ["snforge_std"]
 [[tool.snforge.fork]]
 name = "KUBO_MAINNET_PINNED"
 url = "https://starknet-rpc.publicnode.com"
-block_id.number = "19669000"
+block_id.number = "18402000"
 
 [tool.snforge]
 exit_first = true
