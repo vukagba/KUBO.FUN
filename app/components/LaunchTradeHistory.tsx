@@ -96,7 +96,7 @@ export default function LaunchTradeHistory({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold">Recent Ekubo trades · {tokenSymbol}/{quoteAsset}</h2>
-          <p className="mt-1 text-xs text-slate-400">Pool-specific confirmed swaps · latest 30 indexed trades</p>
+          <p className="mt-1 text-xs text-slate-400">Pool-specific confirmed swaps · last 24 hours · latest 30 trades</p>
         </div>
         <span className="text-xs text-slate-400">{trades.length} trades</span>
       </div>
