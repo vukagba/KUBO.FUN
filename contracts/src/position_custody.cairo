@@ -329,6 +329,7 @@ pub mod KuboPositionCustody {
         fn collect_position_fees(
             ref self: ContractState, position_id: u64,
         ) -> (u128, u128) {
+            assert(get_caller_address() == self.owner.read(), 'ONLY_FACTORY');
             assert(self.position_exists.read(position_id), 'UNKNOWN_POSITION');
 
             let creator = self.position_creator.read(position_id);
