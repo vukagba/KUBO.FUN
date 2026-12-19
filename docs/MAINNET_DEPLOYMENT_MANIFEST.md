@@ -97,6 +97,16 @@ Both swaps consume the requested quote-token input, deduct the 1% fee in the quo
 
 ## Required final-build record
 
-Before any declaration or deployment, replace all six pending class-hash entries above with hashes derived from the exact final release artifacts, record each artifact filename and SHA-256, and attach the final `scarb test` and `scarb --release build` outputs. Do not use hashes from a prior commit.
+Before any declaration or deployment, replace all six pending class-hash entries above with hashes derived from the exact final release artifacts, record each Sierra artifact filename and SHA-256, and attach the final `scarb test` and `scarb --release build` outputs. Do not use hashes from a prior commit.
+
+From the `contracts` directory, after the final source has been pulled and compiled, enumerate the artifacts and calculate each Sierra class hash with the documented Starknet Foundry command:
+
+```bash
+find target -type f -name '*.contract_class.json' -print
+sncast utils class-hash --sierra-file <path-to-contract_class.json>
+sha256sum <path-to-contract_class.json>
+```
+
+Run the hash command for the six named Kubo contracts only. Keep the matching `.compiled_contract_class.json` artifact beside each Sierra artifact and record its SHA-256 as well. Do not declare anything as part of this hash-generation step.
 
 Deployment, declaration, Mainnet transactions, enabling launches, and any funds movement remain blocked until the user explicitly approves each production action.
