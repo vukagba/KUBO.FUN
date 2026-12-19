@@ -458,7 +458,6 @@ pub mod KuboFactory {
             holder_rewards_bps: u16,
             burn_bps: u16,
             rewards_distributor: ContractAddress,
-            buyback_burner: ContractAddress,
         ) {
             let custody = IKuboPositionCustodyDispatcher {
                 contract_address: self.position_custody.read(),
