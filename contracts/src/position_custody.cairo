@@ -9,7 +9,7 @@ use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
 use ekubo::interfaces::positions::{IPositionsDispatcher, IPositionsDispatcherTrait};
 use ekubo::types::bounds::{Bounds, BoundsTrait};
 use ekubo::types::i129::i129;
-use ekubo::types::keys::PoolKey;
+use ekubo::types::keys::{PoolKey, PoolKeyTrait};
 
 // Ekubo PoolKey.fee is a 0.128 fixed-point value.
 // floor(2^128 / 100) is the exact 1% pool fee encoding.
@@ -43,7 +43,7 @@ pub mod KuboPositionCustody {
         Bounds, BoundsTrait, ContractAddress, ICoreDispatcher, ICoreDispatcherTrait,
         IERC20Dispatcher, IERC20DispatcherTrait, IPositionsDispatcher,
         IPositionsDispatcherTrait, IKuboPositionCustody,
-        KUBO_POOL_FEE_1_PERCENT, Map, PoolKey, StorageMapReadAccess,
+        KUBO_POOL_FEE_1_PERCENT, Map, PoolKey, PoolKeyTrait, StorageMapReadAccess,
         StorageMapWriteAccess, StoragePointerReadAccess, StoragePointerWriteAccess,
         Zero, get_caller_address, i129,
     };
@@ -54,7 +54,6 @@ pub mod KuboPositionCustody {
         treasury: ContractAddress,
         core: ContractAddress,
         positions: ContractAddress,
-        next_position_id: u64,
         position_exists: Map<u64, bool>,
         position_creator: Map<u64, ContractAddress>,
         position_token0: Map<u64, ContractAddress>,
@@ -126,7 +125,6 @@ pub mod KuboPositionCustody {
         self.treasury.write(treasury);
         self.core.write(core);
         self.positions.write(positions);
-        self.next_position_id.write(0);
     }
 
     #[abi(embed_v0)]
@@ -143,10 +141,11 @@ pub mod KuboPositionCustody {
         ) -> u64 {
             assert(get_caller_address() == self.owner.read(), 'ONLY_OWNER');
             assert(!creator.is_zero(), 'CREATOR_ZERO');
-            assert(pool_key.token0 < pool_key.token1, 'TOKEN_ORDER');
+            pool_key.check_valid();
             assert(pool_key.fee == KUBO_POOL_FEE_1_PERCENT, 'POOL_FEE');
             assert(pool_key.extension.is_zero(), 'EXTENSION_DISABLED');
             assert(amount0 > 0 || amount1 > 0, 'EMPTY_LIQUIDITY');
+            assert(min_liquidity > 0, 'MIN_LIQUIDITY_ZERO');
             bounds.check_valid(pool_key.tick_spacing);
 
             // The new token address makes this pool unique. Pool initialization,
@@ -175,6 +174,7 @@ pub mod KuboPositionCustody {
                     amount1,
                     min_liquidity,
                 );
+            assert(liquidity > 0, 'ZERO_LIQUIDITY');
 
             self.position_exists.write(position_id, true);
             self.position_creator.write(position_id, creator);
@@ -187,7 +187,6 @@ pub mod KuboPositionCustody {
             self.position_lower_sign.write(position_id, bounds.lower.sign);
             self.position_upper_mag.write(position_id, bounds.upper.mag);
             self.position_upper_sign.write(position_id, bounds.upper.sign);
-            self.next_position_id.write(self.next_position_id.read() + 1);
 
             self.emit(
                 PositionCreated {
