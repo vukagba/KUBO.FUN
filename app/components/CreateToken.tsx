@@ -409,18 +409,16 @@ export default function CreateToken() {
                         onChange={(event) => setQuoteAsset(event.target.value as "STRK" | "USDC")}
                         className={inputClass}
                       >
-                        <option value="USDC">Native USDC</option>
-                        <option value="STRK" disabled={!isKuboQuoteAssetEnabled("STRK")}>STRK · oracle unavailable</option>
+                        <option value="USDC" disabled={!isKuboQuoteAssetEnabled("USDC")}>Native USDC</option>
+                        <option value="STRK" disabled={!isKuboQuoteAssetEnabled("STRK")}>STRK</option>
                       </select>
                     </label>
                     <p className="mt-2 text-xs text-slate-400">
-                      STRK is temporarily disabled until a live Mainnet USD oracle is verified. SOL remains disabled until its Starknet token and Ekubo route are verified.
+                      STRK and native USDC launches use fixed quote-denominated opening values. The optional USD oracle never gates launches. SOL remains disabled until its Starknet token and Ekubo route are verified.
                     </p>
-                    {quoteAsset === "STRK" && (
-                      <p className="mt-2 text-xs leading-5 text-amber-200">
-                        STRK launches are temporarily disabled because Pragma currently reports no live STRK/USD price. The factory also rejects stale, expired or insufficient-source oracle readings. Native USDC launches do not depend on Pragma.
-                      </p>
-                    )}
+                    <p className="mt-2 text-xs leading-5 text-slate-300">
+                      STRK launch valuation: 50,000 STRK. USDC launch valuation: 2,300 USDC, using the 19 Dec 2026 reference rate of $0.046 per STRK.
+                    </p>
                   </div>
 
                   <div className="rounded-2xl border border-white/15 bg-white/5 p-4">
@@ -432,11 +430,11 @@ export default function CreateToken() {
                       </div>
                       <div>
                         <p className="text-xs text-slate-400">Opening market cap</p>
-                        <p className="mt-1 text-[#F4F0E6]">$4,000</p>
+                        <p className="mt-1 text-[#F4F0E6]">{quoteAsset === "STRK" ? "50,000 STRK" : "2,300 USDC"}</p>
                       </div>
                       <div>
                         <p className="text-xs text-slate-400">Opening token price</p>
-                        <p className="mt-1 text-[#F4F0E6]">$0.000004</p>
+                        <p className="mt-1 text-[#F4F0E6]">{quoteAsset === "STRK" ? "0.00005 STRK" : "0.0000023 USDC"}</p>
                       </div>
                       <div>
                         <p className="text-xs text-slate-400">Quote capital at launch</p>
