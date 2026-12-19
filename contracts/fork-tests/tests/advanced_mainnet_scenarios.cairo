@@ -284,8 +284,9 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
             balances_variable_selector: selector!("ERC20_balances"),
         },
     );
-    set_balance(trader_contract, 2_000_000, custom_usdc);
+    set_balance(trader_contract, 1_000_000_000, custom_usdc);
     let usdc_before_buy = usdc.balanceOf(trader_contract);
+    assert(usdc_before_buy == 1_000_000_000, 'USDC_FORK_FUNDING');
     let (usdc_bought, usdc_spent) = trader.buy(usdc_pool, 1_000_000, trader_contract);
     assert(usdc_spent == 1_000_000 && usdc_bought > 0, 'NATIVE_USDC_BUY');
     let usdc_after_buy = usdc.balanceOf(trader_contract);
