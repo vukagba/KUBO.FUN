@@ -36,7 +36,6 @@ pub trait IQuoteTokenMetadata<TContractState> {
 use crate::position_custody::{
     IKuboPositionCustodyDispatcher, IKuboPositionCustodyDispatcherTrait,
 };
-use crate::twap_extension::{IKuboTwapExtensionDispatcher, IKuboTwapExtensionDispatcherTrait};
 
 const STARKNET_MAINNET_CHAIN_ID: felt252 = 0x534e5f4d41494e;
 const EKUBO_MAINNET_CORE: felt252 = 0x00000005dd3D2F4429AF886cD1a3b08289DBcEa99A294197E9eB43b0e0325b4b;
@@ -170,6 +169,7 @@ pub mod KuboFactory {
         IQuoteTokenMetadataDispatcher, IQuoteTokenMetadataDispatcherTrait,
         IKuboTokenVerificationDispatcher, IKuboTokenVerificationDispatcherTrait,
         IKuboPositionCustodyDispatcher, IKuboPositionCustodyDispatcherTrait,
+        IKuboTwapExtensionDispatcher, IKuboTwapExtensionDispatcherTrait,
         KUBO_FIXED_SUPPLY, KUBO_LAUNCH_FEE_STRK, KUBO_POOL_FEE_1_PERCENT,
         MAX_ORACLE_AGE_SECONDS, MAX_SALT_ATTEMPTS, Zero,
         MIN_ORACLE_SOURCES, PRICE_USD_E8_USDC_PEG, STARKNET_MAINNET_CHAIN_ID,
