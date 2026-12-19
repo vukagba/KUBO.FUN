@@ -477,7 +477,7 @@ pub mod KuboPositionCustody {
                 self.holder_rewards_bps.read(position_id),
                 self.creator_burn_bps.read(position_id),
                 self.rewards_distributor.read(position_id),
-                self.buyback_burner.read(position_id),
+                self.position_buyback_burner.read(position_id),
             )
         }
 
