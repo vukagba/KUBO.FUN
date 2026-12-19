@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
-import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
+import { submitWalletTransaction, waitForSuccessfulTransaction } from "@/lib/starknet/wallet-transactions";
 import { useWallet } from "./WalletProvider";
 import WalletConnect from "./WalletConnect";
 
@@ -159,7 +159,7 @@ export default function CreatorFeeSettings({
           String(burnBps),
         ],
       }]);
-      await new RpcProvider({ nodeUrl: RPC_URL }).waitForTransaction(transactionHash);
+      await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: RPC_URL }), transactionHash);
       setMessage(`Fee allocation confirmed: ${transactionHash}`);
       window.dispatchEvent(new Event("kubo-fee-allocation-updated"));
       await loadPendingBuyback();
@@ -183,7 +183,7 @@ export default function CreatorFeeSettings({
         entry_point: "collect_position_fees",
         calldata: [positionId],
       }]);
-      await new RpcProvider({ nodeUrl: RPC_URL }).waitForTransaction(transactionHash);
+      await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: RPC_URL }), transactionHash);
       setMessage(`LP fee collection confirmed: ${transactionHash}`);
       window.dispatchEvent(new Event("kubo-fee-allocation-updated"));
       await loadPendingBuyback();
@@ -207,7 +207,7 @@ export default function CreatorFeeSettings({
         entry_point: "execute_buyback",
         calldata: [positionId],
       }]);
-      await new RpcProvider({ nodeUrl: RPC_URL }).waitForTransaction(transactionHash);
+      await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: RPC_URL }), transactionHash);
       setMessage(`Buyback-and-burn confirmed: ${transactionHash}`);
       await loadPendingBuyback();
     } catch (error) {
@@ -241,7 +241,7 @@ export default function CreatorFeeSettings({
         entry_point: "execute_buyback_chunk",
         calldata: [positionId, amount.toString()],
       }]);
-      await new RpcProvider({ nodeUrl: RPC_URL }).waitForTransaction(transactionHash);
+      await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: RPC_URL }), transactionHash);
       setMessage(`Buyback chunk confirmed: ${transactionHash}`);
       await loadPendingBuyback();
     } catch (error) {
