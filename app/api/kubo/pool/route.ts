@@ -63,22 +63,32 @@ export async function GET(request: Request) {
       throw new Error("Token decimals are invalid or unavailable.");
     }
 
-    const poolKeys = await getJson(
-      `https://prod-api.ekubo.org/poolKeys/${CHAIN_ID}/${network.ekuboCore}?tokenA=${encodeURIComponent(tokenAddress)}&tokenB=${encodeURIComponent(quoteAddress)}&extension=0x0&limit=200`,
-      "Ekubo pool-key lookup",
-    );
-
     const expectedFee = KUBO_POOL_FEE_1_PERCENT.toString();
-    const pool = (poolKeys.pools ?? []).find((candidate: any) => {
-      const key = candidate.pool_key;
-      return (
-        normalizeAddress(key.token0) === normalizeAddress(tokenAddress) &&
-        normalizeAddress(key.token1) === normalizeAddress(quoteAddress) &&
-        BigInt(key.fee) === BigInt(expectedFee) &&
-        Number(key.tick_spacing) === 1 &&
-        BigInt(key.extension) === 0n
+    let pool: any = null;
+    let after: string | null = null;
+    for (let page = 0; page < 5 && !pool; page++) {
+      const pageUrl = new URL(
+        `https://prod-api.ekubo.org/poolKeys/${CHAIN_ID}/${network.ekuboCore}`,
       );
-    });
+      pageUrl.searchParams.set("tokenA", tokenAddress);
+      pageUrl.searchParams.set("tokenB", quoteAddress);
+      pageUrl.searchParams.set("extension", "0x0");
+      pageUrl.searchParams.set("limit", "200");
+      if (after) pageUrl.searchParams.set("after", after);
+      const poolKeys = await getJson(pageUrl.toString(), "Ekubo pool-key lookup");
+      pool = (poolKeys.pools ?? []).find((candidate: any) => {
+        const key = candidate.pool_key;
+        return (
+          normalizeAddress(key.token0) === normalizeAddress(tokenAddress) &&
+          normalizeAddress(key.token1) === normalizeAddress(quoteAddress) &&
+          BigInt(key.fee) === BigInt(expectedFee) &&
+          Number(key.tick_spacing) === 1 &&
+          BigInt(key.extension) === 0n
+        );
+      }) ?? null;
+      after = poolKeys.next_cursor ?? null;
+      if (!pool && !poolKeys.has_more) break;
+    }
 
     if (!pool?.pool_id || !pool.state?.sqrt_ratio) {
       return Response.json(
