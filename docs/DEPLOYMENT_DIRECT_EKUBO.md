@@ -9,7 +9,6 @@ This is a Mainnet-only deployment checklist, not authorization to deploy. Do not
 | \`NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS\` | Factory address used by the browser wallet |
 | \`KUBO_DIRECT_EKUBO_FACTORY_ADDRESS\` | Same factory address for server-side event indexing |
 | \`KUBO_FACTORY_START_BLOCK\` | Block where the factory was deployed |
-| \`STARKNET_RPC_URL\` | RPC endpoint for the selected network |
 | \`NEXT_PUBLIC_KUBO_DIRECT_EKUBO_READY\` | Must remain \`false\` until all launch checks are approved |
 
 Never put private keys, wallet credentials, or API secrets in public environment variables.
