@@ -119,7 +119,7 @@ These are source-review observations, not an independent audit or proof against 
    ```
 
    Record per-test L1 gas, L1 data gas, L2 gas, Sierra gas, syscall counts, and the per-contract/per-selector gas table. These are fork-simulation estimates, not a substitute for a wallet transaction estimate or actual Mainnet receipt.
-4. **Independent security review:** obtain a separate review of factory authorization, token address derivation, token burner authority, custody NFT ownership, fee accounting, reward epochs/cursors, buyback accounting, and TWAP manipulation assumptions.
+4. **Independent security review:** obtain a separate review of factory authorization, token address derivation, token burner authority, custody NFT ownership, fee accounting, reward epochs/cursors, buyback accounting, and TWAP manipulation assumptions. Use the scope and invariants in [the security review handoff](./SECURITY_REVIEW_HANDOFF.md); an internal source review is not a substitute for an independent auditor.
 5. **Final artifacts and deployment manifest:** rebuild the exact final release contract source, then record Sierra and CASM class hashes, artifact filenames, SHA-256 checksums, dependency versions, and the exact constructor calldata. Existing class hashes are historical build outputs and must not be reused after any contract-source change.
 6. **Owner/treasury and operations:** confirm the final owner and treasury addresses, independently verify constructor calldata, and prepare production RPC/indexer reliability checks, monitoring, alerts, and an incident-response procedure.
 
