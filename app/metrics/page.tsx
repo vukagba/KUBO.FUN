@@ -101,7 +101,7 @@ export default function MetricsPage() {
             </div>
           )}
         </section>
-        <p className="mt-5 text-xs leading-5 text-slate-500">Creator fee distributions, Kubo treasury swap-fee receipts, and Ekubo protocol fees are not presented as collected revenue here: those require verified collection-event indexing. No legacy StarkLaunch sale-contract or bonding-curve metrics are included.</p>
+        <p className="mt-5 text-xs leading-5 text-slate-500">Creator fee distributions, Kubo treasury swap-fee receipts, and Ekubo protocol fees are not presented as collected revenue here: those require verified collection-event indexing. Legacy sale-contract and bonding-curve metrics are excluded.</p>
       </div>
     </main>
   );
