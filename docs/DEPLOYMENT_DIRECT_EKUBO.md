@@ -72,12 +72,12 @@ The factory constructor is Mainnet-only and pins Ekubo Core, canonical Ekubo Pos
 ### Completed validation — 19 December 2026
 
 **Production contract source**
-- `scarb test`: 11 passed, 0 failed.
-- `scarb --release build`: successful.
-- Both checks were run at release source commit `a150044a8fed3e508a3fce15231fb46f1f59bee5`. Do not rerun unless production contract source changes.
+- `scarb test`: **13 passed, 0 failed** at release branch commit `69594a323d5d24209b6248b0814982accefe0e8a`.
+- The suite includes Pedersen hash-on-elements and contract-address derivation checks; the Cairo result was cross-checked against the installed Starknet.js runtime.
+- `scarb --release build`: successful at earlier production contract source commit `a150044a8fed3e508a3fce15231fb46f1f59bee5`. The intervening address-vector changes are test-only; no production contract source changed.
 
 **Mainnet-fork integration**
-- `snforge test`: 3 passed, 0 failed, 0 ignored at fork-test commit `ec38fd46f869d390716c49312e3d02f6c5d8211c`.
+- `snforge test`: 3 passed, 0 failed, 0 ignored on fork-test branch commit `d77838a`.
 - The isolated fork-test branch is based directly on production contract source `a150044a8fed3e508a3fce15231fb46f1f59bee5`; it changes only fork-test files and test/debug configuration.
 - Covers pinned Mainnet dependencies, factory deployment, STRK and native-USDC pool creation, Core buy/sell, TWAP history and manipulation resistance, buyback guard and queue preservation, chunked buybacks, and launched-token burns.
 - **Ekubo Router V3.0.13 integration is now PASS:** the advanced fork scenario quotes and executes both buy and sell directions against the newly created Kubo custom-extension pool, then clears output with a 95% minimum and checks token/quote balance deltas. This closes the prior Router fork gate.
@@ -103,9 +103,8 @@ These are source-review observations, not an independent audit or proof against 
 
 ### Still required before Mainnet
 
-1. **Address derivation:** independently verify the factory's Pedersen hash-on-elements and address normalization against official Starknet deployment-address test vectors. The launch flow depends on this routine to choose a token salt that places the new token below its quote asset.
-2. **End-to-end wallet/UI review:** test launch, exact 50 STRK approval, launch signing, quote approvals, Router execution and slippage protection, fee collection, creator allocation, holder rewards, charts, portfolio, and token indexing against the final ABI. Use fork/local simulations; do not submit Mainnet transactions.
-3. **Indexer/API review:** verify factory event decoding, pagination under RPC failures, start-block validation, no-factory behavior, and that Kubo discovery cannot fall back to another project's factory or historical launches.
+1. **End-to-end wallet/UI review:** test launch, exact 50 STRK approval, launch signing, quote approvals, Router execution and slippage protection, fee collection, creator allocation, holder rewards, charts, portfolio, and token indexing against the final ABI. Use fork/local simulations; do not submit Mainnet transactions.
+2. **Indexer/API review:** verify factory event decoding, pagination under RPC failures, start-block validation, no-factory behavior, and that Kubo discovery cannot fall back to another project's factory or historical launches.
 4. **TWAP/gas review:** benchmark extension storage writes, 30-minute reads, 8,192-observation ring behavior, factory deployment, launch, fee collection, and Router/buyback execution under realistic Mainnet resource bounds.
 5. **Independent security review:** obtain a separate review of factory authorization, token address derivation, token burner authority, custody NFT ownership, fee accounting, reward epochs/cursors, buyback accounting, and TWAP manipulation assumptions.
 6. **Final artifacts and deployment manifest:** rebuild the exact final release contract source, then record Sierra and CASM class hashes, artifact filenames, SHA-256 checksums, dependency versions, and the exact constructor calldata. Existing class hashes are historical build outputs and must not be reused after any contract-source change.
