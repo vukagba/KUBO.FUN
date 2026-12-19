@@ -1,5 +1,6 @@
 use ekubo::types::i129::i129;
 use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, should_record_observation, should_record_swap};
+use crate::rewards_distributor::eligible_claim_epoch_end;
 
 #[test]
 fn twap_weights_each_tick_by_elapsed_time() {
@@ -83,7 +84,6 @@ fn twap_ignores_zero_amount_price_reads() {
 
 #[test]
 fn reward_claim_cursor_waits_for_open_epoch_completion() {
-    use crate::rewards_distributor::eligible_claim_epoch_end;
     assert(eligible_claim_epoch_end(0, 0, 0) == 0, 'NO_REWARD_EPOCH');
     assert(eligible_claim_epoch_end(3, 40, 100) == 2, 'OPEN_EPOCH_MUST_WAIT');
     assert(eligible_claim_epoch_end(3, 100, 100) == 3, 'CLOSED_EPOCH_AVAILABLE');
