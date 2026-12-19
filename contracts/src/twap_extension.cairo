@@ -1,4 +1,3 @@
-use starknet::ContractAddress;
 use ekubo::types::i129::i129;
 use ekubo::types::keys::PoolKey;
 
@@ -22,7 +21,6 @@ pub mod KuboTwapExtension {
     };
     use starknet::{
         get_block_timestamp, get_contract_address, get_execution_info, ContractAddress,
-        SyscallResultTrait,
     };
     use ekubo::components::util::check_caller_is_core;
     use ekubo::interfaces::core::{
@@ -35,6 +33,7 @@ pub mod KuboTwapExtension {
     use ekubo::types::i129::i129;
     use ekubo::types::keys::PoolKey;
     use ekubo::types::snapshot::Snapshot;
+    use crate::twap_math::{average_tick, interpolate_tick_cumulative};
     use super::{
         IKuboTwapExtension, KUBO_POOL_FEE_1_PERCENT, BUYBACK_TWAP_PERIOD_SECONDS,
         TWAP_OBSERVATION_CAPACITY,
@@ -94,9 +93,9 @@ pub mod KuboTwapExtension {
             assert(pool_key.extension == get_contract_address(), 'WRONG_EXTENSION');
         }
 
-        // Finds the cumulative tick at a timestamp. Between observations the
-        // pool tick is constant; after the newest observation the current tick
-        // is extrapolated only for the time elapsed since that observation.
+        // Binary-searches observations and reconstructs cumulative tick at the
+        // requested time. The current tick is extrapolated after the newest
+        // observation; older intervals are interpolated from adjacent samples.
         fn get_tick_cumulative_at(
             self: @ContractState,
             entry: StoragePath<PoolState>,
@@ -117,7 +116,7 @@ pub mod KuboTwapExtension {
                 if candidate.block_timestamp == time {
                     break (middle, candidate);
                 } else if candidate.block_timestamp > time {
-                    assert(middle > 0, 'TWAP_TIME_BEFORE_HISTORY');
+                    assert(middle > oldest_index, 'TWAP_TIME_BEFORE_HISTORY');
                     right = middle;
                 } else {
                     let next_index = middle + 1;
@@ -136,23 +135,22 @@ pub mod KuboTwapExtension {
 
             if snapshot.block_timestamp == time {
                 snapshot.tick_cumulative
-            } else {
-                let tick = if index == count - 1 {
-                    current_tick
-                } else {
-                    let next = entry.snapshots.read((index + 1) % TWAP_OBSERVATION_CAPACITY);
-                    (next.tick_cumulative - snapshot.tick_cumulative)
-                        / i129 {
-                            mag: (next.block_timestamp - snapshot.block_timestamp).into(),
-                            sign: false,
-                        }
-                };
+            } else if index == count - 1 {
                 snapshot.tick_cumulative
-                    + tick
+                    + current_tick
                         * i129 {
                             mag: (time - snapshot.block_timestamp).into(),
                             sign: false,
                         }
+            } else {
+                let next = entry.snapshots.read((index + 1) % TWAP_OBSERVATION_CAPACITY);
+                interpolate_tick_cumulative(
+                    snapshot.tick_cumulative,
+                    next.tick_cumulative,
+                    snapshot.block_timestamp,
+                    next.block_timestamp,
+                    time,
+                )
             }
         }
 
@@ -183,11 +181,7 @@ pub mod KuboTwapExtension {
             let end_cumulative = self.get_tick_cumulative_at(
                 entry, count, current_tick, end_time,
             );
-            (end_cumulative - start_cumulative)
-                / i129 {
-                    mag: (end_time - start_time).into(),
-                    sign: false,
-                }
+            average_tick(start_cumulative, end_cumulative, start_time, end_time)
         }
     }
 
@@ -255,9 +249,8 @@ pub mod KuboTwapExtension {
             let now = get_block_timestamp();
             let elapsed = now - last_snapshot.block_timestamp;
 
-            // Record only once per block timestamp. This freezes the old tick
-            // before the first swap at that timestamp, so same-block price
-            // manipulation cannot rewrite the already elapsed TWAP history.
+            // Only the first swap at a new timestamp records the prior tick.
+            // Further swaps in the same timestamp cannot rewrite elapsed history.
             if elapsed > 0 {
                 let tick = core.get_pool_price(pool_key).tick;
                 entry.snapshots.write(
@@ -335,7 +328,4 @@ pub mod KuboTwapExtension {
 
 const KUBO_POOL_FEE_1_PERCENT: u128 = 3402823669209384634633746074317682114;
 const BUYBACK_TWAP_PERIOD_SECONDS: u64 = 1_800;
-// Bound per-pool storage while retaining far more than the expected number of
-// Starknet block observations in a 30-minute window. If overwritten history is
-// needed, TWAP reads fail closed rather than silently shortening the window.
 const TWAP_OBSERVATION_CAPACITY: u64 = 8_192;
