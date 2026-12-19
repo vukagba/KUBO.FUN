@@ -164,6 +164,8 @@ export default function HolderRewardsManager({
     if (!isCreator || !factoryAddress) return;
     let active = true;
     setLoading(true);
+    const refresh = () => void loadDistributorState();
+    window.addEventListener("kubo-fee-allocation-updated", refresh);
     void loadDistributorState()
       .catch((error) => {
         if (active) setMessage(error instanceof Error ? error.message : "Could not load holder reward status.");
@@ -173,6 +175,7 @@ export default function HolderRewardsManager({
       });
     return () => {
       active = false;
+      window.removeEventListener("kubo-fee-allocation-updated", refresh);
     };
   }, [isCreator, factoryAddress, loadDistributorState]);
 
@@ -274,7 +277,8 @@ export default function HolderRewardsManager({
       }
 
       const txHash = await submitWalletTransaction(wallet, calls);
-      setMessage(`Holder distribution submitted: ${txHash}`);
+      await provider.waitForTransaction(txHash);
+      setMessage(`Holder distribution confirmed: ${txHash}`);
       setAllocationsText("");
       await loadDistributorState();
     } catch (error) {
