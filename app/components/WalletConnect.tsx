@@ -208,7 +208,7 @@ export default function WalletConnect() {
               type="button"
               onClick={openWalletSelector}
               disabled={connecting}
-              className="stark-primary-cta w-full rounded-lg px-3 py-2.5 text-[11px] transition"
+              className="kubo-primary-cta w-full rounded-lg px-3 py-2.5 text-[11px] transition"
             >
               {connecting ? "Connecting..." : "Connect wallet"}
             </button>
