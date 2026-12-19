@@ -410,6 +410,11 @@ export default function CreateToken() {
                     <p className="mt-2 text-xs text-slate-400">
                       SOL remains disabled until its Starknet token and Ekubo route are verified.
                     </p>
+                    {quoteAsset === "STRK" && (
+                      <p className="mt-2 text-xs leading-5 text-amber-200">
+                        STRK launches require a fresh Pragma STRK/USD reading with at least three sources. If that Mainnet feed is unavailable, the launch transaction reverts. Native USDC launches do not depend on Pragma.
+                      </p>
+                    )}
                   </div>
 
                   <div className="rounded-2xl border border-white/15 bg-white/5 p-4">
