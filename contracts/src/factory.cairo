@@ -22,6 +22,13 @@ use ekubo::types::keys::PoolKey;
 use pragma_lib::abi::{IPragmaABIDispatcher, IPragmaABIDispatcherTrait};
 use pragma_lib::types::DataType;
 #[starknet::interface]
+pub trait IKuboTokenVerification<TContractState> {
+    fn totalSupply(self: @TContractState) -> u256;
+    fn decimals(self: @TContractState) -> u8;
+    fn balanceOf(self: @TContractState, account: ContractAddress) -> u256;
+}
+
+#[starknet::interface]
 pub trait IQuoteTokenMetadata<TContractState> {
     fn decimals(self: @TContractState) -> u8;
 }
@@ -134,6 +141,7 @@ pub mod KuboFactory {
         Bounds, ClassHash, ContractAddress, DataType, IPragmaABIDispatcher,
         IPragmaABIDispatcherTrait, IERC20Dispatcher, IERC20DispatcherTrait,
         IQuoteTokenMetadataDispatcher, IQuoteTokenMetadataDispatcherTrait,
+        IKuboTokenVerificationDispatcher, IKuboTokenVerificationDispatcherTrait,
         IKuboPositionCustodyDispatcher, IKuboPositionCustodyDispatcherTrait,
         KUBO_FIXED_SUPPLY, KUBO_LAUNCH_FEE_STRK, KUBO_POOL_FEE_1_PERCENT,
         MAX_ORACLE_AGE_SECONDS, MAX_SALT_ATTEMPTS, Zero,
@@ -335,6 +343,13 @@ pub mod KuboFactory {
                 class_hash, candidate_salt, constructor_calldata.span(), false,
             ).unwrap_syscall();
             assert(token == candidate_address, 'TOKEN_ADDRESS_MISMATCH');
+            let token_check = IKuboTokenVerificationDispatcher { contract_address: token };
+            assert(token_check.totalSupply() == KUBO_FIXED_SUPPLY.into(), 'TOKEN_SUPPLY_MISMATCH');
+            assert(token_check.decimals() == 18, 'TOKEN_DECIMALS_MISMATCH');
+            assert(
+                token_check.balanceOf(get_contract_address()) == KUBO_FIXED_SUPPLY.into(),
+                'TOKEN_INITIAL_HOLDER_MISMATCH',
+            );
 
             let token_dispatcher = IERC20Dispatcher { contract_address: token };
             assert(
