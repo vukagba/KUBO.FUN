@@ -36,7 +36,7 @@ pub trait IQuoteTokenMetadata<TContractState> {
 use crate::position_custody::{
     IKuboPositionCustodyDispatcher, IKuboPositionCustodyDispatcherTrait,
 };
-use crate::twap_extension::KuboTwapExtension::{IKuboTwapExtensionDispatcher, IKuboTwapExtensionDispatcherTrait};
+use crate::twap_extension::{IKuboTwapExtensionDispatcher, IKuboTwapExtensionDispatcherTrait};
 
 const STARKNET_MAINNET_CHAIN_ID: felt252 = 0x534e5f4d41494e;
 const EKUBO_MAINNET_CORE: felt252 = 0x00000005dd3D2F4429AF886cD1a3b08289DBcEa99A294197E9eB43b0e0325b4b;
