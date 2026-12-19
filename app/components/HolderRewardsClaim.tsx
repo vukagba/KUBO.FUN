@@ -7,9 +7,7 @@ import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
 import { useWallet } from "./WalletProvider";
 import WalletConnect from "./WalletConnect";
 
-const RPC_URL =
-  process.env.NEXT_PUBLIC_STARKNET_RPC_URL ??
-  "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
+const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
 
 function formatRawAmount(value: bigint, decimals: number) {
   const scale = 10n ** BigInt(decimals);
