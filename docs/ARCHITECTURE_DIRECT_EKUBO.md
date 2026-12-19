@@ -8,7 +8,9 @@ Status: design baseline; not audited and not deployable.
 - A successful launch creates the token, initializes its Ekubo pool at the configured opening price, and creates the initial liquidity position before public trading is enabled.
 - Target opening market capitalization: approximately USD 4,000. The calculation must use a documented token supply and a fresh STRK/USD reference; do not hard-code a legacy factory's reserves or fee.
 - Fixed token supply: exactly 1,000,000,000 tokens per launch; no alternative supply presets.
-- Creators do not choose or calculate a separate quote-asset liquidity contribution. The launch flow uses a platform-defined preset. The full fixed supply is allocated through the launch pool flow, with at least 95% reserved for the initial pool; an optional creator first buy may use up to 5% of supply.
+- Creators do not choose or calculate a separate quote-asset liquidity contribution. Kubo treasury funds the quote side, with a hard maximum budget of USD 4,000 per launch. The quote amount is derived from the selected asset's on-chain USD oracle price and token decimals. The amount is rounded down and the contract checks the USD cap using conservative fixed-point arithmetic.
+- Treasury funding is limited to the approved STRK and native USDC assets. SOL remains disabled until its Starknet representation, decimals, price feed, and pool route are independently verified.
+- The full fixed supply is allocated through the launch pool flow, with at least 95% reserved for the initial pool; an optional creator first buy may use up to 5% of supply.
 - No temporary opening-buy protection or 15-minute per-buy limit.
 - The initial Ekubo liquidity position is held by Kubo's factory/position-custody contract. There must be no creator-controlled transfer, withdrawal, or position-management path.
 - Existing StarkSwap factories, deployed tokens, and production data are out of scope and must remain untouched.
@@ -31,6 +33,9 @@ Official references:
 - https://ekubo.org/docs/user-guides/add-liquidity/
 - https://github.com/EkuboProtocol/starknet-contracts
 - Native USDC on Starknet: https://www.circle.com/blog/now-available-native-usdc-cctp-on-starknet
+- Pragma mainnet oracle: `0x02a85bd616f912537c50a49a4076db02c00b29b2cdc8a197ce92ed1837fa875b` (from the official Pragma repository deployment list).
+- Pragma feed identifiers: `STRK/USD` = `6004514686061859652`; `USDC/USD` = `6148332971638477636` (ASCII pair IDs).
+- Pyth's Starknet Core integration is no longer supported as of 2026-08-26; Kubo uses Pragma for the on-chain price check instead.
 - Starknet SOL representation registry: https://docs.agentsonintents.com/resources/asset-support
 
 ## Required launch transaction flow
@@ -76,6 +81,9 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - The custody deposit path checks that the shared Positions contract has no pre-existing balances for either token, funds only the launch's approved budgets, uses Ekubo's `mint_and_deposit_and_clear_both` helper, returns unused amounts to the factory, and verifies that no token balance remains in Positions. This avoids consuming or stranding another position owner's dust.
 - The custody contract deliberately has no entrypoint for NFT transfer, position withdrawal, or principal recovery. These are initial implementation drafts and have not yet been compiled, audited, or testnet-tested.
 - Added exact 0.128 fixed-point fee encoding and unit tests for net fee splitting in the TypeScript configuration layer.
+- Added a quote-budget calculator that converts a maximum USD 4,000 treasury allocation into STRK or USDC base units using a fresh price, validates timestamps and decimals, and rounds down so token-unit precision cannot exceed the cap.
+- Added TypeScript tests for STRK/USDC conversions, lower budget limits, stale/future prices, unsupported decimals, and conservative rounding.
+- Added an initial `KuboTreasuryVault` Cairo contract using Pragma's median on-chain price feeds. Only the configured factory can reserve funds; it accepts only the configured STRK and native USDC contracts, requires at least two aggregated sources, rejects prices older than 120 seconds, normalizes prices conservatively, and enforces the USD 4,000 cap on-chain before transferring quote tokens to the factory. The treasury owner can withdraw only to the configured treasury address.
 
 ## Migration work still required
 
@@ -102,11 +110,14 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 
 ## Remaining engineering/security decisions before launch-factory integration
 
-- Exact initial liquidity funding source and quote/token amounts under the preset model; creators must not be asked to calculate or contribute a separate liquidity amount unless separately approved.
+- Connect the treasury vault to the final launch factory so quote reservation, token deployment, pool creation, custody minting, and launch verification execute in one atomic transaction. If any step fails, the Starknet transaction must revert the treasury transfer.
+- Verify the configured Pragma STRK/USD and USDC/USD feeds are currently publishing fresh observations on mainnet and testnet. If the feed is missing, stale, or has fewer than two sources, treasury funding must fail closed; no Dexscreener or browser price may override the contract check.
+- Treasury funding source and cap are now approved: Kubo treasury, maximum USD 4,000 per launch.
 - Verify the SOL token's on-chain metadata, decimals, holder/bridge representation, and available Ekubo pool route against the Starknet RPC before enabling launches against it. Native Solana SPL SOL cannot be used directly as an ERC-20-style Starknet Ekubo pool token.
 - Ekubo pool fee encoding, tick spacing, extension, and price-range width for each supported quote asset; the total pool swap fee is the single 1% Launchy-style fee.
 - Verify the current deployed Ekubo Positions class against the reviewed v5.1.0 source; compile and test Kubo's new custody contract; then test the creator/Kubo/Ekubo 40/40/20 collection flow on Starknet testnet without double-charging.
 - Exact handling of the optional creator first buy so the supply allocation, 95% minimum pool allocation, and $4,000 opening market cap remain mathematically consistent.
+- The Pragma mainnet feed explorer was checked during implementation, but its listed USD feeds were showing “Price unavailable” at that time. The vault therefore fails closed until the on-chain STRK/USD and USDC/USD observations are fresh and populated; do not enable production launches based only on the existence of the oracle contract.
 - Confirm whether LP principal is permanently locked or governed by a transparent timelock/DAO policy; creator withdrawal remains prohibited either way.
 - Admin upgrade, pause, and emergency-recovery policy, including protection against admin withdrawal of user funds or LP principal.
 - Verified Starknet token address/route and pricing source for SOL; do not assume a Solana-native asset can be used as a Starknet Ekubo pool token without a supported Starknet representation.
