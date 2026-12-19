@@ -1,0 +1,91 @@
+# Kubo Mainnet deployment manifest
+
+Status: **not deployment authorization**. This manifest records the exact constructor order and pinned dependencies. The class-hash fields must be filled from the final release artifacts produced after the current source changes compile and pass tests. Never substitute hashes from an earlier build.
+
+## Build artifacts and class hashes
+
+Package: `kubo_contracts`  
+Scarb version used by the project: `2.22.0`  
+Ekubo dependency: `EkuboProtocol/starknet-contracts@v5.1.0`
+
+| Contract | Class hash |
+|---|---|
+| `KuboToken` | `PENDING_FINAL_RELEASE_BUILD` |
+| `KuboPositionCustody` | `PENDING_FINAL_RELEASE_BUILD` |
+| `KuboBuybackBurner` | `PENDING_FINAL_RELEASE_BUILD` |
+| `KuboRewardsDistributor` | `PENDING_FINAL_RELEASE_BUILD` |
+| `KuboTwapExtension` | `PENDING_FINAL_RELEASE_BUILD` |
+| `KuboFactory` | `PENDING_FINAL_RELEASE_BUILD` |
+
+Record both Sierra class hashes and compiled CASM hashes from the final artifacts. The factory constructor accepts Sierra class hashes for the five child classes; the factory itself is declared separately.
+
+## Network constants
+
+| Item | Mainnet value |
+|---|---|
+| Starknet chain ID | `0x534e5f4d41494e` |
+| Ekubo Core | `0x00000005dd3D2F4429AF886cD1a3b08289DBcEa99A294197E9eB43b0e0325b4b` |
+| Canonical Ekubo Positions v5.1.0 | `0x02e0af29598b407c8716b17f6d2795eca1b471413fa03fb145a5e33722184067` |
+| STRK | `0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d` |
+| Native USDC | `0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb` |
+| Pragma reference | `0x02a85bd616f912537c50a49a4076db02c00b29b2cdc8a197ce92ed1837fa875b` |
+
+The oracle address remains a constructor-pinned reference only. No launch path calls it.
+
+## KuboFactory constructor calldata
+
+Pass arguments in this exact order:
+
+1. `owner: ContractAddress`
+2. `treasury: ContractAddress`
+3. `KuboToken class hash: ClassHash`
+4. `KuboPositionCustody class hash: ClassHash`
+5. `KuboBuybackBurner class hash: ClassHash`
+6. `KuboRewardsDistributor class hash: ClassHash`
+7. `KuboTwapExtension class hash: ClassHash`
+8. `Ekubo Core: ContractAddress`
+9. `Ekubo Positions: ContractAddress`
+10. `STRK: ContractAddress`
+11. `native USDC: ContractAddress`
+12. `Pragma reference: ContractAddress`
+
+The constructor rejects non-Mainnet chain IDs and mismatched pinned Ekubo/quote-token/oracle addresses.
+
+## Factory-created child contracts
+
+The factory deploys these contracts atomically in its constructor. The deployer for all three is the factory contract address.
+
+| Child | Constructor calldata, in order | Deployment salt |
+|---|---|---|
+| TWAP extension | `factory, Ekubo Core` | `0x4b55424f5f545741505f455854454e53494f4e` |
+| Position custody | `factory, treasury, Ekubo Core, Ekubo Positions, TWAP extension` | `0x4b55424f5f504f534954494f4e5f435553544f4459` |
+| Buyback burner | `owner, custody, Ekubo Core, TWAP extension` | `0x4b55424f5f4255594241434b5f4255524e4552` |
+
+After deploying custody, the factory registers it once with the TWAP extension. After deploying the burner, the factory registers it once with custody.
+
+## Per-launch deployments
+
+- **KuboToken** constructor: `name: ByteArray, symbol: ByteArray, initial_holder: factory, authorized_burner: custody`. The factory mints exactly 1,000,000,000 tokens at 18 decimals, then transfers the supply to custody.
+- **KuboRewardsDistributor** constructor: `factory: ContractAddress, creator: ContractAddress, custody: ContractAddress`. Its deployer is the factory and its salt is the Ekubo position ID.
+- Token deployment salt is selected from the user salt by the factory's Starknet contract-address derivation routine until the predicted token address is lower than the quote-token address. This makes the launch token token0.
+
+## Launch pool parameters
+
+- Quote assets: STRK (18 decimals) and native USDC (6 decimals); SOL remains disabled.
+- Supply: 1,000,000,000 tokens, 18 decimals.
+- STRK opening valuation: 50,000 STRK; opening price 0.00005 STRK/token; exact opening tick **-9,903,493**.
+- USDC opening valuation: 2,300 USDC fixed snapshot; opening price 0.0000023 USDC/token; exact opening tick **-40,613,643**.
+- Exact Q128 opening square-root ratios: STRK `2406159691680045115450337724776250528`; USDC `516063760833704781729771573554`.
+- Pool fee: `3402823669209384634633746074317682114` (1% in Ekubo 0.128 fixed-point).
+- Tick spacing: `1`; bounds: opening tick through Ekubo maximum tick `88,722,883`.
+- Extension: factory-deployed Kubo TWAP extension.
+- Initial liquidity: token0-only; quote amount zero; custody NFT owner.
+- Expected liquidity from the pinned Ekubo math: STRK `7,071,066,059,228,444,773,902,915`; USDC `1,516,574,980,955,801,032`.
+- Ekubo deposit rounding: the deposit amount rounds up while the read-only principal view rounds down; these can differ by one base unit. Any unspent token0 remainder stays in the shared Positions contract. Custody measures the actual token0 balance delta and enforces at least 95% of supply in the position.
+- Separate launch fee: 50 STRK. No creator or treasury quote liquidity.
+
+## Required final-build record
+
+Before any declaration or deployment, replace all six pending class-hash entries above with hashes derived from the exact final release artifacts, record each artifact filename and SHA-256, and attach the final `scarb test` and `scarb --release build` outputs. Do not use hashes from a prior commit.
+
+Deployment, declaration, Mainnet transactions, enabling launches, and any funds movement remain blocked until the user explicitly approves each production action.
