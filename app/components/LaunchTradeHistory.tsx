@@ -4,8 +4,6 @@ export default function LaunchTradeHistory({
   tokenSymbol,
 }: {
   tokenSymbol: string;
-  tokenDecimals: number;
-  launchBlock?: number | null;
 }) {
   return (
     <section className="rounded-xl border border-white/10 bg-[#17263A] p-6 text-[#F4F0E6]">
