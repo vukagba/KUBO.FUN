@@ -119,8 +119,11 @@ export async function GET() {
     const eventSelector = hash.getSelectorFromName("TokenLaunched");
     const events: StarknetEvent[] = [];
     let continuationToken: string | undefined;
+    const seenContinuationTokens = new Set<string>();
 
-    for (let page = 0; page < 20; page++) {
+    // Read every page rather than silently truncating the factory feed after
+    // 2,000 launches. Detect repeated cursors and cap pathological RPC loops.
+    for (let page = 0; page < 1_000; page++) {
       const result = await provider.getEvents({
         address: factoryAddress,
         from_block: { block_number: fromBlock },
@@ -131,8 +134,20 @@ export async function GET() {
       });
 
       events.push(...(result.events as StarknetEvent[]));
-      continuationToken = result.continuation_token ?? undefined;
-      if (!continuationToken) break;
+      const nextToken = result.continuation_token ?? undefined;
+      if (!nextToken) {
+        continuationToken = undefined;
+        break;
+      }
+      if (seenContinuationTokens.has(nextToken)) {
+        throw new Error("Starknet RPC repeated a factory event pagination cursor.");
+      }
+      seenContinuationTokens.add(nextToken);
+      continuationToken = nextToken;
+    }
+
+    if (continuationToken) {
+      throw new Error("Factory event history exceeded the safe pagination limit; refusing to return an incomplete launch list.");
     }
 
     const launches = events
