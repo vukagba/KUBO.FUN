@@ -172,6 +172,8 @@ pub mod KuboPositionCustody {
             if amount1 > 0 {
                 assert(token1.transfer(positions_address, amount1.into()), 'TOKEN1_TRANSFER');
             }
+            assert(token0.balanceOf(positions_address) == amount0.into(), 'TOKEN0_FUNDING_AMOUNT');
+            assert(token1.balanceOf(positions_address) == amount1.into(), 'TOKEN1_FUNDING_AMOUNT');
 
             // This canonical helper deposits the maximum liquidity supported
             // by the supplied budgets, then clears both unused token balances
