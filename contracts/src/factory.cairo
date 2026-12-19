@@ -64,6 +64,7 @@ pub trait IKuboFactory<TContractState> {
     fn is_launched(self: @TContractState, token: ContractAddress) -> bool;
     fn get_launch_count(self: @TContractState) -> u64;
     fn get_buyback_burner(self: @TContractState) -> ContractAddress;
+    fn get_creator_fee_allocation(self: @TContractState, position_id: u64) -> (u16, u16, u16, ContractAddress, ContractAddress);
     fn set_treasury(ref self: TContractState, treasury: ContractAddress);
     fn set_creator_fee_allocation(
         ref self: TContractState,
@@ -449,6 +450,15 @@ pub mod KuboFactory {
 
         fn get_buyback_burner(self: @ContractState) -> ContractAddress {
             self.buyback_burner.read()
+        }
+
+        fn get_creator_fee_allocation(
+            self: @ContractState, position_id: u64,
+        ) -> (u16, u16, u16, ContractAddress, ContractAddress) {
+            let custody = IKuboPositionCustodyDispatcher {
+                contract_address: self.position_custody.read(),
+            };
+            custody.get_creator_fee_allocation(position_id)
         }
 
         fn set_creator_fee_allocation(
