@@ -75,7 +75,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Validate token ordering, decimals, fee encoding, tick spacing, sqrt price bounds, and both token amounts on-chain.
 - Protect initialization from front-running and duplicate launch/pool creation.
 - Buyback execution must fail closed until the pool has a complete 30-minute TWAP history. Its 5% minimum-output threshold is measured against the TWAP, never the current spot price. Test same-block manipulation, sustained manipulation, large price impact, stale/insufficient history, and failed swaps that must leave queued quote funds intact.
-- Benchmark the TWAP extension's per-distinct-timestamp storage writes and binary-search reads. Its observation history is currently append-only; storage growth and long-lived pool gas costs require measurement before Mainnet approval.
+- Benchmark the TWAP extension's per-distinct-timestamp storage writes and binary-search reads. It retains a bounded ring of 8,192 observations per pool; if the oldest retained observation is newer than the requested 30-minute window, the query fails closed. Measure long-lived pool gas costs and confirm the capacity comfortably covers the expected Mainnet block cadence before approval.
 - Enforce a single canonical Kubo factory and authenticated launch events.
 - Explicitly define whether any admin can upgrade, pause, or recover funds; avoid hidden privileged paths.
 - Test malicious callbacks, reentrancy, wrong token order, dust amounts, rounding, price manipulation, failed token transfers, duplicate launch, and NFT ownership changes.
