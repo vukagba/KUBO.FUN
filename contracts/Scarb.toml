@@ -13,6 +13,8 @@ pragma_lib = { git = "https://github.com/astraly-labs/pragma-lib", rev = "ff4c51
 [dev-dependencies]
 cairo_test = "2.22.0"
 
+[lib]
+
 [[target.starknet-contract]]
 casm = true
 allowed-libfuncs-list.name = "audited"
