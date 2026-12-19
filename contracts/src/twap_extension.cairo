@@ -1,5 +1,3 @@
-use core::num::traits::Zero;
-use core::traits::Into;
 use starknet::ContractAddress;
 use crate::types::i129::i129;
 use crate::types::keys::PoolKey;
@@ -28,7 +26,6 @@ pub mod KuboTwapExtension {
         ICoreDispatcher, ICoreDispatcherTrait, IExtension, SwapParameters,
         UpdatePositionParameters,
     };
-    use crate::math::ticks::tick_to_sqrt_ratio;
     use crate::types::bounds::Bounds;
     use crate::types::call_points::CallPoints;
     use crate::types::delta::Delta;
@@ -52,9 +49,8 @@ pub mod KuboTwapExtension {
     #[constructor]
     fn constructor(ref self: ContractState, core: ContractAddress) {
         assert(!core.is_zero(), 'CORE_ZERO');
-        let core_dispatcher = ICoreDispatcher { contract_address: core };
-        self.core.write(core_dispatcher);
-        core_dispatcher.set_call_points(
+        self.core.write(ICoreDispatcher { contract_address: core });
+        self.core.read().set_call_points(
             CallPoints {
                 before_initialize_pool: true,
                 after_initialize_pool: true,
