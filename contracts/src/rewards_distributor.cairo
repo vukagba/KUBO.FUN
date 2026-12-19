@@ -6,6 +6,11 @@ use starknet::storage::{
 use starknet::{ContractAddress, get_caller_address, get_contract_address};
 use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
 
+/// The active epoch remains open to additional creator allocations until fully assigned.
+pub fn eligible_claim_epoch_end(current_epoch: u64, allocated: u128, funded: u128) -> u64 {
+    if current_epoch > 0 && allocated < funded { current_epoch - 1 } else { current_epoch }
+}
+
 #[starknet::interface]
 pub trait IKuboRewardsDistributor<TContractState> {
     fn register_funding(ref self: TContractState, reward_token: ContractAddress, amount: u128);
@@ -207,13 +212,11 @@ pub mod KuboRewardsDistributor {
             // Do not advance past an open epoch: the creator may still add
             // allocations to it in later transactions. Once fully allocated,
             // it becomes safe for every holder's cursor to pass it.
-            let eligible_epoch_end = if current_epoch > 0
-                && self.epoch_allocated.read((reward_token, current_epoch))
-                    < self.epoch_funded.read((reward_token, current_epoch)) {
-                current_epoch - 1
-            } else {
-                current_epoch
-            };
+            let eligible_epoch_end = eligible_claim_epoch_end(
+                current_epoch,
+                self.epoch_allocated.read((reward_token, current_epoch)),
+                self.epoch_funded.read((reward_token, current_epoch)),
+            );
             let mut processed = 0_u8;
             let mut total_claimed = 0_u128;
             while epoch <= eligible_epoch_end && processed < max_epochs {
