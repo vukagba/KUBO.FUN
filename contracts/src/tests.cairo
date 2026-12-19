@@ -1,3 +1,4 @@
+use core::array::ArrayTrait;
 use ekubo::types::i129::i129;
 use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, should_record_observation, should_record_swap};
 use crate::rewards_distributor::eligible_claim_epoch_end;
