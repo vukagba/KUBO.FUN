@@ -1,0 +1,16 @@
+[package]
+name = "kubo_contracts"
+version = "0.1.0"
+edition = "2024_07"
+cairo-version = ">=2.15.0"
+
+[dependencies]
+starknet = ">=2.15.0"
+ekubo = { git = "https://github.com/EkuboProtocol/starknet-contracts", tag = "v5.1.0" }
+
+[[target.starknet-contract]]
+casm = true
+allowed-libfuncs-list.name = "audited"
+
+[tool.fmt]
+sort-module-level-items = true
