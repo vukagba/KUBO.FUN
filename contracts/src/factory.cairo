@@ -291,7 +291,7 @@ pub mod KuboFactory {
             user_salt: felt252,
         ) -> (ContractAddress, u64, i129) {
             let creator = get_caller_address();
-            assert(name.len() > 0 && name.len() <= 31, 'NAME_LENGTH');
+            assert(name.len() > 0 && name.len() <= 100, 'NAME_LENGTH');
             assert(symbol.len() > 0 && symbol.len() <= 10, 'SYMBOL_LENGTH');
             assert(user_salt != 0, 'SALT_ZERO');
             assert(!self.used_launch_salts.read(user_salt), 'SALT_ALREADY_USED');
