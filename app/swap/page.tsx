@@ -9,7 +9,8 @@ import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
 
 const RPC_URL = "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
 const ROUTER = "0x0199741822c2dc722f6f605204f35e56dbc23bceed54818168c4c49e4fb8737e";
-const STRK = "0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
+const STRK = "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
+const USDC = "0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb";
 const ETH = "0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7";
 const GAS_RESERVE = 10n ** 16n;
 const MAX_U128 = (1n << 128n) - 1n;
@@ -216,9 +217,11 @@ export default function SwapPage() {
 
   const tokenIn = useMemo(() => tokens.find(t => t.address.toLowerCase() === tokenInAddress.toLowerCase()) ??
     (tokenInAddress === STRK ? { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 } :
+      tokenInAddress === USDC ? { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6 } :
       tokenInAddress === ETH ? { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 } : null), [tokens, tokenInAddress]);
   const tokenOut = useMemo(() => tokens.find(t => t.address.toLowerCase() === tokenOutAddress.toLowerCase()) ??
     (tokenOutAddress === STRK ? { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 } :
+      tokenOutAddress === USDC ? { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6 } :
       tokenOutAddress === ETH ? { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 } : null), [tokens, tokenOutAddress]);
 
   // Factory metadata is for display only. Ekubo routing still uses `tokens`.
@@ -272,6 +275,7 @@ export default function SwapPage() {
         const params = new URLSearchParams(window.location.search);
         const presetIn = params.get("tokenIn");
         const presetOut = params.get("tokenOut");
+        const quoteAsset = params.get("quoteAsset") === "USDC" ? USDC : STRK;
         const presetAddress = presetIn || presetOut;
         if (presetAddress && /^0x[0-9a-fA-F]{1,64}$/.test(presetAddress)) {
           const normalized = normalizeAddress(presetAddress);
@@ -287,9 +291,9 @@ export default function SwapPage() {
           }
           if (presetIn) {
             setTokenInAddress(normalized);
-            setTokenOutAddress(STRK);
+            setTokenOutAddress(quoteAsset);
           } else if (presetOut) {
-            setTokenInAddress(STRK);
+            setTokenInAddress(quoteAsset);
             setTokenOutAddress(normalized);
           }
         }
