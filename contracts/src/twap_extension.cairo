@@ -1,6 +1,6 @@
 use starknet::ContractAddress;
-use crate::types::i129::i129;
-use crate::types::keys::PoolKey;
+use ekubo::types::i129::i129;
+use ekubo::types::keys::PoolKey;
 
 #[starknet::interface]
 pub trait IKuboTwapExtension<TContractState> {
@@ -24,17 +24,17 @@ pub mod KuboTwapExtension {
         get_block_timestamp, get_contract_address, get_execution_info, ContractAddress,
         SyscallResultTrait,
     };
-    use crate::components::util::check_caller_is_core;
-    use crate::interfaces::core::{
+    use ekubo::components::util::check_caller_is_core;
+    use ekubo::interfaces::core::{
         ICoreDispatcher, ICoreDispatcherTrait, IExtension, SwapParameters,
         UpdatePositionParameters,
     };
-    use crate::types::bounds::Bounds;
-    use crate::types::call_points::CallPoints;
-    use crate::types::delta::Delta;
-    use crate::types::i129::i129;
-    use crate::types::keys::PoolKey;
-    use crate::types::snapshot::Snapshot;
+    use ekubo::types::bounds::Bounds;
+    use ekubo::types::call_points::CallPoints;
+    use ekubo::types::delta::Delta;
+    use ekubo::types::i129::i129;
+    use ekubo::types::keys::PoolKey;
+    use ekubo::types::snapshot::Snapshot;
     use super::{
         IKuboTwapExtension, KUBO_POOL_FEE_1_PERCENT, BUYBACK_TWAP_PERIOD_SECONDS,
         TWAP_OBSERVATION_CAPACITY,
