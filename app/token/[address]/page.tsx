@@ -512,7 +512,7 @@ function TokenDetailsContent() {
           total_supply:
             ekuboToken?.total_supply ??
             starkscanSupply ??
-            (ownLaunchMatch ? Number(BigInt(ownLaunchMatch.totalSupply)) / Math.pow(10, decimals ?? 18) : null),
+            (ownLaunchMatch ? Number(BigInt(ownLaunchMatch.tokenSupply ?? ownLaunchMatch.totalSupply)) / Math.pow(10, decimals ?? 18) : null),
 
           usd_price: usdPrice,
 
