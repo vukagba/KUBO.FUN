@@ -104,7 +104,7 @@ export async function GET(request: Request) {
     }
 
     const end = Math.floor(Date.now() / 1000);
-    const start = end - interval * 180;
+    const start = end - Math.max(interval * 180, 86_400);
     // Ekubo's documented pair OHLC endpoint reports prices in quote-token
     // smallest units per base-token smallest unit. It aggregates all pools for
     // this token pair, so the chart reflects the overall pair market.
