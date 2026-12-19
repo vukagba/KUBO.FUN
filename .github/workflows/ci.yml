@@ -5,11 +5,14 @@ on:
     branches:
       - main
       - feat/kubo-direct-ekubo-foundation
+      - feat/kubo-zero-capital-4000-mcap
+      - feat/kubo-independent-product-cleanup
   push:
     branches:
       - main
       - feat/kubo-direct-ekubo-foundation
       - feat/kubo-zero-capital-4000-mcap
+      - feat/kubo-independent-product-cleanup
   workflow_dispatch:
 
 permissions:
