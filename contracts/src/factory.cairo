@@ -252,7 +252,10 @@ pub mod KuboFactory {
         self.token_class_hash.write(token_class_hash);
         self.rewards_distributor_class_hash.write(rewards_distributor_class_hash);
         let mut custody_calldata: Array<felt252> = array![];
-        owner.serialize(ref custody_calldata);
+        // Custody's privileged caller is this factory contract, not the
+        // external factory owner EOA. Factory entrypoints enforce the EOA
+        // authorization before forwarding privileged custody calls.
+        get_contract_address().serialize(ref custody_calldata);
         treasury.serialize(ref custody_calldata);
         ekubo_core.serialize(ref custody_calldata);
         ekubo_positions.serialize(ref custody_calldata);
