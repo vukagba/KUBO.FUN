@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { RpcProvider } from "starknet";
 import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
+import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { useWallet } from "./WalletProvider";
 import WalletConnect from "./WalletConnect";
 
@@ -23,9 +24,13 @@ function sameAddress(left: string, right: string) {
 export default function CreatorFeeSettings({
   creator,
   positionId,
+  launchTokenAddress,
+  quoteSymbol,
 }: {
   creator: string;
   positionId: string;
+  launchTokenAddress: string;
+  quoteSymbol: "STRK" | "USDC";
 }) {
   const { wallet, account } = useWallet();
   const factoryAddress = process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ?? "";
@@ -37,6 +42,7 @@ export default function CreatorFeeSettings({
   const [collecting, setCollecting] = useState(false);
   const [buyingBack, setBuyingBack] = useState(false);
   const [message, setMessage] = useState("");
+  const [pendingBuyback, setPendingBuyback] = useState(0n);
 
   const isCreator = Boolean(account?.address && sameAddress(account.address, creator));
   const total = creatorWallet + holders + burn;
@@ -62,6 +68,7 @@ export default function CreatorFeeSettings({
         setCreatorWallet(Number(result[0] ?? "10000") / 100);
         setHolders(Number(result[1] ?? "0") / 100);
         setBurn(Number(result[2] ?? "0") / 100);
+      await loadPendingBuyback();
       } catch (error) {
         if (active) {
           setMessage(error instanceof Error ? error.message : "Could not load creator fee settings.");
@@ -75,12 +82,35 @@ export default function CreatorFeeSettings({
     return () => {
       active = false;
     };
-  }, [factoryAddress, positionId, isCreator]);
+  }, [factoryAddress, positionId, isCreator, quoteTokenAddress, launchTokenAddress]);
 
   const summary = useMemo(
     () => `Creator wallet ${creatorWallet.toFixed(2)}% · Holders ${holders.toFixed(2)}% · Burn/buyback ${burn.toFixed(2)}%`,
     [creatorWallet, holders, burn],
   );
+
+  const network = process.env.NEXT_PUBLIC_STARKNET_NETWORK === "sepolia"
+    ? KUBO_CHAIN_CONFIG.sepolia
+    : KUBO_CHAIN_CONFIG.mainnet;
+  const quoteTokenAddress = quoteSymbol === "STRK" ? network.strk : network.usdc;
+
+  const loadPendingBuyback = async () => {
+    if (!factoryAddress) return;
+    const provider = new RpcProvider({ nodeUrl: RPC_URL });
+    const routerResult = await provider.callContract({
+      contractAddress: factoryAddress,
+      entrypoint: "get_buyback_burner",
+      calldata: [],
+    });
+    const routerAddress = routerResult[0] ?? "";
+    if (!routerAddress || BigInt(routerAddress) === 0n) return;
+    const pendingResult = await provider.callContract({
+      contractAddress: routerAddress,
+      entrypoint: "get_pending_buyback",
+      calldata: [quoteTokenAddress, launchTokenAddress],
+    });
+    setPendingBuyback(BigInt(pendingResult[0] ?? "0"));
+  };
 
   async function saveSettings() {
     if (!wallet || !account?.address) {
@@ -112,6 +142,8 @@ export default function CreatorFeeSettings({
       await new RpcProvider({ nodeUrl: RPC_URL }).waitForTransaction(transactionHash);
       setMessage(`Fee allocation confirmed: ${transactionHash}`);
       window.dispatchEvent(new Event("kubo-fee-allocation-updated"));
+      await loadPendingBuyback();
+      await loadPendingBuyback();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not submit fee allocation.");
     } finally {
@@ -157,6 +189,7 @@ export default function CreatorFeeSettings({
       }]);
       await new RpcProvider({ nodeUrl: RPC_URL }).waitForTransaction(transactionHash);
       setMessage(`Buyback-and-burn confirmed: ${transactionHash}`);
+      await loadPendingBuyback();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not execute the pending buyback.");
     } finally {
@@ -250,6 +283,7 @@ export default function CreatorFeeSettings({
         </div>
       </div>
 
+      <p className="mt-3 text-xs text-slate-400">Pending quote-asset buyback: {pendingBuyback.toString()} raw units.</p>
       {holders > 0 && (
         <p className="mt-3 text-xs leading-5 text-slate-400">
           Holder rewards are funded automatically into your token's rewards distributor when fees are collected.
