@@ -1,3 +1,5 @@
+import { KUBO_CHAIN_CONFIG } from "./network-config";
+
 export const EKUBO_FEE_DENOMINATOR = 1n << 128n;
 
 // Ekubo encodes PoolKey.fee as a 0.128 fixed-point value.
@@ -43,13 +45,13 @@ export const KUBO_LAUNCH_CONFIG = {
 export const KUBO_QUOTE_ASSETS = [
   {
     symbol: "STRK",
-    address: "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+    address: KUBO_CHAIN_CONFIG.mainnet.strk,
     decimals: 18,
     status: "enabled",
   },
   {
     symbol: "USDC",
-    address: "0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb",
+    address: KUBO_CHAIN_CONFIG.mainnet.usdc,
     decimals: 6,
     status: "enabled",
   },
