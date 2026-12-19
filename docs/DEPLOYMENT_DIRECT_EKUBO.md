@@ -41,7 +41,7 @@ Deploy `KuboFactory` with constructor arguments in this exact order:
 
 The factory constructor deploys its own Kubo TWAP extension, position-custody contract, and shared buyback burner. The TWAP extension registers its Ekubo call points during construction; custody and burner receive its deployed address, and every Kubo pool uses that address in `PoolKey.extension`. Each successful launch deploys a dedicated holder rewards distributor. The token constructor receives the factory as its initial holder and the custody contract as its only authorized burner.
 
-The factory and child addresses are recorded in `MAINNET_DEPLOYMENT_MANIFEST.md`. Set the factory address variables only in the Kubo Vercel project. Do not set the launch flag true until the exact deployment block is recorded and end-to-end launch checks are complete.
+The factory and child addresses are recorded in `MAINNET_DEPLOYMENT_MANIFEST.md`. The deployment receipt confirms block `19764173`; set `KUBO_FACTORY_START_BLOCK=19764173` in the Kubo environment. Do not set the launch flag true until indexer and end-to-end launch checks are complete.
 
 ## Network addresses
 
