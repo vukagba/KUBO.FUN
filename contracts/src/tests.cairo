@@ -1,7 +1,7 @@
 use core::hash::HashStateTrait;
 use core::pedersen::PedersenTrait;
 use ekubo::types::i129::i129;
-use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, should_record_observation, should_record_swap};
+use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, oldest_observation_index, observation_slot, should_record_observation, should_record_swap};
 use crate::rewards_distributor::eligible_claim_epoch_end;
 use crate::twap_extension::is_authorized_pool_initializer;
 use crate::factory::{opening_sqrt_ratio, opening_tick, predict_deployed_address};
@@ -48,6 +48,22 @@ fn twap_interpolates_cumulative_tick_at_window_boundary() {
 fn twap_keeps_same_timestamp_swaps_out_of_elapsed_history() {
     assert(!should_record_observation(1_000, 1_000), 'SAME_TIMESTAMP_RECORDED');
     assert(should_record_observation(1_000, 1_001), 'NEW_TIMESTAMP_NOT_RECORDED');
+}
+
+#[test]
+fn twap_observation_ring_retains_latest_8192_entries_in_order() {
+    let capacity = 8_192_u64;
+    assert(oldest_observation_index(8_191, capacity) == 0, 'RING_BEFORE_CAPACITY');
+    assert(oldest_observation_index(8_192, capacity) == 0, 'RING_AT_CAPACITY');
+    assert(oldest_observation_index(8_193, capacity) == 1, 'RING_FIRST_OVERFLOW');
+
+    let count = 8_195_u64;
+    let oldest = oldest_observation_index(count, capacity);
+    assert(oldest == 3, 'RING_OLDEST_ABSOLUTE_INDEX');
+    assert(observation_slot(oldest, capacity) == 3, 'RING_OLDEST_SLOT');
+    assert(observation_slot(count - 1, capacity) == 2, 'RING_NEWEST_SLOT');
+    assert(observation_slot(oldest + capacity - 1, capacity) == 2, 'RING_LAST_RETAINED_SLOT');
+    assert(observation_slot(count, capacity) == 3, 'RING_NEXT_WRITE_SLOT');
 }
 
 #[test]
