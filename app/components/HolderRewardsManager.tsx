@@ -72,6 +72,7 @@ export default function HolderRewardsManager({
   const quoteTokenAddress = quoteSymbol === "STRK" ? network.strk : network.usdc;
   const quoteDecimals = quoteSymbol === "STRK" ? 18 : 6;
   const [distributor, setDistributor] = useState("");
+  const [holderRewardsEnabled, setHolderRewardsEnabled] = useState(false);
   const [rewardAsset, setRewardAsset] = useState<"launch" | "quote">("launch");
   const [allocationsText, setAllocationsText] = useState("");
   const [undistributed, setUndistributed] = useState(0n);
@@ -107,6 +108,12 @@ export default function HolderRewardsManager({
       entrypoint: "get_rewards_distributor",
       calldata: [positionId],
     });
+    const allocation = await provider.callContract({
+      contractAddress: factoryAddress,
+      entrypoint: "get_creator_fee_allocation",
+      calldata: [positionId],
+    });
+    setHolderRewardsEnabled(Number(allocation[1] ?? "0") > 0);
     const address = result[0] ?? "";
     if (!address || BigInt(address) === 0n) throw new Error("Kubo rewards distributor is not configured.");
     setDistributor(address);
@@ -203,6 +210,7 @@ export default function HolderRewardsManager({
       const currentEpoch = Number(epochData[0] ?? "0");
       const startNewEpoch = pending > 0n;
       let targetEpoch = currentEpoch;
+      let available = 0n;
 
       if (startNewEpoch) {
         if (currentEpoch > 0) {
@@ -223,15 +231,24 @@ export default function HolderRewardsManager({
           }
         }
         targetEpoch = currentEpoch + 1;
+        available = pending;
       } else if (currentEpoch === 0) {
         throw new Error("There are no collected holder rewards to distribute yet.");
+      } else {
+        const [fundedData, allocatedData] = await Promise.all([
+          provider.callContract({
+            contractAddress: distributor,
+            entrypoint: "get_epoch_funded",
+            calldata: [rewardToken, String(currentEpoch)],
+          }),
+          provider.callContract({
+            contractAddress: distributor,
+            entrypoint: "get_epoch_allocated",
+            calldata: [rewardToken, String(currentEpoch)],
+          }),
+        ]);
+        available = BigInt(fundedData[0] ?? "0") - BigInt(allocatedData[0] ?? "0");
       }
-
-      const available = startNewEpoch
-        ? pending
-        : (() => {
-            throw new Error("No new reward funds are waiting. Add allocations to the active epoch from the distributor page.");
-          })();
       if (totalToAllocate > available) {
         throw new Error("The holder allocation total exceeds the available reward balance.");
       }
@@ -263,7 +280,7 @@ export default function HolderRewardsManager({
     }
   }
 
-  if (!isCreator) return null;
+  if (!isCreator || !holderRewardsEnabled) return null;
 
   return (
     <section className="mt-4 rounded-2xl border border-white/10 bg-[#101A2A] p-5">
@@ -300,7 +317,7 @@ export default function HolderRewardsManager({
       {parsed.error && <p className="mt-2 text-xs text-amber-300">{parsed.error}</p>}
       {!parsed.error && parsed.rows.length > 0 && (
         <p className="mt-2 text-xs text-slate-400">
-          {parsed.rows.length} wallets · {totalToAllocate.toString()} raw units allocated · {remaining.toString()} raw units available in current view
+          {parsed.rows.length} wallets · {totalToAllocate.toString()} raw units allocated · {remaining.toString()} raw units available
         </p>
       )}
 
