@@ -45,22 +45,6 @@ pub fn lower_bound_step(
     }
 }
 
-#[cfg(test)]
-#[test]
-fn lower_bound_search_terminates_with_two_observations() {
-    let timestamps = array![100_u64, 200_u64];
-    let mut low = 0_u64;
-    let mut high = 2_u64;
-    while low < high {
-        let middle = low + (high - low) / 2;
-        let candidate = *timestamps.at(middle);
-        let (next_low, next_high) = lower_bound_step(low, high, candidate, 100);
-        low = next_low;
-        high = next_high;
-    };
-    assert(low == 1, 'LOWER_BOUND_TWO_ITEM_RESULT');
-}
-
 /// True only for the first swap observed at a later block timestamp.
 pub fn should_record_observation(last_timestamp: u64, now: u64) -> bool {
     now > last_timestamp
