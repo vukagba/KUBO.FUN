@@ -490,10 +490,11 @@ function TokenDetailsContent() {
 
           liquidityToken: liquidityTokenAmount,
 
-          liquidityUsd:
-            (ownLaunchMatch?.liquidityUsd != null && Number.isFinite(Number(ownLaunchMatch.liquidityUsd))
-              ? Number(ownLaunchMatch.liquidityUsd)
-              : null) ?? reportedLiquidityUsd ?? calculatedLiquidityUsd,
+          liquidityUsd: ownLaunchMatch
+            ? (kuboPoolData?.success && kuboPoolData.liquidityUsd != null && Number.isFinite(Number(kuboPoolData.liquidityUsd))
+              ? Number(kuboPoolData.liquidityUsd)
+              : null)
+            : reportedLiquidityUsd ?? calculatedLiquidityUsd,
         };
 
         if (cancelled) return;
@@ -785,7 +786,7 @@ function TokenDetailsContent() {
                     </div>
                     <div className="rounded-lg bg-[#101A2A] p-3">
                       <p className="text-[10px] uppercase text-[#F4F0E6]">Liquidity</p>
-                      <p className="mt-1 text-sm font-bold">{compactUsd(ownLaunch ? token.liquidityUsd ?? dexLiquidity : dexLiquidity ?? token.liquidityUsd)}</p>
+                      <p className="mt-1 text-sm font-bold">{compactUsd(ownLaunch ? token.liquidityUsd : dexLiquidity ?? token.liquidityUsd)}</p>
                     </div>
                   </div>
                   <ExternalTokenTrade
