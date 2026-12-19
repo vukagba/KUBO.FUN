@@ -176,6 +176,7 @@ export async function GET(request: Request) {
         };
       })
       .filter((trade): trade is NonNullable<typeof trade> => trade !== null)
+      .filter((trade) => trade.timestamp > 0 && Boolean(trade.transactionHash))
       // The upstream event feed's ordering is not part of our API contract.
       // Sort explicitly so the UI always receives the newest 30 swaps.
       .sort((left, right) => right.timestamp - left.timestamp)
