@@ -70,3 +70,13 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Launch creation fee and Kubo/creator revenue split.
 - Whether position custody is permanently locked or governed by a transparent timelock/DAO policy.
 - Admin upgrade, pause, and emergency-recovery policy.
+
+## Launchy reference observed 2026-12-19 (reference only; not Kubo defaults)
+
+The current Launchy create flow exposes 1B, 5B, and 10B supply presets; optional first buy up to 5% of supply; selectable STRK, ZEC, and strkBTC pairs; and a displayed $5,000 starting market cap. Its launch screen describes at least 95% of supply starting in the Ekubo pool. The token page says the initial position is held by the factory and principal withdrawal is not exposed. Its public rules describe a 1% pool fee split as 0.50% creator, 0.30% Launchy, and 0.20% Ekubo, plus a temporary 15-minute per-buy limit of 2% of initial supply.
+
+Kubo's confirmed target opening market cap is approximately $4,000, not Launchy's $5,000. The other Launchy settings are reference points only; do not copy them into Kubo without explicit product approval and contract-level verification.
+
+References:
+- https://starklaunchy.fun/create
+- https://starklaunchy.fun/token/0x754fd9bea3cb9c1e1c400faf11aa8d57a76293274cf49551a156e5ebf0af995
