@@ -16,10 +16,15 @@ describe("Kubo launch configuration", () => {
   });
 
   it("uses the approved opening market cap and launch fee", () => {
-    expect(KUBO_LAUNCH_CONFIG.targetOpeningMarketCapUsd).toBe(4_000);
-    expect(KUBO_LAUNCH_CONFIG.initialTokenPriceUsd).toBe(0.000004);
+    expect(KUBO_LAUNCH_CONFIG.targetOpeningMarketCapStrk).toBe(50_000);
+    expect(KUBO_LAUNCH_CONFIG.initialTokenPriceStrk).toBe(0.00005);
+    expect(KUBO_LAUNCH_CONFIG.strkUsdReferencePrice).toBe(0.046);
+    expect(KUBO_LAUNCH_CONFIG.targetOpeningMarketCapUsdAtReference).toBe(2_300);
+    expect(KUBO_LAUNCH_CONFIG.initialTokenPriceUsdAtReference).toBe(0.0000023);
+    expect(KUBO_LAUNCH_CONFIG.targetOpeningMarketCapUsdc).toBe(2_300);
+    expect(KUBO_LAUNCH_CONFIG.initialTokenPriceUsdc).toBe(0.0000023);
     expect(KUBO_LAUNCH_CONFIG.launchFeeStrk).toBe(50n * 10n ** 18n);
-    expect(KUBO_LAUNCH_CONFIG.initialQuoteCapitalUsdCents).toBe(0);
+    expect(KUBO_LAUNCH_CONFIG.initialQuoteCapitalQuoteUnits).toBe(0);
     expect(KUBO_LAUNCH_CONFIG.treasuryLiquidityFunding).toBe(false);
     expect(KUBO_LAUNCH_CONFIG.creatorLiquidityFunding).toBe(false);
     expect(KUBO_LAUNCH_CONFIG.initialLiquidityMode).toBe("ONE_SIDED_CONCENTRATED");
@@ -27,7 +32,7 @@ describe("Kubo launch configuration", () => {
     expect(KUBO_LAUNCH_CONFIG.initialPositionUpperTick).toBe(88_722_883);
     expect(KUBO_LAUNCH_CONFIG.launchTokenMustBeToken0).toBe(true);
     expect(KUBO_LAUNCH_CONFIG.usdcUsdPricing).toBe("PEG_1_USD");
-    expect(KUBO_LAUNCH_CONFIG.strkUsdPricing).toBe("PRAGMA_MEDIAN_E8_FRESH_120S_3_SOURCES");
+    expect(KUBO_LAUNCH_CONFIG.strkUsdPricing).toBe("OPTIONAL_ORACLE_DISPLAY_ONLY");
   });
 
   it("encodes exactly one percent using Ekubo's 0.128 pool-fee format", () => {
@@ -132,8 +137,8 @@ describe("Kubo launch configuration", () => {
     expect(KUBO_CHAIN_CONFIG.mainnet.pragmaOracle).toBe("0x02a85bd616f912537c50a49a4076db02c00b29b2cdc8a197ce92ed1837fa875b");
   });
 
-  it("keeps STRK unavailable until its Mainnet oracle is verified and SOL until token metadata is verified", () => {
-    expect(isKuboQuoteAssetEnabled("STRK")).toBe(false);
+  it("keeps both STRK and native USDC launches independent of oracle availability", () => {
+    expect(isKuboQuoteAssetEnabled("STRK")).toBe(true);
     expect(isKuboQuoteAssetEnabled("USDC")).toBe(true);
     expect(isKuboQuoteAssetEnabled("SOL")).toBe(false);
   });
