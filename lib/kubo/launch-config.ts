@@ -6,8 +6,8 @@ export const KUBO_LAUNCH_CONFIG = {
   // Launchy's model: one 1% Ekubo pool swap fee, shared across all pool trades.
   ekuboPoolSwapFeeBps: 100,
   feeSplitBps: {
-    creator: 5_000,
-    kubo: 3_000,
+    creator: 4_000,
+    kubo: 4_000,
     ekuboProtocol: 2_000,
   },
   // Pool swap fees are denominated in the pool's input asset:
