@@ -67,6 +67,7 @@ pub trait IKuboFactory<TContractState> {
     fn get_rewards_distributor(self: @TContractState, position_id: u64) -> ContractAddress;
     fn get_creator_fee_allocation(self: @TContractState, position_id: u64) -> (u16, u16, u16, ContractAddress, ContractAddress);
     fn set_treasury(ref self: TContractState, treasury: ContractAddress);
+    fn collect_position_fees(ref self: TContractState, position_id: u64) -> (u128, u128);
     fn set_creator_fee_allocation(
         ref self: TContractState,
         position_id: u64,
@@ -481,6 +482,19 @@ pub mod KuboFactory {
                 contract_address: self.position_custody.read(),
             };
             custody.get_creator_fee_allocation(position_id)
+        }
+
+        fn collect_position_fees(
+            ref self: ContractState, position_id: u64,
+        ) -> (u128, u128) {
+            let custody = IKuboPositionCustodyDispatcher {
+                contract_address: self.position_custody.read(),
+            };
+            assert(
+                get_caller_address() == custody.get_position_creator(position_id),
+                'ONLY_CREATOR',
+            );
+            custody.collect_position_fees(position_id)
         }
 
         fn set_creator_fee_allocation(
