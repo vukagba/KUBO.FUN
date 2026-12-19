@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
 
@@ -45,6 +46,21 @@ export async function GET(request: Request) {
     }
 
     const network = KUBO_CHAIN_CONFIG.mainnet;
+    const factoryAddress =
+      process.env.KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
+      process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
+      "";
+    if (!factoryAddress) throw new Error("Kubo factory address is not configured.");
+    const provider = new RpcProvider({ nodeUrl: network.rpcUrl });
+    const extensionResult = await provider.callContract({
+      contractAddress: factoryAddress,
+      entrypoint: "get_twap_extension",
+      calldata: [],
+    }, "latest");
+    const twapExtensionAddress = normalizeAddress(extensionResult[0] ?? "0x0");
+    if (BigInt(twapExtensionAddress) === 0n) {
+      throw new Error("Kubo factory did not return a deployed TWAP extension.");
+    }
     const quoteAddress = quoteSymbol === "STRK" ? network.strk : network.usdc;
     const quoteDecimals = quoteSymbol === "STRK" ? STRK_DECIMALS : USDC_DECIMALS;
     const token = await getJson(
@@ -65,7 +81,7 @@ export async function GET(request: Request) {
       );
       pageUrl.searchParams.set("tokenA", tokenAddress);
       pageUrl.searchParams.set("tokenB", quoteAddress);
-      pageUrl.searchParams.set("extension", "0x0");
+      pageUrl.searchParams.set("extension", twapExtensionAddress);
       pageUrl.searchParams.set("limit", "200");
       if (after) pageUrl.searchParams.set("after", after);
       const poolKeys = await getJson(pageUrl.toString(), "Ekubo pool-key lookup");
@@ -76,7 +92,7 @@ export async function GET(request: Request) {
           normalizeAddress(key.token1) === normalizeAddress(quoteAddress) &&
           BigInt(key.fee) === BigInt(expectedFee) &&
           Number(key.tick_spacing) === 1 &&
-          BigInt(key.extension) === 0n
+          BigInt(key.extension) === BigInt(twapExtensionAddress)
         );
       }) ?? null;
       after = poolKeys.next_cursor ?? null;
@@ -153,6 +169,7 @@ export async function GET(request: Request) {
         token: normalizeAddress(tokenAddress),
         quoteAsset: quoteSymbol,
         poolId: pool.pool_id,
+        twapExtension: twapExtensionAddress,
         currentPrice,
         volume24h,
         priceChange24h,
