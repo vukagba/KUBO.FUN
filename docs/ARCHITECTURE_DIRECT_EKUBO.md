@@ -31,6 +31,7 @@ Official references:
 - https://ekubo.org/docs/user-guides/add-liquidity/
 - https://github.com/EkuboProtocol/starknet-contracts
 - Native USDC on Starknet: https://www.circle.com/blog/now-available-native-usdc-cctp-on-starknet
+- Starknet SOL representation registry: https://docs.agentsonintents.com/resources/asset-support
 
 ## Required launch transaction flow
 
@@ -80,7 +81,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 
 - Fixed supply: exactly 1,000,000,000 tokens; no other supply presets.
 - Target opening market capitalization: approximately USD 4,000.
-- Supported quote assets: STRK, native USDC on Starknet (`0x033068F6539f8e6e6b131e6B2B814e6c34A5224bC66947c47DaB9dFeE93b35fb`), and a verified Starknet representation of SOL. Do not label USDC.e as native USDC. SOL must remain disabled until its Starknet token contract, issuer/bridge representation, decimals, liquidity, and oracle/quote path are independently verified.
+- Supported quote assets: STRK, native USDC on Starknet (`0x033068F6539f8e6e6b131e6B2B814e6c34A5224bC66947c47DaB9dFeE93b35fb`), and the Starknet ERC-20 representation of SOL (`0x0752c64c8430f1a81a8f87e6252a8853cb9428352d585d90b4151cfe3702dcfe`). The SOL address is listed as a Starknet ERC-20 in the NEAR Intents supported-asset registry and appears in live Ekubo SOL pools; still verify token metadata, decimals, and live pool routing directly on Starknet before enabling it. Do not label USDC.e as native USDC.
 - Launch creation fee: 50 STRK.
 - Optional creator first buy: up to 5% of supply.
 - Initial pool allocation: at least 95% of supply; full supply participates in the launch allocation model.
@@ -93,7 +94,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 ## Remaining engineering/security decisions before contract implementation
 
 - Exact initial liquidity funding source and quote/token amounts under the preset model; creators must not be asked to calculate or contribute a separate liquidity amount unless separately approved.
-- Confirm the canonical Starknet SOL representation and its contract address before enabling SOL as a launch quote asset. Native Solana SPL SOL cannot be used directly as an ERC-20-style Starknet Ekubo pool token; a Starknet-side representation and supported liquidity route are required.
+- Verify the SOL token's on-chain metadata, decimals, holder/bridge representation, and available Ekubo pool route against the Starknet RPC before enabling launches against it. Native Solana SPL SOL cannot be used directly as an ERC-20-style Starknet Ekubo pool token.
 - Ekubo fee tier, tick spacing, extension, and price-range width for each supported quote asset.
 - Exact handling of the optional creator first buy so the supply allocation, 95% minimum pool allocation, and $4,000 opening market cap remain mathematically consistent.
 - Confirm whether LP principal is permanently locked or governed by a transparent timelock/DAO policy; creator withdrawal remains prohibited either way.
