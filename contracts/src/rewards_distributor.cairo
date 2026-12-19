@@ -18,7 +18,11 @@ pub trait IKuboRewardsDistributor<TContractState> {
         amount: u128,
     );
     fn claim(ref self: TContractState, reward_token: ContractAddress, epoch: u64) -> u128;
-    fn claim_all(ref self: TContractState, reward_token: ContractAddress) -> u128;
+    fn claim_next_batch(
+        ref self: TContractState,
+        reward_token: ContractAddress,
+        max_epochs: u8,
+    ) -> u128;
     fn get_claimable_total(self: @TContractState, reward_token: ContractAddress, account: ContractAddress) -> u128;
     fn get_undistributed(self: @TContractState, reward_token: ContractAddress) -> u128;
     fn get_current_epoch(self: @TContractState, reward_token: ContractAddress) -> u64;
@@ -47,6 +51,7 @@ pub mod KuboRewardsDistributor {
         claimable: Map<(ContractAddress, u64, ContractAddress), u128>,
         claimable_total: Map<(ContractAddress, ContractAddress), u128>,
         claimed: Map<(ContractAddress, u64, ContractAddress), bool>,
+        claim_cursor: Map<(ContractAddress, ContractAddress), u64>,
     }
 
     #[event]
@@ -186,14 +191,22 @@ pub mod KuboRewardsDistributor {
             amount
         }
 
-        fn claim_all(
-            ref self: ContractState, reward_token: ContractAddress,
+        // Claims at most 50 epochs per transaction. The per-account cursor
+        // makes old distributions claimable without an ever-growing loop.
+        // A zero return is valid: the cursor may have advanced over empty epochs.
+        fn claim_next_batch(
+            ref self: ContractState,
+            reward_token: ContractAddress,
+            max_epochs: u8,
         ) -> u128 {
+            assert(max_epochs > 0 && max_epochs <= 50, 'INVALID_CLAIM_BATCH');
             let account = get_caller_address();
+            let cursor_key = (reward_token, account);
+            let mut epoch = self.claim_cursor.read(cursor_key) + 1;
             let current_epoch = self.current_epoch.read(reward_token);
-            let mut epoch = 1_u64;
+            let mut processed = 0_u8;
             let mut total_claimed = 0_u128;
-            while epoch <= current_epoch {
+            while epoch <= current_epoch && processed < max_epochs {
                 let key = (reward_token, epoch, account);
                 let amount = self.claimable.read(key);
                 if amount > 0 && !self.claimed.read(key) {
@@ -204,12 +217,17 @@ pub mod KuboRewardsDistributor {
                         'REWARD_TRANSFER',
                     );
                     total_claimed += amount;
+                    let total_key = (reward_token, account);
+                    self.claimable_total.write(
+                        total_key,
+                        self.claimable_total.read(total_key) - amount,
+                    );
                     self.emit(RewardsClaimed { reward_token, epoch, account, amount });
                 }
+                self.claim_cursor.write(cursor_key, epoch);
                 epoch += 1;
+                processed += 1;
             };
-            assert(total_claimed > 0, 'NOTHING_TO_CLAIM');
-            self.claimable_total.write((reward_token, account), 0);
             total_claimed
         }
 
