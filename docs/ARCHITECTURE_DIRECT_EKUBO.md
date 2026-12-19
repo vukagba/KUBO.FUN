@@ -55,7 +55,10 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Buy fee is always collected in STRK, even when the selected pool quote asset is USDC or SOL. The launch/trade flow must calculate the 1% buy fee's STRK equivalent using a fresh, validated price/quote, show it separately, and require sufficient STRK balance and approval. Never silently deduct the buy fee in USDC or SOL.
 - Sell fee is collected in the launched token being sold.
 - Apply the 50/30/20 split in the fee's native denomination; do not silently convert either fee.
-- The denomination and split must be reflected consistently in contract accounting, quote calculations, transaction previews, fee events, treasury balances, analytics, and UI labels. The 50/30/20 Kubo fee allocation is distinct from Ekubo's own pool/LP protocol-fee mechanics.
+- This 1% is Kubo's separate platform trading fee, not the Ekubo pool's swap fee. The buy fee must be collected in STRK even for USDC/SOL quote pools; the sell fee is collected in the launched token. Split this Kubo fee 50% creator / 30% Kubo / 20% Ekubo in the same denomination.
+- Ekubo's own pool swap fee is a separate pool parameter and remains undecided. Do not set it to 1% merely because Kubo's platform fee is 1%.
+- Ekubo's Positions contract also applies its own protocol-fee mechanism when LP fees are collected. That is separate from Kubo's 20% platform-fee allocation; do not count it twice or assume it satisfies Kubo's 20% allocation. The official recipient/settlement path for Kubo's 20% Ekubo platform-fee share must be verified before contract implementation.
+- The denomination and split must be reflected consistently in contract accounting, quote calculations, transaction previews, fee events, treasury balances, analytics, and UI labels.
 - Approved launch creation fee: 50 STRK, separate from trading fees and network gas.
 
 ## Security requirements
@@ -95,7 +98,8 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 
 - Exact initial liquidity funding source and quote/token amounts under the preset model; creators must not be asked to calculate or contribute a separate liquidity amount unless separately approved.
 - Verify the SOL token's on-chain metadata, decimals, holder/bridge representation, and available Ekubo pool route against the Starknet RPC before enabling launches against it. Native Solana SPL SOL cannot be used directly as an ERC-20-style Starknet Ekubo pool token.
-- Ekubo fee tier, tick spacing, extension, and price-range width for each supported quote asset.
+- Ekubo pool fee tier, tick spacing, extension, and price-range width for each supported quote asset; this is separate from Kubo's 1% platform trading fee.
+- Official recipient and settlement path for Kubo's 20% platform-fee share allocated to Ekubo.
 - Exact handling of the optional creator first buy so the supply allocation, 95% minimum pool allocation, and $4,000 opening market cap remain mathematically consistent.
 - Confirm whether LP principal is permanently locked or governed by a transparent timelock/DAO policy; creator withdrawal remains prohibited either way.
 - Admin upgrade, pause, and emergency-recovery policy, including protection against admin withdrawal of user funds or LP principal.
