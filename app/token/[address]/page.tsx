@@ -746,16 +746,22 @@ function TokenDetailsContent() {
                   )}
 
                   {activeTab === "your-trades" && (
-                    <div className="p-8 text-center">
-                      <h2 className="font-bold">Your trades</h2>
-                      <p className="mt-2 text-sm text-[#F4F0E6]">Connect a wallet and complete a swap to see your token trading history here. Wallet-based trade history is not connected yet.</p>
+                    <div className="p-6">
+                      {ownLaunch ? (
+                        <LaunchTradeHistory tokenAddress={address} tokenSymbol={token.symbol} quoteAsset={ownLaunch.quoteSymbol} view="wallet" />
+                      ) : (
+                        <p className="py-8 text-center text-sm text-slate-400">Wallet trade history is available for Kubo launches.</p>
+                      )}
                     </div>
                   )}
 
                   {activeTab === "top-traders" && (
-                    <div className="p-8 text-center">
-                      <h2 className="font-bold">Top traders</h2>
-                      <p className="mt-2 text-sm text-[#F4F0E6]">Top trader rankings will appear here once indexed swap data is available.</p>
+                    <div className="p-6">
+                      {ownLaunch ? (
+                        <LaunchTradeHistory tokenAddress={address} tokenSymbol={token.symbol} quoteAsset={ownLaunch.quoteSymbol} view="top-traders" />
+                      ) : (
+                        <p className="py-8 text-center text-sm text-slate-400">Top trader rankings are available for Kubo launches.</p>
+                      )}
                     </div>
                   )}
                 </section>
