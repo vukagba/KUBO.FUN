@@ -32,6 +32,6 @@ From the repository root:
     cd contracts/fork-tests
     snforge test
 
-The suite currently checks the pinned Mainnet chain ID and real STRK/USDC metadata, deploys the complete Kubo factory stack in the fork, launches both quote-asset pools, verifies the 50 STRK launch fees and locked one-sided positions, checks real Ekubo pool initialization, and executes an exact-input STRK buy through Ekubo Core while asserting actual token and quote balance deltas.
+The suite currently checks the pinned Mainnet chain ID and real STRK/USDC metadata, deploys the complete Kubo factory stack in the fork, launches both quote-asset pools, verifies the 50 STRK launch fees and locked one-sided positions, checks real Ekubo pool initialization, executes an exact-input STRK buy through Ekubo Core while asserting actual token and quote balance deltas, and verifies gross fee accrual, the 20% Ekubo protocol deduction, and Kubo's 40/40 creator/treasury distribution.
 
 The first run downloads dependencies and populates Foundry's fork cache. Later runs at the same pinned block can reuse cached RPC state.
