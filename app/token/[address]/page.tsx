@@ -728,7 +728,9 @@ function TokenDetailsContent() {
                   {activeTab === "trades" && (
                     <div className="p-6">
                       <LaunchTradeHistory
+                        tokenAddress={address}
                         tokenSymbol={token.symbol}
+                        quoteAsset={ownLaunch?.quoteSymbol ?? "STRK"}
                       />
                     </div>
                   )}
