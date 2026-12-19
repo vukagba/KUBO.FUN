@@ -102,11 +102,11 @@ export default function HolderRewardsClaim({
     try {
       const transactionHash = await submitWalletTransaction(wallet, [{
         contract_address: distributor,
-        entry_point: "claim_all",
-        calldata: [rewardToken],
+        entry_point: "claim_next_batch",
+        calldata: [rewardToken, "50"],
       }]);
       await new RpcProvider({ nodeUrl: RPC_URL }).waitForTransaction(transactionHash);
-      setMessage(`Rewards claimed: ${transactionHash}`);
+      setMessage(`Claim batch confirmed: ${transactionHash}. If rewards remain, claim again to continue through older epochs.`);
       await loadClaimable();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not claim holder rewards.");
@@ -121,7 +121,7 @@ export default function HolderRewardsClaim({
         <div>
           <h3 className="text-base font-semibold text-[#F4F0E6]">Holder rewards</h3>
           <p className="mt-1 text-xs leading-5 text-slate-400">
-            Claim any available distributions for this token. Claims from older epochs remain available.
+            Claim rewards in batches of up to 50 epochs. Repeat to continue through older distributions.
           </p>
         </div>
         <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">On-chain claims</span>
