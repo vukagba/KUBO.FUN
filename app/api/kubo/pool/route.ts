@@ -131,6 +131,34 @@ export async function GET(request: Request) {
     const priceScale = 10 ** (tokenDecimals - quoteDecimals) * quoteUsdPrice;
     const sqrtRatio = Number(BigInt(pool.state.sqrt_ratio)) / Q128;
     const currentPrice = sqrtRatio * sqrtRatio * priceScale;
+
+    // Read TVL for this exact Kubo pool. Pair-wide liquidity can include
+    // unrelated pools for the same token pair, so it is not a valid fallback.
+    let liquidityUsd: number | null = null;
+    try {
+      const tvlUrl = new URL(
+        `https://prod-api.ekubo.org/pair/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/tvl`,
+      );
+      tvlUrl.searchParams.set("coreAddress", network.ekuboCore);
+      tvlUrl.searchParams.set("poolId", BigInt(pool.pool_id).toString());
+      const tvl = await getJson(tvlUrl.toString(), "Kubo pool TVL");
+      const balances = Array.isArray(tvl.tvlByToken) ? tvl.tvlByToken : [];
+      const tokenBalanceRaw = BigInt(
+        balances.find((entry: any) => normalizeAddress(entry.token) === normalizeAddress(tokenAddress))?.balance ?? "0",
+      );
+      const quoteBalanceRaw = BigInt(
+        balances.find((entry: any) => normalizeAddress(entry.token) === normalizeAddress(quoteAddress))?.balance ?? "0",
+      );
+      const tokenBalance = Number(tokenBalanceRaw) / 10 ** tokenDecimals;
+      const quoteBalance = Number(quoteBalanceRaw) / 10 ** quoteDecimals;
+      const totalUsd = tokenBalance * currentPrice + quoteBalance * quoteUsdPrice;
+      if (Number.isFinite(totalUsd) && totalUsd >= 0) liquidityUsd = totalUsd;
+    } catch {
+      // Keep the chart and price available if TVL indexing is temporarily behind.
+      // The UI will show liquidity as unavailable rather than use pair-wide data.
+      liquidityUsd = null;
+    }
+
     const candles = (history.data ?? []).map((item: any) => {
       const time = toTimestamp(item.start);
       const quoteVolumeRaw = BigInt(item.volume1 ?? "0");
@@ -170,6 +198,7 @@ export async function GET(request: Request) {
         poolId: pool.pool_id,
         twapExtension: twapExtensionAddress,
         currentPrice,
+        liquidityUsd,
         volume24h,
         priceChange24h,
         tradeCount,
