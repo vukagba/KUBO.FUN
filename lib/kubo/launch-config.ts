@@ -1,17 +1,23 @@
+export const EKUBO_FEE_DENOMINATOR = 1n << 128n;
+
+// Ekubo encodes PoolKey.fee as a 0.128 fixed-point value.
+export const KUBO_POOL_FEE_1_PERCENT = EKUBO_FEE_DENOMINATOR / 100n;
+
 export const KUBO_LAUNCH_CONFIG = {
   tokenSupply: 1_000_000_000n,
   tokenDecimals: 18,
   targetOpeningMarketCapUsd: 4_000,
   launchFeeStrk: 50n * 10n ** 18n,
-  // Launchy's model: one 1% Ekubo pool swap fee, shared across all pool trades.
+  // One 1% Ekubo pool fee, shared by all trades through this pool.
   ekuboPoolSwapFeeBps: 100,
+  ekuboPoolFeeFixedPoint: KUBO_POOL_FEE_1_PERCENT,
   feeSplitBps: {
     creator: 4_000,
     kubo: 4_000,
     ekuboProtocol: 2_000,
   },
-  // Pool swap fees are denominated in the pool's input asset:
-  // quote asset on buys and launched token on sells.
+  // Canonical Starknet Positions removes the protocol share on fee collection.
+  // The remaining net amount is split equally by Kubo custody.
   buyFeeCurrency: "QUOTE_ASSET",
   sellFeeCurrency: "TOKEN",
   creatorFirstBuyMaxBps: 500,
