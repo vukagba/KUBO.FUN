@@ -2,6 +2,7 @@ use core::serde::Serde;
 use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait};
 use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
 use ekubo::types::keys::PoolKey;
+use kubo_mainnet_fork_tests::trader::{IKuboForkTraderDispatcher, IKuboForkTraderDispatcherTrait};
 use kubo_contracts::factory::{
     IKuboFactoryDispatcher, IKuboFactoryDispatcherTrait,
     IKuboTokenVerificationDispatcher, IKuboTokenVerificationDispatcherTrait,
@@ -160,6 +161,32 @@ fn factory_deploys_and_launches_strk_and_usdc_pools_on_real_ekubo() {
     assert(
         core_dispatcher.get_pool_price(usdc_pool).tick == usdc_tick,
         'USDC_EKUBO_POOL_NOT_INITIALIZED',
+    );
+
+    // Execute a real exact-input swap through Ekubo Core. The helper and its
+    // STRK balance exist only in this pinned fork state.
+    let trader_class = declare("KuboForkTrader").unwrap().contract_class();
+    let mut trader_calldata: Array<felt252> = array![];
+    core.serialize(ref trader_calldata);
+    let (trader_address, _) = trader_class.deploy(@trader_calldata).unwrap();
+    set_balance(trader_address, 1_000_000_000_000_000_000, Token::STRK);
+    let token_before = IERC20Dispatcher { contract_address: strk_token }.balanceOf(trader_address);
+    let quote_before = strk.balanceOf(trader_address);
+    let trader = IKuboForkTraderDispatcher { contract_address: trader_address };
+    let (bought, spent) = trader.buy(strk_pool, 1_000_000_000_000_000_000, trader_address);
+    assert(spent == 1_000_000_000_000_000_000, 'STRK_SWAP_INPUT');
+    assert(
+        bought == 19_799_607_967_665_070_977_159,
+        'STRK_REAL_EKUBO_OUTPUT',
+    );
+    assert(
+        IERC20Dispatcher { contract_address: strk_token }.balanceOf(trader_address)
+            == token_before + bought.into(),
+        'STRK_BUYER_TOKEN_BALANCE_DELTA',
+    );
+    assert(
+        strk.balanceOf(trader_address) + spent.into() == quote_before,
+        'STRK_BUYER_QUOTE_BALANCE_DELTA',
     );
 
     assert(
