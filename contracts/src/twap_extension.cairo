@@ -108,36 +108,24 @@ pub mod KuboTwapExtension {
             } else {
                 0_u64
             };
-            let mut left = oldest_index;
-            let mut right = count;
-            let (index, snapshot) = loop {
-                let middle = (left + right) / 2;
+            // Find the first observation strictly after the target, then
+            // use its predecessor as the interpolation base. The half-open
+            // [low, high) search always advances, including the two-element
+            // boundary case that can stall a conventional binary search.
+            let mut low = oldest_index;
+            let mut high = count;
+            while low < high {
+                let middle = low + (high - low) / 2;
                 let candidate = entry.snapshots.read(middle % TWAP_OBSERVATION_CAPACITY);
-                if candidate.block_timestamp == time {
-                    break (middle, candidate);
-                } else if candidate.block_timestamp > time {
-                    // The target can legitimately fall between the oldest
-                    // retained observation and its successor. In that case
-                    // the oldest observation is the interpolation base.
-                    if middle == oldest_index {
-                        break (middle, candidate);
-                    } else {
-                        right = middle;
-                    };
+                if candidate.block_timestamp <= time {
+                    low = middle + 1;
                 } else {
-                    let next_index = middle + 1;
-                    if next_index >= count {
-                        break (middle, candidate);
-                    } else {
-                        let next_snapshot = entry.snapshots.read(next_index % TWAP_OBSERVATION_CAPACITY);
-                        if next_snapshot.block_timestamp > time {
-                            break (middle, candidate);
-                        } else {
-                            left = next_index;
-                        }
-                    }
-                }
+                    high = middle;
+                };
             };
+            let index = if low == oldest_index { oldest_index } else { low - 1 };
+            let snapshot = entry.snapshots.read(index % TWAP_OBSERVATION_CAPACITY);
+            assert(snapshot.block_timestamp <= time, 'TWAP_TIME_BEFORE_HISTORY');
 
             if snapshot.block_timestamp == time {
                 snapshot.tick_cumulative
