@@ -164,7 +164,7 @@ export default function ExploreMarkets({
             created_at: existing?.created_at ?? null,
             source: "Kubo Factory",
             isOurLaunch: true,
-            sale: launch.positionId,
+            positionId: launch.positionId,
             creator: launch.creator,
             blockNumber: Number(launch.blockNumber) || undefined,
           });
