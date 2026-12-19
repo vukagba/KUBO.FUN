@@ -116,8 +116,14 @@ pub mod KuboTwapExtension {
                 if candidate.block_timestamp == time {
                     break (middle, candidate);
                 } else if candidate.block_timestamp > time {
-                    assert(middle > oldest_index, 'TWAP_TIME_BEFORE_HISTORY');
-                    right = middle;
+                    // The target can legitimately fall between the oldest
+                    // retained observation and its successor. In that case
+                    // the oldest observation is the interpolation base.
+                    if middle == oldest_index {
+                        break (middle, candidate);
+                    } else {
+                        right = middle;
+                    };
                 } else {
                     let next_index = middle + 1;
                     if next_index >= count {
