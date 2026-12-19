@@ -137,7 +137,6 @@ function TokenDetailsContent() {
   const [launchpadData, setLaunchpadData] = useState<any>(null);
   const [native24hChange, setNative24hChange] = useState<number | null>(null);
   const [kuboVolume24hUsd, setKuboVolume24hUsd] = useState<number | null>(null);
-  const [strkUsdPrice, setStrkUsdPrice] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copyMessage, setCopyMessage] = useState("");
@@ -348,12 +347,19 @@ function TokenDetailsContent() {
             scanToken.decimals != null
           );
 
-        const oracleStrkUsd = Number(launchesData?.strk_usd_price);
-        setStrkUsdPrice(Number.isFinite(oracleStrkUsd) && oracleStrkUsd > 0 ? oracleStrkUsd : null);
 
         const ownLaunchMatch = (launchesData?.launches || []).find(
           (item: any) => item?.token && normalizeAddress(item.token) === normalizeAddress(address)
         );
+
+        let kuboPoolData: any = null;
+        if (ownLaunchMatch?.quoteSymbol) {
+          const poolResponse = await fetch(
+            `/api/kubo/pool?token=${encodeURIComponent(address)}&quoteAsset=${encodeURIComponent(ownLaunchMatch.quoteSymbol)}&interval=300`,
+            { cache: "no-store", signal: AbortSignal.timeout(15000) },
+          );
+          kuboPoolData = await poolResponse.json().catch(() => null);
+        }
 
         const dex =
           dexResponse.ok &&
@@ -436,12 +442,19 @@ function TokenDetailsContent() {
 
         // Factory-launched tokens use the same first-party bonding-curve valuation
         // as /api/launches and Portfolio. External DEX prices must not replace it.
+        const indexedKuboPrice =
+          kuboPoolData?.success &&
+          Number.isFinite(Number(kuboPoolData.currentPrice)) &&
+          Number(kuboPoolData.currentPrice) > 0
+            ? Number(kuboPoolData.currentPrice)
+            : null;
         const factoryPrice =
-          ownLaunchMatch?.usd_price != null &&
+          indexedKuboPrice ??
+          (ownLaunchMatch?.usd_price != null &&
           Number.isFinite(Number(ownLaunchMatch.usd_price)) &&
           Number(ownLaunchMatch.usd_price) > 0
             ? Number(ownLaunchMatch.usd_price)
-            : null;
+            : null);
 
         // External tokens use DEX, indexed Ekubo, then quote estimates.
         const quotePrice =
@@ -617,11 +630,13 @@ function TokenDetailsContent() {
       : null;
 
   const nativeFdvUsd =
-    launchpadData?.curve?.fdvUSD != null &&
-    Number.isFinite(Number(launchpadData.curve.fdvUSD)) &&
-    Number(launchpadData.curve.fdvUSD) > 0
-      ? Number(launchpadData.curve.fdvUSD)
-      : null;
+    ownLaunch && token?.usd_price != null && token.total_supply != null
+      ? Number(token.usd_price) * Number(token.total_supply)
+      : launchpadData?.curve?.fdvUSD != null &&
+        Number.isFinite(Number(launchpadData.curve.fdvUSD)) &&
+        Number(launchpadData.curve.fdvUSD) > 0
+        ? Number(launchpadData.curve.fdvUSD)
+        : null;
 
   const displayedTokenPrice =
     token != null && token.usd_price != null && Number.isFinite(Number(token.usd_price)) && Number(token.usd_price) > 0
