@@ -169,7 +169,7 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
 
     // A newly initialized pool must not pretend it has a full 30-minute history.
     let early_twap = twap_safe.get_average_tick_over_last(strk_pool);
-    assert(early_twap.is_err(), 'TWAP_ACCEPTED_INSUFFICIENT_HISTORY');
+    assert(early_twap.is_err(), 'TWAP_HISTORY_SHORT');
 
     let trader_class = declare("KuboForkTrader").unwrap().contract_class();
     let mut trader_calldata: Array<felt252> = array![];
@@ -209,7 +209,7 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
     let average_tick = twap.get_average_tick_over_last(strk_pool);
     assert(
         average_tick.sign && manipulated_spot.sign && average_tick.mag > manipulated_spot.mag,
-        'TWAP_FOLLOWED_SHORT_TERM_SPOT',
+        'TWAP_SPOT_RESISTANCE',
     );
 
     // The large swap generated quote fees. With 100% of the creator pot allocated
@@ -228,11 +228,11 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
             assert(data.len() > 0, 'BUYBACK_EMPTY_REVERT');
             assert(*data.at(0) == 'BUYBACK_MIN_OUTPUT_NOT_MET', 'BUYBACK_WRONG_REVERT_REASON');
         },
-        Result::Ok(_) => assert(false, 'BUYBACK_MIN_OUTPUT_GUARD_NOT_TRIGGERED'),
+        Result::Ok(_) => assert(false, 'BUYBACK_GUARD_NOT_TRIGGERED'),
     };
     assert(
         burner.get_pending_buyback(strk_address, strk_token) == queued_before,
-        'FAILED_BUYBACK_LOST_QUEUED_FUNDS',
+        'BUYBACK_QUEUE_PRESERVED',
     );
 
     // After the manipulated spot has persisted for a complete new 30-minute
@@ -249,7 +249,7 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
         'BUYBACK_DID_NOT_BURN_SUPPLY',
     );
     let queued_after_full = burner.get_pending_buyback(strk_address, strk_token);
-    assert(queued_after_full < queued_before, 'FULL_BUYBACK_DID_NOT_REDUCE_QUEUE');
+    assert(queued_after_full < queued_before, 'FULL_BUYBACK_QUEUE_REDUCED');
 
     // Create a second fee queue, then execute only a caller-bounded chunk.
     set_time(START_TIME + 3_601);
@@ -273,7 +273,7 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
     let queued_after_chunk = burner.get_pending_buyback(strk_address, strk_token);
     assert(
         queued_after_chunk < queued_before_chunk,
-        'CHUNK_DID_NOT_REDUCE_PENDING',
+        'CHUNK_PENDING_REDUCED',
     );
 
     // Fund the test trader with real forked USDC storage using Foundry's custom
