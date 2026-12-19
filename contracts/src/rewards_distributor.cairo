@@ -204,9 +204,19 @@ pub mod KuboRewardsDistributor {
             let cursor_key = (reward_token, account);
             let mut epoch = self.claim_cursor.read(cursor_key) + 1;
             let current_epoch = self.current_epoch.read(reward_token);
+            // Do not advance past an open epoch: the creator may still add
+            // allocations to it in later transactions. Once fully allocated,
+            // it becomes safe for every holder's cursor to pass it.
+            let eligible_epoch_end = if current_epoch > 0
+                && self.epoch_allocated.read((reward_token, current_epoch))
+                    < self.epoch_funded.read((reward_token, current_epoch)) {
+                current_epoch - 1
+            } else {
+                current_epoch
+            };
             let mut processed = 0_u8;
             let mut total_claimed = 0_u128;
-            while epoch <= current_epoch && processed < max_epochs {
+            while epoch <= eligible_epoch_end && processed < max_epochs {
                 let key = (reward_token, epoch, account);
                 let amount = self.claimable.read(key);
                 if amount > 0 && !self.claimed.read(key) {
