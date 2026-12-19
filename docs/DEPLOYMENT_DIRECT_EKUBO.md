@@ -62,7 +62,7 @@ The factory constructor verifies STRK has 18 decimals and native USDC has 6 deci
 - The LP NFT remains owned by Kubo custody. There is no creator or factory-owner method to transfer it or withdraw principal.
 - The pool fee is 1%; Ekubo's canonical Positions protocol share is collected first. Kubo custody sends 50% of the remaining 80% to the treasury and reserves 50% for creator-controlled allocation, implementing the intended 40/40/20 gross economics.
 - The creator's net-fee allocation is configured in basis points and must total 10,000: creator wallet, holder rewards, and burn/buyback.
-- Launched-token fee allocations to burn call the token's custody-authorized burn function and reduce total supply. Quote-asset burn allocations route through the Kubo buyback burner, which swaps the quote asset for the launched token through Ekubo Core and returns the bought tokens to custody for burning.
+- Launched-token fee allocations to burn call the token's custody-authorized burn function and reduce total supply. Quote-asset burn allocations are queued in the Kubo buyback burner; the creator executes the swap separately through Ekubo Core, and custody burns the acquired launched tokens. Buyback failure does not block fee collection.
 - Holder fee allocations are transferred to a dedicated per-launch rewards distributor. The creator starts reward epochs and sets claimable amounts for holders; each holder claims their allocation on-chain.
 
 ## Verification still required
