@@ -33,7 +33,7 @@ pub mod KuboTwapExtension {
     use ekubo::types::i129::i129;
     use ekubo::types::keys::PoolKey;
     use ekubo::types::snapshot::Snapshot;
-    use crate::twap_math::{average_tick, interpolate_tick_cumulative, should_record_observation};
+    use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, should_record_observation};
     use super::{
         IKuboTwapExtension, KUBO_POOL_FEE_1_PERCENT, BUYBACK_TWAP_PERIOD_SECONDS,
         TWAP_OBSERVATION_CAPACITY,
@@ -117,11 +117,11 @@ pub mod KuboTwapExtension {
             while low < high {
                 let middle = low + (high - low) / 2;
                 let candidate = entry.snapshots.read(middle % TWAP_OBSERVATION_CAPACITY);
-                if candidate.block_timestamp <= time {
-                    low = middle + 1;
-                } else {
-                    high = middle;
-                };
+                let (next_low, next_high) = lower_bound_step(
+                    low, high, candidate.block_timestamp, time,
+                );
+                low = next_low;
+                high = next_high;
             };
             let index = if low == oldest_index { oldest_index } else { low - 1 };
             let snapshot = entry.snapshots.read(index % TWAP_OBSERVATION_CAPACITY);
