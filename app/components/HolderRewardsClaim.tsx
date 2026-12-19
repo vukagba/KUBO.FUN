@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
-import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
+import { submitWalletTransaction, waitForSuccessfulTransaction } from "@/lib/starknet/wallet-transactions";
 import { useWallet } from "./WalletProvider";
 import WalletConnect from "./WalletConnect";
 
@@ -105,7 +105,7 @@ export default function HolderRewardsClaim({
         entry_point: "claim_next_batch",
         calldata: [rewardToken, "50"],
       }]);
-      await new RpcProvider({ nodeUrl: RPC_URL }).waitForTransaction(transactionHash);
+      await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: RPC_URL }), transactionHash);
       setMessage(`Claim batch confirmed: ${transactionHash}. If rewards remain, claim again to continue through older epochs.`);
       await loadClaimable();
     } catch (error) {
