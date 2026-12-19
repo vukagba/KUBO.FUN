@@ -11,6 +11,21 @@ use ekubo::interfaces::erc721::{IERC721Dispatcher, IERC721DispatcherTrait};
 use ekubo::interfaces::positions::{IPositionsDispatcher, IPositionsDispatcherTrait};
 
 #[starknet::interface]
+pub trait IKuboTokenBurn<TContractState> {
+    fn burn_from_custody(ref self: TContractState, amount: u256);
+}
+
+#[starknet::interface]
+pub trait IKuboBuybackBurner<TContractState> {
+    fn buyback_and_burn(
+        ref self: TContractState,
+        quote_token: ContractAddress,
+        launch_token: ContractAddress,
+        amount: u128,
+    ) -> u128;
+}
+
+#[starknet::interface]
 pub trait IPositionsClear<TContractState> {
     fn clear_minimum_to_recipient(
         self: @TContractState,
@@ -66,10 +81,17 @@ pub mod KuboPositionCustody {
         Bounds, BoundsTrait, ContractAddress, ICoreDispatcher, ICoreDispatcherTrait,
         IERC20Dispatcher, IERC20DispatcherTrait, IERC721Dispatcher, IERC721DispatcherTrait, IPositionsDispatcher,
         IPositionsDispatcherTrait, IPositionsClearDispatcher, IPositionsClearDispatcherTrait, IKuboPositionCustody,
+        IKuboTokenBurnDispatcher, IKuboTokenBurnDispatcherTrait,
+        IKuboBuybackBurnerDispatcher, IKuboBuybackBurnerDispatcherTrait,
         KUBO_POOL_FEE_1_PERCENT, Map, PoolKey, PoolKeyTrait, StorageMapReadAccess,
         StorageMapWriteAccess, StoragePointerReadAccess, StoragePointerWriteAccess,
         TryInto, Zero, get_caller_address, get_contract_address, i129,
     };
+
+    fn bps_amount(amount: u128, bps: u16) -> u128 {
+        let result: u256 = (amount.into() * bps.into()) / 10_000_u256;
+        result.try_into().expect('BPS_AMOUNT_OVERFLOW')
+    }
 
     #[storage]
     pub struct Storage {
@@ -88,11 +110,6 @@ pub mod KuboPositionCustody {
         position_lower_sign: Map<u64, bool>,
         position_upper_mag: Map<u64, u128>,
         position_upper_sign: Map<u64, bool>,
-        creator_wallet_bps: Map<u64, u16>,
-        holder_rewards_bps: Map<u64, u16>,
-        creator_burn_bps: Map<u64, u16>,
-        rewards_distributor: Map<u64, ContractAddress>,
-        buyback_burner: Map<u64, ContractAddress>,
         creator_wallet_bps: Map<u64, u16>,
         holder_rewards_bps: Map<u64, u16>,
         creator_burn_bps: Map<u64, u16>,
@@ -299,9 +316,11 @@ pub mod KuboPositionCustody {
 
             let creator = self.position_creator.read(position_id);
             let treasury = self.treasury.read();
+            let token0_address = self.position_token0.read(position_id);
+            let token1_address = self.position_token1.read(position_id);
             let pool_key = PoolKey {
-                token0: self.position_token0.read(position_id),
-                token1: self.position_token1.read(position_id),
+                token0: token0_address,
+                token1: token1_address,
                 fee: self.position_fee.read(position_id),
                 tick_spacing: self.position_tick_spacing.read(position_id),
                 extension: self.position_extension.read(position_id),
@@ -317,56 +336,66 @@ pub mod KuboPositionCustody {
                 },
             };
 
-            // Canonical Starknet Positions deducts its 20% protocol share
-            // (rounded up at base-unit precision) before sending the net amount here.
+            // Ekubo Positions deducts its 20% protocol share before returning
+            // fees to custody. Kubo then reserves half of the net 80% pot.
             let positions = IPositionsDispatcher {
                 contract_address: self.positions.read(),
             };
             let position_info = positions.get_token_info(position_id, pool_key, bounds);
             let (net0, net1) = positions.collect_fees(position_id, pool_key, bounds);
-
-            // The pre-collection position view reports gross accrued fees;
-            // the collection return values are net of Ekubo's protocol share.
             assert(position_info.fees0 >= net0, 'TOKEN0_FEE_ACCOUNTING');
             assert(position_info.fees1 >= net1, 'TOKEN1_FEE_ACCOUNTING');
             let protocol0 = position_info.fees0 - net0;
             let protocol1 = position_info.fees1 - net1;
 
-            // Split net position fees equally. At normal fee sizes this is
-            // 40% of gross fees each; Ekubo rounds its protocol fee up, and
-            // any indivisible split remainder goes to the Kubo treasury.
-            let creator0 = net0 / 2;
-            let treasury0 = net0 - creator0;
-            let creator1 = net1 / 2;
-            let treasury1 = net1 - creator1;
+            let treasury0 = net0 - (net0 / 2);
+            let treasury1 = net1 - (net1 / 2);
+            let creator_pot0 = net0 / 2;
+            let creator_pot1 = net1 / 2;
 
-            if creator0 > 0 {
-                assert(
-                    IERC20Dispatcher { contract_address: pool_key.token0 }
-                        .transfer(creator, creator0.into()),
-                    'CREATOR_TOKEN0',
-                );
+            let wallet_bps = self.creator_wallet_bps.read(position_id);
+            let holder_bps = self.holder_rewards_bps.read(position_id);
+            let burn_bps = self.creator_burn_bps.read(position_id);
+            let holder_address = self.rewards_distributor.read(position_id);
+            let burner_address = self.buyback_burner.read(position_id);
+
+            let wallet0 = bps_amount(creator_pot0, wallet_bps);
+            let holder0 = bps_amount(creator_pot0, holder_bps);
+            let burn0 = creator_pot0 - wallet0 - holder0;
+            let wallet1 = bps_amount(creator_pot1, wallet_bps);
+            let holder1 = bps_amount(creator_pot1, holder_bps);
+            let burn1 = creator_pot1 - wallet1 - holder1;
+
+            if wallet0 > 0 {
+                assert(IERC20Dispatcher { contract_address: token0_address }.transfer(creator, wallet0.into()), 'CREATOR_TOKEN0');
+            }
+            if holder0 > 0 {
+                assert(!holder_address.is_zero(), 'HOLDER_DISTRIBUTOR_MISSING');
+                assert(IERC20Dispatcher { contract_address: token0_address }.transfer(holder_address, holder0.into()), 'HOLDER_TOKEN0');
+            }
+            if burn0 > 0 {
+                IKuboTokenBurnDispatcher { contract_address: token0_address }.burn_from_custody(burn0.into());
             }
             if treasury0 > 0 {
-                assert(
-                    IERC20Dispatcher { contract_address: pool_key.token0 }
-                        .transfer(treasury, treasury0.into()),
-                    'TREASURY_TOKEN0',
-                );
+                assert(IERC20Dispatcher { contract_address: token0_address }.transfer(treasury, treasury0.into()), 'TREASURY_TOKEN0');
             }
-            if creator1 > 0 {
-                assert(
-                    IERC20Dispatcher { contract_address: pool_key.token1 }
-                        .transfer(creator, creator1.into()),
-                    'CREATOR_TOKEN1',
-                );
+
+            if wallet1 > 0 {
+                assert(IERC20Dispatcher { contract_address: token1_address }.transfer(creator, wallet1.into()), 'CREATOR_TOKEN1');
+            }
+            if holder1 > 0 {
+                assert(!holder_address.is_zero(), 'HOLDER_DISTRIBUTOR_MISSING');
+                assert(IERC20Dispatcher { contract_address: token1_address }.transfer(holder_address, holder1.into()), 'HOLDER_TOKEN1');
+            }
+            if burn1 > 0 {
+                assert(!burner_address.is_zero(), 'BUYBACK_BURNER_MISSING');
+                assert(IERC20Dispatcher { contract_address: token1_address }.transfer(burner_address, burn1.into()), 'BUYBACK_FUNDING');
+                let burned = IKuboBuybackBurnerDispatcher { contract_address: burner_address }
+                    .buyback_and_burn(token1_address, token0_address, burn1);
+                assert(burned > 0, 'BUYBACK_NO_BURN');
             }
             if treasury1 > 0 {
-                assert(
-                    IERC20Dispatcher { contract_address: pool_key.token1 }
-                        .transfer(treasury, treasury1.into()),
-                    'TREASURY_TOKEN1',
-                );
+                assert(IERC20Dispatcher { contract_address: token1_address }.transfer(treasury, treasury1.into()), 'TREASURY_TOKEN1');
             }
 
             self.emit(
@@ -376,17 +405,61 @@ pub mod KuboPositionCustody {
                     token0_gross_fee: position_info.fees0,
                     token0_protocol_fee: protocol0,
                     token0_net_fee: net0,
-                    token0_creator_amount: creator0,
+                    token0_creator_amount: creator_pot0,
                     token0_treasury_amount: treasury0,
                     token1_gross_fee: position_info.fees1,
                     token1_protocol_fee: protocol1,
                     token1_net_fee: net1,
-                    token1_creator_amount: creator1,
+                    token1_creator_amount: creator_pot1,
                     token1_treasury_amount: treasury1,
+                    token0_holder_amount: holder0,
+                    token0_burn_amount: burn0,
+                    token1_holder_amount: holder1,
+                    token1_burn_amount: burn1,
                 },
             );
 
             (net0, net1)
+        }
+
+        fn set_creator_fee_allocation(
+            ref self: ContractState,
+            position_id: u64,
+            creator_wallet_bps: u16,
+            holder_rewards_bps: u16,
+            burn_bps: u16,
+            rewards_distributor: ContractAddress,
+            buyback_burner: ContractAddress,
+        ) {
+            assert(self.position_exists.read(position_id), 'UNKNOWN_POSITION');
+            assert(get_caller_address() == self.position_creator.read(position_id), 'ONLY_CREATOR');
+            assert(
+                creator_wallet_bps + holder_rewards_bps + burn_bps == 10_000,
+                'CREATOR_SPLIT_MUST_EQUAL_100',
+            );
+            if holder_rewards_bps > 0 {
+                assert(!rewards_distributor.is_zero(), 'HOLDER_DISTRIBUTOR_ZERO');
+            }
+            if burn_bps > 0 {
+                assert(!buyback_burner.is_zero(), 'BUYBACK_BURNER_ZERO');
+            }
+            self.creator_wallet_bps.write(position_id, creator_wallet_bps);
+            self.holder_rewards_bps.write(position_id, holder_rewards_bps);
+            self.creator_burn_bps.write(position_id, burn_bps);
+            self.rewards_distributor.write(position_id, rewards_distributor);
+            self.buyback_burner.write(position_id, buyback_burner);
+        }
+
+        fn get_creator_fee_allocation(
+            self: @ContractState, position_id: u64,
+        ) -> (u16, u16, u16, ContractAddress, ContractAddress) {
+            (
+                self.creator_wallet_bps.read(position_id),
+                self.holder_rewards_bps.read(position_id),
+                self.creator_burn_bps.read(position_id),
+                self.rewards_distributor.read(position_id),
+                self.buyback_burner.read(position_id),
+            )
         }
 
         fn set_treasury(ref self: ContractState, treasury: ContractAddress) {
