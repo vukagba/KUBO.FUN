@@ -70,5 +70,5 @@ fn twap_preserves_negative_tick_direction() {
         300,
         150,
     );
-    assert(interpolated.sign && interpolated.mag == 15_000, 'NEGATIVE_INTERPOLATION_DIRECTION');
+    assert(interpolated.sign && interpolated.mag == 15_000, 'NEG_INTERP');
 }
