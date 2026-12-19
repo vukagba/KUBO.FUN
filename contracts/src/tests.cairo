@@ -40,12 +40,11 @@ fn twap_keeps_same_timestamp_swaps_out_of_elapsed_history() {
 
 #[test]
 fn twap_lower_bound_search_terminates_with_two_observations() {
-    let timestamps = array![100_u64, 200_u64];
     let mut low = 0_u64;
     let mut high = 2_u64;
     while low < high {
         let middle = low + (high - low) / 2;
-        let candidate = *timestamps.at(middle.into());
+        let candidate = if middle == 0 { 100_u64 } else { 200_u64 };
         let (next_low, next_high) = lower_bound_step(low, high, candidate, 100);
         low = next_low;
         high = next_high;
