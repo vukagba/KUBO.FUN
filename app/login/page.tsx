@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import WalletSignIn from "@/app/components/WalletSignIn";
 
@@ -40,7 +41,7 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F7F7F7] px-4 py-12">
       <section className="w-full max-w-md rounded-2xl border border-white/10 bg-[#17263A] p-7 shadow-sm sm:p-9">
-        <a href="/" className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">Kubo</a>
+        <Link href="/" className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">Kubo</Link>
         <h1 className="mt-5 text-2xl font-bold tracking-tight text-[#F4F0E6]">Welcome to Kubo</h1>
         <p className="mt-2 text-sm leading-6 text-slate-300">Sign in securely with your Starknet wallet. No email, password, transaction, or gas fee is required.</p>
 
