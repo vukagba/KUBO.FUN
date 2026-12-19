@@ -6,6 +6,7 @@ import type { Call } from "@starknet-io/types-js";
 import { useWallet } from "./WalletProvider";
 import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
+import { isKuboQuoteAssetEnabled } from "@/lib/kubo/launch-config";
 
 const NETWORK_CONFIG = KUBO_CHAIN_CONFIG.mainnet;
 const NETWORK_LABEL = "Starknet Mainnet";
@@ -404,15 +405,15 @@ export default function CreateToken() {
                         className={inputClass}
                       >
                         <option value="USDC">Native USDC</option>
-                        <option value="STRK">STRK</option>
+                        <option value="STRK" disabled={!isKuboQuoteAssetEnabled("STRK")}>STRK · oracle unavailable</option>
                       </select>
                     </label>
                     <p className="mt-2 text-xs text-slate-400">
-                      SOL remains disabled until its Starknet token and Ekubo route are verified.
+                      STRK is temporarily disabled until a live Mainnet USD oracle is verified. SOL remains disabled until its Starknet token and Ekubo route are verified.
                     </p>
                     {quoteAsset === "STRK" && (
                       <p className="mt-2 text-xs leading-5 text-amber-200">
-                        STRK launches require a fresh Pragma STRK/USD reading with at least three sources. If that Mainnet feed is unavailable, the launch transaction reverts. Native USDC launches do not depend on Pragma.
+                        STRK launches are temporarily disabled because Pragma currently reports no live STRK/USD price. The factory also rejects stale, expired or insufficient-source oracle readings. Native USDC launches do not depend on Pragma.
                       </p>
                     )}
                   </div>
