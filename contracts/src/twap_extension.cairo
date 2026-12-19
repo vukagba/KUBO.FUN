@@ -239,27 +239,32 @@ pub mod KuboTwapExtension {
             let entry = self.pool_state.entry((pool_key.token0, pool_key.token1));
             let count = entry.count.read();
             assert(count > 0, 'TWAP_POOL_NOT_INITIALIZED');
-            let last_snapshot = entry.snapshots.read((count - 1) % TWAP_OBSERVATION_CAPACITY);
-            let now = get_block_timestamp();
-            let elapsed = now - last_snapshot.block_timestamp;
+            // Positions.get_pool_price uses a zero-amount Core swap to
+            // refresh extension-aware pool state. Do not let read-only price
+            // queries consume observation slots or advance the TWAP history.
+            if params.amount.mag > 0 {
+                let last_snapshot = entry.snapshots.read((count - 1) % TWAP_OBSERVATION_CAPACITY);
+                let now = get_block_timestamp();
+                let elapsed = now - last_snapshot.block_timestamp;
 
-            // Only the first swap at a new timestamp records the prior tick.
-            // Further swaps in the same timestamp cannot rewrite elapsed history.
-            if should_record_observation(last_snapshot.block_timestamp, now) {
-                let tick = core.get_pool_price(pool_key).tick;
-                entry.snapshots.write(
-                    count % TWAP_OBSERVATION_CAPACITY,
-                    Snapshot {
-                        block_timestamp: now,
-                        tick_cumulative: last_snapshot.tick_cumulative
-                            + tick
-                                * i129 {
-                                    mag: elapsed.into(),
-                                    sign: false,
-                                },
-                    },
-                );
-                entry.count.write(count + 1);
+                // Only the first nonzero swap at a new timestamp records the
+                // prior tick. Same-timestamp swaps cannot rewrite elapsed history.
+                if should_record_observation(last_snapshot.block_timestamp, now) {
+                    let tick = core.get_pool_price(pool_key).tick;
+                    entry.snapshots.write(
+                        count % TWAP_OBSERVATION_CAPACITY,
+                        Snapshot {
+                            block_timestamp: now,
+                            tick_cumulative: last_snapshot.tick_cumulative
+                                + tick
+                                    * i129 {
+                                        mag: elapsed.into(),
+                                        sign: false,
+                                    },
+                        },
+                    );
+                    entry.count.write(count + 1);
+                }
             }
         }
 
