@@ -33,6 +33,7 @@ pub trait IKuboBuybackBurner<TContractState> {
 #[starknet::contract]
 pub mod KuboBuybackBurner {
     use core::num::traits::Zero;
+    use core::option::OptionTrait;
     use core::traits::TryInto;
     use super::{
         BuybackData, ContractAddress, ICoreDispatcher, ICoreDispatcherTrait,
