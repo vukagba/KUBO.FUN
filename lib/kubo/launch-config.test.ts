@@ -1,3 +1,4 @@
+import { KUBO_CHAIN_CONFIG } from "./network-config";
 import { describe, expect, it } from "vitest";
 import {
   KUBO_LAUNCH_CONFIG,
@@ -75,6 +76,13 @@ describe("Kubo launch configuration", () => {
       "USDC",
       "SOL",
     ]);
+  });
+
+  it("uses verified native quote-token and Ekubo addresses per network", () => {
+    expect(KUBO_CHAIN_CONFIG.mainnet.usdc).toBe("0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb");
+    expect(KUBO_CHAIN_CONFIG.sepolia.usdc).toBe("0x0512feAc6339Ff7889822cb5aA2a86C848e9D392bB0E3E237C008674feeD8343");
+    expect(KUBO_CHAIN_CONFIG.mainnet.ekuboCore).toBe("0x00000005dd3D2F4429AF886cD1a3b08289DBcEa99A294197E9eB43b0e0325b4b");
+    expect(KUBO_CHAIN_CONFIG.sepolia.ekuboCore).toBe("0x0444a09d96389aa7148f1aada508e30b71299ffe650d9c97fdaae38cb9a23384");
   });
 
   it("keeps SOL unavailable until its on-chain metadata is verified", () => {
