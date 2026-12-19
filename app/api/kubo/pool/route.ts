@@ -52,24 +52,27 @@ export async function GET(request: Request) {
       "";
     if (!factoryAddress) throw new Error("Kubo factory address is not configured.");
     const provider = new RpcProvider({ nodeUrl: network.rpcUrl });
-    const extensionResult = await provider.callContract({
-      contractAddress: factoryAddress,
-      entrypoint: "get_twap_extension",
-      calldata: [],
-    }, "latest");
+    const [extensionResult, decimalsResult] = await Promise.all([
+      provider.callContract({
+        contractAddress: factoryAddress,
+        entrypoint: "get_twap_extension",
+        calldata: [],
+      }, "latest"),
+      provider.callContract({
+        contractAddress: tokenAddress,
+        entrypoint: "decimals",
+        calldata: [],
+      }, "latest"),
+    ]);
     const twapExtensionAddress = normalizeAddress(extensionResult[0] ?? "0x0");
     if (BigInt(twapExtensionAddress) === 0n) {
       throw new Error("Kubo factory did not return a deployed TWAP extension.");
     }
     const quoteAddress = quoteSymbol === "STRK" ? network.strk : network.usdc;
     const quoteDecimals = quoteSymbol === "STRK" ? STRK_DECIMALS : USDC_DECIMALS;
-    const token = await getJson(
-      `https://prod-api.ekubo.org/tokens/${CHAIN_ID}/${tokenAddress}`,
-      "Token metadata",
-    );
-    const tokenDecimals = Number(token.decimals);
+    const tokenDecimals = Number(BigInt(decimalsResult[0] ?? "0"));
     if (!Number.isInteger(tokenDecimals) || tokenDecimals < 0 || tokenDecimals > 36) {
-      throw new Error("Token decimals are invalid or unavailable.");
+      throw new Error("On-chain Kubo token decimals are invalid or unavailable.");
     }
 
     const expectedFee = KUBO_POOL_FEE_1_PERCENT.toString();
