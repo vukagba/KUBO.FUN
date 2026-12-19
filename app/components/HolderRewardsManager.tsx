@@ -34,6 +34,7 @@ function toRawAmount(value: string, decimals: number): bigint {
 }
 
 function parseAllocations(text: string, decimals: number) {
+  const seen = new Set<string>();
   return text
     .split("\n")
     .map((line) => line.trim())
@@ -43,11 +44,14 @@ function parseAllocations(text: string, decimals: number) {
       if (extra.length || !account || !/^0x[0-9a-fA-F]+$/.test(account) || !amount) {
         throw new Error(`Invalid row: ${line}. Use address, amount.`);
       }
+      const normalized = `0x${BigInt(account).toString(16)}`;
+      if (seen.has(normalized)) throw new Error(`Duplicate holder address: ${account}`);
+      seen.add(normalized);
       const rawAmount = toRawAmount(amount, decimals);
       if (rawAmount <= 0n || rawAmount > (1n << 128n) - 1n) {
         throw new Error(`Reward amount is outside the supported u128 range: ${line}`);
       }
-      return { account, rawAmount };
+      return { account: normalized, rawAmount };
     });
 }
 
