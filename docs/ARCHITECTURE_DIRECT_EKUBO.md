@@ -24,6 +24,10 @@ Status: design baseline; not audited and not deployable.
   - Core: `0x00000005dd3D2F4429AF886cD1a3b08289DBcEa99A294197E9eB43b0e0325b4b`
   - Positions manager: `0x02e0af29598b407c8716b17f6d2795eca1b471413fa03fb145a5e33722184067`
   - Positions NFT: `0x07b696af58c967c1b14c9dde0ace001720635a660a8e90c565ea459345318b30`
+- Starknet Sepolia official addresses:
+  - Core: `0x0444a09d96389aa7148f1aada508e30b71299ffe650d9c97fdaae38cb9a23384`
+  - Positions manager: `0x06a2aee84bb0ed5dded4384ddd0e40e9c1372b818668375ab8e3ec08807417e5`
+  - Positions NFT: `0x04afc78d6fec3b122fc1f60276f074e557749df1a77a93416451be72c435120f`
 - Ekubo's Starknet positions are NFTs. Ownership controls who can manage a position. Therefore Kubo must ensure the NFT is minted to and remains owned by the Kubo custody contract, and must not expose a creator withdrawal or transfer entrypoint.
 - Ekubo's official Cairo package is published as Scarb package `ekubo`; the integration guide references tag `v5.1.0` and Cairo >=2.15.0. Use the exact version compatible with Kubo's selected Scarb toolchain.
 - Ekubo's range is half-open: Core adds active liquidity when `tick >= lower && tick < upper`. Its liquidity math requires only token0 when `sqrt_ratio <= sqrt_ratio_lower`, and only token1 when `sqrt_ratio >= sqrt_ratio_upper`. Therefore, token0-only liquidity is active immediately when the pool is initialized exactly at the position's lower tick.
@@ -33,7 +37,7 @@ Official references:
 - https://ekubo.org/docs/reference/contracts/starknet/
 - https://ekubo.org/docs/user-guides/add-liquidity/
 - https://github.com/EkuboProtocol/starknet-contracts
-- Native USDC on Starknet: https://www.circle.com/blog/now-available-native-usdc-cctp-on-starknet
+- Native USDC on Starknet mainnet: `0x033068F6539f8e6e6b131e6B2B814e6c34A5224bC66947c47DaB9dFeE93b35fb`; native USDC on Starknet Sepolia: `0x0512feAc6339Ff7889822cb5aA2a86C848e9D392bB0E3E237C008674feeD8343`. Source: https://www.circle.com/blog/now-available-native-usdc-cctp-on-starknet
 - No launch-time USD oracle is required to deposit quote liquidity because the quote deposit is zero. USD pricing for the displayed market cap and analytics remains a separate market-data concern.
 - Starknet SOL representation registry: https://docs.agentsonintents.com/resources/asset-support
 
@@ -100,7 +104,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 
 - Fixed supply: exactly 1,000,000,000 tokens; no other supply presets.
 - Target opening market capitalization: approximately USD 4,000.
-- Supported quote assets in the current factory draft: STRK and native USDC on Starknet (`0x033068F6539f8e6e6b131e6B2B814e6c34A5224bC66947c47DaB9dFeE93b35fb`). SOL remains disabled pending token metadata, decimals, and live Ekubo route verification. Do not label USDC.e as native USDC.
+- Supported quote assets in the current factory draft: STRK and native USDC. The factory receives the network-specific token addresses at deployment and verifies their decimals (STRK 18, USDC 6). Mainnet native USDC is `0x033068F6539f8e6e6b131e6B2B814e6c34A5224bC66947c47DaB9dFeE93b35fb`; Sepolia native USDC is `0x0512feAc6339Ff7889822cb5aA2a86C848e9D392bB0E3E237C008674feeD8343`. SOL remains disabled pending token metadata, decimals, and live Ekubo route verification. Do not label USDC.e as native USDC.
 - Launch creation fee: 50 STRK.
 - Optional creator first buy: up to 5% of supply.
 - Initial pool allocation: at least 95% of supply; full supply participates in the launch allocation model.
