@@ -6,11 +6,12 @@ import type { Call } from "@starknet-io/types-js";
 import { useWallet } from "../components/WalletProvider";
 import WalletConnect from "../components/WalletConnect";
 import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
+import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 
-const RPC_URL = "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
+const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
 const ROUTER = "0x0199741822c2dc722f6f605204f35e56dbc23bceed54818168c4c49e4fb8737e";
-const STRK = "0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
-const USDC = "0x33068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb";
+const STRK = KUBO_CHAIN_CONFIG.mainnet.strk;
+const USDC = KUBO_CHAIN_CONFIG.mainnet.usdc;
 const ETH = "0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7";
 const GAS_RESERVE = 10n ** 16n;
 const MAX_U128 = (1n << 128n) - 1n;
@@ -795,7 +796,7 @@ export default function SwapPage() {
             </section>
             <section className="rounded-2xl border border-white/10 bg-[#202E40] p-5 text-xs leading-5 text-slate-300">
               <p className="font-semibold text-[#D6B66C]">Execution safety</p>
-              <p className="mt-2">Before enabling the Swap button, Kubo simulates the complete wallet multicall on Starknet Mainnet: fee transfer, Ekubo routed swap, on-chain minimum received check and unused-input refund.</p>
+              <p className="mt-2">Before enabling the Swap button, Kubo simulates account execution for the complete multicall on Starknet Mainnet: token transfer, Ekubo routed swap, on-chain minimum received check and unused-input refund. Your wallet separately performs its own signing and validation when you approve the transaction.</p>
             </section>
           </aside>
         </div>
