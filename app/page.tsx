@@ -589,7 +589,7 @@ setExternalSearchLoading(false);
           <div className="rounded-2xl border border-white/10 bg-[#17263A] p-5">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#F4F0E6]">Newly discovered</p>
             <p className="mt-2 text-3xl font-black">{newTokens.length.toLocaleString()}</p>
-            <p className="mt-1 text-xs text-[#F4F0E6]">Launched by our Factory</p>
+            <p className="mt-1 text-xs text-[#F4F0E6]">New tokens indexed across Starknet</p>
           </div>
           <div className="rounded-2xl border border-white/10 bg-[#17263A] p-5">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#F4F0E6]">24h tracked volume</p>
@@ -739,7 +739,7 @@ setExternalSearchLoading(false);
             </div>
             {newTokens.length === 0 ? (
               <div className="rounded-2xl border border-white/10 p-10 text-center text-[#F4F0E6]">
-                No tokens have been launched through our Factory yet.
+                No newly discovered tokens are available yet.
               </div>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
@@ -794,7 +794,7 @@ setExternalSearchLoading(false);
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5">
           <div>
             <p className="text-lg font-black">
-              STARK<span className="text-[#F4F0E6]">LAUNCH</span>
+              KUBO<span className="text-[#F4F0E6]">.FUN</span>
             </p>
 
             <p className="mt-2 text-sm text-[#F4F0E6]">
@@ -803,7 +803,7 @@ setExternalSearchLoading(false);
           </div>
 
           <p className="text-xs text-[#F4F0E6]">
-            Early development preview Ã‚Â· Starknet
+            Built on Starknet Mainnet
           </p>
         </div>
       </section>
