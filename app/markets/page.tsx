@@ -21,7 +21,7 @@ export default function ExplorePage() {
               Explore
             </h1>
             <p className="mt-2 text-sm text-slate-400">
-              Discover Starknet markets and verified StarkLaunch launches.
+              Discover Starknet markets and verified Kubo launches.
             </p>
           </div>
 
