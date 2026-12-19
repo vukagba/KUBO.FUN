@@ -1,8 +1,11 @@
+use core::num::traits::Zero;
+use starknet::ContractAddress;
 use ekubo::types::i129::i129;
 use ekubo::types::keys::PoolKey;
 
 #[starknet::interface]
 pub trait IKuboTwapExtension<TContractState> {
+    fn set_custody(ref self: TContractState, custody: ContractAddress);
     // Returns the geometric time-weighted average tick over the fixed 30-minute
     // buyback window. The pool must have existed for the entire window.
     fn get_average_tick_over_last(
@@ -20,7 +23,7 @@ pub mod KuboTwapExtension {
         StoragePointerWriteAccess, StoragePath, StoragePathEntry,
     };
     use starknet::{
-        get_block_timestamp, get_contract_address, get_execution_info, ContractAddress,
+        get_block_timestamp, get_caller_address, get_contract_address, get_execution_info, ContractAddress,
     };
     use ekubo::components::util::check_caller_is_core;
     use ekubo::interfaces::core::{
@@ -50,18 +53,23 @@ pub mod KuboTwapExtension {
 
     #[storage]
     pub struct Storage {
+        factory: ContractAddress,
+        custody: ContractAddress,
         core: ICoreDispatcher,
         pool_state: Map<(ContractAddress, ContractAddress), PoolState>,
     }
 
     #[constructor]
-    fn constructor(ref self: ContractState, core: ContractAddress) {
+    fn constructor(ref self: ContractState, factory: ContractAddress, core: ContractAddress) {
         assert(
             get_execution_info().unbox().tx_info.chain_id == STARKNET_MAINNET_CHAIN_ID,
             'MAINNET_ONLY',
         );
+        assert(!factory.is_zero(), 'FACTORY_ZERO');
         assert(!core.is_zero(), 'CORE_ZERO');
         assert(core.into() == EKUBO_MAINNET_CORE, 'EKUBO_CORE_MISMATCH');
+        self.factory.write(factory);
+        self.custody.write(Zero::zero());
         self.core.write(ICoreDispatcher { contract_address: core });
         self.core.read().set_call_points(
             CallPoints {
@@ -181,6 +189,13 @@ pub mod KuboTwapExtension {
 
     #[abi(embed_v0)]
     impl KuboTwapExtensionImpl of IKuboTwapExtension<ContractState> {
+        fn set_custody(ref self: ContractState, custody: ContractAddress) {
+            assert(get_caller_address() == self.factory.read(), 'ONLY_FACTORY');
+            assert(self.custody.read().is_zero(), 'CUSTODY_ALREADY_SET');
+            assert(!custody.is_zero(), 'CUSTODY_ZERO');
+            self.custody.write(custody);
+        }
+
         fn get_average_tick_over_last(
             self: @ContractState,
             pool_key: PoolKey,
@@ -205,6 +220,7 @@ pub mod KuboTwapExtension {
             initial_tick: i129,
         ) {
             self.check_core();
+            assert(is_authorized_pool_initializer(caller, self.custody.read()), 'ONLY_CUSTODY');
             self.check_pool_key(pool_key);
         }
 
@@ -215,6 +231,7 @@ pub mod KuboTwapExtension {
             initial_tick: i129,
         ) {
             self.check_core();
+            assert(is_authorized_pool_initializer(caller, self.custody.read()), 'ONLY_CUSTODY');
             self.check_pool_key(pool_key);
             let entry = self.pool_state.entry((pool_key.token0, pool_key.token1));
             assert(entry.count.read() == 0, 'POOL_ALREADY_INITIALIZED');
@@ -320,6 +337,10 @@ pub mod KuboTwapExtension {
             assert(false, 'UNUSED_CALL_POINT');
         }
     }
+}
+
+pub fn is_authorized_pool_initializer(caller: ContractAddress, custody: ContractAddress) -> bool {
+    !custody.is_zero() && caller == custody
 }
 
 const KUBO_POOL_FEE_1_PERCENT: u128 = 3402823669209384634633746074317682114;
