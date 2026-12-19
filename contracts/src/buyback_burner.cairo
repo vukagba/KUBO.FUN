@@ -38,6 +38,12 @@ pub trait IKuboBuybackBurner<TContractState> {
         quote_token: ContractAddress,
         launch_token: ContractAddress,
     ) -> u128;
+    fn execute_buyback_chunk(
+        ref self: TContractState,
+        quote_token: ContractAddress,
+        launch_token: ContractAddress,
+        max_quote_amount: u128,
+    ) -> u128;
     fn get_pending_buyback(
         self: @TContractState,
         quote_token: ContractAddress,
@@ -186,6 +192,57 @@ pub mod KuboBuybackBurner {
             IKuboPositionCustodyBurnDispatcher { contract_address: self.custody.read() }
                 .burn_buyback_tokens(launch_token, result.token_bought);
             self.pending.write(key, amount - result.quote_spent);
+            self.total_pending_by_quote.write(
+                quote_token,
+                self.total_pending_by_quote.read(quote_token) - result.quote_spent,
+            );
+            self.emit(BuybackExecuted {
+                quote_token,
+                launch_token,
+                quote_spent: result.quote_spent,
+                token_burned: result.token_bought,
+            });
+            result.token_bought
+        }
+
+        fn execute_buyback_chunk(
+            ref self: ContractState,
+            quote_token: ContractAddress,
+            launch_token: ContractAddress,
+            max_quote_amount: u128,
+        ) -> u128 {
+            let key = (quote_token, launch_token);
+            let pending = self.pending.read(key);
+            assert(pending > 0, 'NO_PENDING_BUYBACK');
+            assert(max_quote_amount > 0, 'BUYBACK_CHUNK_ZERO');
+            let amount = if max_quote_amount < pending { max_quote_amount } else { pending };
+
+            let pool_key = PoolKey {
+                token0: launch_token,
+                token1: quote_token,
+                fee: KUBO_POOL_FEE_1_PERCENT,
+                tick_spacing: 1,
+                extension: self.twap_extension.read(),
+            };
+            let twap_tick = IKuboTwapExtensionDispatcher {
+                contract_address: self.twap_extension.read(),
+            }.get_average_tick_over_last(pool_key);
+            let sqrt_ratio = tick_to_sqrt_ratio(twap_tick);
+            assert(sqrt_ratio > 0, 'TWAP_PRICE_UNAVAILABLE');
+            let core = self.core.read();
+            let data = BuybackData {
+                pool_key,
+                amount,
+                sqrt_ratio,
+                recipient: self.custody.read(),
+            };
+            let result: BuybackResult = call_core_with_callback(core, @data);
+            assert(result.quote_spent > 0 && result.token_bought > 0, 'BUYBACK_NO_EXECUTION');
+            assert(result.quote_spent <= amount, 'BUYBACK_OVERSPENT');
+
+            IKuboPositionCustodyBurnDispatcher { contract_address: self.custody.read() }
+                .burn_buyback_tokens(launch_token, result.token_bought);
+            self.pending.write(key, pending - result.quote_spent);
             self.total_pending_by_quote.write(
                 quote_token,
                 self.total_pending_by_quote.read(quote_token) - result.quote_spent,
