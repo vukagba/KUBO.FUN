@@ -5,12 +5,13 @@ export const KUBO_LAUNCH_CONFIG = {
   launchFeeStrk: 50n * 10n ** 18n,
   kuboPlatformFeeBps: 100,
   ekuboPoolFeeTier: null,
+  ekuboPoolFeesIncludedInKuboPlatformFee: false,
   buyFeeCurrency: "STRK",
   sellFeeCurrency: "TOKEN",
   feeSplitBps: {
     creator: 5_000,
     kubo: 3_000,
-    ekubo: 2_000,
+    ekuboPlatformShare: 2_000,
   },
   creatorFirstBuyMaxBps: 500,
   initialPoolAllocationBps: 10_000,
@@ -53,6 +54,6 @@ export function isKuboQuoteAssetEnabled(symbol: string): boolean {
 }
 
 export function validateKuboFeeSplit(): boolean {
-  const { creator, kubo, ekubo } = KUBO_LAUNCH_CONFIG.feeSplitBps;
-  return creator + kubo + ekubo === 10_000;
+  const { creator, kubo, ekuboPlatformShare } = KUBO_LAUNCH_CONFIG.feeSplitBps;
+  return creator + kubo + ekuboPlatformShare === 10_000;
 }
