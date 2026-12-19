@@ -51,3 +51,24 @@ fn twap_lower_bound_search_terminates_with_two_observations() {
     };
     assert(low == 1, 'LOWER_BOUND_TWO_ITEM_RESULT');
 }
+
+#[test]
+fn twap_preserves_negative_tick_direction() {
+    let negative_cumulative = i129 { mag: 18_000, sign: true };
+    let average = average_tick(
+        i129 { mag: 0, sign: false },
+        negative_cumulative,
+        0,
+        180,
+    );
+    assert(average.sign && average.mag == 100, 'NEGATIVE_AVERAGE_DIRECTION');
+
+    let interpolated = interpolate_tick_cumulative(
+        i129 { mag: 0, sign: false },
+        i129 { mag: 30_000, sign: true },
+        0,
+        300,
+        150,
+    );
+    assert(interpolated.sign && interpolated.mag == 15_000, 'NEGATIVE_INTERPOLATION_DIRECTION');
+}
