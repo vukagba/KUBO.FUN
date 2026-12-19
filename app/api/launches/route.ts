@@ -52,12 +52,11 @@ function decodeLaunch(event: StarknetEvent, strkTokenAddress: string) {
   if (!token) throw new Error("Kubo launch event is missing its token key.");
 
   let cursor = 0;
+  const creator = event.data[cursor++];
   const name = decodeByteArray(event.data, cursor);
   cursor = name.next;
   const symbol = decodeByteArray(event.data, cursor);
   cursor = symbol.next;
-
-  const creator = event.data[cursor++];
   const quoteAsset = event.data[cursor++];
   const positionId = felt(event.data[cursor++]).toString();
   const tickMagnitude = felt(event.data[cursor++]);
