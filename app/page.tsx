@@ -605,7 +605,7 @@ setExternalSearchLoading(false);
           <div>
             <p className="text-xs font-semibold tracking-widest text-slate-400">STARKNET ECOSYSTEM</p>
             <h2 className="mt-2 text-3xl font-bold">Markets</h2>
-            <p className="mt-2 text-sm text-[#6B7280]">A live snapshot of tokens trading across Starknet, including StarkLaunch launches.</p>
+            <p className="mt-2 text-sm text-[#6B7280]">A live snapshot of tokens trading across Starknet, including Kubo launches.</p>
           </div>
           <a href="/markets" className="stark-primary-cta rounded-xl px-5 py-3 text-sm shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C49A35]">View all markets <span aria-hidden="true">â†’</span></a>
         </div>
