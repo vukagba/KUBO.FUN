@@ -6,9 +6,8 @@ import type { Call } from "@starknet-io/types-js";
 import { useWallet } from "./WalletProvider";
 import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
 
-const LEGACY_FACTORY = "0x0543c0ed48dd86a9da4cc9936650766e65d5e95c1f01914ee8182d8728784b5b";
-const FACTORY =
-  process.env.NEXT_PUBLIC_LAUNCH_FACTORY_ADDRESS?.trim() || LEGACY_FACTORY;
+const FACTORY = process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS?.trim() || "";
+const KUBO_DIRECT_EKUBO_READY = false;
 const CREATOR_FIRST_BUY_ENABLED = process.env.NEXT_PUBLIC_CREATOR_FIRST_BUY_ENABLED === "true";
 const MAX_FIRST_BUY = 10n ** 38n;
 const STRK = "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
@@ -230,6 +229,11 @@ export default function CreateToken() {
   async function launchToken() {
     setError("");
     setTxHash("");
+
+    if (!KUBO_DIRECT_EKUBO_READY || !FACTORY) {
+      setError("Kubo's direct-Ekubo factory is not ready. The legacy bonding-curve factory has been disabled; no transaction was sent.");
+      return;
+    }
 
     if (!wallet) {
       if (wallets.length === 0) {
