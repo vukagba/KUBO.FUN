@@ -1,8 +1,9 @@
 import { connection } from "next/server";
 import { RpcProvider, transaction } from "starknet";
+import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 
 const CHAIN_ID = "23448594291968334";
-const RPC_URL = "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
+const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
 const ROUTER = "0x0199741822c2dc722f6f605204f35e56dbc23bceed54818168c4c49e4fb8737e";
 const ADDRESS_PATTERN = /^0x[0-9a-fA-F]{1,64}$/;
 const MAX_U128 = (1n << 128n) - 1n;
@@ -154,8 +155,9 @@ export async function POST(request: Request) {
     if (!quoteResponse.ok) {
       return Response.json({ success: false, simulated: false, error: "Ekubo could not quote this pair." }, { status: 502 });
     }
-    if (!quote.quote_timestamp || Math.floor(Date.now() / 1000) - quote.quote_timestamp > 15) {
-      throw new Error("The quote became stale. Refresh it and simulate again.");
+    const quoteAge = Math.floor(Date.now() / 1000) - Number(quote.quote_timestamp);
+    if (!Number.isSafeInteger(Number(quote.quote_timestamp)) || quoteAge < -5 || quoteAge > 15) {
+      throw new Error("The quote timestamp is invalid, in the future, or stale. Refresh it and simulate again.");
     }
 
     const encoded = encodeSwaps(quote, tokenIn, tokenOut, amountToSwap);
