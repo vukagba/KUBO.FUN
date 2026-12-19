@@ -5,14 +5,14 @@ Status: design baseline; not audited and not deployable.
 ## Product invariants
 
 - Kubo launches do not use a bonding curve or a graduation stage.
-- A successful launch creates the token, initializes its Ekubo pool at the configured opening price, and creates the initial liquidity position before public trading is enabled.
+- A successful launch deploys the token, initializes its Ekubo pool at the configured opening price, and creates the initial liquidity position before public trading is enabled. These actions, including the separate 50 STRK creation fee, execute atomically.
 - Target opening market capitalization: USD 4,000. This is an implied valuation derived from the initial pool price and fixed supply, not a cash balance or liquidity target.
 - Fixed token supply: exactly 1,000,000,000 tokens per launch; no alternative supply presets.
 - Neither Kubo treasury nor the creator contributes quote-asset capital at launch. Initial quote-side capital is exactly zero. The $4,000 figure is not deposited, reserved, borrowed, or represented as pool backing.
 - STRK and native USDC are supported quote assets for subsequent buyer-funded trades. SOL remains disabled until its Starknet representation, decimals, and pool route are independently verified.
 - The full fixed supply is allocated through the launch pool flow, with at least 95% reserved for the initial pool; an optional creator first buy may use up to 5% of supply.
 - No temporary opening-buy protection or 15-minute per-buy limit.
-- The initial Ekubo liquidity position is held by Kubo's factory/position-custody contract. There must be no creator-controlled transfer, withdrawal, or position-management path.
+- The initial Ekubo liquidity position NFT is held by Kubo's position-custody contract. There is no creator- or factory-owner entrypoint to transfer the NFT, withdraw principal, or close the position.
 - Existing StarkSwap factories, deployed tokens, and production data are out of scope and must remain untouched.
 
 ## Verified Ekubo Starknet integration facts
@@ -26,6 +26,7 @@ Status: design baseline; not audited and not deployable.
   - Positions NFT: `0x07b696af58c967c1b14c9dde0ace001720635a660a8e90c565ea459345318b30`
 - Ekubo's Starknet positions are NFTs. Ownership controls who can manage a position. Therefore Kubo must ensure the NFT is minted to and remains owned by the Kubo custody contract, and must not expose a creator withdrawal or transfer entrypoint.
 - Ekubo's official Cairo package is published as Scarb package `ekubo`; the integration guide references tag `v5.1.0` and Cairo >=2.15.0. Use the exact version compatible with Kubo's selected Scarb toolchain.
+- Ekubo's range is half-open: Core adds active liquidity when `tick >= lower && tick < upper`. Its liquidity math requires only token0 when `sqrt_ratio <= sqrt_ratio_lower`, and only token1 when `sqrt_ratio >= sqrt_ratio_upper`. Therefore, token0-only liquidity is active immediately when the pool is initialized exactly at the position's lower tick.
 
 Official references:
 - https://ekubo.org/docs/integration-guides/starknet/
@@ -42,10 +43,11 @@ Official references:
 2. Deploy the ERC-20 token with the intended fixed supply and explicit allocation rules.
 3. Derive the opening price from the fixed supply and USD 4,000 implied market cap. This sets price only; it must not calculate or transfer a $4,000 quote reserve.
 4. Initialize the Ekubo pool using a reviewed fee tier, tick spacing, and extension configuration.
-5. Create a one-sided concentrated-liquidity position using only the launch token inventory, with the range boundary and initial sqrt price mathematically aligned to the $4,000 implied opening valuation. No STRK or USDC is deposited by Kubo or the creator.
-6. Mint the position NFT directly to the Kubo custody contract.
-7. Verify on-chain that the pool exists, price is within the configured bounds, the NFT owner is Kubo custody, and the position liquidity is non-zero.
-8. Only then emit/record the Kubo launch event and make the token tradable in Discover and token detail pages.
+5. Ensure the launched token address sorts numerically below the selected quote token. The factory searches deterministic deployment salts before deploying; this guarantees the launched token is token0 and the quote asset is token1.
+6. Set tick spacing to 1, initialize the pool exactly at the position's lower tick, and use the maximum valid upper tick. At the inclusive lower boundary, Ekubo's position is active but requires only token0. Deposit the fixed token supply through an explicit-amount Positions call; no STRK or USDC is deposited by Kubo or the creator.
+7. Mint the position NFT directly to Kubo custody. Clear only the unique launched token's unused rounding remainder back to custody; never clear the shared quote-token balance held by Ekubo Positions.
+8. Verify on-chain that the pool exists, the current tick equals the lower bound, the position is active, quote-side liquidity is zero, at least 95% of the supply is deposited, the NFT owner is Kubo custody, and position liquidity is non-zero.
+9. Only then emit/record the Kubo launch event and make the token tradable in Discover and token detail pages.
 
 The sequence must be atomic where the chain and contract interfaces allow it. Any failure must revert the launch rather than leave a token advertised as live without its pool and position.
 
@@ -75,12 +77,15 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 
 - Added a Scarb workspace under `contracts/` pinned to Ekubo Starknet contracts `v5.1.0` and Cairo `>=2.15.0`.
 - Added an initial fixed-supply `KuboToken` ERC-20 contract: exactly 1,000,000,000 tokens at 18 decimals, with both snake_case Starknet and camelCase ERC-20 selectors required by Ekubo Positions.
-- Added an initial `KuboPositionCustody` contract that initializes a 1% pool, mints the position NFT to Kubo custody, deposits liquidity, and lets anyone trigger fee collection with fixed 50/50 net distribution to creator and treasury.
-- The custody deposit path checks that the shared Positions contract has no pre-existing balances for either token, funds only the launch's approved budgets, uses Ekubo's `mint_and_deposit_and_clear_both` helper, returns unused amounts to the factory, and verifies that no token balance remains in Positions. This avoids consuming or stranding another position owner's dust.
+- Added an initial `KuboFactory` Cairo contract draft. It deploys the fixed-supply token, finds a deterministic salt that makes the token address sort before the selected quote asset, calculates the opening tick from the $4,000 valuation, collects the independent 50 STRK launch fee, and invokes Kubo custody in the same transaction.
+- The factory uses native USDC at its $1 peg for USDC-quoted launches. STRK-quoted launches use Pragma's STRK/USD median, require at least two aggregated sources, and fail closed if the observation is older than 120 seconds.
+- The initial range uses tick spacing 1, starts exactly at its inclusive lower boundary, and extends to Ekubo's maximum valid tick. This is the token0-only active configuration: buyers bring token1 quote assets to buy token0 launch tokens.
+- Kubo custody uses `mint_v2` plus `deposit_amounts` with an explicit token0 amount and zero token1 amount. It clears only the unique launch token's leftover balance back to custody and verifies the shared quote-token balance in Ekubo Positions is unchanged. This avoids sweeping another LP's quote-token dust.
+- Kubo custody verifies the pool tick, position amounts, non-zero liquidity, at least 95% supply allocation, and NFT ownership. The NFT is held by custody, which exposes no transfer or principal-withdrawal method.
 - The custody contract deliberately has no entrypoint for NFT transfer, position withdrawal, or principal recovery. These are initial implementation drafts and have not yet been compiled, audited, or testnet-tested.
 - Added exact 0.128 fixed-point fee encoding and unit tests for net fee splitting in the TypeScript configuration layer.
-- Removed the rejected treasury quote-budget calculator, vault contract, Pragma dependency, and treasury budget tests. No treasury-funded launch path remains in this branch.
-- The replacement launch path must prove, with Ekubo math and testnet swaps, that a token-only concentrated position can establish the target initial price and accept buyer-funded quote assets without hidden quote reserves.
+- Removed the rejected treasury quote-budget calculator, vault contract, and treasury budget tests. Pragma is included only as a read-only STRK/USD price source; it does not fund or transfer quote liquidity. No treasury-funded launch path remains in this branch.
+- The replacement launch path must be compiled, audited, and proven with Starknet Sepolia swaps: a token-only concentrated position must establish the target initial price and accept buyer-funded quote assets without hidden quote reserves.
 
 ## Migration work still required
 
@@ -95,7 +100,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 
 - Fixed supply: exactly 1,000,000,000 tokens; no other supply presets.
 - Target opening market capitalization: approximately USD 4,000.
-- Supported quote assets: STRK, native USDC on Starknet (`0x033068F6539f8e6e6b131e6B2B814e6c34A5224bC66947c47DaB9dFeE93b35fb`), and the Starknet ERC-20 representation of SOL (`0x0752c64c8430f1a81a8f87e6252a8853cb9428352d585d90b4151cfe3702dcfe`). The SOL address is listed as a Starknet ERC-20 in the NEAR Intents supported-asset registry and appears in live Ekubo SOL pools; still verify token metadata, decimals, and live pool routing directly on Starknet before enabling it. Do not label USDC.e as native USDC.
+- Supported quote assets in the current factory draft: STRK and native USDC on Starknet (`0x033068F6539f8e6e6b131e6B2B814e6c34A5224bC66947c47DaB9dFeE93b35fb`). SOL remains disabled pending token metadata, decimals, and live Ekubo route verification. Do not label USDC.e as native USDC.
 - Launch creation fee: 50 STRK.
 - Optional creator first buy: up to 5% of supply.
 - Initial pool allocation: at least 95% of supply; full supply participates in the launch allocation model.
@@ -107,15 +112,15 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 
 ## Remaining engineering/security decisions before launch-factory integration
 
-- Connect the treasury vault to the final launch factory so quote reservation, token deployment, pool creation, custody minting, and launch verification execute in one atomic transaction. If any step fails, the Starknet transaction must revert the treasury transfer.
-- Verify the configured Pragma STRK/USD and USDC/USD feeds are currently publishing fresh observations on mainnet and testnet. If the feed is missing, stale, or has fewer than two sources, treasury funding must fail closed; no Dexscreener or browser price may override the contract check.
-- Treasury funding source and per-launch cap are approved: Kubo treasury, maximum USD 4,000 per launch.
+- Compile the new factory and custody contracts with Scarb 2.22.0 and run Cairo unit/integration tests. The code in this branch is still an uncompiled draft.
+- Verify the Pragma STRK/USD feed is populated and fresh on Starknet Sepolia before enabling STRK-quoted launches there. USDC-quoted launches use the explicit $1 peg assumption; disclose that assumption in the launch preview.
+- Add tests proving deterministic address prediction matches `deploy_syscall` and that salt search always yields `token0 < quote token` without leaving orphan deployments.
 - The vault also has a UTC-day aggregate spend cap. It defaults to zero, which pauses all treasury-funded launches until the treasury owner configures the daily limit. This is required because a per-launch cap alone would allow repeated permissionless launches to drain the vault.
 - Verify the SOL token's on-chain metadata, decimals, holder/bridge representation, and available Ekubo pool route against the Starknet RPC before enabling launches against it. Native Solana SPL SOL cannot be used directly as an ERC-20-style Starknet Ekubo pool token.
 - Ekubo pool fee encoding, tick spacing, extension, and price-range width for each supported quote asset; the total pool swap fee is the single 1% Launchy-style fee.
-- Verify the current deployed Ekubo Positions class against the reviewed v5.1.0 source; compile and test Kubo's new custody contract; then test the creator/Kubo/Ekubo 40/40/20 collection flow on Starknet testnet without double-charging.
+- Verify the current deployed Ekubo Positions class against the reviewed v5.1.0 source; compile and test Kubo's new factory/custody contracts; then test the creator/Kubo/Ekubo 40/40/20 collection flow on Starknet testnet without double-charging.
 - Exact handling of the optional creator first buy so the supply allocation, 95% minimum pool allocation, and $4,000 opening market cap remain mathematically consistent.
-- Confirm whether LP principal is permanently locked or governed by a transparent timelock/DAO policy; creator withdrawal remains prohibited either way.
+- The current custody design permanently locks LP principal because it exposes no withdrawal, NFT transfer, or close method. Verify this invariant with deployed-contract tests and independent review.
 - Admin upgrade, pause, and emergency-recovery policy, including protection against admin withdrawal of user funds or LP principal.
 - Verified Starknet token address/route and pricing source for SOL; do not assume a Solana-native asset can be used as a Starknet Ekubo pool token without a supported Starknet representation.
 
