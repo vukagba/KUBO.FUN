@@ -110,12 +110,11 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - No bonding curve and no graduation; trading begins directly on Ekubo after pool and custody verification.
 - LP position custody: Kubo factory/custody contract; creator cannot withdraw principal.
 
-## Remaining engineering/security decisions before launch-factory integration
+## Remaining engineering/security decisions before testnet verification
 
 - Compile the new factory and custody contracts with Scarb 2.22.0 and run Cairo unit/integration tests. The code in this branch is still an uncompiled draft.
 - Verify the Pragma STRK/USD feed is populated and fresh on Starknet Sepolia before enabling STRK-quoted launches there. USDC-quoted launches use the explicit $1 peg assumption; disclose that assumption in the launch preview.
 - Add tests proving deterministic address prediction matches `deploy_syscall` and that salt search always yields `token0 < quote token` without leaving orphan deployments.
-- The vault also has a UTC-day aggregate spend cap. It defaults to zero, which pauses all treasury-funded launches until the treasury owner configures the daily limit. This is required because a per-launch cap alone would allow repeated permissionless launches to drain the vault.
 - Verify the SOL token's on-chain metadata, decimals, holder/bridge representation, and available Ekubo pool route against the Starknet RPC before enabling launches against it. Native Solana SPL SOL cannot be used directly as an ERC-20-style Starknet Ekubo pool token.
 - Ekubo pool fee encoding, tick spacing, extension, and price-range width for each supported quote asset; the total pool swap fee is the single 1% Launchy-style fee.
 - Verify the current deployed Ekubo Positions class against the reviewed v5.1.0 source; compile and test Kubo's new factory/custody contracts; then test the creator/Kubo/Ekubo 40/40/20 collection flow on Starknet testnet without double-charging.
