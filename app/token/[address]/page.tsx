@@ -152,7 +152,7 @@ function TokenDetailsContent() {
     if (!supabaseUrl || !publishableKey) return;
 
     try {
-      const storageKey = "starklaunch_visitor_id";
+      const storageKey = "kubo_visitor_id";
       let visitorId = window.localStorage.getItem(storageKey);
       if (!visitorId) {
         visitorId =
