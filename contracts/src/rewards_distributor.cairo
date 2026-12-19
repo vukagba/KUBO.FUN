@@ -39,7 +39,8 @@ pub trait IKuboRewardsDistributor<TContractState> {
 #[starknet::contract]
 pub mod KuboRewardsDistributor {
     use super::{
-        ContractAddress, IERC20Dispatcher, IERC20DispatcherTrait, IKuboRewardsDistributor,
+        eligible_claim_epoch_end, ContractAddress, IERC20Dispatcher, IERC20DispatcherTrait,
+        IKuboRewardsDistributor,
         Map, StorageMapReadAccess, StorageMapWriteAccess, StoragePointerReadAccess,
         StoragePointerWriteAccess, Zero, get_caller_address, get_contract_address,
     };
