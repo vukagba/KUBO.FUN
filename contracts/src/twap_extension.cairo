@@ -240,7 +240,7 @@ pub mod KuboTwapExtension {
             let entry = self.pool_state.entry((pool_key.token0, pool_key.token1));
             let count = entry.count.read();
             assert(count > 0, 'TWAP_POOL_NOT_INITIALIZED');
-            let last_snapshot = entry.snapshots.read(count - 1);
+            let last_snapshot = entry.snapshots.read((count - 1) % TWAP_OBSERVATION_CAPACITY);
             let now = get_block_timestamp();
             let elapsed = now - last_snapshot.block_timestamp;
 
