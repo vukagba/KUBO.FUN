@@ -6,6 +6,8 @@ use crate::factory::{opening_sqrt_ratio, opening_tick};
 use ekubo::math::ticks::{max_tick, tick_to_sqrt_ratio};
 use ekubo::math::max_liquidity::max_liquidity_for_token0;
 use ekubo::math::delta::amount0_delta;
+use ekubo::math::swap::swap_result;
+use ekubo::math::ticks::max_sqrt_ratio;
 use starknet::ContractAddress;
 use core::traits::TryInto;
 
@@ -170,4 +172,49 @@ fn one_sided_ekubo_positions_deposit_at_least_95_percent() {
     assert(usdc_deposit == 999_999_999_999_999_999_547_387_921, 'USDC_DEPOSIT');
     assert(usdc_principal_view + 1 == usdc_deposit, 'USDC_ROUNDING');
     assert(usdc_deposit * 10_000 >= supply * 9_500, 'USDC_BELOW_95_PERCENT');
+}
+
+#[test]
+fn first_strk_and_usdc_buyer_swaps_match_ekubo_v5_1_math() {
+    let fee: u128 = 3_402_823_669_209_384_634_633_746_074_317_682_114;
+    let limit = max_sqrt_ratio();
+
+    // Exact-input quote-token1 -> launch-token0, using the actual Kubo
+    // opening price and liquidity computed with Ekubo v5.1.0 math.
+    let strk = swap_result(
+        2_406_159_691_680_045_115_450_337_724_776_250_528,
+        7_071_066_059_228_444_773_902_915,
+        limit,
+        i129 { mag: 1_000_000_000_000_000_000, sign: false },
+        true,
+        fee,
+    );
+    assert(strk.consumed_amount.mag == 1_000_000_000_000_000_000, 'STRK_INPUT');
+    assert(!strk.consumed_amount.sign, 'STRK_INPUT_DIRECTION');
+    assert(strk.fee_amount == 10_000_000_000_000_000, 'STRK_SWAP_FEE');
+    assert(strk.calculated_amount == 19_799_607_967_665_070_977_159, 'STRK_FIRST_BUY_OUTPUT');
+    assert(
+        strk.sqrt_ratio_next == 2_406_207_333_653_748_934_516_712_208_959_643_118,
+        'STRK_FIRST_BUY_PRICE',
+    );
+
+    let usdc = swap_result(
+        516_063_760_833_704_781_729_771_573_554,
+        1_516_574_980_955_801_032,
+        limit,
+        i129 { mag: 1_000_000, sign: false },
+        true,
+        fee,
+    );
+    assert(usdc.consumed_amount.mag == 1_000_000, 'USDC_INPUT');
+    assert(!usdc.consumed_amount.sign, 'USDC_INPUT_DIRECTION');
+    assert(usdc.fee_amount == 10_000, 'USDC_SWAP_FEE');
+    assert(
+        usdc.calculated_amount == 430_249_588_207_557_551_966_655,
+        'USDC_FIRST_BUY_OUTPUT',
+    );
+    assert(
+        usdc.sqrt_ratio_next == 516_285_892_642_208_846_109_773_760_950,
+        'USDC_FIRST_BUY_PRICE',
+    );
 }
