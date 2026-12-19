@@ -142,7 +142,7 @@ pub mod KuboRewardsDistributor {
             amount: u128,
         ) {
             assert(get_caller_address() == self.creator.read(), 'ONLY_CREATOR');
-            assert(!account.is_zero() && amount > 0, 'INVALID_ALLOCATION');
+            assert(!account.is_zero(), 'INVALID_ALLOCATION');
             assert(self.current_epoch.read(reward_token) == epoch, 'INVALID_EPOCH');
             let key = (reward_token, epoch, account);
             assert(!self.claimed.read(key), 'ALREADY_CLAIMED');
