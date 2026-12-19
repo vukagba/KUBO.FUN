@@ -51,9 +51,12 @@ export default function CreatorFeeSettings({
 
   const isCreator = Boolean(account?.address && sameAddress(account.address, creator));
   const total = creatorWallet + holders + burn;
-  const totalBps = Math.round(total * 100);
+  const creatorWalletBps = Math.round(creatorWallet * 100);
+  const holderRewardsBps = Math.round(holders * 100);
+  const burnBps = Math.round(burn * 100);
+  const totalBps = creatorWalletBps + holderRewardsBps + burnBps;
   const valid = [creatorWallet, holders, burn].every(
-    (value) => Number.isFinite(value) && Number.isInteger(value * 100) && value >= 0 && value <= 100,
+    (value) => Number.isFinite(value) && Math.abs(value * 100 - Math.round(value * 100)) < 1e-8 && value >= 0 && value <= 100,
   ) && totalBps === 10_000;
 
   const loadPendingBuyback = useCallback(async () => {
@@ -137,9 +140,9 @@ export default function CreatorFeeSettings({
         entry_point: "set_creator_fee_allocation",
         calldata: [
           positionId,
-          String(Math.round(creatorWallet * 100)),
-          String(Math.round(holders * 100)),
-          String(Math.round(burn * 100)),
+          String(creatorWalletBps),
+          String(holderRewardsBps),
+          String(burnBps),
         ],
       }]);
       await new RpcProvider({ nodeUrl: RPC_URL }).waitForTransaction(transactionHash);
