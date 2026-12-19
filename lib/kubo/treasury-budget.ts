@@ -59,15 +59,14 @@ export function calculateKuboTreasuryQuoteBudget(
     throw new Error("Requested treasury budget exceeds Kubo's per-launch cap.");
   }
 
-  // Round up so the pool can reach the approved USD budget without exceeding
-  // it by more than one smallest quote-token unit.
+  // Round down so the amount sent by the frontend cannot exceed the approved
+  // USD budget because of quote-token base-unit rounding.
   const numerator =
     BigInt(requestedBudgetUsdCents) *
     10n ** BigInt(quoteDecimals) *
     KUBO_ORACLE_PRICE_SCALE;
   const denominator = 100n * oracle.priceUsdE8;
-  const quoteAmountBaseUnits =
-    (numerator + denominator - 1n) / denominator;
+  const quoteAmountBaseUnits = numerator / denominator;
 
   return {
     quoteAmountBaseUnits,
