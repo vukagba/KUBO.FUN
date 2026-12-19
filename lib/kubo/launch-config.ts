@@ -7,6 +7,7 @@ export const KUBO_LAUNCH_CONFIG = {
   tokenSupply: 1_000_000_000n,
   tokenDecimals: 18,
   targetOpeningMarketCapUsd: 4_000,
+  initialTokenPriceUsd: 0.000004,
   launchFeeStrk: 50n * 10n ** 18n,
   // $4,000 is the implied opening market capitalization, not cash or liquidity.
   initialQuoteCapitalUsdCents: 0,
