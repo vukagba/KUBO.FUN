@@ -121,12 +121,11 @@ export async function GET(request: Request) {
 
     const end = Math.floor(Date.now() / 1000);
     const start = end - Math.max(interval * 180, 86_400);
-    // Ekubo's documented pair OHLC endpoint reports prices in quote-token
-    // smallest units per base-token smallest unit. It aggregates all pools for
-    // this token pair, so the chart reflects the overall pair market.
+    // Use the pool-level endpoint, not pair OHLC: pair OHLC aggregates every
+    // pool for the token pair and could mix unrelated liquidity into Kubo's chart.
     const history = await getJson(
-      `https://prod-api.ekubo.org/price/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/ohlc?interval=${interval}&start=${start}&end=${end}`,
-      "Ekubo pair OHLC history",
+      `https://prod-api.ekubo.org/pools/${CHAIN_ID}/${network.ekuboCore}/${BigInt(pool.pool_id).toString()}/price/history?interval=${interval}&start=${start}&end=${end}`,
+      "Kubo pool OHLC history",
     );
 
     const priceScale = 10 ** (tokenDecimals - quoteDecimals) * quoteUsdPrice;
@@ -134,7 +133,7 @@ export async function GET(request: Request) {
     const currentPrice = sqrtRatio * sqrtRatio * priceScale;
     const candles = (history.data ?? []).map((item: any) => {
       const time = toTimestamp(item.start);
-      const quoteVolumeRaw = BigInt(item.volume_quote ?? "0");
+      const quoteVolumeRaw = BigInt(item.volume1 ?? "0");
       const quoteVolume = Number(quoteVolumeRaw) / 10 ** quoteDecimals;
       return {
         time,
@@ -164,7 +163,7 @@ export async function GET(request: Request) {
     return Response.json(
       {
         success: true,
-        source: "Ekubo pair OHLC (all pools for this pair)",
+        source: "Ekubo pool OHLC (Kubo pool only)",
         network: "Starknet Mainnet",
         token: normalizeAddress(tokenAddress),
         quoteAsset: quoteSymbol,
