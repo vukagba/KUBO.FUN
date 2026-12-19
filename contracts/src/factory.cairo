@@ -64,6 +64,15 @@ pub trait IKuboFactory<TContractState> {
     fn is_launched(self: @TContractState, token: ContractAddress) -> bool;
     fn get_launch_count(self: @TContractState) -> u64;
     fn set_treasury(ref self: TContractState, treasury: ContractAddress);
+    fn set_creator_fee_allocation(
+        ref self: TContractState,
+        position_id: u64,
+        creator_wallet_bps: u16,
+        holder_rewards_bps: u16,
+        burn_bps: u16,
+        rewards_distributor: ContractAddress,
+        buyback_burner: ContractAddress,
+    );
 }
 
 fn pow10(exponent: u32) -> u256 {
@@ -420,6 +429,32 @@ pub mod KuboFactory {
 
         fn get_launch_count(self: @ContractState) -> u64 {
             self.launch_count.read()
+        }
+
+        fn set_creator_fee_allocation(
+            ref self: ContractState,
+            position_id: u64,
+            creator_wallet_bps: u16,
+            holder_rewards_bps: u16,
+            burn_bps: u16,
+            rewards_distributor: ContractAddress,
+            buyback_burner: ContractAddress,
+        ) {
+            let custody = IKuboPositionCustodyDispatcher {
+                contract_address: self.position_custody.read(),
+            };
+            assert(
+                get_caller_address() == custody.get_position_creator(position_id),
+                'ONLY_CREATOR',
+            );
+            custody.set_creator_fee_allocation(
+                position_id,
+                creator_wallet_bps,
+                holder_rewards_bps,
+                burn_bps,
+                rewards_distributor,
+                buyback_burner,
+            );
         }
 
         fn set_treasury(ref self: ContractState, treasury: ContractAddress) {
