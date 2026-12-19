@@ -8,7 +8,7 @@ export const KUBO_CHAIN_CONFIG = {
   },
   sepolia: {
     strk: "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
-    usdc: "0x053b40a647cedfca6ca84f542a0fe36736031905a9639a7f19a3c1e66bfd5080",
+    usdc: "0x0512feAc6339Ff7889822cb5aA2a86C848e9D392bB0E3E237C008674feeD8343",
     ekuboCore: "0x0444a09d96389aa7148f1aada508e30b71299ffe650d9c97fdaae38cb9a23384",
     ekuboPositions: "0x06a2aee84bb0ed5dded4384ddd0e40e9c1372b818668375ab8e3ec08807417e5",
     ekuboPositionsNft: "0x04afc78d6fec3b122fc1f60276f074e557749df1a77a93416451be72c435120f",
