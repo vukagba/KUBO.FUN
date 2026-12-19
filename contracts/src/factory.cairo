@@ -128,7 +128,7 @@ pub mod KuboFactory {
         IPragmaABIDispatcherTrait, IERC20Dispatcher, IERC20DispatcherTrait,
         IKuboPositionCustodyDispatcher, IKuboPositionCustodyDispatcherTrait,
         KUBO_FIXED_SUPPLY, KUBO_LAUNCH_FEE_STRK, KUBO_POOL_FEE_1_PERCENT,
-        L2_ADDRESS_UPPER_BOUND, MAX_ORACLE_AGE_SECONDS, MAX_SALT_ATTEMPTS,
+        MAX_ORACLE_AGE_SECONDS, MAX_SALT_ATTEMPTS,
         MIN_ORACLE_SOURCES, PRICE_USD_E8_USDC_PEG, Q128, SyscallResultTrait,
         get_block_timestamp, get_caller_address, get_contract_address, hash_on_elements,
         max_liquidity_for_token0, max_tick, normalize_price_e8, opening_tick, pow10,
@@ -142,7 +142,9 @@ pub mod KuboFactory {
         owner: ContractAddress,
         treasury: ContractAddress,
         token_class_hash: ClassHash,
-        position_custody: ContractAddress,
+        position_custody_class_hash: ClassHash,
+        ekubo_core: ContractAddress,
+        ekubo_positions: ContractAddress,
         pragma_oracle: ContractAddress,
         launch_count: u64,
         launched_tokens: Map<ContractAddress, bool>,
@@ -189,12 +191,26 @@ pub mod KuboFactory {
         assert(!owner.is_zero(), 'OWNER_ZERO');
         assert(!treasury.is_zero(), 'TREASURY_ZERO');
         assert(token_class_hash.into() != 0, 'TOKEN_CLASS_ZERO');
-        assert(!position_custody.is_zero(), 'CUSTODY_ZERO');
+        assert(position_custody_class_hash.into() != 0, 'CUSTODY_CLASS_ZERO');
+        assert(!ekubo_core.is_zero(), 'CORE_ZERO');
+        assert(!ekubo_positions.is_zero(), 'POSITIONS_ZERO');
         assert(!pragma_oracle.is_zero(), 'PRAGMA_ZERO');
         self.owner.write(owner);
         self.treasury.write(treasury);
         self.token_class_hash.write(token_class_hash);
-        self.position_custody.write(position_custody);
+        let mut custody_calldata: Array<felt252> = array![];
+        owner.serialize(ref custody_calldata);
+        treasury.serialize(ref custody_calldata);
+        ekubo_core.serialize(ref custody_calldata);
+        ekubo_positions.serialize(ref custody_calldata);
+        let (custody_address, _) = deploy_syscall(
+            position_custody_class_hash,
+            0x4b55424f5f504f534954494f4e5f435553544f4459,
+            custody_calldata.span(),
+            false,
+        ).unwrap_syscall();
+        assert(!custody_address.is_zero(), 'CUSTODY_DEPLOY_FAILED');
+        self.position_custody.write(custody_address);
         self.pragma_oracle.write(pragma_oracle);
         self.launch_count.write(0);
     }
@@ -300,7 +316,6 @@ pub mod KuboFactory {
                 'TOKEN_TO_CUSTODY',
             );
 
-            let quote_decimals_for_pool: u128 = quote_decimals.into();
             let pool_key = PoolKey {
                 token0: token,
                 token1: quote_asset,
@@ -317,7 +332,7 @@ pub mod KuboFactory {
             let custody = IKuboPositionCustodyDispatcher {
                 contract_address: self.position_custody.read(),
             };
-            let position_id = custody.create_locked_position(
+            let (position_id, token_amount_in_pool) = custody.create_locked_position(
                 creator,
                 token,
                 pool_key,
@@ -340,7 +355,7 @@ pub mod KuboFactory {
                     initial_tick_mag: initial_tick.mag,
                     initial_tick_negative: initial_tick.sign,
                     token_supply: KUBO_FIXED_SUPPLY,
-                    token_amount_in_pool: KUBO_FIXED_SUPPLY,
+                    token_amount_in_pool,
                     launch_fee_strk: KUBO_LAUNCH_FEE_STRK,
                 },
             );
