@@ -290,7 +290,7 @@ export default function HolderRewardsManager({
       <h3 className="text-base font-semibold text-[#F4F0E6]">Holder rewards</h3>
       <p className="mt-1 text-xs leading-5 text-slate-400">
         Paste verified holder allocations from a token-holder snapshot. One line per wallet: address, amount.
-        Amounts use the selected token's display decimals.
+        Amounts use the selected token&apos;s display decimals.
       </p>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
