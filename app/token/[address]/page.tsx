@@ -645,7 +645,7 @@ function TokenDetailsContent() {
   const displayedTokenPrice =
     token != null && token.usd_price != null && Number.isFinite(Number(token.usd_price)) && Number(token.usd_price) > 0
       ? formatUsd(Number(token.usd_price))
-      : nativePriceStrk != null
+      : !ownLaunch && nativePriceStrk != null
         ? `${formatStrk(nativePriceStrk)} STRK`
         : "Unavailable";
 
@@ -725,7 +725,7 @@ function TokenDetailsContent() {
               <div className="rounded-xl border border-[#D8B65C] bg-[#142238] p-4">
                 <p className="text-xs text-[#F4F0E6]">Price</p>
                 <p className="mt-2 text-xl font-bold text-[#F4F0E6]">{displayedTokenPrice}</p>
-                <p className="mt-1 text-[11px] text-[#F4F0E6]">{token?.usd_price != null ? (ownLaunch ? "Kubo Ekubo pool" : dexPriceAvailable ? "DEX Screener" : usingEstimatedPrice ? "Ekubo quote estimate" : "USD indexed price") : nativePriceStrk != null ? "Live Ekubo pool" : "Price feed unavailable"}</p>
+                <p className="mt-1 text-[11px] text-[#F4F0E6]">{token?.usd_price != null ? (ownLaunch ? "Kubo Ekubo pool" : dexPriceAvailable ? "DEX Screener" : usingEstimatedPrice ? "Ekubo quote estimate" : "USD indexed price") : ownLaunch ? "Kubo pool price unavailable" : nativePriceStrk != null ? "Live Ekubo pool" : "Price feed unavailable"}</p>
               </div>
             </section>
 
