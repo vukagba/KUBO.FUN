@@ -82,7 +82,7 @@ export default function ExternalTokenTrade({
           <a href={sellHref} className="rounded-lg border border-white/15 bg-[#17263A] px-3 py-3 text-center text-sm font-semibold text-[#F4F0E6] hover:border-[#D8B66C]">Sell {tokenSymbol}</a>
         </div>
       )}
-      <p className="text-[11px] leading-5 text-slate-400">Trades use StarkLaunch’s Ekubo swap flow. Balances refresh automatically while your wallet is connected.</p>
+      <p className="text-[11px] leading-5 text-slate-400">Trades are routed through Ekubo on Starknet Mainnet. Balances refresh automatically while your wallet is connected.</p>
     </div>
   );
 }
