@@ -106,7 +106,7 @@ fn hash_on_elements(values: Span<felt252>) -> felt252 {
     state.finalize()
 }
 
-fn predict_deployed_address(
+pub fn predict_deployed_address(
     deployer: ContractAddress,
     salt: felt252,
     class_hash: ClassHash,
