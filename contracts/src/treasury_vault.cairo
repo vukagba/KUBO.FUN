@@ -164,13 +164,24 @@ pub mod KuboTreasuryVault {
 
             let price_usd_e8 = if price.decimals < 8 {
                 price.price.into() * pow10(8 - price.decimals)
+            } else if price.decimals > 8 {
+                let divisor = pow10(price.decimals - 8);
+                (price.price.into() + divisor - 1_u256) / divisor
             } else {
-                price.price.into() / pow10(price.decimals - 8)
+                price.price.into()
             };
             assert(price_usd_e8 > 0, 'ORACLE_NORMALIZED_ZERO');
 
-            let quote_value_usd_e8 = amount.into() * price_usd_e8 / pow10(quote_decimals);
-            assert(quote_value_usd_e8 <= MAX_LAUNCH_BUDGET_USD_E8, 'TREASURY_CAP');
+            // Compare cross-products rather than a rounded USD quotient. The
+            // oracle price is rounded upward when normalized, so this check
+            // cannot understate the treasury's USD exposure.
+            assert(
+                amount.into() * price_usd_e8
+                    <= MAX_LAUNCH_BUDGET_USD_E8 * pow10(quote_decimals),
+                'TREASURY_CAP',
+            );
+            let quote_value_usd_e8 =
+                amount.into() * price_usd_e8 / pow10(quote_decimals);
 
             let token = IERC20Dispatcher { contract_address: quote_token };
             assert(
