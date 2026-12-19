@@ -20,7 +20,8 @@ describe("Kubo launch configuration", () => {
   it("charges buy fees in STRK and sell fees in the launched token", () => {
     expect(KUBO_LAUNCH_CONFIG.buyFeeCurrency).toBe("STRK");
     expect(KUBO_LAUNCH_CONFIG.sellFeeCurrency).toBe("TOKEN");
-    expect(KUBO_LAUNCH_CONFIG.tradingFeeBps).toBe(100);
+    expect(KUBO_LAUNCH_CONFIG.kuboPlatformFeeBps).toBe(100);
+    expect(KUBO_LAUNCH_CONFIG.ekuboPoolFeeTier).toBeNull();
   });
 
   it("allocates the trading fee 50/30/20", () => {
