@@ -38,9 +38,10 @@ export default function CreatorFeeSettings({
 
   const isCreator = Boolean(account?.address && sameAddress(account.address, creator));
   const total = creatorWallet + holders + burn;
+  const totalBps = Math.round(total * 100);
   const valid = [creatorWallet, holders, burn].every(
-    (value) => Number.isInteger(value) && value >= 0 && value <= 100,
-  ) && total === 100;
+    (value) => Number.isFinite(value) && Number.isInteger(value * 100) && value >= 0 && value <= 100,
+  ) && totalBps === 10_000;
 
   useEffect(() => {
     if (!factoryAddress || !positionId || !isCreator) return;
@@ -75,7 +76,7 @@ export default function CreatorFeeSettings({
   }, [factoryAddress, positionId, isCreator]);
 
   const summary = useMemo(
-    () => `Creator wallet ${creatorWallet}% · Holders ${holders}% · Burn/buyback ${burn}%`,
+    () => `Creator wallet ${creatorWallet.toFixed(2)}% · Holders ${holders.toFixed(2)}% · Burn/buyback ${burn.toFixed(2)}%`,
     [creatorWallet, holders, burn],
   );
 
@@ -136,7 +137,7 @@ export default function CreatorFeeSettings({
             type="number"
             min="0"
             max="100"
-            step="1"
+            step="0.01"
             value={creatorWallet}
             onChange={(event) => setCreatorWallet(Number(event.target.value))}
             className="mt-2 w-full bg-transparent text-xl font-semibold text-[#F4F0E6] outline-none"
@@ -170,7 +171,7 @@ export default function CreatorFeeSettings({
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
         <span className={valid ? "text-slate-300" : "text-amber-300"}>
-          Total: {total}% {valid ? "· Valid allocation" : "· Must equal 100%"}
+          Total: {total.toFixed(2)}% {valid ? "· Valid allocation" : "· Must equal 100%"}
         </span>
         <button
           type="button"
