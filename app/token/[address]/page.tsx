@@ -1,7 +1,6 @@
 
 "use client";
 
-import LaunchTradeHistory from "@/app/components/LaunchTradeHistory";
 import CreatorFeeSettings from "@/app/components/CreatorFeeSettings";
 import HolderRewardsManager from "@/app/components/HolderRewardsManager";
 import HolderRewardsClaim from "@/app/components/HolderRewardsClaim";
@@ -786,12 +785,10 @@ function TokenDetailsContent() {
 
                   {activeTab === "trades" && (
                     <div className="p-6">
-                      <LaunchTradeHistory
-                        saleAddress={ownLaunch?.sale ?? null}
-                        tokenSymbol={token.symbol}
-                        tokenDecimals={token.decimals ?? 18}
-                        launchBlock={ownLaunch?.blockNumber ?? null}
-                      />
+                      <div className="rounded-xl border border-white/10 bg-[#17263A] p-6">
+                        <h2 className="font-semibold">Ekubo swap history</h2>
+                        <p className="mt-2 text-sm text-slate-400">Verified wallet-level swap events are not indexed by Kubo yet. Price candles and 24-hour volume are sourced from Ekubo market data.</p>
+                      </div>
                     </div>
                   )}
 
@@ -825,7 +822,7 @@ function TokenDetailsContent() {
                 <div className="border-b border-white/10 p-5">
                   <p className="text-xs font-semibold uppercase tracking-widest text-[#F4F0E6]">Trade token</p>
                   <h2 className="mt-1 text-xl font-bold">Buy / Sell {token.symbol}</h2>
-                  <p className="mt-2 text-xs leading-5 text-[#F4F0E6]">Trading is routed through the token's available Starknet pool.</p>
+                  <p className="mt-2 text-xs leading-5 text-[#F4F0E6]">Trading is routed through the available Starknet Ekubo pool.</p>
                 </div>
                 <div className="space-y-4 p-5">
                   <div className="flex items-center justify-between">
@@ -884,7 +881,7 @@ function TokenDetailsContent() {
       <footer className="mt-16 border-t border-white/10 bg-[#101A2A] px-5 py-8">
         <div className="mx-auto max-w-6xl">
           <p className="font-black">
-            STARK<span className="text-[#C99A2E]">SWAP</span>
+            KUBO<span className="text-[#C99A2E]">.FUN</span>
           </p>
           <p className="mt-2 text-xs text-[#F4F0E6]">
             Built for the Starknet ecosystem.
