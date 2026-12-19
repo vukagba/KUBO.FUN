@@ -8,6 +8,7 @@ import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
 import { useWallet } from "./WalletProvider";
 
 const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
+const MAX_ALLOCATION_ROWS_PER_TX = 50;
 
 function sameAddress(left: string, right: string) {
   try {
@@ -97,7 +98,11 @@ export default function HolderRewardsManager({
   }, [allocationsText, rewardDecimals]);
 
   const totalToAllocate = parsed.rows.reduce((sum, row) => sum + row.rawAmount, 0n);
-  const isValidTotal = parsed.rows.length > 0 && totalToAllocate > 0n && totalToAllocate <= remaining;
+  const isValidTotal =
+    parsed.rows.length > 0 &&
+    parsed.rows.length <= MAX_ALLOCATION_ROWS_PER_TX &&
+    totalToAllocate > 0n &&
+    totalToAllocate <= remaining;
 
   const loadDistributorState = useCallback(async () => {
     if (!factoryAddress || !positionId) return;
@@ -313,6 +318,11 @@ export default function HolderRewardsManager({
       />
 
       {parsed.error && <p className="mt-2 text-xs text-amber-300">{parsed.error}</p>}
+      {parsed.rows.length > MAX_ALLOCATION_ROWS_PER_TX && (
+        <p className="mt-2 text-xs text-amber-300">
+          Maximum {MAX_ALLOCATION_ROWS_PER_TX} holder rows per transaction. Submit additional batches to the same epoch.
+        </p>
+      )}
       {!parsed.error && parsed.rows.length > 0 && (
         <p className="mt-2 text-xs text-slate-400">
           {parsed.rows.length} wallets · {totalToAllocate.toString()} raw units allocated · {remaining.toString()} raw units available
