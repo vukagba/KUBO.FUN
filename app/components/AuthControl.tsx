@@ -256,7 +256,7 @@ export default function AuthControl({ variant = "standalone" }: AuthControlProps
         <button
           type="button"
           onClick={openSignIn}
-          className="stark-primary-cta inline-flex h-10 shrink-0 items-center justify-center rounded-xl px-4 text-xs transition-colors"
+          className="kubo-primary-cta inline-flex h-10 shrink-0 items-center justify-center rounded-xl px-4 text-xs transition-colors"
         >
           Sign in
         </button>
