@@ -252,5 +252,5 @@ fn contract_address_derivation_matches_starknet_js_reference_vector() {
         0x5fb03d3a88d8e474976932f927ff6a9e332e06ed36642ea3e8c7e38bf010f76
             .try_into()
             .unwrap();
-    assert(actual == expected, actual);
+    assert(actual == expected, actual.into());
 }
