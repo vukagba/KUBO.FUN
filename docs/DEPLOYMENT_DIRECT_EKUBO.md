@@ -30,8 +30,8 @@ Deploy the declared \`KuboToken\`, \`KuboPositionCustody\`, and \`KuboFactory\` 
    - STRK token address;
    - native USDC token address;
    - Pragma oracle address for the selected network.
-3. The factory constructor deploys its own position-custody contract with the factory as its owner. No manually supplied custody address is required.
-4. Record the factory deployment block and addresses in the deployment manifest. Set the server-side and public factory environment variables only after independent verification.
+4. The factory constructor deploys its own position-custody contract and shared buyback burner. Each launch deploys a dedicated holder rewards distributor. No manually supplied custody or router address is required.
+5. Record the factory deployment block and addresses in the deployment manifest. Set the server-side and public factory environment variables only after independent verification.
 5. Keep the browser launch flag disabled until the end-to-end Sepolia launch and buy tests pass.
 
 ## Network addresses
@@ -51,7 +51,10 @@ The factory constructor verifies STRK has 18 decimals and native USDC has 6 deci
 - The custody deposits only the explicit token0 amount and never clears or sweeps the shared quote-token balance in Ekubo Positions.
 - At least 95% of the fixed supply must be in the position. The factory currently targets the full supply.
 - The LP NFT remains owned by Kubo custody. There is no creator or factory-owner method to transfer it or withdraw principal.
-- The pool fee is 1%; Ekubo's canonical Positions protocol share is collected first, then Kubo custody splits the net 50/50 between creator and treasury. This implements the intended 40/40/20 gross economics.
+- The pool fee is 1%; Ekubo's canonical Positions protocol share is collected first. Kubo custody sends 50% of the remaining 80% to the treasury and reserves 50% for creator-controlled allocation, implementing the intended 40/40/20 gross economics.
+- The creator's net-fee allocation is configured in basis points and must total 10,000: creator wallet, holder rewards, and burn/buyback.
+- Launched-token fee allocations to burn call the token's custody-authorized burn function and reduce total supply. Quote-asset burn allocations route through the Kubo buyback burner, which swaps the quote asset for the launched token through Ekubo Core and returns the bought tokens to custody for burning.
+- Holder fee allocations are transferred to a dedicated per-launch rewards distributor. The creator starts reward epochs and sets claimable amounts for holders; each holder claims their allocation on-chain.
 
 ## Verification still required
 
@@ -60,6 +63,7 @@ The factory constructor verifies STRK has 18 decimals and native USDC has 6 deci
 - Verify Pragma STRK/USD feed address, pair configuration, source threshold, and freshness on Sepolia.
 - Test the exact initial tick and token0-only position with Ekubo v5.1.0 on Sepolia.
 - Execute first buyer swaps using STRK and native USDC, verify the quote asset enters the pool, and measure price impact.
-- Verify fee collection in both directions: buy fees in quote asset, sell fees in launched token, 20% Ekubo protocol share, 40% creator, 40% Kubo.
+- Verify fee collection in both directions: buy fees in quote asset, sell fees in launched token, 20% Ekubo protocol share, 40% creator-controlled allocation, 40% Kubo.
+- Verify creator allocation validation (the three percentages must total 100%), holder funding/epoch claims, launched-token burns, and quote-token buyback-and-burn swaps.
 - Verify custody NFT ownership, no principal withdrawal path, no quote-token dust sweep, and at least 95% supply deposited.
 - Only after independent review and explicit production approval may the factory be deployed to mainnet and the launch flag enabled.
