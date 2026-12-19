@@ -43,7 +43,9 @@ const KUBO_POOL_FEE_1_PERCENT: u128 = 3402823669209384634633746074317682114;
 const Q128: u256 = 0x100000000000000000000000000000000;
 const PRICE_USD_E8_USDC_PEG: u128 = 100_000_000;
 const MAX_ORACLE_AGE_SECONDS: u64 = 120;
-const MIN_ORACLE_SOURCES: u32 = 2;
+// Require at least three fresh source observations; two-source medians can
+// be skewed by a single outlier and are not accepted for opening-price setup.
+const MIN_ORACLE_SOURCES: u32 = 3;
 const MAX_SALT_ATTEMPTS: u32 = 256;
 const CONTRACT_ADDRESS_PREFIX: felt252 = 0x535441524b4e45545f434f4e54524143545f41444452455353;
 const L2_ADDRESS_UPPER_BOUND: u256 =
