@@ -353,7 +353,6 @@ pub mod KuboPositionCustody {
             let creator_pot0 = net0 / 2;
             let creator_pot1 = net1 / 2;
 
-            let wallet_bps = self.creator_wallet_bps.read(position_id);
             let holder_bps = self.holder_rewards_bps.read(position_id);
             let burn_bps = self.creator_burn_bps.read(position_id);
             let holder_address = self.rewards_distributor.read(position_id);
@@ -393,6 +392,7 @@ pub mod KuboPositionCustody {
                 let burned = IKuboBuybackBurnerDispatcher { contract_address: burner_address }
                     .buyback_and_burn(token1_address, token0_address, burn1);
                 assert(burned > 0, 'BUYBACK_NO_BURN');
+                IKuboTokenBurnDispatcher { contract_address: token0_address }.burn_from_custody(burned.into());
             }
             if treasury1 > 0 {
                 assert(IERC20Dispatcher { contract_address: token1_address }.transfer(treasury, treasury1.into()), 'TREASURY_TOKEN1');
