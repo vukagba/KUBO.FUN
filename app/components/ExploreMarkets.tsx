@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 
 type MarketToken = {
   address: string;
@@ -222,16 +223,16 @@ export default function ExploreMarkets({
             <p className="mt-2 max-w-2xl text-sm text-slate-300">Explore Starknet tokens and Kubo launches with direct Ekubo liquidity.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <a href="/discover" className="rounded-xl border border-white/15 bg-[#202E40] px-4 py-2.5 text-sm font-semibold text-slate-100 hover:bg-[#26364B]">Our launches</a>
-            <a href="/#create-token" className="kubo-primary-cta rounded-xl px-4 py-2.5 text-sm transition-colors">Launch a Token</a>
+            <Link href="/discover" className="rounded-xl border border-white/15 bg-[#202E40] px-4 py-2.5 text-sm font-semibold text-slate-100 hover:bg-[#26364B]">Our launches</Link>
+            <Link href="/#create-token" className="kubo-primary-cta rounded-xl px-4 py-2.5 text-sm transition-colors">Launch a Token</Link>
           </div>
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Source feeds</span>
-          <a href="/markets/sources/ekubo" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">Ekubo</a>
-          <a href="/markets/sources/dex-screener" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">DEX Screener</a>
-          <a href="/markets/sources/launchy" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">Launchy</a>
+          <Link href="/markets/sources/ekubo" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">Ekubo</Link>
+          <Link href="/markets/sources/dex-screener" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">DEX Screener</Link>
+          <Link href="/markets/sources/launchy" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">Launchy</Link>
         </div>
 
         <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -297,7 +298,7 @@ export default function ExploreMarkets({
                     <div><p className="text-[10px] font-semibold uppercase tracking-wider text-[#D6B66C]">24h volume</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-[#F3F0E8]">{money(token.volume24hUsd)}</p></div>
                     <div><p className="text-[10px] font-semibold uppercase tracking-wider text-[#D6B66C]">Liquidity</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-[#F3F0E8]">{token.liquidityUsd != null && token.liquidityUsd > 0 ? money(token.liquidityUsd) : strkAmount(token.liquidity_strk)}</p></div>
                   </div>
-                </a>
+                </Link>
               ))}
             </div>
             <div className="mt-6 flex flex-col gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
