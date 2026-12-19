@@ -33,9 +33,7 @@ Official references:
 - https://ekubo.org/docs/user-guides/add-liquidity/
 - https://github.com/EkuboProtocol/starknet-contracts
 - Native USDC on Starknet: https://www.circle.com/blog/now-available-native-usdc-cctp-on-starknet
-- Pragma mainnet oracle: `0x02a85bd616f912537c50a49a4076db02c00b29b2cdc8a197ce92ed1837fa875b` (from the official Pragma repository deployment list).
-- Pragma feed identifiers: `STRK/USD` = `6004514686061859652`; `USDC/USD` = `6148332971638477636` (ASCII pair IDs).
-- Pyth's Starknet Core integration is no longer supported as of 2026-08-26; Kubo uses Pragma for the on-chain price check instead.
+- No launch-time USD oracle is required to deposit quote liquidity because the quote deposit is zero. USD pricing for the displayed market cap and analytics remains a separate market-data concern.
 - Starknet SOL representation registry: https://docs.agentsonintents.com/resources/asset-support
 
 ## Required launch transaction flow
@@ -54,7 +52,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 ## Kubo trading fee model — Launchy-style, 40/40/20
 
 - Kubo uses one 1% Ekubo pool swap fee per trade. There is no additional 1% Kubo platform surcharge.
-- The gross 1% pool fee is economically allocated as 40% creator / 40% Kubo treasury / 20% Ekubo protocol. On a $1,000 trade: $4 creator, $4 Kubo, and $2 Ekubo.
+- The gross 1% pool fee is economically allocated as 40% creator / 40% Kubo treasury / 20% Ekubo protocol. On a $1,000 trade: $4 creator, $4 Kubo, and $2 Ekubo. This fee split is independent of launch liquidity funding.
 - On canonical Starknet Ekubo Positions, the protocol fee is 20% of the swap fees earned by the liquidity position when those fees are collected. It is taken from LP-earned swap fees, not added as a second charge on the trader and not taken from deposited/withdrawn principal.
 - Under the intended 40/40/20 accounting, the position's gross 1% swap-fee accrual is $10 per $1,000 trade; Ekubo's 20% protocol share is $2, leaving $8 net LP fees. The remaining $8 is split equally: $4 creator and $4 Kubo. This assumes the Kubo position/custody and fee-claim contracts can direct the net LP proceeds to those two beneficiaries. Verify this exact flow against deployed Starknet contracts before implementation.
 - The split must apply to swaps executed through any interface against the Kubo-created pool, not only swaps routed through the Kubo website. A frontend-only surcharge is not equivalent.
@@ -81,7 +79,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - The custody deposit path checks that the shared Positions contract has no pre-existing balances for either token, funds only the launch's approved budgets, uses Ekubo's `mint_and_deposit_and_clear_both` helper, returns unused amounts to the factory, and verifies that no token balance remains in Positions. This avoids consuming or stranding another position owner's dust.
 - The custody contract deliberately has no entrypoint for NFT transfer, position withdrawal, or principal recovery. These are initial implementation drafts and have not yet been compiled, audited, or testnet-tested.
 - Added exact 0.128 fixed-point fee encoding and unit tests for net fee splitting in the TypeScript configuration layer.
-- The prior treasury quote-budget calculator and vault were exploratory drafts for a funding model that Kubo has rejected. They must not be wired into the launch path or receive treasury funds. Remove them once references and tests are cleanly migrated.
+- Removed the rejected treasury quote-budget calculator, vault contract, Pragma dependency, and treasury budget tests. No treasury-funded launch path remains in this branch.
 - The replacement launch path must prove, with Ekubo math and testnet swaps, that a token-only concentrated position can establish the target initial price and accept buyer-funded quote assets without hidden quote reserves.
 
 ## Migration work still required
@@ -117,7 +115,6 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Ekubo pool fee encoding, tick spacing, extension, and price-range width for each supported quote asset; the total pool swap fee is the single 1% Launchy-style fee.
 - Verify the current deployed Ekubo Positions class against the reviewed v5.1.0 source; compile and test Kubo's new custody contract; then test the creator/Kubo/Ekubo 40/40/20 collection flow on Starknet testnet without double-charging.
 - Exact handling of the optional creator first buy so the supply allocation, 95% minimum pool allocation, and $4,000 opening market cap remain mathematically consistent.
-- The Pragma mainnet feed explorer was checked during implementation, but its listed USD feeds were showing “Price unavailable” at that time. The vault therefore fails closed until the on-chain STRK/USD and USDC/USD observations are fresh and populated; do not enable production launches based only on the existence of the oracle contract.
 - Confirm whether LP principal is permanently locked or governed by a transparent timelock/DAO policy; creator withdrawal remains prohibited either way.
 - Admin upgrade, pause, and emergency-recovery policy, including protection against admin withdrawal of user funds or LP principal.
 - Verified Starknet token address/route and pricing source for SOL; do not assume a Solana-native asset can be used as a Starknet Ekubo pool token without a supported Starknet representation.
