@@ -188,7 +188,6 @@ function parseSlippage(value: string): bigint {
 export default function SwapPage() {
   type FactoryLaunch = {
     token: string;
-    sale: string;
     name: string;
     symbol: string;
     decimals: number;
@@ -196,7 +195,7 @@ export default function SwapPage() {
     logoUrl?: string | null;
   };
 
-  const factoryLaunches: FactoryLaunch[] = [];
+  const [factoryLaunches, setFactoryLaunches] = useState<FactoryLaunch[]>([]);
   const { wallet, account } = useWallet();
   const [tokens, setTokens] = useState<Token[]>([]);
   const [tokenInAddress, setTokenInAddress] = useState(STRK);
@@ -214,6 +213,40 @@ export default function SwapPage() {
   const [message, setMessage] = useState("");
   const [txHash, setTxHash] = useState("");
   const [simulatedKey, setSimulatedKey] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const loadFactoryLaunches = async () => {
+      try {
+        const response = await fetch("/api/launches", { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok || !data.success || !Array.isArray(data.launches)) return;
+        const launches: FactoryLaunch[] = data.launches
+          .filter((launch: Partial<FactoryLaunch>) =>
+            typeof launch.token === "string" &&
+            typeof launch.name === "string" &&
+            typeof launch.symbol === "string"
+          )
+          .map((launch: Partial<FactoryLaunch>) => ({
+            token: normalizeAddress(launch.token as string),
+            name: launch.name as string,
+            symbol: launch.symbol as string,
+            decimals: 18,
+            blockNumber: Number.isSafeInteger(launch.blockNumber) ? launch.blockNumber as number : 0,
+          }));
+        if (active) setFactoryLaunches(launches);
+      } catch {
+        // Factory launches are supplemental token metadata; the Ekubo token
+        // registry remains usable if the factory event feed is temporarily down.
+      }
+    };
+    void loadFactoryLaunches();
+    const refresh = window.setInterval(() => void loadFactoryLaunches(), 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(refresh);
+    };
+  }, []);
 
   const tokenIn = useMemo(() => tokens.find(t => t.address.toLowerCase() === tokenInAddress.toLowerCase()) ??
     (tokenInAddress === STRK ? { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 } :
@@ -553,11 +586,23 @@ export default function SwapPage() {
   ];
   // Enrich existing Ekubo tokens with verified factory metadata.
   // Do not add factory-only tokens to the executable Ekubo token list.
+  const factoryTokens: Token[] = factoryLaunches.map(launch => ({
+    address: normalizeAddress(launch.token),
+    name: launch.name,
+    symbol: launch.symbol,
+    decimals: launch.decimals,
+  }));
+  const availableTokens = [...tokens, ...factoryTokens];
+  const uniqueTokens = availableTokens.filter((token, index, all) =>
+    all.findIndex(candidate =>
+      candidate.address.toLowerCase() === token.address.toLowerCase()
+    ) === index
+  );
   const displayTokens = [
     ...pinnedTokens.filter(pinned =>
-      !tokens.some(token => token.address.toLowerCase() === pinned.address.toLowerCase())
+      !uniqueTokens.some(token => token.address.toLowerCase() === pinned.address.toLowerCase())
     ),
-    ...tokens,
+    ...uniqueTokens,
   ].map(token => {
     const launch = factoryLaunches.find(
       item => item.token.toLowerCase() === token.address.toLowerCase()
