@@ -172,7 +172,7 @@ pub mod KuboPositionCustody {
         token0_holder_amount: u128,
         token0_burn_amount: u128,
         token1_holder_amount: u128,
-        token1_burn_amount: u128,
+        token1_buyback_quote_amount: u128,
     }
 
     #[derive(Drop, starknet::Event)]
@@ -434,7 +434,7 @@ pub mod KuboPositionCustody {
                     token0_holder_amount: holder0,
                     token0_burn_amount: burn0,
                     token1_holder_amount: holder1,
-                    token1_burn_amount: burn1,
+                    token1_buyback_quote_amount: burn1,
                 },
             );
 
