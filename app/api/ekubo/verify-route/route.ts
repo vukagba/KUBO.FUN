@@ -279,11 +279,11 @@ export async function POST(request: Request) {
       simulationBlock: await provider.getBlockNumber(),
       estimatedFee: simulation?.fee_estimation?.overall_fee ?? null,
       feeUnit: simulation?.fee_estimation?.unit ?? null,
-      platformFeeBps: PLATFORM_FEE_BPS.toString(),
-      platformFeeAmount: feeAmount.toString(),
+      platformFeeBps: "0",
+      platformFeeAmount: "0",
       amountToSwap: amountToSwap.toString(),
-      feeToken: tokenIn,
-      feeTreasury: SWAP_FEE_TREASURY,
+      feeToken: null,
+      feeTreasury: null,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Wallet transaction simulation failed.";
