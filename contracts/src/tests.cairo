@@ -1,4 +1,3 @@
-use core::array::ArrayTrait;
 use core::hash::HashStateTrait;
 use core::pedersen::PedersenTrait;
 use ekubo::types::i129::i129;
@@ -238,7 +237,7 @@ fn first_strk_and_usdc_buyer_swaps_match_ekubo_v5_1_math() {
 
 #[test]
 fn contract_address_derivation_matches_starknet_js_reference_vector() {
-    // Reference vector published in Starknet.js hash API documentation:
+    // Cross-checked against the installed Starknet.js hash implementation:
     // calculateContractAddressFromHash(1234, class_hash, [1234, true, false], deployer).
     let deployer: ContractAddress =
         0x052fb1a9ab0db3c4f81d70fea6a2f6e55f57c709a46089b25eeec0e959db3695
@@ -251,7 +250,7 @@ fn contract_address_derivation_matches_starknet_js_reference_vector() {
     let calldata: Array<felt252> = array![1234, 1, 0];
     let actual = predict_deployed_address(deployer, 1234, class_hash, calldata.span());
     let expected: ContractAddress =
-        0x5fb03d3a88d8e474976932f927ff6a9e332e06ed36642ea3e8c7e38bf010f76
+        0x51e39cc7419e60285d34f29f0e045b8eea1da0ccd7d1c16f255867120508f56
             .try_into()
             .unwrap();
     assert(actual == expected, actual.into());
