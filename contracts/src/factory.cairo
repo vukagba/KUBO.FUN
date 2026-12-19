@@ -209,6 +209,14 @@ pub mod KuboFactory {
         assert(!strk_token.is_zero(), 'STRK_ZERO');
         assert(!usdc_token.is_zero(), 'USDC_ZERO');
         assert(strk_token != usdc_token, 'QUOTE_ASSETS_SAME');
+        assert(
+            IQuoteTokenMetadataDispatcher { contract_address: strk_token }.decimals() == 18,
+            'STRK_DECIMALS',
+        );
+        assert(
+            IQuoteTokenMetadataDispatcher { contract_address: usdc_token }.decimals() == 6,
+            'USDC_DECIMALS',
+        );
         assert(!pragma_oracle.is_zero(), 'PRAGMA_ZERO');
         self.owner.write(owner);
         self.treasury.write(treasury);
