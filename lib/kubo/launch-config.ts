@@ -10,6 +10,8 @@ export const KUBO_LAUNCH_CONFIG = {
   launchFeeStrk: 50n * 10n ** 18n,
   treasuryLaunchBudgetUsdCents: 400_000,
   treasuryOracleMaxAgeSeconds: 120,
+  // Zero keeps treasury-funded launches paused until the owner configures a daily limit.
+  treasuryDailyBudgetUsdCents: 0,
   // One 1% Ekubo pool fee, shared by all trades through this pool.
   ekuboPoolSwapFeeBps: 100,
   ekuboPoolFeeFixedPoint: KUBO_POOL_FEE_1_PERCENT,
