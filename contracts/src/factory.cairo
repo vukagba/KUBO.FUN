@@ -64,6 +64,7 @@ pub trait IKuboFactory<TContractState> {
     fn is_launched(self: @TContractState, token: ContractAddress) -> bool;
     fn get_launch_count(self: @TContractState) -> u64;
     fn get_buyback_burner(self: @TContractState) -> ContractAddress;
+    fn get_rewards_distributor(self: @TContractState, position_id: u64) -> ContractAddress;
     fn get_creator_fee_allocation(self: @TContractState, position_id: u64) -> (u16, u16, u16, ContractAddress, ContractAddress);
     fn set_treasury(ref self: TContractState, treasury: ContractAddress);
     fn set_creator_fee_allocation(
@@ -72,7 +73,6 @@ pub trait IKuboFactory<TContractState> {
         creator_wallet_bps: u16,
         holder_rewards_bps: u16,
         burn_bps: u16,
-        rewards_distributor: ContractAddress,
     );
 }
 
@@ -170,6 +170,7 @@ pub mod KuboFactory {
         token_class_hash: ClassHash,
         position_custody: ContractAddress,
         buyback_burner: ContractAddress,
+        rewards_distributors: Map<u64, ContractAddress>,
         strk_token: ContractAddress,
         usdc_token: ContractAddress,
         pragma_oracle: ContractAddress,
@@ -216,6 +217,7 @@ pub mod KuboFactory {
         token_class_hash: ClassHash,
         position_custody_class_hash: ClassHash,
         buyback_burner_class_hash: ClassHash,
+        rewards_distributor_class_hash: ClassHash,
         ekubo_core: ContractAddress,
         ekubo_positions: ContractAddress,
         strk_token: ContractAddress,
@@ -227,6 +229,7 @@ pub mod KuboFactory {
         assert(token_class_hash.into() != 0, 'TOKEN_CLASS_ZERO');
         assert(position_custody_class_hash.into() != 0, 'CUSTODY_CLASS_ZERO');
         assert(buyback_burner_class_hash.into() != 0, 'BUYBACK_CLASS_ZERO');
+        assert(rewards_distributor_class_hash.into() != 0, 'REWARDS_CLASS_ZERO');
         assert(!ekubo_core.is_zero(), 'CORE_ZERO');
         assert(!ekubo_positions.is_zero(), 'POSITIONS_ZERO');
         assert(!strk_token.is_zero(), 'STRK_ZERO');
@@ -411,6 +414,19 @@ pub mod KuboFactory {
                 min_liquidity,
             );
 
+            let mut rewards_calldata: Array<felt252> = array![];
+            get_contract_address().serialize(ref rewards_calldata);
+            creator.serialize(ref rewards_calldata);
+            self.position_custody.read().serialize(ref rewards_calldata);
+            let (rewards_address, _) = deploy_syscall(
+                rewards_distributor_class_hash,
+                position_id.into(),
+                rewards_calldata.span(),
+                false,
+            ).unwrap_syscall();
+            assert(!rewards_address.is_zero(), 'REWARDS_DEPLOY_FAILED');
+            self.rewards_distributors.write(position_id, rewards_address);
+
             self.launched_tokens.write(token, true);
             let count = self.launch_count.read() + 1;
             self.launch_count.write(count);
@@ -452,6 +468,10 @@ pub mod KuboFactory {
             self.buyback_burner.read()
         }
 
+        fn get_rewards_distributor(self: @ContractState, position_id: u64) -> ContractAddress {
+            self.rewards_distributors.read(position_id)
+        }
+
         fn get_creator_fee_allocation(
             self: @ContractState, position_id: u64,
         ) -> (u16, u16, u16, ContractAddress, ContractAddress) {
@@ -467,7 +487,6 @@ pub mod KuboFactory {
             creator_wallet_bps: u16,
             holder_rewards_bps: u16,
             burn_bps: u16,
-            rewards_distributor: ContractAddress,
         ) {
             let custody = IKuboPositionCustodyDispatcher {
                 contract_address: self.position_custody.read(),
@@ -481,7 +500,7 @@ pub mod KuboFactory {
                 creator_wallet_bps,
                 holder_rewards_bps,
                 burn_bps,
-                rewards_distributor,
+                self.rewards_distributors.read(position_id),
                 self.buyback_burner.read(),
             );
         }
