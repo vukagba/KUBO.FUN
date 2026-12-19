@@ -16,6 +16,7 @@ concurrency:
 jobs:
   validate:
     name: Install, test, lint, and build
+    # Use GitHub's standard hosted Linux image for predictable runner allocation.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
