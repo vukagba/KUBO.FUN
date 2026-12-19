@@ -49,7 +49,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const [store, setStore] = useState<Store | null>(null);
   const autoReconnectAttempted = useRef(false);
-  const SAVED_WALLET_KEY = "starklaunch-connected-wallet";
+  const SAVED_WALLET_KEY = "kubo-connected-wallet";
 const MAINNET_CHAIN = "starknet:0x534e5f4d41494e";
 
 function assertMainnetAccount(account: StarknetWalletAccount) {
