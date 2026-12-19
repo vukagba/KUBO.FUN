@@ -227,7 +227,7 @@ pub mod KuboPositionCustody {
             };
 
             // Canonical Starknet Positions deducts its 20% protocol share
-            // before sending the remaining 80% to this contract.
+            // (rounded up at base-unit precision) before sending the net amount here.
             let positions = IPositionsDispatcher {
                 contract_address: self.positions.read(),
             };
@@ -241,8 +241,9 @@ pub mod KuboPositionCustody {
             let protocol0 = position_info.fees0 - net0;
             let protocol1 = position_info.fees1 - net1;
 
-            // Split the remaining 80% equally: 40% of gross fees to creator,
-            // 40% to Kubo. Any indivisible base-unit remainder goes to treasury.
+            // Split net position fees equally. At normal fee sizes this is
+            // 40% of gross fees each; Ekubo rounds its protocol fee up, and
+            // any indivisible split remainder goes to the Kubo treasury.
             let creator0 = net0 / 2;
             let treasury0 = net0 - creator0;
             let creator1 = net1 / 2;
