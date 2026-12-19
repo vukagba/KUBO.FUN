@@ -95,7 +95,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 
 - Exact initial liquidity funding source and quote/token amounts under the preset model; creators must not be asked to calculate or contribute a separate liquidity amount unless separately approved.
 - Verify the SOL token's on-chain metadata, decimals, holder/bridge representation, and available Ekubo pool route against the Starknet RPC before enabling launches against it. Native Solana SPL SOL cannot be used directly as an ERC-20-style Starknet Ekubo pool token.
-- Ekubo pool fee tier, tick spacing, extension, and price-range width for each supported quote asset; this is separate from Kubo's 1% platform trading fee.
+- Ekubo pool fee encoding, tick spacing, extension, and price-range width for each supported quote asset; the total pool swap fee is the single 1% Launchy-style fee.
 - Verify the deployed Ekubo Positions protocol-fee collection path and implement the creator/Kubo/Ekubo 50/30/20 pool-fee distribution without double-charging.
 - Exact handling of the optional creator first buy so the supply allocation, 95% minimum pool allocation, and $4,000 opening market cap remain mathematically consistent.
 - Confirm whether LP principal is permanently locked or governed by a transparent timelock/DAO policy; creator withdrawal remains prohibited either way.
