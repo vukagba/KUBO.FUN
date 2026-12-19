@@ -3,7 +3,8 @@ export const KUBO_LAUNCH_CONFIG = {
   tokenDecimals: 18,
   targetOpeningMarketCapUsd: 4_000,
   launchFeeStrk: 50n * 10n ** 18n,
-  tradingFeeBps: 100,
+  kuboPlatformFeeBps: 100,
+  ekuboPoolFeeTier: null,
   buyFeeCurrency: "STRK",
   sellFeeCurrency: "TOKEN",
   feeSplitBps: {
