@@ -105,7 +105,7 @@ export default function MetricsPage() {
           tokenResponse.json().catch(() => null),
         ]);
         if (!launchResponse.ok || !launchData?.success || !Array.isArray(launchData.launches)) {
-          throw new Error(launchData?.error || "Could not load StarkLaunch launch data.");
+          throw new Error(launchData?.error || "Could not load Kubo launch data.");
         }
 
         const indexedTokens = Array.isArray(tokenData) ? tokenData : Array.isArray(tokenData?.tokens) ? tokenData.tokens : [];
@@ -235,7 +235,7 @@ export default function MetricsPage() {
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">StarkLaunch · On-chain data</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">Kubo · On-chain data</p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Ecosystem metrics</h1>
             <p className="mt-2 max-w-2xl text-sm text-slate-400">A live view of launches, trading activity, protocol fees and liquidity across our launchpad.</p>
           </div>
@@ -251,7 +251,7 @@ export default function MetricsPage() {
           <MetricCard label="Trading volume" value={loading ? "—" : formatUsd(totals.volume)} detail="All-time indexed launchpad buys and sells · USD estimate" icon="↗" />
           <MetricCard label="Protocol revenue" value={loading ? "—" : formatUsd(totals.fees)} detail="Recorded launchpad fees · converted at current token prices" icon="$" />
           <MetricCard label="Liquidity in curves" value={loading ? "—" : formatUsd(totals.curveUsd)} detail={strkUsd == null ? "Current real STRK reserves · USD unavailable" : `${formatNumber(totals.curveStrk)} STRK in live bonding curves`} icon="◈" />
-          <MetricCard label="Tokens launched" value={loading ? "—" : formatNumber(launches.length)} detail="Factory-confirmed StarkLaunch launches" icon="◇" />
+          <MetricCard label="Tokens launched" value={loading ? "—" : formatNumber(launches.length)} detail="Factory-confirmed Kubo launches" icon="◇" />
           <MetricCard label="Unique traders" value={loading ? "—" : formatNumber(totals.uniqueTraders)} detail="Distinct wallet addresses across indexed trades" icon="◎" />
           <MetricCard label="Confirmed trades" value={loading ? "—" : formatNumber(totals.trades)} detail="On-chain buy and sell events indexed" icon="≋" />
         </section>
@@ -315,7 +315,7 @@ export default function MetricsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 p-5">
             <div>
               <h2 className="text-lg font-bold">Latest on-chain activity</h2>
-              <p className="mt-1 text-xs text-slate-400">Recent confirmed trades from StarkLaunch bonding curves</p>
+              <p className="mt-1 text-xs text-slate-400">Recent confirmed trades from Kubo bonding curves</p>
             </div>
             <span className="rounded-lg bg-[#F3F4F6] px-3 py-1.5 text-xs text-[#525252]">Live indexed events</span>
           </div>
@@ -343,7 +343,7 @@ export default function MetricsPage() {
         </section>
 
         <p className="mt-5 text-xs leading-5 text-slate-400">
-          Metrics cover Factory-confirmed StarkLaunch launches and their indexed on-chain bonding-curve trades. USD volume and protocol revenue are estimates converted using current token/STRK prices, not historical execution-time prices. Curve liquidity reflects live real STRK reserves. Locked liquidity and daily active traders are not shown until those values can be independently verified from on-chain data. Failed or unavailable token price feeds are excluded rather than assigned fabricated USD values.
+          Metrics cover Factory-confirmed Kubo launches and their indexed on-chain bonding-curve trades. USD volume and protocol revenue are estimates converted using current token/STRK prices, not historical execution-time prices. Curve liquidity reflects live real STRK reserves. Locked liquidity and daily active traders are not shown until those values can be independently verified from on-chain data. Failed or unavailable token price feeds are excluded rather than assigned fabricated USD values.
         </p>
       </div>
     </main>
