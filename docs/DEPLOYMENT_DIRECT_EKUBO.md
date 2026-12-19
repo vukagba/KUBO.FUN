@@ -21,6 +21,7 @@ Declare these contract classes before deploying the factory:
 - `KuboPositionCustody`
 - `KuboBuybackBurner`
 - `KuboRewardsDistributor`
+- `KuboTwapExtension`
 - `KuboFactory`
 
 Deploy `KuboFactory` with constructor arguments in this exact order:
@@ -31,13 +32,14 @@ Deploy `KuboFactory` with constructor arguments in this exact order:
 4. `KuboPositionCustody` class hash;
 5. `KuboBuybackBurner` class hash;
 6. `KuboRewardsDistributor` class hash;
-7. Ekubo Core address;
-8. Ekubo Positions address;
-9. STRK token address;
-10. native USDC token address;
-11. Pragma Starknet Mainnet oracle address: `0x02a85bd616f912537c50a49a4076db02c00b29b2cdc8a197ce92ed1837fa875b`.
+7. `KuboTwapExtension` class hash;
+8. Ekubo Core address;
+9. Ekubo Positions address;
+10. STRK token address;
+11. native USDC token address;
+12. Pragma Starknet Mainnet oracle address: `0x02a85bd616f912537c50a49a4076db02c00b29b2cdc8a197ce92ed1837fa875b`.
 
-The factory constructor deploys its own position-custody contract and shared buyback burner. Each successful launch deploys a dedicated holder rewards distributor. The token constructor receives the factory as its initial holder and the custody contract as its only authorized burner.
+The factory constructor deploys its own Kubo TWAP extension, position-custody contract, and shared buyback burner. The TWAP extension registers its Ekubo call points during construction; custody and burner receive its deployed address, and every Kubo pool uses that address in `PoolKey.extension`. Each successful launch deploys a dedicated holder rewards distributor. The token constructor receives the factory as its initial holder and the custody contract as its only authorized burner.
 
 After independent verification, record the factory deployment block and all contract addresses in the deployment manifest. Set the server-side and public factory environment variables only then. Keep the browser launch flag disabled until compilation, automated tests, simulations and independent review pass, and Mainnet deployment is explicitly approved.
 
@@ -71,7 +73,9 @@ The factory constructor verifies STRK has 18 decimals and native USDC has 6 deci
 - Verify the Pragma STRK/USD feed address, pair configuration, source threshold, and freshness against Starknet Mainnet.
 - Simulate the exact initial tick and token0-only position with Ekubo v5.1.0 locally; after explicit approval, verify it on Starknet Mainnet.
 - After explicit Mainnet deployment approval, execute small first-buyer swaps using STRK and native USDC, verify the quote asset enters the pool, and measure price impact.
-- Test queued buyback execution, partial fills, 5% minimum-output protection, and custody-authorized burning. Verify a failed buyback leaves pending quote funds intact and does not revert LP fee collection.
+- Test TWAP initialization and observation accumulation against known tick/time vectors, including multiple swaps at one timestamp, a swap after a long idle period, and a price change immediately before buyback. Verify the buyback reverts before 30 minutes of history exists and that its 5% minimum-output check uses the 30-minute TWAP rather than spot price.
+- Test queued buyback execution, partial fills, realistic price impact, TWAP manipulation over short and sustained windows, and custody-authorized burning. Verify a failed buyback leaves pending quote funds intact and does not revert LP fee collection.
+- Benchmark extension storage growth and gas for high-activity pools. The current observation store is append-only; do not approve Mainnet deployment until its long-term cost is understood.
 - Verify fee collection in both directions: buy fees in quote asset, sell fees in launched token, 20% Ekubo protocol share, 40% creator-controlled allocation, 40% Kubo.
 - Verify creator allocation validation (the three percentages must total 100%), holder funding/epoch claims, launched-token burns, and quote-token buyback-and-burn swaps.
 - Verify custody NFT ownership, no principal withdrawal path, no quote-token dust sweep, and at least 95% supply deposited.
