@@ -90,7 +90,6 @@ export default function HolderRewardsManager({
   const isCreator = Boolean(account?.address && sameAddress(account.address, creator));
   const rewardToken = rewardAsset === "launch" ? launchTokenAddress : quoteTokenAddress;
   const rewardDecimals = rewardAsset === "launch" ? 18 : quoteDecimals;
-  const rewardSymbol = rewardAsset === "launch" ? launchTokenSymbol : quoteSymbol;
   const remaining = undistributed > 0n ? undistributed : epochFunded - epochAllocated;
 
   const parsed = useMemo(() => {
