@@ -41,15 +41,6 @@ pub trait IKuboRewardsDistributor<TContractState> {
     fn register_funding(ref self: TContractState, reward_token: ContractAddress, amount: u128);
 }
 
-#[starknet::interface]
-pub trait IPositionsClear<TContractState> {
-    fn clear_minimum_to_recipient(
-        self: @TContractState,
-        token: IERC20Dispatcher,
-        minimum: u256,
-        recipient: ContractAddress,
-    ) -> u256;
-}
 use ekubo::types::bounds::{Bounds, BoundsTrait};
 use ekubo::types::i129::i129;
 use ekubo::types::keys::{PoolKey, PoolKeyTrait};
@@ -104,7 +95,7 @@ pub mod KuboPositionCustody {
     use super::{
         Bounds, BoundsTrait, ContractAddress, ICoreDispatcher, ICoreDispatcherTrait,
         IERC20Dispatcher, IERC20DispatcherTrait, IERC721Dispatcher, IERC721DispatcherTrait, IPositionsDispatcher,
-        IPositionsDispatcherTrait, IPositionsClearDispatcher, IPositionsClearDispatcherTrait, IKuboPositionCustody,
+        IPositionsDispatcherTrait, IKuboPositionCustody,
         IKuboTokenBurnDispatcher, IKuboTokenBurnDispatcherTrait,
         IKuboBuybackBurnerDispatcher, IKuboBuybackBurnerDispatcherTrait,
         IKuboRewardsDistributorDispatcher, IKuboRewardsDistributorDispatcherTrait,
@@ -270,28 +261,18 @@ pub mod KuboPositionCustody {
             );
             assert(liquidity >= min_liquidity, 'MIN_LIQUIDITY_NOT_MET');
 
-            // Clear only this unique launch token back to custody. Never clear
-            // the shared quote asset from the Positions contract.
-            let clear = IPositionsClearDispatcher { contract_address: positions_address };
-            let unused0_raw = clear.clear_minimum_to_recipient(
-                token0, 0, get_contract_address(),
-            );
-            let unused0: u128 = unused0_raw.try_into().expect('UNUSED0_OVERFLOW');
+            // Canonical Ekubo Positions v5.1.0 has no arbitrary token-clear
+            // entrypoint. deposit_amounts pulls only the calculated delta, so
+            // any rounding remainder stays as token0 dust in the shared
+            // Positions contract. This launch token is unique, and that dust
+            // cannot be withdrawn or mistaken for another pool's balance.
+            // Never touch the shared quote-token balance.
+            let unused0 = token0.balanceOf(positions_address).try_into().expect('UNUSED0_OVERFLOW');
             assert(unused0 <= amount0, 'TOKEN0_BUDGET');
-            assert(token0.balanceOf(positions_address) == 0, 'TOKEN0_DUST_REMAINS');
             assert(
                 token1.balanceOf(positions_address) == quote_balance_before,
                 'QUOTE_DUST_TOUCHED',
             );
-
-            // Return any rounding remainder to the factory. It remains locked
-            // there; no creator or external account can withdraw it.
-            if unused0 > 0 {
-                assert(
-                    token0.transfer(self.owner.read(), unused0.into()),
-                    'TOKEN0_REFUND',
-                );
-            }
 
             let deposited_amount0 = amount0 - unused0;
             let deposited_amount1 = 0_u128;
