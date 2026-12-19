@@ -40,6 +40,7 @@ describe("Kubo launch configuration", () => {
     expect(KUBO_LAUNCH_CONFIG.ekuboPoolExtension).toBe("KUBO_TWAP_EXTENSION");
     expect(KUBO_LAUNCH_CONFIG.buybackTwapWindowSeconds).toBe(1_800);
     expect(KUBO_LAUNCH_CONFIG.buybackMinOutputBps).toBe(9_500);
+    expect(KUBO_LAUNCH_CONFIG.twapObservationCapacity).toBe(8_192);
   });
 
   it("allocates the gross pool fee 40/40/20 without a second Kubo surcharge", () => {
