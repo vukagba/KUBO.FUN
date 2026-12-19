@@ -83,7 +83,8 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Added exact 0.128 fixed-point fee encoding and unit tests for net fee splitting in the TypeScript configuration layer.
 - Added a quote-budget calculator that converts a maximum USD 4,000 treasury allocation into STRK or USDC base units using a fresh price, validates timestamps and decimals, and rounds down so token-unit precision cannot exceed the cap.
 - Added TypeScript tests for STRK/USDC conversions, lower budget limits, stale/future prices, unsupported decimals, and conservative rounding.
-- Added an initial `KuboTreasuryVault` Cairo contract using Pragma's median on-chain price feeds. Only the configured factory can reserve funds; it accepts only the configured STRK and native USDC contracts, requires at least two aggregated sources, rejects prices older than 120 seconds, normalizes prices conservatively, and enforces the USD 4,000 cap on-chain before transferring quote tokens to the factory. The treasury owner can withdraw only to the configured treasury address.
+- Added an initial `KuboTreasuryVault` Cairo contract using Pragma's median on-chain price feeds. Only the configured factory can reserve funds; it accepts only the configured STRK and native USDC contracts, verifies on-chain decimals, requires at least two aggregated sources, rejects prices older than 120 seconds, normalizes prices conservatively, and enforces the USD 4,000 cap on-chain before transferring quote tokens to the factory.
+- The vault has an owner-controlled UTC-day aggregate spend cap and starts with that cap set to zero, pausing all launch funding until the treasury owner configures a limit. The treasury owner can withdraw only to the configured treasury address.
 
 ## Migration work still required
 
@@ -112,7 +113,8 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 
 - Connect the treasury vault to the final launch factory so quote reservation, token deployment, pool creation, custody minting, and launch verification execute in one atomic transaction. If any step fails, the Starknet transaction must revert the treasury transfer.
 - Verify the configured Pragma STRK/USD and USDC/USD feeds are currently publishing fresh observations on mainnet and testnet. If the feed is missing, stale, or has fewer than two sources, treasury funding must fail closed; no Dexscreener or browser price may override the contract check.
-- Treasury funding source and cap are now approved: Kubo treasury, maximum USD 4,000 per launch.
+- Treasury funding source and per-launch cap are approved: Kubo treasury, maximum USD 4,000 per launch.
+- The vault also has a UTC-day aggregate spend cap. It defaults to zero, which pauses all treasury-funded launches until the treasury owner configures the daily limit. This is required because a per-launch cap alone would allow repeated permissionless launches to drain the vault.
 - Verify the SOL token's on-chain metadata, decimals, holder/bridge representation, and available Ekubo pool route against the Starknet RPC before enabling launches against it. Native Solana SPL SOL cannot be used directly as an ERC-20-style Starknet Ekubo pool token.
 - Ekubo pool fee encoding, tick spacing, extension, and price-range width for each supported quote asset; the total pool swap fee is the single 1% Launchy-style fee.
 - Verify the current deployed Ekubo Positions class against the reviewed v5.1.0 source; compile and test Kubo's new custody contract; then test the creator/Kubo/Ekubo 40/40/20 collection flow on Starknet testnet without double-charging.
