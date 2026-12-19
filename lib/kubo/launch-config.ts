@@ -20,6 +20,7 @@ export const KUBO_LAUNCH_CONFIG = {
   ekuboPoolExtension: "KUBO_TWAP_EXTENSION",
   buybackTwapWindowSeconds: 1_800,
   buybackMinOutputBps: 9_500,
+  twapObservationCapacity: 8_192,
   initialPositionUpperTick: 88_722_883,
   launchTokenMustBeToken0: true,
   usdcUsdPricing: "PEG_1_USD",
