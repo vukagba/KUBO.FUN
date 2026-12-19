@@ -40,14 +40,14 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F7F7F7] px-4 py-12">
       <section className="w-full max-w-md rounded-2xl border border-white/10 bg-[#17263A] p-7 shadow-sm sm:p-9">
-        <a href="/" className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">StarkLaunch</a>
-        <h1 className="mt-5 text-2xl font-bold tracking-tight text-[#F4F0E6]">Welcome to StarkLaunch</h1>
+        <a href="/" className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">Kubo</a>
+        <h1 className="mt-5 text-2xl font-bold tracking-tight text-[#F4F0E6]">Welcome to Kubo</h1>
         <p className="mt-2 text-sm leading-6 text-slate-300">Sign in securely with your Starknet wallet. No email, password, transaction, or gas fee is required.</p>
 
         <div className="mt-7">
           <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">Wallet sign-in</p>
           <WalletSignIn mode="login" />
-          <p className="mt-3 text-[11px] leading-5 text-slate-400">Already have an email-based StarkLaunch account? Sign in with email below once, then link your wallet from Account to keep using that same account.</p>
+          <p className="mt-3 text-[11px] leading-5 text-slate-400">Already have an email-based Kubo account? Sign in with email below once, then link your wallet from Account to keep using that same account.</p>
         </div>
 
         <div className="my-6 flex items-center gap-3">
@@ -73,7 +73,7 @@ export default function LoginPage() {
           {error && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         </details>
 
-        <p className="mt-7 text-center text-[11px] leading-5 text-slate-400">Your wallet only signs a domain-bound login message. It never approves a transaction or gives StarkLaunch access to your funds.</p>
+        <p className="mt-7 text-center text-[11px] leading-5 text-slate-400">Your wallet only signs a domain-bound login message. It never approves a transaction or gives Kubo access to your funds.</p>
       </section>
     </main>
   );
