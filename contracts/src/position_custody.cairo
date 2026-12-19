@@ -1,4 +1,5 @@
 use core::num::traits::Zero;
+use core::traits::TryInto;
 use starknet::storage::{
     Map, StorageMapReadAccess, StorageMapWriteAccess, StoragePointerReadAccess,
     StoragePointerWriteAccess,
@@ -7,9 +8,6 @@ use starknet::{ContractAddress, get_caller_address};
 use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait};
 use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
 use ekubo::interfaces::positions::{IPositionsDispatcher, IPositionsDispatcherTrait};
-use ekubo::math::liquidity::liquidity_delta_to_amount_delta;
-use ekubo::math::max_liquidity::max_liquidity;
-use ekubo::math::ticks::tick_to_sqrt_ratio;
 use ekubo::types::bounds::{Bounds, BoundsTrait};
 use ekubo::types::i129::i129;
 use ekubo::types::keys::{PoolKey, PoolKeyTrait};
@@ -45,11 +43,10 @@ pub mod KuboPositionCustody {
     use super::{
         Bounds, BoundsTrait, ContractAddress, ICoreDispatcher, ICoreDispatcherTrait,
         IERC20Dispatcher, IERC20DispatcherTrait, IPositionsDispatcher,
-        IPositionsDispatcherTrait, IKuboPositionCustody, liquidity_delta_to_amount_delta,
-        max_liquidity, tick_to_sqrt_ratio,
+        IPositionsDispatcherTrait, IKuboPositionCustody,
         KUBO_POOL_FEE_1_PERCENT, Map, PoolKey, PoolKeyTrait, StorageMapReadAccess,
         StorageMapWriteAccess, StoragePointerReadAccess, StoragePointerWriteAccess,
-        Zero, get_caller_address, i129,
+        TryInto, Zero, get_caller_address, i129,
     };
 
     #[storage]
@@ -158,73 +155,58 @@ pub mod KuboPositionCustody {
             // token funding, NFT minting and liquidity deposit all revert atomically.
             let core = ICoreDispatcher { contract_address: self.core.read() };
             core.initialize_pool(pool_key, initial_tick);
-            let pool_price = core.get_pool_price(pool_key);
-            let sqrt_lower = tick_to_sqrt_ratio(bounds.lower);
-            let sqrt_upper = tick_to_sqrt_ratio(bounds.upper);
-
-            // Treat the caller's amounts as maximum budgets. Calculate the exact
-            // amounts required for the maximum supported liquidity so no excess
-            // token dust is sent into Ekubo's shared Positions contract.
-            let liquidity = max_liquidity(
-                pool_price.sqrt_ratio,
-                sqrt_lower,
-                sqrt_upper,
-                amount0,
-                amount1,
-            );
-            assert(liquidity >= min_liquidity, 'MIN_LIQUIDITY');
-            assert(liquidity > 0, 'ZERO_LIQUIDITY');
-            let required = liquidity_delta_to_amount_delta(
-                pool_price.sqrt_ratio,
-                i129 { mag: liquidity, sign: false },
-                sqrt_lower,
-                sqrt_upper,
-            );
-            let exact_amount0 = required.amount0.mag;
-            let exact_amount1 = required.amount1.mag;
-            assert(exact_amount0 <= amount0, 'TOKEN0_BUDGET');
-            assert(exact_amount1 <= amount1, 'TOKEN1_BUDGET');
 
             let positions_address = self.positions.read();
             let token0 = IERC20Dispatcher { contract_address: pool_key.token0 };
             let token1 = IERC20Dispatcher { contract_address: pool_key.token1 };
 
-            // Never consume or mix with pre-existing balances belonging to
-            // another position owner in the shared Positions contract.
+            // Positions is shared across every LP. Refuse to proceed if it has
+            // any pre-existing token balance, so this launch cannot consume or
+            // sweep another position owner's residual funds.
             assert(token0.balanceOf(positions_address) == 0, 'TOKEN0_POSITIONS_DUST');
             assert(token1.balanceOf(positions_address) == 0, 'TOKEN1_POSITIONS_DUST');
 
-            if exact_amount0 > 0 {
+            if amount0 > 0 {
+                assert(token0.transfer(positions_address, amount0.into()), 'TOKEN0_TRANSFER');
+            }
+            if amount1 > 0 {
+                assert(token1.transfer(positions_address, amount1.into()), 'TOKEN1_TRANSFER');
+            }
+
+            // This canonical helper deposits the maximum liquidity supported
+            // by the supplied budgets, then clears both unused token balances
+            // back to this caller. Since pre-existing balances were zero, only
+            // this launch's unused amounts are returned to Kubo custody.
+            let positions = IPositionsDispatcher { contract_address: positions_address };
+            let (position_id, liquidity, unused0_raw, unused1_raw) =
+                positions.mint_and_deposit_and_clear_both(pool_key, bounds, min_liquidity);
+            assert(liquidity > 0, 'ZERO_LIQUIDITY');
+
+            let unused0: u128 = unused0_raw.try_into().expect('UNUSED0_OVERFLOW');
+            let unused1: u128 = unused1_raw.try_into().expect('UNUSED1_OVERFLOW');
+            assert(unused0 <= amount0, 'TOKEN0_BUDGET');
+            assert(unused1 <= amount1, 'TOKEN1_BUDGET');
+
+            // Return the unused budget to the calling factory; no token dust
+            // remains in the shared Positions contract or custody contract.
+            if unused0 > 0 {
                 assert(
-                    token0.transfer(positions_address, exact_amount0.into()),
-                    'TOKEN0_TRANSFER',
+                    token0.transfer(self.owner.read(), unused0.into()),
+                    'TOKEN0_REFUND',
                 );
             }
-            if exact_amount1 > 0 {
+            if unused1 > 0 {
                 assert(
-                    token1.transfer(positions_address, exact_amount1.into()),
-                    'TOKEN1_TRANSFER',
+                    token1.transfer(self.owner.read(), unused1.into()),
+                    'TOKEN1_REFUND',
                 );
             }
 
-            // mint_v2 assigns the NFT to this custody contract because this
-            // contract is the caller. No NFT-transfer or principal-withdrawal
-            // entrypoint is exposed by this contract.
-            let positions = IPositionsDispatcher { contract_address: positions_address };
-            let position_id = positions.mint_v2(Zero::zero());
-            let deposited_liquidity = positions
-                .deposit_amounts(
-                    position_id,
-                    pool_key,
-                    bounds,
-                    exact_amount0,
-                    exact_amount1,
-                    min_liquidity,
-                );
-            assert(deposited_liquidity == liquidity, 'LIQUIDITY_MISMATCH');
             assert(token0.balanceOf(positions_address) == 0, 'TOKEN0_DUST_REMAINS');
             assert(token1.balanceOf(positions_address) == 0, 'TOKEN1_DUST_REMAINS');
 
+            let deposited_amount0 = amount0 - unused0;
+            let deposited_amount1 = amount1 - unused1;
             self.position_exists.write(position_id, true);
             self.position_creator.write(position_id, creator);
             self.position_token0.write(position_id, pool_key.token0);
@@ -243,9 +225,9 @@ pub mod KuboPositionCustody {
                     creator,
                     token0: pool_key.token0,
                     token1: pool_key.token1,
-                    amount0: exact_amount0,
-                    amount1: exact_amount1,
-                    liquidity: deposited_liquidity,
+                    amount0: deposited_amount0,
+                    amount1: deposited_amount1,
+                    liquidity,
                 },
             );
 
