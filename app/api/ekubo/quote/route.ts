@@ -81,7 +81,7 @@ export async function GET(request: Request) {
       platformFeeBps: "0",
       platformFeeAmount: "0",
       amountToSwap: amountToSwap.toString(),
-      feeToken: tokenIn,
+      feeToken: null,
       quote: body,
     });
   } catch (error) {
