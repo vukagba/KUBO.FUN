@@ -107,7 +107,9 @@ export default function CreatorFeeSettings({
           String(Math.round(burn * 100)),
         ],
       }]);
-      setMessage(`Fee allocation submitted: ${transactionHash}`);
+      await new RpcProvider({ nodeUrl: RPC_URL }).waitForTransaction(transactionHash);
+      setMessage(`Fee allocation confirmed: ${transactionHash}`);
+      window.dispatchEvent(new Event("kubo-fee-allocation-updated"));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not submit fee allocation.");
     } finally {
