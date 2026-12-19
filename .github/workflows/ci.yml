@@ -22,7 +22,7 @@ concurrency:
 jobs:
   validate:
     name: Install, test, lint, and build
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout
