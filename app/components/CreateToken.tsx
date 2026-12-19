@@ -191,6 +191,11 @@ export default function CreateToken() {
       return;
     }
 
+    if (!isKuboQuoteAssetEnabled(quoteAsset)) {
+      setError(`${quoteAsset} launches are paused until their Mainnet price and route are verified. Choose native USDC for now.`);
+      return;
+    }
+
     if (!name.trim() || !symbol.trim()) {
       setError("Enter a token name and symbol.");
       return;
