@@ -7,6 +7,7 @@ import HolderRewardsClaim from "@/app/components/HolderRewardsClaim";
 
 import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link";
 import TokenChart from "@/app/components/TokenChart";
 import BubbleMap from "@/app/components/BubbleMap";
 import ExternalTokenTrade from "@/app/components/ExternalTokenTrade";
@@ -637,7 +638,7 @@ function TokenDetailsContent() {
             className="ml-auto rounded-lg border border-white/10 px-4 py-2 text-sm text-[#F4F0E6] hover:bg-[#101A2A]"
           >
             ← Back to tokens
-          </a>
+          </Link>
         </div>
       </header>
 
@@ -652,7 +653,7 @@ function TokenDetailsContent() {
           <div className="rounded-2xl border border-red-200 bg-red-50 p-8">
             <h2 className="text-xl font-bold text-red-700">Token details unavailable</h2>
             <p className="mt-3 text-sm text-[#F4F0E6]">{error}</p>
-            <a href="/" className="mt-6 inline-block text-sm text-[#F4F0E6]">Return to markets</a>
+            <Link href="/" className="mt-6 inline-block text-sm text-[#F4F0E6]">Return to markets</Link>
           </div>
         )}
 
@@ -680,7 +681,7 @@ function TokenDetailsContent() {
                   </div>
                 </div>
               </div>
-              <a href="/" className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#F4F0E6] hover:bg-[#101A2A]">← Markets</a>
+              <Link href="/" className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#F4F0E6] hover:bg-[#101A2A]">← Markets</Link>
             </section>
 
             <section className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -844,7 +845,7 @@ function TokenDetailsContent() {
                     className="mt-1 block break-all font-mono text-xs text-[#F4F0E6] hover:text-[#c58a08]"
                   >
                     {shortAddress(ownLaunch.creator)}
-                  </a>
+                  </Link>
                 ) : (
                   <p className="mt-1 text-sm text-[#F4F0E6]">Creator address is not currently indexed.</p>
                 )}
