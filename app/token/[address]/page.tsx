@@ -136,7 +136,7 @@ function TokenDetailsContent() {
   const [ownLaunch, setOwnLaunch] = useState<{ sale: string | null; creator: string; totalSupply: string; blockNumber: number; positionId: string; quoteSymbol: "STRK" | "USDC" } | null>(null);
   const [launchpadData, setLaunchpadData] = useState<any>(null);
   const [native24hChange, setNative24hChange] = useState<number | null>(null);
-  const [native24hVolumeStrk, setNative24hVolumeStrk] = useState<number | null>(null);
+  const [kuboVolume24hUsd, setKuboVolume24hUsd] = useState<number | null>(null);
   const [strkUsdPrice, setStrkUsdPrice] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -216,43 +216,46 @@ function TokenDetailsContent() {
   // The chart API only reports a percentage when a real trade exists at or before
   // the 24-hour baseline; newly launched tokens are not assigned a fabricated change.
   useEffect(() => {
-    if (!ownLaunch?.sale || ownLaunch.blockNumber == null) {
+    if (!ownLaunch?.quoteSymbol) {
       setNative24hChange(null);
+      setKuboVolume24hUsd(null);
       return;
     }
 
     let cancelled = false;
     const query = new URLSearchParams({
-      sale: ownLaunch.sale,
-      startBlock: String(ownLaunch.blockNumber),
-      decimals: String(token?.decimals ?? 18),
+      token: address,
+      quoteAsset: ownLaunch.quoteSymbol,
       interval: "300",
     });
 
-    fetch(`/api/chart?${query.toString()}`, { cache: "no-store" })
+    fetch(`/api/kubo/pool?${query.toString()}`, { cache: "no-store" })
       .then((response) => response.json())
       .then((result) => {
         if (cancelled) return;
-        const value = result?.priceChange24h;
+        const change = result?.priceChange24h;
         setNative24hChange(
-          value != null && Number.isFinite(Number(value))
-            ? Number(value)
+          change != null && Number.isFinite(Number(change))
+            ? Number(change)
             : null
         );
-        setNative24hVolumeStrk(
+        setKuboVolume24hUsd(
           result?.volume24h != null && Number.isFinite(Number(result.volume24h))
             ? Number(result.volume24h)
             : 0
         );
       })
       .catch(() => {
-        if (!cancelled) setNative24hChange(null);
+        if (!cancelled) {
+          setNative24hChange(null);
+          setKuboVolume24hUsd(null);
+        }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [ownLaunch?.sale, ownLaunch?.blockNumber, token?.decimals]);
+  }, [address, ownLaunch?.quoteSymbol]);
 
   useEffect(() => {
     if (!address) {
@@ -583,19 +586,14 @@ function TokenDetailsContent() {
     marketQuote?.estimatedUsdPrice != null &&
     token?.usd_price === marketQuote.estimatedUsdPrice;
 
-  const factoryVolumeUsd =
-    ownLaunch && native24hVolumeStrk != null && strkUsdPrice != null
-      ? native24hVolumeStrk * strkUsdPrice
-      : null;
+  const factoryVolumeUsd = ownLaunch ? kuboVolume24hUsd : null;
   const displayedVolume = ownLaunch
     ? factoryVolumeUsd
     : dexVolume ?? volume;
   const displayedVolumeText = ownLaunch
-    ? native24hVolumeStrk == null
+    ? factoryVolumeUsd == null
       ? "Unavailable"
-      : strkUsdPrice != null
-        ? compactUsd(factoryVolumeUsd)
-        : `${formatStrk(native24hVolumeStrk)} STRK`
+      : compactUsd(factoryVolumeUsd)
     : compactUsd(displayedVolume);
 
   const priceChange = ownLaunch
