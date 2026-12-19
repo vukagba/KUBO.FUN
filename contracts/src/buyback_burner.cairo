@@ -1,12 +1,12 @@
 use core::traits::TryInto;
 use starknet::{ContractAddress, get_caller_address, get_contract_address};
-use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait, ILocker};
+use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait, ILocker, SwapParameters};
+use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
 use ekubo::components::util::{call_core_with_callback, consume_callback_data, handle_delta, serialize};
 use ekubo::math::ticks::max_sqrt_ratio;
 use ekubo::math::muldiv::muldiv;
 use ekubo::types::i129::i129;
 use ekubo::types::keys::PoolKey;
-use ekubo::interfaces::core::SwapParameters;
 
 const KUBO_POOL_FEE_1_PERCENT: u128 = 3402823669209384634633746074317682114;
 const Q128: u256 = 0x100000000000000000000000000000000;
@@ -20,14 +20,35 @@ struct BuybackData {
     recipient: ContractAddress,
 }
 
+#[derive(Copy, Drop, Serde)]
+struct BuybackResult {
+    token_bought: u128,
+    quote_spent: u128,
+}
+
 #[starknet::interface]
 pub trait IKuboBuybackBurner<TContractState> {
-    fn buyback_and_burn(
+    fn queue_buyback(
         ref self: TContractState,
         quote_token: ContractAddress,
         launch_token: ContractAddress,
         amount: u128,
+    );
+    fn execute_buyback(
+        ref self: TContractState,
+        quote_token: ContractAddress,
+        launch_token: ContractAddress,
     ) -> u128;
+    fn get_pending_buyback(
+        self: @TContractState,
+        quote_token: ContractAddress,
+        launch_token: ContractAddress,
+    ) -> u128;
+}
+
+#[starknet::interface]
+pub trait IKuboPositionCustodyBurn<TContractState> {
+    fn burn_buyback_tokens(ref self: TContractState, token: ContractAddress, amount: u128);
 }
 
 #[starknet::contract]
@@ -35,10 +56,13 @@ pub mod KuboBuybackBurner {
     use core::num::traits::Zero;
     use core::option::OptionTrait;
     use core::traits::TryInto;
+    use starknet::storage::{Map, StorageMapReadAccess, StorageMapWriteAccess, StoragePointerReadAccess, StoragePointerWriteAccess};
     use super::{
-        BuybackData, ContractAddress, ICoreDispatcher, ICoreDispatcherTrait,
-        IKuboBuybackBurner, ILocker, KUBO_POOL_FEE_1_PERCENT, Q128, BUYBACK_MIN_OUTPUT_BPS,
-        SwapParameters, call_core_with_callback, consume_callback_data, get_caller_address,
+        BuybackData, BuybackResult, ContractAddress, ICoreDispatcher, ICoreDispatcherTrait,
+        IERC20Dispatcher, IERC20DispatcherTrait, IKuboBuybackBurner,
+        IKuboPositionCustodyBurnDispatcher, IKuboPositionCustodyBurnDispatcherTrait,
+        ILocker, KUBO_POOL_FEE_1_PERCENT, Q128, BUYBACK_MIN_OUTPUT_BPS, SwapParameters,
+        call_core_with_callback, consume_callback_data, get_caller_address,
         get_contract_address, handle_delta, i129, max_sqrt_ratio, muldiv, serialize, PoolKey,
     };
 
@@ -47,6 +71,30 @@ pub mod KuboBuybackBurner {
         owner: ContractAddress,
         custody: ContractAddress,
         core: ICoreDispatcher,
+        pending: Map<(ContractAddress, ContractAddress), u128>,
+    }
+
+    #[event]
+    #[derive(Drop, starknet::Event)]
+    pub enum Event {
+        BuybackQueued: BuybackQueued,
+        BuybackExecuted: BuybackExecuted,
+    }
+
+    #[derive(Drop, starknet::Event)]
+    pub struct BuybackQueued {
+        quote_token: ContractAddress,
+        launch_token: ContractAddress,
+        amount: u128,
+        pending_total: u128,
+    }
+
+    #[derive(Drop, starknet::Event)]
+    pub struct BuybackExecuted {
+        quote_token: ContractAddress,
+        launch_token: ContractAddress,
+        quote_spent: u128,
+        token_burned: u128,
     }
 
     #[constructor]
@@ -66,15 +114,38 @@ pub mod KuboBuybackBurner {
 
     #[abi(embed_v0)]
     impl BuybackBurnerImpl of IKuboBuybackBurner<ContractState> {
-        fn buyback_and_burn(
+        fn queue_buyback(
             ref self: ContractState,
             quote_token: ContractAddress,
             launch_token: ContractAddress,
             amount: u128,
-        ) -> u128 {
+        ) {
             assert(get_caller_address() == self.custody.read(), 'ONLY_CUSTODY');
             assert(!quote_token.is_zero() && !launch_token.is_zero(), 'TOKEN_ZERO');
             assert(quote_token != launch_token && amount > 0, 'INVALID_BUYBACK');
+            let key = (quote_token, launch_token);
+            let next = self.pending.read(key) + amount;
+            let balance = IERC20Dispatcher { contract_address: quote_token }
+                .balanceOf(get_contract_address());
+            assert(balance >= next.into(), 'BUYBACK_FUNDS_MISSING');
+            self.pending.write(key, next);
+            self.emit(BuybackQueued {
+                quote_token,
+                launch_token,
+                amount,
+                pending_total: next,
+            });
+        }
+
+        fn execute_buyback(
+            ref self: ContractState,
+            quote_token: ContractAddress,
+            launch_token: ContractAddress,
+        ) -> u128 {
+            let key = (quote_token, launch_token);
+            let amount = self.pending.read(key);
+            assert(amount > 0, 'NO_PENDING_BUYBACK');
+
             let pool_key = PoolKey {
                 token0: launch_token,
                 token1: quote_token,
@@ -99,9 +170,28 @@ pub mod KuboBuybackBurner {
                 min_output,
                 recipient: self.custody.read(),
             };
-            let bought: u128 = call_core_with_callback(core, @data);
-            assert(bought > 0, 'NO_BUYBACK_OUTPUT');
-            bought
+            let result: BuybackResult = call_core_with_callback(core, @data);
+            assert(result.quote_spent == amount, 'BUYBACK_INPUT_NOT_FULLY_SPENT');
+            assert(result.token_bought >= min_output && result.token_bought > 0, 'BUYBACK_MIN_OUTPUT_NOT_MET');
+
+            IKuboPositionCustodyBurnDispatcher { contract_address: self.custody.read() }
+                .burn_buyback_tokens(launch_token, result.token_bought);
+            self.pending.write(key, 0);
+            self.emit(BuybackExecuted {
+                quote_token,
+                launch_token,
+                quote_spent: result.quote_spent,
+                token_burned: result.token_bought,
+            });
+            result.token_bought
+        }
+
+        fn get_pending_buyback(
+            self: @ContractState,
+            quote_token: ContractAddress,
+            launch_token: ContractAddress,
+        ) -> u128 {
+            self.pending.read((quote_token, launch_token))
         }
     }
 
@@ -119,11 +209,15 @@ pub mod KuboBuybackBurner {
                     skip_ahead: 0,
                 },
             );
-            assert(!delta.amount1.sign && delta.amount1.mag > 0, 'QUOTE_NOT_SPENT');
+            assert(!delta.amount1.sign && delta.amount1.mag == request.amount, 'QUOTE_NOT_SPENT');
             assert(delta.amount0.sign && delta.amount0.mag >= request.min_output, 'BUYBACK_MIN_OUTPUT_NOT_MET');
             handle_delta(core, request.pool_key.token1, delta.amount1, get_contract_address());
             handle_delta(core, request.pool_key.token0, delta.amount0, request.recipient);
-            serialize(@delta.amount0.mag).span()
+            let result = BuybackResult {
+                token_bought: delta.amount0.mag,
+                quote_spent: delta.amount1.mag,
+            };
+            serialize(@result).span()
         }
     }
 }
