@@ -134,7 +134,7 @@ function TokenDetailsContent() {
   const [token, setToken] = useState<Token | null>(null);
   const [marketQuote, setMarketQuote] = useState<MarketQuote | null>(null);
   const [dexData, setDexData] = useState<DexScreenerData | null>(null);
-  const [ownLaunch, setOwnLaunch] = useState<{ sale: string | null; creator: string; totalSupply: string; blockNumber: number; positionId: string; quoteSymbol: "STRK" | "USDC" } | null>(null);
+  const [ownLaunch, setOwnLaunch] = useState<{ creator: string; totalSupply: string; blockNumber: number; positionId: string; quoteSymbol: "STRK" | "USDC" } | null>(null);
   const [launchpadData, setLaunchpadData] = useState<any>(null);
   const [native24hChange, setNative24hChange] = useState<number | null>(null);
   const [kuboVolume24hUsd, setKuboVolume24hUsd] = useState<number | null>(null);
@@ -537,7 +537,6 @@ function TokenDetailsContent() {
           symbol: finalToken.symbol === "UNKNOWN" && ownLaunchMatch ? (ownLaunchMatch.symbol || "UNKNOWN") : finalToken.symbol,
         });
         setOwnLaunch(ownLaunchMatch ? {
-          sale: ownLaunchMatch.sale ?? null,
           creator: ownLaunchMatch.creator,
           totalSupply: ownLaunchMatch.tokenSupply ?? ownLaunchMatch.totalSupply,
           blockNumber: Number(ownLaunchMatch.blockNumber),
@@ -734,8 +733,6 @@ function TokenDetailsContent() {
                 <TokenChart
                   key={normalizeAddress(address)}
                   tokenAddress={address}
-                  saleAddress={ownLaunch?.sale ?? null}
-                  launchBlock={ownLaunch?.blockNumber ?? null}
                   tokenDecimals={token.decimals ?? 18}
                   quoteAsset={ownLaunch?.quoteSymbol ?? null}
                 />
