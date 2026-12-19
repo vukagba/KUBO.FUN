@@ -78,6 +78,11 @@ pub trait IKuboPositionCustody<TContractState> {
     fn set_buyback_burner(ref self: TContractState, burner: ContractAddress);
     fn burn_buyback_tokens(ref self: TContractState, token: ContractAddress, amount: u128);
     fn execute_buyback(ref self: TContractState, position_id: u64) -> u128;
+    fn execute_buyback_chunk(
+        ref self: TContractState,
+        position_id: u64,
+        max_quote_amount: u128,
+    ) -> u128;
     fn set_creator_fee_allocation(
         ref self: TContractState,
         position_id: u64,
