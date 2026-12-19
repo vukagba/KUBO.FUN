@@ -189,6 +189,7 @@ export async function GET(request: Request) {
       poolId: BigInt(pool.pool_id).toString(),
       token: tokenAddress,
       quoteAsset: quoteSymbol,
+      poolFeeBps: "100",
       count: trades.length,
       trades,
     }, { headers: { "Cache-Control": "no-store" } });
