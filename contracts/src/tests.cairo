@@ -1,4 +1,6 @@
 use core::array::ArrayTrait;
+use core::hash::HashStateTrait;
+use core::pedersen::PedersenTrait;
 use ekubo::types::i129::i129;
 use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, should_record_observation, should_record_swap};
 use crate::rewards_distributor::eligible_claim_epoch_end;
@@ -253,4 +255,20 @@ fn contract_address_derivation_matches_starknet_js_reference_vector() {
             .try_into()
             .unwrap();
     assert(actual == expected, actual.into());
+}
+
+#[test]
+fn pedersen_hash_on_elements_matches_starknet_js_reference_vector() {
+    let values: Array<felt252> = array![0xabc, 0x123, 0xabc123];
+    let length: felt252 = values.len().into();
+    let mut remaining = values.span();
+    let mut state = PedersenTrait::new(0);
+    while let Option::Some(value) = remaining.pop_front() {
+        state = state.update(*value);
+    };
+    state = state.update(length);
+    assert(
+        state.finalize() == 0x148141e8f7db29d005a0187669a56f0790d7e8c2c5b2d780e4d8b9e436a5521,
+        'PEDERSEN_HASH_VECTOR_MISMATCH',
+    );
 }
