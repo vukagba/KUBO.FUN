@@ -11,9 +11,6 @@ const eslintConfig = defineConfig([
       // without blocking builds on the existing codebase.
       "@typescript-eslint/no-explicit-any": "warn",
       "@typescript-eslint/no-require-imports": "warn",
-      "react-hooks/set-state-in-effect": "warn",
-      "react-hooks/preserve-manual-memoization": "warn",
-      "react-hooks/refs": "warn",
     },
   },
   // Override default ignores of eslint-config-next.
