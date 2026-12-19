@@ -284,7 +284,7 @@ export default function HolderRewardsManager({
     }
   }
 
-  if (!isCreator || !holderRewardsEnabled) return null;
+  if (!isCreator || (!holderRewardsEnabled && undistributed === 0n && epochFunded === 0n)) return null;
 
   return (
     <section className="mt-4 rounded-2xl border border-white/10 bg-[#101A2A] p-5">
