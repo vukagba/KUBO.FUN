@@ -145,14 +145,14 @@ fn opening_tick(quote_usd_price_e8: u128, quote_decimals: u32) -> i129 {
     // price(token1/token0) = 400 / (quoteUsdE8 * 10^(18-quoteDecimals)).
     let denominator: u256 = quote_usd_price_e8.into() * quote_unit_adjustment;
     let price_x128 = (400_u256 * Q128) / denominator;
-    let sqrt_ratio = Sqrt::sqrt(price_x128 * Q128);
+    let sqrt_ratio: u256 = Sqrt::sqrt(price_x128 * Q128).into();
     sqrt_ratio_to_tick(sqrt_ratio)
 }
 
 #[starknet::contract]
 pub mod KuboFactory {
     use super::{
-        Bounds, ClassHash, ContractAddress, DataType, IPragmaABIDispatcher,
+        Bounds, ClassHash, ContractAddress, DataType, PoolKey, i129, IPragmaABIDispatcher,
         IPragmaABIDispatcherTrait, IERC20Dispatcher, IERC20DispatcherTrait,
         IQuoteTokenMetadataDispatcher, IQuoteTokenMetadataDispatcherTrait,
         IKuboTokenVerificationDispatcher, IKuboTokenVerificationDispatcherTrait,
