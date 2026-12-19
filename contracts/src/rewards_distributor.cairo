@@ -19,6 +19,9 @@ pub trait IKuboRewardsDistributor<TContractState> {
     );
     fn claim(ref self: TContractState, reward_token: ContractAddress, epoch: u64) -> u128;
     fn get_undistributed(self: @TContractState, reward_token: ContractAddress) -> u128;
+    fn get_current_epoch(self: @TContractState, reward_token: ContractAddress) -> u64;
+    fn get_epoch_funded(self: @TContractState, reward_token: ContractAddress, epoch: u64) -> u128;
+    fn get_epoch_allocated(self: @TContractState, reward_token: ContractAddress, epoch: u64) -> u128;
     fn get_claimable(self: @TContractState, reward_token: ContractAddress, epoch: u64, account: ContractAddress) -> u128;
 }
 
@@ -177,6 +180,24 @@ pub mod KuboRewardsDistributor {
             self: @ContractState, reward_token: ContractAddress,
         ) -> u128 {
             self.undistributed.read(reward_token)
+        }
+
+        fn get_current_epoch(
+            self: @ContractState, reward_token: ContractAddress,
+        ) -> u64 {
+            self.current_epoch.read(reward_token)
+        }
+
+        fn get_epoch_funded(
+            self: @ContractState, reward_token: ContractAddress, epoch: u64,
+        ) -> u128 {
+            self.epoch_funded.read((reward_token, epoch))
+        }
+
+        fn get_epoch_allocated(
+            self: @ContractState, reward_token: ContractAddress, epoch: u64,
+        ) -> u128 {
+            self.epoch_allocated.read((reward_token, epoch))
         }
 
         fn get_claimable(
