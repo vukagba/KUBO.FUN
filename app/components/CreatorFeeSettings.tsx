@@ -34,6 +34,7 @@ export default function CreatorFeeSettings({
   const [burn, setBurn] = useState(0);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [collecting, setCollecting] = useState(false);
   const [message, setMessage] = useState("");
 
   const isCreator = Boolean(account?.address && sameAddress(account.address, creator));
@@ -117,6 +118,29 @@ export default function CreatorFeeSettings({
     }
   }
 
+  async function collectFees() {
+    if (!wallet || !account?.address || !factoryAddress) {
+      setMessage("Connect the creator wallet to collect LP fees.");
+      return;
+    }
+    setCollecting(true);
+    setMessage("");
+    try {
+      const transactionHash = await submitWalletTransaction(wallet, [{
+        contract_address: factoryAddress,
+        entry_point: "collect_position_fees",
+        calldata: [positionId],
+      }]);
+      await new RpcProvider({ nodeUrl: RPC_URL }).waitForTransaction(transactionHash);
+      setMessage(`LP fee collection confirmed: ${transactionHash}`);
+      window.dispatchEvent(new Event("kubo-fee-allocation-updated"));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not collect LP fees.");
+    } finally {
+      setCollecting(false);
+    }
+  }
+
   if (!isCreator) return null;
 
   return (
@@ -175,14 +199,24 @@ export default function CreatorFeeSettings({
         <span className={valid ? "text-slate-300" : "text-amber-300"}>
           Total: {total.toFixed(2)}% {valid ? "· Valid allocation" : "· Must equal 100%"}
         </span>
-        <button
-          type="button"
-          onClick={() => void saveSettings()}
-          disabled={!valid || saving || loading || !wallet}
-          className="rounded-lg bg-[#D8B65C] px-4 py-2.5 text-sm font-semibold text-[#101A2A] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {saving ? "Submitting…" : "Save fee allocation"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void saveSettings()}
+            disabled={!valid || saving || collecting || loading || !wallet}
+            className="rounded-lg bg-[#D8B65C] px-4 py-2.5 text-sm font-semibold text-[#101A2A] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {saving ? "Submitting…" : "Save fee allocation"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void collectFees()}
+            disabled={collecting || saving || loading || !wallet}
+            className="rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-[#F4F0E6] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {collecting ? "Collecting…" : "Collect LP fees"}
+          </button>
+        </div>
       </div>
 
       {holders > 0 && (
