@@ -29,6 +29,8 @@ pub trait IKuboTreasuryVault<TContractState> {
         amount: u128,
     );
     fn set_factory(ref self: TContractState, factory: ContractAddress);
+    fn set_daily_budget_cap(ref self: TContractState, daily_cap_usd_e8: u256);
+    fn get_daily_budget_cap(self: @TContractState) -> u256;
     fn get_factory(self: @TContractState) -> ContractAddress;
     fn get_launch_reservation(self: @TContractState, launch_id: felt252) -> (ContractAddress, u128, bool);
     fn withdraw_treasury(ref self: TContractState, token: ContractAddress, amount: u128);
@@ -71,6 +73,8 @@ pub mod KuboTreasuryVault {
         pragma_oracle: ContractAddress,
         strk_token: ContractAddress,
         usdc_token: ContractAddress,
+        daily_budget_cap_usd_e8: u256,
+        daily_spent_usd_e8: Map<u64, u256>,
         reserved: Map<felt252, bool>,
         launch_quote_token: Map<felt252, ContractAddress>,
         launch_quote_amount: Map<felt252, u128>,
@@ -81,6 +85,7 @@ pub mod KuboTreasuryVault {
     pub enum Event {
         QuoteBudgetReserved: QuoteBudgetReserved,
         FactoryUpdated: FactoryUpdated,
+        DailyBudgetCapUpdated: DailyBudgetCapUpdated,
         TreasuryWithdrawal: TreasuryWithdrawal,
     }
 
@@ -99,6 +104,12 @@ pub mod KuboTreasuryVault {
     pub struct FactoryUpdated {
         previous_factory: ContractAddress,
         new_factory: ContractAddress,
+    }
+
+    #[derive(Drop, starknet::Event)]
+    pub struct DailyBudgetCapUpdated {
+        previous_cap_usd_e8: u256,
+        new_cap_usd_e8: u256,
     }
 
     #[derive(Drop, starknet::Event)]
@@ -132,6 +143,9 @@ pub mod KuboTreasuryVault {
         self.pragma_oracle.write(pragma_oracle);
         self.strk_token.write(strk_token);
         self.usdc_token.write(usdc_token);
+        // A zero daily cap pauses launches until the treasury owner explicitly
+        // configures an aggregate spending limit.
+        self.daily_budget_cap_usd_e8.write(0);
     }
 
     #[abi(embed_v0)]
@@ -197,12 +211,22 @@ pub mod KuboTreasuryVault {
             let quote_value_usd_e8 =
                 amount.into() * price_usd_e8 / pow10(quote_decimals);
 
+            let daily_cap = self.daily_budget_cap_usd_e8.read();
+            assert(daily_cap > 0, 'TREASURY_LAUNCHES_PAUSED');
+            let day = now / 86400;
+            let daily_spent = self.daily_spent_usd_e8.read(day);
+            assert(
+                daily_spent + quote_value_usd_e8 <= daily_cap,
+                'TREASURY_DAILY_CAP',
+            );
+
             let token = IERC20Dispatcher { contract_address: quote_token };
             assert(
                 token.transfer(self.factory.read(), amount.into()),
                 'TREASURY_TRANSFER_FAILED',
             );
 
+            self.daily_spent_usd_e8.write(day, daily_spent + quote_value_usd_e8);
             self.reserved.write(launch_id, true);
             self.launch_quote_token.write(launch_id, quote_token);
             self.launch_quote_amount.write(launch_id, amount);
@@ -225,6 +249,24 @@ pub mod KuboTreasuryVault {
             let previous_factory = self.factory.read();
             self.factory.write(factory);
             self.emit(FactoryUpdated { previous_factory, new_factory: factory });
+        }
+
+        fn set_daily_budget_cap(
+            ref self: ContractState, daily_cap_usd_e8: u256,
+        ) {
+            assert(get_caller_address() == self.owner.read(), 'ONLY_OWNER');
+            let previous_cap = self.daily_budget_cap_usd_e8.read();
+            self.daily_budget_cap_usd_e8.write(daily_cap_usd_e8);
+            self.emit(
+                DailyBudgetCapUpdated {
+                    previous_cap_usd_e8: previous_cap,
+                    new_cap_usd_e8: daily_cap_usd_e8,
+                },
+            );
+        }
+
+        fn get_daily_budget_cap(self: @ContractState) -> u256 {
+            self.daily_budget_cap_usd_e8.read()
         }
 
         fn get_factory(self: @ContractState) -> ContractAddress {
