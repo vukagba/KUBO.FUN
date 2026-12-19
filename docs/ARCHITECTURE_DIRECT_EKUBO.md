@@ -85,7 +85,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Launch creation fee: 50 STRK.
 - Optional creator first buy: up to 5% of supply.
 - Initial pool allocation: at least 95% of supply; full supply participates in the launch allocation model.
-- Single Ekubo pool swap fee: 1%, split 50% creator / 40% Kubo / 20% Ekubo.
+- Single Ekubo pool swap fee: 1%, economically allocated 40% creator / 40% Kubo / 20% Ekubo.
 - Buy-side fee is denominated in the pool quote asset; sell-side fee is denominated in the launched token. No second Kubo 1% surcharge.
 - No 15-minute opening-buy protection and no per-buy cap.
 - No bonding curve and no graduation; trading begins directly on Ekubo after pool and custody verification.
@@ -96,7 +96,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Exact initial liquidity funding source and quote/token amounts under the preset model; creators must not be asked to calculate or contribute a separate liquidity amount unless separately approved.
 - Verify the SOL token's on-chain metadata, decimals, holder/bridge representation, and available Ekubo pool route against the Starknet RPC before enabling launches against it. Native Solana SPL SOL cannot be used directly as an ERC-20-style Starknet Ekubo pool token.
 - Ekubo pool fee encoding, tick spacing, extension, and price-range width for each supported quote asset; the total pool swap fee is the single 1% Launchy-style fee.
-- Verify the deployed Ekubo Positions protocol-fee collection path and implement the creator/Kubo/Ekubo 50/30/20 pool-fee distribution without double-charging.
+- Verify the deployed Ekubo Positions protocol-fee collection path and implement the creator/Kubo/Ekubo 40/40/20 pool-fee distribution without double-charging.
 - Exact handling of the optional creator first buy so the supply allocation, 95% minimum pool allocation, and $4,000 opening market cap remain mathematically consistent.
 - Confirm whether LP principal is permanently locked or governed by a transparent timelock/DAO policy; creator withdrawal remains prohibited either way.
 - Admin upgrade, pause, and emergency-recovery policy, including protection against admin withdrawal of user funds or LP principal.
@@ -104,7 +104,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 
 ## Launchy reference observed 2026-12-19 (reference only; not Kubo defaults)
 
-The current Launchy create flow was used as a reference only. Kubo has explicitly approved the settings listed above, with its own 1,000,000,000 fixed supply, $4,000 opening market cap, STRK/USDC/SOL quote assets, 50 STRK launch fee, one 1% pool fee split 50/30/20, and no opening-buy restriction. Do not import other Launchy behavior unless it appears in the approved Kubo settings.
+The current Launchy create flow was used as a reference only. Kubo has explicitly approved the settings listed above, with its own 1,000,000,000 fixed supply, $4,000 opening market cap, STRK/USDC/SOL quote assets, 50 STRK launch fee, one 1% pool fee economically allocated 40/40/20, and no opening-buy restriction. Do not import other Launchy behavior unless it appears in the approved Kubo settings.
 
 Kubo's confirmed target opening market cap is approximately $4,000, not Launchy's $5,000.
 
