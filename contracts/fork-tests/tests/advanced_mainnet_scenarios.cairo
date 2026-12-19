@@ -9,12 +9,10 @@ use kubo_contracts::buyback_burner::{
 };
 use kubo_contracts::factory::{
     IKuboFactoryDispatcher, IKuboFactoryDispatcherTrait,
-    IKuboFactorySafeDispatcher, IKuboFactorySafeDispatcherTrait,
     IKuboTokenVerificationDispatcher, IKuboTokenVerificationDispatcherTrait,
 };
 use kubo_contracts::twap_extension::{
     IKuboTwapExtensionDispatcher, IKuboTwapExtensionDispatcherTrait,
-    IKuboTwapExtensionSafeDispatcher, IKuboTwapExtensionSafeDispatcherTrait,
 };
 use kubo_mainnet_fork_tests::trader::{
     IKuboForkTraderDispatcher, IKuboForkTraderDispatcherTrait,
@@ -25,6 +23,16 @@ use snforge_std::{
     start_cheat_caller_address, stop_cheat_caller_address,
 };
 use starknet::{ClassHash, ContractAddress, get_execution_info};
+
+#[starknet::interface]
+trait IAdvancedFactory<TContractState> {
+    fn execute_buyback(ref self: TContractState, position_id: u64) -> u128;
+}
+
+#[starknet::interface]
+trait IAdvancedTwap<TContractState> {
+    fn get_average_tick_over_last(self: @TContractState, pool_key: PoolKey) -> i129;
+}
 
 const SN_MAIN: felt252 = 0x534e5f4d41494e;
 const EKUBO_CORE: felt252 =
@@ -115,7 +123,7 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
 
     let factory_address = deploy_factory(owner, treasury);
     let factory = IKuboFactoryDispatcher { contract_address: factory_address };
-    let factory_safe = IKuboFactorySafeDispatcher { contract_address: factory_address };
+    let factory_safe = IAdvancedFactorySafeDispatcher { contract_address: factory_address };
 
     start_cheat_caller_address(strk_address, creator);
     assert(strk.approve(factory_address, CREATOR_APPROVAL), 'STRK_APPROVAL');
@@ -139,7 +147,7 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
     );
 
     let twap_address = factory.get_twap_extension();
-    let twap_safe = IKuboTwapExtensionSafeDispatcher { contract_address: twap_address };
+    let twap_safe = IAdvancedTwapSafeDispatcher { contract_address: twap_address };
     let twap = IKuboTwapExtensionDispatcher { contract_address: twap_address };
     let strk_pool = PoolKey {
         token0: strk_token,
