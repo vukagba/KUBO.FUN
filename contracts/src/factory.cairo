@@ -142,9 +142,7 @@ pub mod KuboFactory {
         owner: ContractAddress,
         treasury: ContractAddress,
         token_class_hash: ClassHash,
-        position_custody_class_hash: ClassHash,
-        ekubo_core: ContractAddress,
-        ekubo_positions: ContractAddress,
+        position_custody: ContractAddress,
         pragma_oracle: ContractAddress,
         launch_count: u64,
         launched_tokens: Map<ContractAddress, bool>,
@@ -185,7 +183,9 @@ pub mod KuboFactory {
         owner: ContractAddress,
         treasury: ContractAddress,
         token_class_hash: ClassHash,
-        position_custody: ContractAddress,
+        position_custody_class_hash: ClassHash,
+        ekubo_core: ContractAddress,
+        ekubo_positions: ContractAddress,
         pragma_oracle: ContractAddress,
     ) {
         assert(!owner.is_zero(), 'OWNER_ZERO');
