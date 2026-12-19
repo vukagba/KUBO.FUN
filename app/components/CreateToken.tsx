@@ -7,11 +7,9 @@ import { useWallet } from "./WalletProvider";
 import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 
-const NETWORK: keyof typeof KUBO_CHAIN_CONFIG =
-  process.env.NEXT_PUBLIC_STARKNET_NETWORK === "sepolia" ? "sepolia" : "mainnet";
-const NETWORK_CONFIG = KUBO_CHAIN_CONFIG[NETWORK];
-const NETWORK_LABEL = NETWORK === "sepolia" ? "Starknet Sepolia" : "Starknet Mainnet";
-const EXPLORER = NETWORK === "sepolia" ? "https://sepolia.voyager.online" : "https://voyager.online";
+const NETWORK_CONFIG = KUBO_CHAIN_CONFIG.mainnet;
+const NETWORK_LABEL = "Starknet Mainnet";
+const EXPLORER = "https://voyager.online";
 const FACTORY = process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS?.trim() || "";
 const DIRECT_EKUBO_READY = process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_READY === "true";
 const STRK = NETWORK_CONFIG.strk;
@@ -173,7 +171,7 @@ export default function CreateToken() {
     setTxHash("");
 
     if (!DIRECT_EKUBO_READY || !FACTORY) {
-      setError("The direct-Ekubo factory has not passed contract and testnet verification. No transaction was sent.");
+      setError("The direct-Ekubo factory has not passed compilation, security review and Mainnet readiness checks. No transaction was sent.");
       return;
     }
 
@@ -490,7 +488,7 @@ export default function CreateToken() {
 
                 {!DIRECT_EKUBO_READY || !FACTORY ? (
                   <p className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm leading-5 text-amber-100">
-                    Launching is disabled until the direct-Ekubo factory is compiled, audited, and verified with successful testnet buys. No transaction will be sent yet.
+                    Launching stays disabled until the factory is compiled, independently reviewed and explicitly approved for Mainnet. No transaction will be sent yet.
                   </p>
                 ) : null}
 
