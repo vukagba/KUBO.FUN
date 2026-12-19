@@ -431,7 +431,7 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
     );
     assert(
         rewards.get_claimable_total(usdc_address, trader_contract) == 0,
-        'USDC_HOLDER_CLAIMABLE_NOT_CLEARED',
+        'USDC_CLAIMABLE_NOT_CLEARED',
     );
 
     stop_cheat_block_timestamp_global();
