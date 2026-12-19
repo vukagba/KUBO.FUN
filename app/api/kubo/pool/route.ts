@@ -34,13 +34,18 @@ export async function GET(request: Request) {
 
   try {
     const { searchParams } = new URL(request.url);
-    const tokenAddress = searchParams.get("token");
+    const tokenInput = searchParams.get("token") ?? "";
     const quoteSymbol = searchParams.get("quoteAsset")?.toUpperCase() ?? "USDC";
-    const interval = Math.max(60, Math.min(86_400, Number(searchParams.get("interval") ?? "300")));
+    const intervalInput = Number(searchParams.get("interval") ?? "300");
 
-    if (!tokenAddress || !/^0x[0-9a-fA-F]+$/.test(tokenAddress)) {
-      return Response.json({ success: false, error: "A valid token address is required." }, { status: 400 });
+    if (!/^0x[0-9a-fA-F]{1,64}$/.test(tokenInput) || BigInt(tokenInput) === 0n) {
+      return Response.json({ success: false, error: "A valid non-zero token address is required." }, { status: 400 });
     }
+    if (!Number.isSafeInteger(intervalInput) || intervalInput < 60 || intervalInput > 86_400) {
+      return Response.json({ success: false, error: "Chart interval must be between 60 and 86,400 seconds." }, { status: 400 });
+    }
+    const tokenAddress = normalizeAddress(tokenInput);
+    const interval = intervalInput;
     if (quoteSymbol !== "STRK" && quoteSymbol !== "USDC") {
       return Response.json({ success: false, error: "Unsupported Kubo quote asset." }, { status: 400 });
     }
