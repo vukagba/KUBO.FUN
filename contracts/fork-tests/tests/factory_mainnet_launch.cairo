@@ -90,6 +90,7 @@ fn factory_deploys_and_launches_strk_and_usdc_pools_on_real_ekubo() {
 
     // Fund only the isolated fork account. No Mainnet balance or wallet is touched.
     set_balance(creator, CREATOR_STRK_FUNDING, Token::STRK);
+    set_balance(treasury, 0, Token::STRK);
     assert(strk.balanceOf(creator) >= CREATOR_STRK_FUNDING, 'FORK_STRK_FUNDING_FAILED');
 
     start_cheat_caller_address(strk_address, creator);
@@ -165,6 +166,9 @@ fn factory_deploys_and_launches_strk_and_usdc_pools_on_real_ekubo() {
         strk.balanceOf(treasury) == LAUNCH_FEE * 2,
         'LAUNCH_FEES_NOT_PAID_IN_STRK',
     );
-    assert(strk_position_id == 0 || strk_position_id > 0, 'STRK_POSITION_ID');
-    assert(usdc_position_id == 0 || usdc_position_id > 0, 'USDC_POSITION_ID');
+    let strk_rewards = factory.get_rewards_distributor(strk_position_id);
+    let usdc_rewards = factory.get_rewards_distributor(usdc_position_id);
+    assert(strk_rewards.into() != 0, 'STRK_REWARDS_NOT_DEPLOYED');
+    assert(usdc_rewards.into() != 0, 'USDC_REWARDS_NOT_DEPLOYED');
+    assert(strk_rewards != usdc_rewards, 'REWARDS_DISTRIBUTORS_SHARED');
 }
