@@ -1,4 +1,4 @@
-use core::array::{ArrayTrait, SpanTrait};
+use core::array::SpanTrait;
 use core::hash::HashStateTrait;
 use core::num::traits::{Sqrt, Zero};
 use core::pedersen::PedersenTrait;
