@@ -92,7 +92,7 @@ export default function CreatorFeeSettings({
     setPendingBuyback(pending);
     const suggestedChunk = pending > 0n ? (pending + 99n) / 100n : 0n;
     if (suggestedChunk > 0n) setBuybackChunkAmount(formatRawAmount(suggestedChunk, quoteDecimals));
-  }, [factoryAddress, quoteTokenAddress, launchTokenAddress]);
+  }, [factoryAddress, quoteTokenAddress, launchTokenAddress, quoteDecimals]);
 
   useEffect(() => {
     if (!factoryAddress || !positionId || !isCreator) return;
