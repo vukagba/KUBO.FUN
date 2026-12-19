@@ -8,7 +8,7 @@ import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
 import { useWallet } from "./WalletProvider";
 
 const RPC_URL =
-  process.env.STARKNET_RPC_URL ??
+  process.env.NEXT_PUBLIC_STARKNET_RPC_URL ??
   (process.env.NEXT_PUBLIC_STARKNET_NETWORK === "sepolia"
     ? "https://api.zan.top/public/starknet-sepolia/rpc/v0_10"
     : "https://api.zan.top/public/starknet-mainnet/rpc/v0_10");
