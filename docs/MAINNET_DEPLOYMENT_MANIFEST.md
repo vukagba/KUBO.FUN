@@ -1,13 +1,13 @@
 # Kubo Mainnet deployment manifest
 
-Status: **not deployment authorization**. This manifest records the exact constructor order and pinned dependencies. The class-hash fields must be filled from the final release artifacts produced after the current source changes compile and pass tests. Never substitute hashes from an earlier build.
+Status: **Mainnet contracts deployed; application launch readiness remains disabled**. This manifest records the release artifacts, deployment transactions, live factory configuration, and pinned dependencies. It is an operational record, not an independent security audit or authorization to launch tokens.
 
 ## Confirmed deployment identities (user supplied)
 
 - Owner: `0x044d86a399a8c11f905c362a863bbe981bf7315c07d40e8f5784950b5f1f4066`
 - Treasury: `0x01190c9b2a84d7cca6ff8acedccf05f9a3d0132cf550e752a3d3b857bab0f9aa`
 
-Both are syntactically valid 64-hex-digit felts and are distinct. Wallet control and intended ownership must be independently verified before signing.
+The factory's live `get_owner` and `get_treasury` reads match these addresses. The deployed factory owner is the user's Braavos wallet.
 
 ## Build artifacts and class hashes
 
@@ -24,7 +24,7 @@ Ekubo dependency: `EkuboProtocol/starknet-contracts@v5.1.0`
 | `KuboTwapExtension` | `0x5111336719da9edb5886e9c586507766026855abb046c1e3832063120576e08` |
 | `KuboFactory` | `0x6dd726fa1a5e8c5fe8d17b2eded9e3ad5d777aa33ca740ccd2a3d19fe0aa589` |
 
-Record both Sierra class hashes and compiled CASM hashes from the final artifacts. The factory constructor accepts Sierra class hashes for the five child classes; the factory itself is declared separately.
+The factory constructor accepts Sierra class hashes for the five child classes; the factory itself is declared separately. All six classes were declared successfully from these artifacts; transaction hashes are recorded below.
 
 ## Release artifact fingerprints (source commit 431a6322f92febf98d3c31a15323c0ea2dfacfa8)
 
@@ -115,9 +115,9 @@ The regression test `first_strk_and_usdc_buyer_swaps_match_ekubo_v5_1_math` call
 
 Both swaps consume the requested quote-token input, deduct the 1% fee in the quote asset, and return launched token0. The tests also assert the exact post-swap Q128 square-root ratios. Router quoting and account-level `starknet_simulateTransactions` remain a separate post-pool-creation gate: the pool does not exist on Mainnet yet, so a live Quoter/Router simulation cannot honestly be reported as completed before a Mainnet pool is created.
 
-## Required final-build record
+## Required final-build record (completed)
 
-Before any declaration or deployment, replace all six pending class-hash entries above with hashes derived from the exact final release artifacts, record each Sierra artifact filename and SHA-256, and attach the final `scarb test` and `scarb --release build` outputs. Do not use hashes from a prior commit.
+Completed before declaration: all six class hashes, compiled class hashes, and artifact SHA-256 fingerprints above correspond to release source commit `431a6322f92febf98d3c31a15323c0ea2dfacfa8`. Cairo tests passed (14/14), release build passed, and all six declarations succeeded.
 
 From the `contracts` directory, after the final source has been pulled and compiled, enumerate the artifacts and calculate each Sierra class hash with the documented Starknet Foundry command:
 
@@ -129,7 +129,7 @@ sha256sum <path-to-contract_class.json>
 
 Run the hash command for the six named Kubo contracts only. Keep the matching `.compiled_contract_class.json` artifact beside each Sierra artifact and record its SHA-256 as well. Do not declare anything as part of this hash-generation step.
 
-Deployment, declaration, Mainnet transactions, enabling launches, and any funds movement remain blocked until the user explicitly approves each production action.
+Declarations and factory deployment were explicitly authorized by the user and completed. Token launches, pool creation, production website deployment, launch enablement, and any further funds movement remain separate actions and are not authorized by this record.
 
 
 ## Recorded release validation (19 December 2026)
@@ -142,14 +142,37 @@ Deployment, declaration, Mainnet transactions, enabling launches, and any funds 
 - GitHub Actions run 535 was retried after both jobs failed without steps or downloadable logs. Retry was accepted and queued; green CI is still pending.
 - Internal source review only; independent security audit remains outstanding.
 
-## Remaining release gates
+## Mainnet deployment record (19 December 2026)
 
-1. Independent security audit of this exact source and artifact set; remediate and retest findings.
-2. Independently verify owner/treasury identity and wallet control.
-3. Confirm deployment account, Mainnet RPC, account compatibility, and sufficient STRK for all declarations and factory deployment.
-4. Confirm GitHub Actions retry succeeds.
-5. Independently inspect final constructor calldata and predicted factory address before signing.
-6. Prepare monitoring, indexer configuration, incident response, and keep launch readiness disabled until approved.
-7. Obtain explicit approval for declarations, then separate explicit approval for factory deployment.
+- Factory: `0x07a88c82355665b3c104bcf2b7bd323789a66a629a188ec59c3d74c5e80b73dd`
+- Factory deployment transaction: `0x00d1b4b1a3c9c1a7b0ee90e71c41cf82aaa25f5d696ee5d21645094fe541d1ff`
+- Factory owner (live read): `0x044d86a399a8c11f905c362a863bbe981bf7315c07d40e8f5784950b5f1f4066`
+- Treasury (live read): `0x01190c9b2a84d7cca6ff8acedccf05f9a3d0132cf550e752a3d3b857bab0f9aa`
+- Position custody: `0x043e6b4ea6bcf56d26749e455ac34af27df6f409c0bd7e88d25dc1bb350c68d0`
+- Buyback burner: `0x52f6539b28f3bae0dc1de5da7f39178aa529b5b60263991cc8fd652c83db699`
+- TWAP extension: `0x2338c7029194894f231793e5d561110d794c4b8016e2554c3a6b50786014323`
+- Factory launch count: `0` (live read).
+- Live storage reads confirmed custody, burner, and TWAP links, approved treasury, canonical Ekubo Core and Positions, and intended owner.
+- Deployment block number: **pending receipt lookup**; do not guess. The indexer start block and launch UI must remain unconfigured/disabled until the exact block is recorded.
 
-No classes have been declared from this manifest, no Kubo factory or pool has been deployed, no Mainnet transaction has been submitted, and no funds have moved.
+Supporting declaration transactions:
+
+| Contract | Declaration transaction |
+|---|---|
+| KuboToken | `0x357d0a7614eba92c5d26189cf9389fa93a4a40d96afc5d8b793b257b0399557` |
+| KuboPositionCustody | `0x3350411fdf664e32168cf94cfdde1d0a0f688ff1b0d07a6f424d56285db51bb` |
+| KuboBuybackBurner | `0x4a447a45c4d226d3589a7be6fd9ba6bfd340182c674460832e626c74056f278` |
+| KuboRewardsDistributor | `0x248724ad96739ba4b5cde32c5746e34b591b61cf51d4d423f373231bf5e1b20` |
+| KuboTwapExtension | `0x25c1b05023a30f43437a2ec608cfc77bc51b2573840772d12af2d09ed4beb43` |
+| KuboFactory | `0x275c905dc6f8e0635fe44104f837698f71f7cd64278f9be324d6b66bd1ab571` |
+
+## Remaining operational gates
+
+1. Record the exact factory deployment block from its receipt; then configure the server-side indexer start block.
+2. Complete monitoring, indexer, incident-response, and frontend integration work.
+3. Obtain an independent security review when sponsorship is available; current evidence is internal source review and tests, not an audit.
+4. Run live quote/router and wallet transaction checks only after a first pool exists and the user separately approves a token launch.
+5. Keep `NEXT_PUBLIC_KUBO_DIRECT_EKUBO_READY=false` until launch flow, indexer and operational checks are complete.
+6. Production website deployment and first token launch require separate explicit approval.
+
+Six contract classes have been declared and the Kubo factory has been deployed on Mainnet. No token has been launched; factory launch count is zero. No Kubo pool has been created.
