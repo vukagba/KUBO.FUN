@@ -25,13 +25,6 @@ function normalizeAddress(address: string) {
 
 export async function GET(request: Request) {
   try {
-    if (process.env.NEXT_PUBLIC_STARKNET_NETWORK === "sepolia") {
-      return Response.json(
-        { success: false, error: "Ekubo's public market-data API is currently configured for Starknet Mainnet only." },
-        { status: 503 },
-      );
-    }
-
     const { searchParams } = new URL(request.url);
     const address = searchParams.get("address");
     const requestedQuote = searchParams.get("quoteAsset")?.toUpperCase() ?? "STRK";
