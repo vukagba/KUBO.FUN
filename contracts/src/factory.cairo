@@ -172,6 +172,8 @@ pub mod KuboFactory {
         #[key]
         token: ContractAddress,
         creator: ContractAddress,
+        name: ByteArray,
+        symbol: ByteArray,
         quote_asset: ContractAddress,
         position_id: u64,
         initial_tick_mag: u128,
@@ -374,6 +376,8 @@ pub mod KuboFactory {
                 TokenLaunched {
                     token,
                     creator,
+                    name,
+                    symbol,
                     quote_asset,
                     position_id,
                     initial_tick_mag: initial_tick.mag,
