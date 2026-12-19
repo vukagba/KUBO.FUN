@@ -72,12 +72,13 @@ The factory constructor is Mainnet-only and pins Ekubo Core, canonical Ekubo Pos
 ### Completed validation — 19 December 2026
 
 **Production contract source**
-- `scarb test`: **13 passed, 0 failed** at release branch commit `69594a323d5d24209b6248b0814982accefe0e8a`.
+- Historical `scarb test`: **13 passed, 0 failed** at release branch commit `69594a323d5d24209b6248b0814982accefe0e8a`.
 - The suite includes Pedersen hash-on-elements and contract-address derivation checks; the Cairo result was cross-checked against the installed Starknet.js runtime.
-- `scarb --release build`: successful at earlier production contract source commit `a150044a8fed3e508a3fce15231fb46f1f59bee5`. The intervening address-vector changes are test-only; no production contract source changed.
+- The production TWAP source has since been updated to use explicit, unit-tested 8,192-observation ring-index helpers. A new wraparound/boundary test was added, so the current contract suite and `scarb --release build` must both be rerun against the latest source. The earlier release build at `a150044a8fed3e508a3fce15231fb46f1f59bee5` is historical and does not validate the new TWAP source.
 
 **Mainnet-fork integration**
-- `snforge test`: 3 passed, 0 failed, 0 ignored on fork-test branch commit `d77838a`.
+- Historical `snforge test`: 3 passed, 0 failed, 0 ignored on fork-test branch commit `d77838a`.
+- The fork-test branch has now been synchronized with the TWAP ring-index changes and extended to exercise native-USDC holder-reward funding, creator allocation, and batch claims. Rerun the updated fork suite with detailed resource and gas reporting before marking this gate complete.
 - The isolated fork-test branch is based directly on production contract source `a150044a8fed3e508a3fce15231fb46f1f59bee5`; it changes only fork-test files and test/debug configuration.
 - Covers pinned Mainnet dependencies, factory deployment, STRK and native-USDC pool creation, Core buy/sell, TWAP history and manipulation resistance, buyback guard and queue preservation, chunked buybacks, and launched-token burns.
 - **Ekubo Router V3.0.13 integration is now PASS:** the advanced fork scenario quotes and executes both buy and sell directions against the newly created Kubo custom-extension pool, then clears output with a 95% minimum and checks token/quote balance deltas. This closes the prior Router fork gate.
