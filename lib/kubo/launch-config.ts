@@ -44,7 +44,7 @@ export const KUBO_LAUNCH_CONFIG = {
   // The remaining net amount is split equally by Kubo custody.
   buyFeeCurrency: "QUOTE_ASSET",
   sellFeeCurrency: "TOKEN",
-  creatorFirstBuyMaxBps: 500,
+  creatorFirstBuyEnabled: false,
   initialPoolAllocationBps: 10_000,
   minimumPoolAllocationBps: 9_500,
   openingBuyProtection: false,
