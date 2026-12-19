@@ -146,6 +146,7 @@ Declarations and factory deployment were explicitly authorized by the user and c
 
 - Factory: `0x07a88c82355665b3c104bcf2b7bd323789a66a629a188ec59c3d74c5e80b73dd`
 - Factory deployment transaction: `0x00d1b4b1a3c9c1a7b0ee90e71c41cf82aaa25f5d696ee5d21645094fe541d1ff`
+- Factory deployment block: `19764173` (Accepted on L2; execution succeeded).
 - Factory owner (live read): `0x044d86a399a8c11f905c362a863bbe981bf7315c07d40e8f5784950b5f1f4066`
 - Treasury (live read): `0x01190c9b2a84d7cca6ff8acedccf05f9a3d0132cf550e752a3d3b857bab0f9aa`
 - Position custody: `0x043e6b4ea6bcf56d26749e455ac34af27df6f409c0bd7e88d25dc1bb350c68d0`
@@ -153,7 +154,7 @@ Declarations and factory deployment were explicitly authorized by the user and c
 - TWAP extension: `0x2338c7029194894f231793e5d561110d794c4b8016e2554c3a6b50786014323`
 - Factory launch count: `0` (live read).
 - Live storage reads confirmed custody, burner, and TWAP links, approved treasury, canonical Ekubo Core and Positions, and intended owner.
-- Deployment block number: **pending receipt lookup**; do not guess. The indexer start block and launch UI must remain unconfigured/disabled until the exact block is recorded.
+- Deployment block number: **19764173** (receipt: Accepted on L2; execution succeeded). The indexer must begin scanning from this block.
 
 Supporting declaration transactions:
 
