@@ -711,7 +711,7 @@ export default function SwapPage() {
                 {busy ? (simulationPassed ? "Confirm in wallet…" : "Simulating swap…") : quoteLoading ? "Getting best route…" : simulationPassed ? "Swap" : "Simulate swap"}
               </button>
             )}
-            <p className="mt-3 text-center text-[10px] leading-5 text-slate-400">The 0.25% StarkLaunch fee, Ekubo swap, minimum-output check and unused-input refund are submitted together in one wallet transaction.</p>
+            <p className="mt-3 text-center text-[10px] leading-5 text-slate-400">Ekubo routing, the on-chain minimum-output check and unused-input refund are submitted together in one wallet transaction.</p>
           </section>
 
           <aside className="space-y-4">
