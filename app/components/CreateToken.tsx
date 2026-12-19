@@ -681,19 +681,21 @@ export default function CreateToken() {
                   </p>
                 )}
 
+                <p className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm leading-5 text-amber-100">
+                  Direct Ekubo launch contracts are being implemented. The old bonding-curve factory is disabled, so launching is temporarily unavailable and no transaction can be submitted.
+                </p>
+
                 <button
                   type="button"
                   onClick={launchToken}
-                  disabled={loading}
-                  className="stark-primary-cta w-full rounded-xl py-4 text-sm transition"
+                  disabled={true}
+                  className="stark-primary-cta w-full cursor-not-allowed rounded-xl py-4 text-sm opacity-50 transition"
                 >
-                  {loading ? "Waiting for wallet..." : `Launch token · ${parseStrkAmount(firstBuyStrk) === null ? "Check amount" : formatStrkAmount(LAUNCH_FEE + parseStrkAmount(firstBuyStrk)!)} STRK`}
+                  Direct Ekubo launch coming soon
                 </button>
 
                 <p className="pb-1 text-center text-xs leading-5 text-slate-400">
-                  Your wallet will request approval before submission.
-                  Network fees are extra. Nothing is submitted until you
-                  approve the wallet transaction.
+                  The form will be re-enabled after the new factory, pool initialization, and custody verification are complete.
                 </p>
               </div>
             )}
