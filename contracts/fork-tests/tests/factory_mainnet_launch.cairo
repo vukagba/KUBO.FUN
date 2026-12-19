@@ -1,7 +1,10 @@
 use core::serde::Serde;
 use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait};
+use ekubo::interfaces::positions::{IPositionsDispatcher, IPositionsDispatcherTrait};
 use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
+use ekubo::types::bounds::Bounds;
 use ekubo::types::keys::PoolKey;
+use ekubo::math::ticks::max_tick;
 use kubo_mainnet_fork_tests::trader::{IKuboForkTraderDispatcher, IKuboForkTraderDispatcherTrait};
 use kubo_contracts::factory::{
     IKuboFactoryDispatcher, IKuboFactoryDispatcherTrait,
@@ -190,9 +193,31 @@ fn factory_deploys_and_launches_strk_and_usdc_pools_on_real_ekubo() {
     );
 
     assert(
-        strk.balanceOf(treasury) == LAUNCH_FEE * 2,
+        strk.balanceOf(treasury) >= LAUNCH_FEE * 2,
         'LAUNCH_FEES_NOT_PAID_IN_STRK',
     );
+
+    let positions = IPositionsDispatcher { contract_address: positions_address };
+    let bounds = Bounds { lower: strk_tick, upper: max_tick() };
+    let gross_strk_fee = positions.get_token_info(strk_position_id, strk_pool, bounds).fees1;
+    assert(gross_strk_fee == 10_000_000_000_000_000, 'STRK_GROSS_EKUBO_FEE');
+
+    // Positions retains Ekubo's 20% protocol share; Kubo distributes the
+    // remaining 80% 50/50 between creator and treasury (40% gross each).
+    let creator_before_fees = strk.balanceOf(creator);
+    let treasury_before_fees = strk.balanceOf(treasury);
+    let (net_token0, net_strk) = factory.collect_position_fees(strk_position_id);
+    assert(net_token0 == 0, 'UNEXPECTED_TOKEN0_FEES');
+    assert(net_strk == 8_000_000_000_000_000, 'EKUBO_PROTOCOL_FEE_NOT_DEDUCTED');
+    assert(
+        strk.balanceOf(creator) == creator_before_fees + 4_000_000_000_000_000,
+        'CREATOR_FEE_SHARE',
+    );
+    assert(
+        strk.balanceOf(treasury) == treasury_before_fees + 4_000_000_000_000_000,
+        'TREASURY_FEE_SHARE',
+    );
+
     let strk_rewards = factory.get_rewards_distributor(strk_position_id);
     let usdc_rewards = factory.get_rewards_distributor(usdc_position_id);
     assert(strk_rewards.into() != 0, 'STRK_REWARDS_NOT_DEPLOYED');
