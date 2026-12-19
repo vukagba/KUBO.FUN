@@ -19,8 +19,6 @@ use ekubo::math::ticks::{max_tick, sqrt_ratio_to_tick, tick_to_sqrt_ratio};
 use ekubo::types::bounds::Bounds;
 use ekubo::types::i129::i129;
 use ekubo::types::keys::PoolKey;
-use pragma_lib::abi::{IPragmaABIDispatcher, IPragmaABIDispatcherTrait};
-use pragma_lib::types::DataType;
 #[starknet::interface]
 pub trait IKuboTokenVerification<TContractState> {
     fn totalSupply(self: @TContractState) -> u256;
@@ -52,11 +50,10 @@ const KUBO_FIXED_SUPPLY: u128 = 1_000_000_000_000_000_000_000_000_000;
 const KUBO_LAUNCH_FEE_STRK: u256 = 50_000_000_000_000_000_000;
 const KUBO_POOL_FEE_1_PERCENT: u128 = 3402823669209384634633746074317682114;
 const Q128: u256 = 0x100000000000000000000000000000000;
-const PRICE_USD_E8_USDC_PEG: u128 = 100_000_000;
-const MAX_ORACLE_AGE_SECONDS: u64 = 120;
-// Require at least three fresh source observations; two-source medians can
-// be skewed by a single outlier and are not accepted for opening-price setup.
-const MIN_ORACLE_SOURCES: u32 = 3;
+const KUBO_STARTING_MARKET_CAP_STRK_RAW: u256 = 50_000_000_000_000_000_000_000;
+// Fixed USD snapshot: 50,000 STRK at $0.046/STRK = $2,300 = 2,300 USDC.
+// This snapshot only translates the canonical STRK valuation for USDC pools.
+const KUBO_STARTING_MARKET_CAP_USDC_RAW: u256 = 2_300_000_000;
 const MAX_SALT_ATTEMPTS: u32 = 256;
 const CONTRACT_ADDRESS_PREFIX: felt252 = 0x535441524b4e45545f434f4e54524143545f41444452455353;
 const L2_ADDRESS_UPPER_BOUND: u256 =
@@ -140,28 +137,12 @@ fn predict_deployed_address(
     normalized_felt.try_into().expect('ADDRESS_CAST')
 }
 
-fn normalize_price_e8(price: u128, decimals: u32) -> u128 {
-    assert(price > 0, 'ORACLE_PRICE_ZERO');
-    if decimals == 8 {
-        price
-    } else if decimals < 8 {
-        let scaled: u256 = price.into() * pow10(8 - decimals);
-        scaled.try_into().expect('PRICE_SCALE_OVERFLOW')
-    } else {
-        price / pow10(decimals - 8).try_into().expect('PRICE_SCALE_OVERFLOW')
-    }
-}
-
-// Returns the floor tick whose sqrt ratio is at or below the target $0.000004
-// opening price. Ekubo's tick spacing is 1, so no further alignment is needed.
-fn opening_tick(quote_usd_price_e8: u128, quote_decimals: u32) -> i129 {
-    assert(quote_usd_price_e8 > 0, 'QUOTE_PRICE_ZERO');
-    assert(quote_decimals <= 18, 'QUOTE_DECIMALS');
-    let quote_unit_adjustment = pow10(18 - quote_decimals);
-    // $0.000004 * 1e8 = 400. In base units:
-    // price(token1/token0) = 400 / (quoteUsdE8 * 10^(18-quoteDecimals)).
-    let denominator: u256 = quote_usd_price_e8.into() * quote_unit_adjustment;
-    let price_x128 = (400_u256 * Q128) / denominator;
+// Opening valuation is denominated directly in the selected quote asset.
+// The market-cap argument is in that token's smallest units; dividing by the
+// fixed 1B-token supply gives the raw token1/token0 pool price.
+pub fn opening_tick(quote_market_cap_raw: u256) -> i129 {
+    assert(quote_market_cap_raw > 0, 'QUOTE_MARKET_CAP_ZERO');
+    let price_x128 = (quote_market_cap_raw * Q128) / KUBO_FIXED_SUPPLY.into();
     let sqrt_ratio: u256 = Sqrt::sqrt(price_x128 * Q128).into();
     sqrt_ratio_to_tick(sqrt_ratio)
 }
@@ -169,20 +150,18 @@ fn opening_tick(quote_usd_price_e8: u128, quote_decimals: u32) -> i129 {
 #[starknet::contract]
 pub mod KuboFactory {
     use super::{
-        Bounds, ClassHash, ContractAddress, DataType, PoolKey, i129, IPragmaABIDispatcher,
-        IPragmaABIDispatcherTrait, IERC20Dispatcher, IERC20DispatcherTrait,
+        Bounds, ClassHash, ContractAddress, PoolKey, i129, IERC20Dispatcher, IERC20DispatcherTrait,
         IQuoteTokenMetadataDispatcher, IQuoteTokenMetadataDispatcherTrait,
         IKuboTokenVerificationDispatcher, IKuboTokenVerificationDispatcherTrait,
         IKuboPositionCustodyDispatcher, IKuboPositionCustodyDispatcherTrait,
         IKuboTwapExtensionAdminDispatcher, IKuboTwapExtensionAdminDispatcherTrait,
         KUBO_FIXED_SUPPLY, KUBO_LAUNCH_FEE_STRK, KUBO_POOL_FEE_1_PERCENT,
-        MAX_ORACLE_AGE_SECONDS, MAX_SALT_ATTEMPTS, Zero,
-        MIN_ORACLE_SOURCES, PRICE_USD_E8_USDC_PEG, STARKNET_MAINNET_CHAIN_ID,
+        MAX_SALT_ATTEMPTS, Zero, STARKNET_MAINNET_CHAIN_ID,
         EKUBO_MAINNET_CORE, EKUBO_MAINNET_POSITIONS, STRK_MAINNET_TOKEN,
         USDC_MAINNET_TOKEN, PRAGMA_MAINNET_ORACLE,
-        SyscallResultTrait, get_block_timestamp, get_caller_address, get_contract_address,
+        SyscallResultTrait, get_caller_address, get_contract_address,
         get_execution_info,
-        max_liquidity_for_token0, max_tick, normalize_price_e8, opening_tick,
+        max_liquidity_for_token0, max_tick, opening_tick,
         predict_deployed_address, tick_to_sqrt_ratio, deploy_syscall,
         Map, StorageMapReadAccess, StorageMapWriteAccess, StoragePointerReadAccess,
         StoragePointerWriteAccess, Serde,
@@ -362,33 +341,20 @@ pub mod KuboFactory {
                 'QUOTE_ASSET_DISABLED',
             );
 
-            // STRK needs a fresh on-chain USD oracle value to preserve the
-            // $4,000 opening market-cap target. Native USDC uses its $1 peg.
+            // Both quote assets use a fixed quote-denominated opening valuation.
+            // STRK is exactly 50,000 STRK. USDC uses the $0.046/STRK reference
+            // snapshot recorded on 19 Dec 2026: 50,000 STRK = 2,300 USDC.
+            // Pragma is deliberately not called here: an oracle outage must
+            // never prevent STRK or USDC token creation.
             let quote_metadata = IQuoteTokenMetadataDispatcher { contract_address: quote_asset };
             let expected_decimals: u8 = if quote_asset == strk_address { 18 } else { 6 };
             assert(quote_metadata.decimals() == expected_decimals, 'QUOTE_DECIMALS_MISMATCH');
-            let quote_decimals: u32 = expected_decimals.into();
-            let quote_usd_price_e8: u128 = if quote_asset == usdc_address {
-                PRICE_USD_E8_USDC_PEG
+            let quote_market_cap_raw: u256 = if quote_asset == strk_address {
+                KUBO_STARTING_MARKET_CAP_STRK_RAW
             } else {
-                let pragma = IPragmaABIDispatcher {
-                    contract_address: self.pragma_oracle.read(),
-                };
-                let response = pragma.get_data_median(DataType::SpotEntry('STRK/USD'));
-                let now = get_block_timestamp();
-                assert(response.num_sources_aggregated >= MIN_ORACLE_SOURCES, 'ORACLE_SOURCES');
-                assert(response.last_updated_timestamp <= now, 'ORACLE_FUTURE');
-                assert(
-                    now - response.last_updated_timestamp <= MAX_ORACLE_AGE_SECONDS,
-                    'ORACLE_STALE',
-                );
-                if let Option::Some(expiration) = response.expiration_timestamp {
-                    assert(expiration >= now, 'ORACLE_EXPIRED');
-                };
-                normalize_price_e8(response.price, response.decimals)
+                KUBO_STARTING_MARKET_CAP_USDC_RAW
             };
-
-            let initial_tick = opening_tick(quote_usd_price_e8, quote_decimals);
+            let initial_tick = opening_tick(quote_market_cap_raw);
             let upper_tick = max_tick();
             let bounds = Bounds { lower: initial_tick, upper: upper_tick };
 
