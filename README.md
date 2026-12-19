@@ -39,4 +39,4 @@ npm run lint
 npm run build
 ```
 
-Add contract and integration tests as the direct-to-Ekubo launch architecture is implemented. A successful build alone is not sufficient for launch readiness.
+See [the direct-Ekubo deployment and verification checklist](docs/DEPLOYMENT_DIRECT_EKUBO.md). Add contract and integration tests as the launch architecture is implemented. A successful build alone is not sufficient for launch readiness.
