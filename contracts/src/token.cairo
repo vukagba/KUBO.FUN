@@ -27,6 +27,7 @@ pub trait IKuboToken<TContractState> {
     fn transferFrom(
         ref self: TContractState, sender: ContractAddress, recipient: ContractAddress, amount: u256,
     ) -> bool;
+    fn burn_from_custody(ref self: TContractState, amount: u256);
 }
 
 #[starknet::contract]
@@ -44,6 +45,7 @@ pub mod KuboToken {
         total_supply: u256,
         balances: Map<ContractAddress, u256>,
         allowances: Map<(ContractAddress, ContractAddress), u256>,
+        authorized_burner: ContractAddress,
     }
 
     #[event]
@@ -77,13 +79,16 @@ pub mod KuboToken {
         name: ByteArray,
         symbol: ByteArray,
         initial_holder: ContractAddress,
+        authorized_burner: ContractAddress,
     ) {
         assert(!initial_holder.is_zero(), 'HOLDER_ZERO');
+        assert(!authorized_burner.is_zero(), 'BURNER_ZERO');
         assert(name.len() > 0 && name.len() <= 31, 'NAME_LENGTH');
         assert(symbol.len() > 0 && symbol.len() <= 10, 'SYMBOL_LENGTH');
 
         self.name.write(name);
         self.symbol.write(symbol);
+        self.authorized_burner.write(authorized_burner);
         self.total_supply.write(KUBO_FIXED_SUPPLY);
         self.balances.write(initial_holder, KUBO_FIXED_SUPPLY);
         self.emit(
@@ -216,5 +221,21 @@ pub mod KuboToken {
             );
             true
         }
+        fn burn_from_custody(ref self: ContractState, amount: u256) {
+            let burner = get_caller_address();
+            assert(burner == self.authorized_burner.read(), 'ONLY_BURNER');
+            let balance = self.balances.read(burner);
+            assert(balance >= amount, 'BURN_BALANCE');
+            self.balances.write(burner, balance - amount);
+            self.total_supply.write(self.total_supply.read() - amount);
+            self.emit(
+                Transfer {
+                    from: burner,
+                    to: Zero::zero(),
+                    value: amount,
+                },
+            );
+        }
+
     }
 }
