@@ -633,7 +633,7 @@ function TokenDetailsContent() {
     <main className="min-h-screen bg-[#101A2A] text-[#F4F0E6]">
       <header className="border-b border-white/10 bg-[#101A2A]">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-          <a
+          <Link
             href="/"
             className="ml-auto rounded-lg border border-white/10 px-4 py-2 text-sm text-[#F4F0E6] hover:bg-[#101A2A]"
           >
@@ -845,7 +845,7 @@ function TokenDetailsContent() {
                     className="mt-1 block break-all font-mono text-xs text-[#F4F0E6] hover:text-[#c58a08]"
                   >
                     {shortAddress(ownLaunch.creator)}
-                  </Link>
+                  </a>
                 ) : (
                   <p className="mt-1 text-sm text-[#F4F0E6]">Creator address is not currently indexed.</p>
                 )}
