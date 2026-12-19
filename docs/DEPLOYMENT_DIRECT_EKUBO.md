@@ -83,6 +83,26 @@ The passing fork suite covers:
 
 The release contract package also passed `scarb test` (11 passed, 0 failed) and `scarb --release build` at the recorded release source commit. Do not rerun these successful checks unless a later contract-source change requires it.
 
+### Frontend validation completed on 19 December 2026
+
+At the recorded local source state, the user ran:
+
+- `npm test`: 14 tests passed, 0 failed.
+- `npm run lint`: 0 errors; 85 warnings remain. These include existing React hook, unused-variable, `any`, and image optimization warnings.
+- `npm run build`: successful production build; TypeScript completed and all 39 pages generated.
+
+After that successful run, the release branch received two narrowly scoped integration fixes:
+- The swap page now loads factory launches from `/api/launches`, resolves those launched tokens in its token state, and adds them to the swap selector. A token still cannot be traded unless Ekubo returns a fresh executable route and the Router/account simulation passes.
+- The factory launch event API now follows all continuation pages, detects repeated cursors, and fails rather than silently returning a truncated launch list.
+
+These two new frontend/API changes require one fresh consolidated `npm test && npm run lint && npm run build` run. The earlier successful run must not be represented as validation of these later edits.
+
+### Ekubo Router integration test in progress
+
+The Router address was checked against Ekubo's official Starknet contract-address page: Router V3.0.13 is the latest Starknet Router at the address configured by Kubo. Kubo's quote-route field encoding matches Ekubo's documented Starknet Quoter route shape.
+
+A new test-only scenario has been added to the isolated `test/kubo-mainnet-fork-suite` branch to exercise Router V3.0.13 quote, buy, sell, expiry and minimum-output clearing directly against Kubo's custom TWAP pool on the Mainnet fork. This additional test has not yet been run and must pass before the Router integration gate can be marked complete.
+
 ### Still required before Mainnet
 
 - Independently verify the Starknet contract-address derivation routine against official Starknet deployment-address test vectors.
