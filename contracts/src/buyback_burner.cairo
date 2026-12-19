@@ -2,7 +2,7 @@ use starknet::{ContractAddress, get_caller_address, get_contract_address};
 use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait, ILocker, SwapParameters};
 use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
 use ekubo::components::util::{call_core_with_callback, consume_callback_data, handle_delta, serialize};
-use ekubo::math::ticks::max_sqrt_ratio;
+use ekubo::math::ticks::{max_sqrt_ratio, tick_to_sqrt_ratio};
 use ekubo::math::muldiv::muldiv;
 use ekubo::types::i129::i129;
 use ekubo::types::keys::PoolKey;
@@ -50,6 +50,11 @@ pub trait IKuboPositionCustodyBurn<TContractState> {
     fn burn_buyback_tokens(ref self: TContractState, token: ContractAddress, amount: u128);
 }
 
+#[starknet::interface]
+pub trait IKuboTwapExtension<TContractState> {
+    fn get_average_tick_over_last(self: @TContractState, pool_key: PoolKey) -> i129;
+}
+
 #[starknet::contract]
 pub mod KuboBuybackBurner {
     use core::num::traits::Zero;
@@ -60,9 +65,10 @@ pub mod KuboBuybackBurner {
         BuybackData, BuybackResult, ContractAddress, ICoreDispatcher, ICoreDispatcherTrait,
         IERC20Dispatcher, IERC20DispatcherTrait, IKuboBuybackBurner,
         IKuboPositionCustodyBurnDispatcher, IKuboPositionCustodyBurnDispatcherTrait,
+        IKuboTwapExtensionDispatcher, IKuboTwapExtensionDispatcherTrait,
         ILocker, KUBO_POOL_FEE_1_PERCENT, Q128, BUYBACK_MIN_OUTPUT_BPS, SwapParameters,
         call_core_with_callback, consume_callback_data, get_caller_address,
-        get_contract_address, handle_delta, i129, max_sqrt_ratio, muldiv, serialize, PoolKey,
+        get_contract_address, handle_delta, i129, max_sqrt_ratio, tick_to_sqrt_ratio, muldiv, serialize, PoolKey,
     };
 
     #[storage]
@@ -70,6 +76,7 @@ pub mod KuboBuybackBurner {
         owner: ContractAddress,
         custody: ContractAddress,
         core: ICoreDispatcher,
+        twap_extension: ContractAddress,
         pending: Map<(ContractAddress, ContractAddress), u128>,
         total_pending_by_quote: Map<ContractAddress, u128>,
     }
@@ -103,13 +110,16 @@ pub mod KuboBuybackBurner {
         owner: ContractAddress,
         custody: ContractAddress,
         core: ContractAddress,
+        twap_extension: ContractAddress,
     ) {
         assert(!owner.is_zero(), 'OWNER_ZERO');
         assert(!custody.is_zero(), 'CUSTODY_ZERO');
         assert(!core.is_zero(), 'CORE_ZERO');
+        assert(!twap_extension.is_zero(), 'TWAP_EXTENSION_ZERO');
         self.owner.write(owner);
         self.custody.write(custody);
         self.core.write(ICoreDispatcher { contract_address: core });
+        self.twap_extension.write(twap_extension);
     }
 
     #[abi(embed_v0)]
@@ -155,11 +165,14 @@ pub mod KuboBuybackBurner {
                 token1: quote_token,
                 fee: KUBO_POOL_FEE_1_PERCENT,
                 tick_spacing: 1,
-                extension: 0.try_into().unwrap(),
+                extension: self.twap_extension.read(),
             };
+            let twap_tick = IKuboTwapExtensionDispatcher {
+                contract_address: self.twap_extension.read(),
+            }.get_average_tick_over_last(pool_key);
+            let sqrt_ratio = tick_to_sqrt_ratio(twap_tick);
+            assert(sqrt_ratio > 0, 'TWAP_PRICE_UNAVAILABLE');
             let core = self.core.read();
-            let sqrt_ratio = core.get_pool_price(pool_key).sqrt_ratio;
-            assert(sqrt_ratio > 0, 'POOL_PRICE_UNAVAILABLE');
             let data = BuybackData {
                 pool_key,
                 amount,
