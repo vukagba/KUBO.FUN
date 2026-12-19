@@ -223,7 +223,7 @@ export default function ExploreMarkets({
           </div>
           <div className="flex flex-wrap gap-2">
             <a href="/discover" className="rounded-xl border border-white/15 bg-[#202E40] px-4 py-2.5 text-sm font-semibold text-slate-100 hover:bg-[#26364B]">Our launches</a>
-            <a href="/#create-token" className="stark-primary-cta rounded-xl px-4 py-2.5 text-sm transition-colors">Launch a Token</a>
+            <a href="/#create-token" className="kubo-primary-cta rounded-xl px-4 py-2.5 text-sm transition-colors">Launch a Token</a>
           </div>
         </div>
 
