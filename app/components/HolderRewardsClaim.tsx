@@ -79,6 +79,8 @@ export default function HolderRewardsClaim({
   useEffect(() => {
     let active = true;
     setLoading(true);
+    const refresh = () => void loadClaimable();
+    window.addEventListener("kubo-holder-rewards-updated", refresh);
     void loadClaimable()
       .catch((error) => {
         if (active) setMessage(error instanceof Error ? error.message : "Could not load holder rewards.");
@@ -88,6 +90,7 @@ export default function HolderRewardsClaim({
       });
     return () => {
       active = false;
+      window.removeEventListener("kubo-holder-rewards-updated", refresh);
     };
   }, [loadClaimable]);
 
