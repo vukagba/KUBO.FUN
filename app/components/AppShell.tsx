@@ -60,16 +60,8 @@ function GlobalSidebar() {
       className="fixed left-0 top-0 z-[80] hidden h-screen w-[220px] flex-col border-r border-white/[0.08] bg-[#0D192A]/95 px-4 py-5 backdrop-blur-xl md:flex"
     >
       <Link href="/" title="Kubo home" className="mb-8 flex h-12 shrink-0 items-center gap-3 px-1">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#C7A45A]/35 bg-[radial-gradient(circle,rgba(226,196,125,0.22),rgba(201,164,87,0.07)_58%,transparent_75%)] shadow-[0_0_22px_rgba(201,164,87,0.14)]">
-          <img
-            src="/kubo-logo.png"
-            alt="Kubo logo"
-            className="h-9 w-9 object-contain drop-shadow-[0_0_5px_rgba(226,196,125,0.65)]"
-          />
-        </span>
-        <span className="whitespace-nowrap rounded-md bg-[#F5F0E5] px-2 py-1 text-lg font-extrabold tracking-tight">
-          <span className="text-[#111827]">STARK</span><span className="text-[#B58A35]">LAUNCH</span>
-        </span>
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#C7A45A]/35 bg-[#C7A45A]/10 text-2xl font-black text-[#D6B66C]">K</span>
+        <span className="rounded-md bg-[#F5F0E5] px-3 py-1 text-lg font-extrabold tracking-[0.12em] text-[#111827]">KUBO</span>
       </Link>
 
       <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-600">
@@ -307,12 +299,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
         <footer className="border-t border-white/[0.08] px-6 py-6">
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
             <span>Â© {new Date().getFullYear()} Kubo</span>
-            <span className="inline-flex items-center gap-2">
-              <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
-                <path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-4.9-7.2L5.7 22H2.5l7.3-8.4L1.8 2h6.5l4.4 6.6L18.9 2Zm-1.1 18h1.7L7.3 3.9H5.5L17.8 20Z" />
-              </svg>
-              Follow us on X
-            </Link>
+            <span className="text-xs text-slate-500">Built on Starknet Mainnet</span>
           </div>
         </footer>
 
