@@ -65,11 +65,9 @@ function formatRelativeTime(timestamp: number) {
 export default function TokenChart({
   tokenAddress,
   quoteAsset,
-  tokenDecimals = 18,
 }: {
   tokenAddress: string;
   quoteAsset?: "STRK" | "USDC" | null;
-  tokenDecimals?: number;
 }) {
   const [interval, setInterval] = useState<number>(300);
   const [candles, setCandles] = useState<Candle[]>([]);
