@@ -9,6 +9,16 @@ use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait};
 use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
 use ekubo::interfaces::erc721::{IERC721Dispatcher, IERC721DispatcherTrait};
 use ekubo::interfaces::positions::{IPositionsDispatcher, IPositionsDispatcherTrait};
+
+#[starknet::interface]
+pub trait IPositionsClear<TContractState> {
+    fn clear_minimum_to_recipient(
+        self: @TContractState,
+        token: IERC20Dispatcher,
+        minimum: u256,
+        recipient: ContractAddress,
+    ) -> u256;
+}
 use ekubo::types::bounds::{Bounds, BoundsTrait};
 use ekubo::types::i129::i129;
 use ekubo::types::keys::{PoolKey, PoolKeyTrait};
@@ -45,7 +55,7 @@ pub mod KuboPositionCustody {
     use super::{
         Bounds, BoundsTrait, ContractAddress, ICoreDispatcher, ICoreDispatcherTrait,
         IERC20Dispatcher, IERC20DispatcherTrait, IERC721Dispatcher, IERC721DispatcherTrait, IPositionsDispatcher,
-        IPositionsDispatcherTrait, IKuboPositionCustody,
+        IPositionsDispatcherTrait, IPositionsClearDispatcher, IPositionsClearDispatcherTrait, IKuboPositionCustody,
         KUBO_POOL_FEE_1_PERCENT, Map, PoolKey, PoolKeyTrait, StorageMapReadAccess,
         StorageMapWriteAccess, StoragePointerReadAccess, StoragePointerWriteAccess,
         TryInto, Zero, get_caller_address, get_contract_address, i129,
@@ -168,55 +178,50 @@ pub mod KuboPositionCustody {
             let token0 = IERC20Dispatcher { contract_address: pool_key.token0 };
             let token1 = IERC20Dispatcher { contract_address: pool_key.token1 };
 
-            // Positions is shared across every LP. Refuse to proceed if it has
-            // any pre-existing token balance, so this launch cannot consume or
-            // sweep another position owner's residual funds.
+            // Positions is shared across every LP. The new launch token is
+            // unique, so its balance must be zero before this launch. Do not
+            // require or sweep the shared quote-token balance: other LPs may
+            // have unrelated quote-token dust in the Positions contract.
             assert(token0.balanceOf(positions_address) == 0, 'TOKEN0_POSITIONS_DUST');
-            assert(token1.balanceOf(positions_address) == 0, 'TOKEN1_POSITIONS_DUST');
-
-            if amount0 > 0 {
-                assert(token0.transfer(positions_address, amount0.into()), 'TOKEN0_TRANSFER');
-            }
-            if amount1 > 0 {
-                assert(token1.transfer(positions_address, amount1.into()), 'TOKEN1_TRANSFER');
-            }
+            let quote_balance_before = token1.balanceOf(positions_address);
+            assert(token0.transfer(positions_address, amount0.into()), 'TOKEN0_TRANSFER');
             assert(token0.balanceOf(positions_address) == amount0.into(), 'TOKEN0_FUNDING_AMOUNT');
-            assert(token1.balanceOf(positions_address) == amount1.into(), 'TOKEN1_FUNDING_AMOUNT');
 
-            // This canonical helper deposits the maximum liquidity supported
-            // by the supplied budgets, then clears both unused token balances
-            // back to this caller. Since pre-existing balances were zero, only
-            // this launch's unused amounts are returned to Kubo custody.
+            // Mint the NFT to this custody contract, then deposit only the
+            // explicit token0 budget. This avoids Positions.deposit() reading
+            // and consuming any unrelated shared token balances.
             let positions = IPositionsDispatcher { contract_address: positions_address };
-            let (position_id, liquidity, unused0_raw, unused1_raw) =
-                positions.mint_and_deposit_and_clear_both(pool_key, bounds, min_liquidity);
-            assert(liquidity > 0, 'ZERO_LIQUIDITY');
+            let position_id = positions.mint_v2(0.try_into().unwrap());
+            let liquidity = positions.deposit_amounts(
+                position_id, pool_key, bounds, amount0, 0, min_liquidity,
+            );
+            assert(liquidity >= min_liquidity, 'MIN_LIQUIDITY_NOT_MET');
 
+            // Clear only this unique launch token back to custody. Never clear
+            // the shared quote asset from the Positions contract.
+            let clear = IPositionsClearDispatcher { contract_address: positions_address };
+            let unused0_raw = clear.clear_minimum_to_recipient(
+                token0, 0, get_contract_address(),
+            );
             let unused0: u128 = unused0_raw.try_into().expect('UNUSED0_OVERFLOW');
-            let unused1: u128 = unused1_raw.try_into().expect('UNUSED1_OVERFLOW');
             assert(unused0 <= amount0, 'TOKEN0_BUDGET');
-            assert(unused1 <= amount1, 'TOKEN1_BUDGET');
+            assert(token0.balanceOf(positions_address) == 0, 'TOKEN0_DUST_REMAINS');
+            assert(
+                token1.balanceOf(positions_address) == quote_balance_before,
+                'QUOTE_DUST_TOUCHED',
+            );
 
-            // Return the unused budget to the calling factory; no token dust
-            // remains in the shared Positions contract or custody contract.
+            // Return any rounding remainder to the factory. It remains locked
+            // there; no creator or external account can withdraw it.
             if unused0 > 0 {
                 assert(
                     token0.transfer(self.owner.read(), unused0.into()),
                     'TOKEN0_REFUND',
                 );
             }
-            if unused1 > 0 {
-                assert(
-                    token1.transfer(self.owner.read(), unused1.into()),
-                    'TOKEN1_REFUND',
-                );
-            }
-
-            assert(token0.balanceOf(positions_address) == 0, 'TOKEN0_DUST_REMAINS');
-            assert(token1.balanceOf(positions_address) == 0, 'TOKEN1_DUST_REMAINS');
 
             let deposited_amount0 = amount0 - unused0;
-            let deposited_amount1 = amount1 - unused1;
+            let deposited_amount1 = 0_u128;
             assert(deposited_amount0.into() * 10_000_u256 >= amount0.into() * 9_500_u256, 'POOL_ALLOCATION_BELOW_95');
             assert(deposited_amount1 == 0, 'QUOTE_SIDE_NOT_ZERO');
 
