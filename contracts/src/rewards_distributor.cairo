@@ -165,6 +165,11 @@ pub mod KuboRewardsDistributor {
             assert(!self.claimed.read(key), 'ALREADY_CLAIMED');
             let previous = self.claimable.read(key);
             let allocated = self.epoch_allocated.read((reward_token, epoch));
+            let funded = self.epoch_funded.read((reward_token, epoch));
+            // Once every funded unit has been assigned, the epoch is closed.
+            // This keeps claim cursors safe: a holder can never pass an epoch
+            // and later have the creator add or move allocations behind it.
+            assert(allocated < funded, 'EPOCH_FINALIZED');
             let next_allocated = allocated - previous + amount;
             assert(next_allocated <= self.epoch_funded.read((reward_token, epoch)), 'OVER_ALLOCATED');
             self.claimable.write(key, amount);
