@@ -785,6 +785,7 @@ function TokenDetailsContent() {
                     tokenSymbol={token.symbol}
                     tokenName={token.name}
                     tokenDecimals={token.decimals ?? 18}
+                    quoteSymbol={ownLaunch?.quoteSymbol ?? "STRK"}
                   />
                 </div>
               </aside>
