@@ -1,0 +1,29 @@
+use ekubo::types::i129::i129;
+
+/// Interpolate cumulative tick at target_time between two observations.
+/// The tick is constant between observations because a new observation is
+/// written immediately before the first swap at each new block timestamp.
+pub fn interpolate_tick_cumulative(
+    base_cumulative: i129,
+    next_cumulative: i129,
+    base_time: u64,
+    next_time: u64,
+    target_time: u64,
+) -> i129 {
+    let elapsed = i129 { mag: (next_time - base_time).into(), sign: false };
+    let tick = (next_cumulative - base_cumulative) / elapsed;
+    base_cumulative
+        + tick * i129 { mag: (target_time - base_time).into(), sign: false }
+}
+
+/// Return the arithmetic average tick over an elapsed-time interval.
+/// Averaging ticks corresponds to a geometric time-weighted average price.
+pub fn average_tick(
+    start_cumulative: i129,
+    end_cumulative: i129,
+    start_time: u64,
+    end_time: u64,
+) -> i129 {
+    (end_cumulative - start_cumulative)
+        / i129 { mag: (end_time - start_time).into(), sign: false }
+}
