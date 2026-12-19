@@ -30,6 +30,7 @@ Official references:
 - https://ekubo.org/docs/reference/contracts/starknet/
 - https://ekubo.org/docs/user-guides/add-liquidity/
 - https://github.com/EkuboProtocol/starknet-contracts
+- Native USDC on Starknet: https://www.circle.com/blog/now-available-native-usdc-cctp-on-starknet
 
 ## Required launch transaction flow
 
@@ -50,8 +51,10 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Sell fee is charged and collected in the token being sold.
 - Approved trading fee: 1%.
 - Approved split: 50% creator, 30% Kubo treasury, 20% Ekubo.
-- Buy fee is collected in STRK; sell fee is collected in the token being sold. Apply the split in the fee's native denomination; do not silently convert either fee.
-- The denomination and split must be reflected consistently in contract accounting, quote calculations, transaction previews, fee events, treasury balances, analytics, and UI labels.
+- Buy fee is always collected in STRK, even when the selected pool quote asset is USDC or SOL. The launch/trade flow must calculate the 1% buy fee's STRK equivalent using a fresh, validated price/quote, show it separately, and require sufficient STRK balance and approval. Never silently deduct the buy fee in USDC or SOL.
+- Sell fee is collected in the launched token being sold.
+- Apply the 50/30/20 split in the fee's native denomination; do not silently convert either fee.
+- The denomination and split must be reflected consistently in contract accounting, quote calculations, transaction previews, fee events, treasury balances, analytics, and UI labels. The 50/30/20 Kubo fee allocation is distinct from Ekubo's own pool/LP protocol-fee mechanics.
 - Approved launch creation fee: 50 STRK, separate from trading fees and network gas.
 
 ## Security requirements
@@ -77,7 +80,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 
 - Fixed supply: exactly 1,000,000,000 tokens; no other supply presets.
 - Target opening market capitalization: approximately USD 4,000.
-- Supported quote assets: STRK, USDC, and SOL (the Starknet token contract/address and supported route for SOL must be validated before enabling it in production).
+- Supported quote assets: STRK, native USDC on Starknet (`0x033068F6539f8e6e6b131e6B2B814e6c34A5224bC66947c47DaB9dFeE93b35fb`), and a verified Starknet representation of SOL. Do not label USDC.e as native USDC. SOL must remain disabled until its Starknet token contract, issuer/bridge representation, decimals, liquidity, and oracle/quote path are independently verified.
 - Launch creation fee: 50 STRK.
 - Optional creator first buy: up to 5% of supply.
 - Initial pool allocation: at least 95% of supply; full supply participates in the launch allocation model.
@@ -90,6 +93,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 ## Remaining engineering/security decisions before contract implementation
 
 - Exact initial liquidity funding source and quote/token amounts under the preset model; creators must not be asked to calculate or contribute a separate liquidity amount unless separately approved.
+- Confirm the canonical Starknet SOL representation and its contract address before enabling SOL as a launch quote asset. Native Solana SPL SOL cannot be used directly as an ERC-20-style Starknet Ekubo pool token; a Starknet-side representation and supported liquidity route are required.
 - Ekubo fee tier, tick spacing, extension, and price-range width for each supported quote asset.
 - Exact handling of the optional creator first buy so the supply allocation, 95% minimum pool allocation, and $4,000 opening market cap remain mathematically consistent.
 - Confirm whether LP principal is permanently locked or governed by a transparent timelock/DAO policy; creator withdrawal remains prohibited either way.
