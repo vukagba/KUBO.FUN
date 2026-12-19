@@ -3,16 +3,17 @@ export const KUBO_LAUNCH_CONFIG = {
   tokenDecimals: 18,
   targetOpeningMarketCapUsd: 4_000,
   launchFeeStrk: 50n * 10n ** 18n,
-  kuboPlatformFeeBps: 100,
-  ekuboPoolFeeTier: null,
-  ekuboPoolFeesIncludedInKuboPlatformFee: false,
-  buyFeeCurrency: "STRK",
-  sellFeeCurrency: "TOKEN",
+  // Launchy's model: one 1% Ekubo pool swap fee, shared across all pool trades.
+  ekuboPoolSwapFeeBps: 100,
   feeSplitBps: {
     creator: 5_000,
     kubo: 3_000,
-    ekuboPlatformShare: 2_000,
+    ekuboProtocol: 2_000,
   },
+  // Pool swap fees are denominated in the pool's input asset:
+  // quote asset on buys and launched token on sells.
+  buyFeeCurrency: "QUOTE_ASSET",
+  sellFeeCurrency: "TOKEN",
   creatorFirstBuyMaxBps: 500,
   initialPoolAllocationBps: 10_000,
   minimumPoolAllocationBps: 9_500,
@@ -54,6 +55,6 @@ export function isKuboQuoteAssetEnabled(symbol: string): boolean {
 }
 
 export function validateKuboFeeSplit(): boolean {
-  const { creator, kubo, ekuboPlatformShare } = KUBO_LAUNCH_CONFIG.feeSplitBps;
-  return creator + kubo + ekuboPlatformShare === 10_000;
+  const { creator, kubo, ekuboProtocol } = KUBO_LAUNCH_CONFIG.feeSplitBps;
+  return creator + kubo + ekuboProtocol === 10_000;
 }
