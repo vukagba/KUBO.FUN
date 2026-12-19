@@ -763,7 +763,7 @@ function TokenDetailsContent() {
                 <div className="border-b border-white/10 p-5">
                   <p className="text-xs font-semibold uppercase tracking-widest text-[#F4F0E6]">Trade token</p>
                   <h2 className="mt-1 text-xl font-bold">Buy / Sell {token.symbol}</h2>
-                  <p className="mt-2 text-xs leading-5 text-[#F4F0E6]">Trading is routed through the token's available Starknet pool.</p>
+                  <p className="mt-2 text-xs leading-5 text-[#F4F0E6]">Trading is routed through the token&apos;s available Starknet pool.</p>
                 </div>
                 <div className="space-y-4 p-5">
                   <div className="flex items-center justify-between">
