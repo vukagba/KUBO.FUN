@@ -193,6 +193,13 @@ fn first_strk_and_usdc_buyer_swaps_match_ekubo_v5_1_math() {
     assert(!strk.consumed_amount.sign, 'STRK_INPUT_DIRECTION');
     assert(strk.fee_amount == 10_000_000_000_000_000, 'STRK_SWAP_FEE');
     assert(strk.calculated_amount == 19_799_607_967_665_070_977_159, 'STRK_FIRST_BUY_OUTPUT');
+    // At the post-fee spot price the output would be 19,800 tokens.
+    // The exact curve impact is below 1 basis point.
+    assert(
+        (19_800_000_000_000_000_000_000 - strk.calculated_amount) * 10_000
+            < 19_800_000_000_000_000_000_000,
+        'STRK_PRICE_IMPACT',
+    );
     assert(
         strk.sqrt_ratio_next == 2_406_207_333_653_748_934_516_712_208_959_643_118,
         'STRK_FIRST_BUY_PRICE',
@@ -212,6 +219,12 @@ fn first_strk_and_usdc_buyer_swaps_match_ekubo_v5_1_math() {
     assert(
         usdc.calculated_amount == 430_249_588_207_557_551_966_655,
         'USDC_FIRST_BUY_OUTPUT',
+    );
+    // Post-fee spot output is about 430,434.78 tokens; curve impact is below 5 bps.
+    assert(
+        (430_434_782_608_695_652_174_331 - usdc.calculated_amount) * 10_000
+            < 430_434_782_608_695_652_174_331 * 5,
+        'USDC_PRICE_IMPACT',
     );
     assert(
         usdc.sqrt_ratio_next == 516_285_892_642_208_846_109_773_760_950,
