@@ -9,7 +9,7 @@ use starknet::storage::{
     StoragePointerWriteAccess,
 };
 use starknet::{
-    ClassHash, ContractAddress, SyscallResultTrait, get_block_timestamp, get_caller_address,
+    ClassHash, ContractAddress, SyscallResultTrait, get_caller_address,
     get_contract_address, get_execution_info,
 };
 use starknet::syscalls::deploy_syscall;
@@ -94,16 +94,6 @@ pub trait IKuboFactory<TContractState> {
     );
 }
 
-fn pow10(exponent: u32) -> u256 {
-    let mut value = 1_u256;
-    let mut i = 0_u32;
-    while i < exponent {
-        value *= 10;
-        i += 1;
-    };
-    value
-}
-
 // Pedersen hash-on-elements: hash all values, then append the array length.
 fn hash_on_elements(values: Span<felt252>) -> felt252 {
     let length: felt252 = values.len().into();
@@ -156,6 +146,7 @@ pub mod KuboFactory {
         IKuboPositionCustodyDispatcher, IKuboPositionCustodyDispatcherTrait,
         IKuboTwapExtensionAdminDispatcher, IKuboTwapExtensionAdminDispatcherTrait,
         KUBO_FIXED_SUPPLY, KUBO_LAUNCH_FEE_STRK, KUBO_POOL_FEE_1_PERCENT,
+        KUBO_STARTING_MARKET_CAP_STRK_RAW, KUBO_STARTING_MARKET_CAP_USDC_RAW,
         MAX_SALT_ATTEMPTS, Zero, STARKNET_MAINNET_CHAIN_ID,
         EKUBO_MAINNET_CORE, EKUBO_MAINNET_POSITIONS, STRK_MAINNET_TOKEN,
         USDC_MAINNET_TOKEN, PRAGMA_MAINNET_ORACLE,
