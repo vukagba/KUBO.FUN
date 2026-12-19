@@ -57,7 +57,7 @@ export default function CreatorDashboardPage() {
               </article>
             ))}
             {loading && <p className="p-8 text-center text-sm text-slate-400">Loading your Kubo launches…</p>}
-            {!loading && !error && launches.length === 0 && <div className="p-10 text-center"><h2 className="font-semibold">No Kubo launches found</h2><p className="mt-2 text-sm text-slate-400">Tokens created by this wallet through the Kubo factory will appear here.</p><Link href="/#create-token" className="stark-primary-cta mt-5 inline-flex rounded-xl px-5 py-3 text-sm">Launch a token</Link></div>}
+            {!loading && !error && launches.length === 0 && <div className="p-10 text-center"><h2 className="font-semibold">No Kubo launches found</h2><p className="mt-2 text-sm text-slate-400">Tokens created by this wallet through the Kubo factory will appear here.</p><Link href="/#create-token" className="kubo-primary-cta mt-5 inline-flex rounded-xl px-5 py-3 text-sm">Launch a token</Link></div>}
           </section>
         )}
       </div>
