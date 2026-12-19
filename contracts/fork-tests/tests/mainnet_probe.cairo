@@ -1,4 +1,4 @@
-use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
+use kubo_contracts::factory::{IQuoteTokenMetadataDispatcher, IQuoteTokenMetadataDispatcherTrait};
 use starknet::{get_execution_info, ContractAddress};
 
 const SN_MAIN: felt252 = 0x534e5f4d41494e;
@@ -21,11 +21,11 @@ fn pinned_mainnet_fork_reads_real_kubo_dependencies() {
 
     assert(!core_address.is_zero(), 'EKUBO_CORE_ZERO');
     assert(
-        IERC20Dispatcher { contract_address: strk_address }.decimals() == 18,
+        IQuoteTokenMetadataDispatcher { contract_address: strk_address }.decimals() == 18,
         'MAINNET_STRK_DECIMALS',
     );
     assert(
-        IERC20Dispatcher { contract_address: usdc_address }.decimals() == 6,
+        IQuoteTokenMetadataDispatcher { contract_address: usdc_address }.decimals() == 6,
         'MAINNET_USDC_DECIMALS',
     );
 }
