@@ -51,7 +51,7 @@ export const KUBO_QUOTE_ASSETS = [
     symbol: "STRK",
     address: KUBO_CHAIN_CONFIG.mainnet.strk,
     decimals: 18,
-    status: "enabled",
+    status: "pending-mainnet-oracle-verification",
   },
   {
     symbol: "USDC",
