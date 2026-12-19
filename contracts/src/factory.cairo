@@ -68,6 +68,7 @@ pub trait IKuboFactory<TContractState> {
     fn get_creator_fee_allocation(self: @TContractState, position_id: u64) -> (u16, u16, u16, ContractAddress, ContractAddress);
     fn set_treasury(ref self: TContractState, treasury: ContractAddress);
     fn collect_position_fees(ref self: TContractState, position_id: u64) -> (u128, u128);
+    fn execute_buyback(ref self: TContractState, position_id: u64) -> u128;
     fn set_creator_fee_allocation(
         ref self: TContractState,
         position_id: u64,
@@ -276,6 +277,8 @@ pub mod KuboFactory {
         ).unwrap_syscall();
         assert(!buyback_address.is_zero(), 'BUYBACK_DEPLOY_FAILED');
         self.buyback_burner.write(buyback_address);
+        IKuboPositionCustodyDispatcher { contract_address: custody_address }
+            .set_buyback_burner(buyback_address);
         self.strk_token.write(strk_token);
         self.usdc_token.write(usdc_token);
         self.pragma_oracle.write(pragma_oracle);
@@ -495,6 +498,19 @@ pub mod KuboFactory {
                 'ONLY_CREATOR',
             );
             custody.collect_position_fees(position_id)
+        }
+
+        fn execute_buyback(
+            ref self: ContractState, position_id: u64,
+        ) -> u128 {
+            let custody = IKuboPositionCustodyDispatcher {
+                contract_address: self.position_custody.read(),
+            };
+            assert(
+                get_caller_address() == custody.get_position_creator(position_id),
+                'ONLY_CREATOR',
+            );
+            custody.execute_buyback(position_id)
         }
 
         fn set_creator_fee_allocation(
