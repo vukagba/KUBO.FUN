@@ -54,7 +54,7 @@ The factory constructor verifies STRK has 18 decimals and native USDC has 6 deci
 - The factory transfers no quote asset from the creator or treasury.
 - The token supply is exactly 1,000,000,000 at 18 decimals.
 - The factory chooses a deployment salt that makes the new token address lower than the selected quote asset, so the launch token is Ekubo token0.
-- The opening price is derived from the $4,000 implied market capitalization. STRK uses a fresh Pragma STRK/USD median with at least two sources and a 120-second maximum age. USDC uses a nominal $1 peg.
+- The opening price is derived from the $4,000 implied market capitalization. STRK uses a fresh Pragma STRK/USD median with at least three sources and a 120-second maximum age. USDC uses a nominal $1 peg.
 - The position starts at its inclusive lower tick with tick spacing 1 and token0-only liquidity. The upper bound is Ekubo's maximum valid tick.
 - The custody deposits only the explicit token0 amount and never clears or sweeps the shared quote-token balance in Ekubo Positions.
 - At least 95% of the fixed supply must be in the position. The factory currently targets the full supply.
