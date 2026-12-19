@@ -442,8 +442,8 @@ function TokenDetailsContent() {
           };
         }
 
-        // Factory-launched tokens use the same first-party bonding-curve valuation
-        // as /api/launches and Portfolio. External DEX prices must not replace it.
+        // Kubo launches are valued only from their direct Ekubo pool. External DEX
+        // prices are reserved for tokens that were not launched through Kubo.
         const indexedKuboPrice =
           kuboPoolData?.success &&
           Number.isFinite(Number(kuboPoolData.currentPrice)) &&
@@ -466,7 +466,9 @@ function TokenDetailsContent() {
             ? fetchedMarketQuote.estimatedUsdPrice
             : null;
 
-        const usdPrice = factoryPrice ?? dexPrice ?? ekuboPrice ?? quotePrice;
+        const usdPrice = ownLaunchMatch
+          ? factoryPrice
+          : dexPrice ?? ekuboPrice ?? quotePrice;
 
         const liquidityTokenAmount =
           liquidityToken?.liquidityToken != null &&
@@ -723,7 +725,7 @@ function TokenDetailsContent() {
               <div className="rounded-xl border border-[#D8B65C] bg-[#142238] p-4">
                 <p className="text-xs text-[#F4F0E6]">Price</p>
                 <p className="mt-2 text-xl font-bold text-[#F4F0E6]">{displayedTokenPrice}</p>
-                <p className="mt-1 text-[11px] text-[#F4F0E6]">{token?.usd_price != null ? (dexPriceAvailable ? "DEX Screener" : usingEstimatedPrice ? "Ekubo quote estimate" : "USD indexed price") : nativePriceStrk != null ? "Live Ekubo pool" : "Price feed unavailable"}</p>
+                <p className="mt-1 text-[11px] text-[#F4F0E6]">{token?.usd_price != null ? (ownLaunch ? "Kubo Ekubo pool" : dexPriceAvailable ? "DEX Screener" : usingEstimatedPrice ? "Ekubo quote estimate" : "USD indexed price") : nativePriceStrk != null ? "Live Ekubo pool" : "Price feed unavailable"}</p>
               </div>
             </section>
 
