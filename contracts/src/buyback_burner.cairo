@@ -72,6 +72,7 @@ pub mod KuboBuybackBurner {
         custody: ContractAddress,
         core: ICoreDispatcher,
         pending: Map<(ContractAddress, ContractAddress), u128>,
+        total_pending_by_quote: Map<ContractAddress, u128>,
     }
 
     #[event]
@@ -125,10 +126,14 @@ pub mod KuboBuybackBurner {
             assert(quote_token != launch_token && amount > 0, 'INVALID_BUYBACK');
             let key = (quote_token, launch_token);
             let next = self.pending.read(key) + amount;
+            let total_next = self.total_pending_by_quote.read(quote_token) + amount;
             let balance = IERC20Dispatcher { contract_address: quote_token }
                 .balanceOf(get_contract_address());
-            assert(balance >= next.into(), 'BUYBACK_FUNDS_MISSING');
+            // Pending quote is shared across all launches using this quote
+            // asset, so reserve the aggregate amount rather than only this pair.
+            assert(balance >= total_next.into(), 'BUYBACK_FUNDS_MISSING');
             self.pending.write(key, next);
+            self.total_pending_by_quote.write(quote_token, total_next);
             self.emit(BuybackQueued {
                 quote_token,
                 launch_token,
@@ -169,6 +174,10 @@ pub mod KuboBuybackBurner {
             IKuboPositionCustodyBurnDispatcher { contract_address: self.custody.read() }
                 .burn_buyback_tokens(launch_token, result.token_bought);
             self.pending.write(key, amount - result.quote_spent);
+            self.total_pending_by_quote.write(
+                quote_token,
+                self.total_pending_by_quote.read(quote_token) - result.quote_spent,
+            );
             self.emit(BuybackExecuted {
                 quote_token,
                 launch_token,
