@@ -110,7 +110,7 @@ export default function ExploreLaunches() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link href="/#create-token" className="stark-primary-cta inline-flex h-10 items-center rounded-lg px-4 text-sm transition">
+            <Link href="/#create-token" className="kubo-primary-cta inline-flex h-10 items-center rounded-lg px-4 text-sm transition">
               + Launch a token
             </Link>
             <button onClick={() => void loadLaunches(true)} disabled={refreshing} className="h-10 rounded-lg border border-white/15 bg-[#202E40] px-4 text-sm font-semibold text-slate-200 transition hover:border-[#D8B66C] disabled:opacity-50">
