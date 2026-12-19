@@ -55,7 +55,7 @@ function GlobalSidebar() {
       : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <Linkside
+    <aside
       id="global-sidebar"
       className="fixed left-0 top-0 z-[80] hidden h-screen w-[220px] flex-col border-r border-white/[0.08] bg-[#0D192A]/95 px-4 py-5 backdrop-blur-xl md:flex"
     >
