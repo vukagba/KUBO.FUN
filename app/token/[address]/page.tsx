@@ -136,7 +136,7 @@ function TokenDetailsContent() {
   const [marketQuote, setMarketQuote] = useState<MarketQuote | null>(null);
   const [dexData, setDexData] = useState<DexScreenerData | null>(null);
   const [ownLaunch, setOwnLaunch] = useState<{ creator: string; totalSupply: string; blockNumber: number; positionId: string; quoteSymbol: "STRK" | "USDC" } | null>(null);
-  const [launchpadData, setLaunchpadData] = useState<any>(null);
+  const [launchpadData, setLaunchpadData] = useState<{ logo_url?: string | null; banner_url?: string | null; gallery_urls?: string[] } | null>(null);
   const [native24hChange, setNative24hChange] = useState<number | null>(null);
   const [kuboVolume24hUsd, setKuboVolume24hUsd] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -193,13 +193,13 @@ function TokenDetailsContent() {
     async function loadLaunchpadData() {
       try {
         const response = await fetch(
-          `/api/launchpad/token?address=${encodeURIComponent(address)}`,
+          `/api/kubo/metadata?address=${encodeURIComponent(address)}`,
           { cache: "no-store" }
         );
         const result = await response.json().catch(() => null);
 
         if (!cancelled && response.ok && result?.success) {
-          setLaunchpadData(result);
+          setLaunchpadData(result.metadata ?? null);
         }
       } catch (err) {
         console.warn("Launchpad data request failed:", err);
@@ -661,8 +661,8 @@ function TokenDetailsContent() {
           <>
             <section className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#D8B65C] bg-[#142238] p-5">
               <div className="flex min-w-0 items-center gap-4">
-                {(launchpadData?.metadata?.logoUrl || launchpadData?.metadata?.logo_url || token.logo_url) ? (
-                  <img src={launchpadData?.metadata?.logoUrl || launchpadData?.metadata?.logo_url || token.logo_url || ""} alt={token.symbol} className="h-14 w-14 rounded-full bg-[#101A2A] object-cover" />
+                {(launchpadData?.logo_url || token.logo_url) ? (
+                  <img src={launchpadData?.logo_url || token.logo_url || ""} alt={token.symbol} className="h-14 w-14 rounded-full bg-[#101A2A] object-cover" />
                 ) : (
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#101A2A] text-2xl font-bold text-[#F4F0E6]">
                     {token.symbol.slice(0, 1) || "?"}
