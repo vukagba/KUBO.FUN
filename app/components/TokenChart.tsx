@@ -64,14 +64,10 @@ function formatRelativeTime(timestamp: number) {
 
 export default function TokenChart({
   tokenAddress,
-  saleAddress,
-  launchBlock,
   quoteAsset,
   tokenDecimals = 18,
 }: {
   tokenAddress: string;
-  saleAddress?: string | null;
-  launchBlock?: number | null;
   quoteAsset?: "STRK" | "USDC" | null;
   tokenDecimals?: number;
 }) {
@@ -88,18 +84,17 @@ export default function TokenChart({
   const [sellVolume24h, setSellVolume24h] = useState(0);
   const [buys24h, setBuys24h] = useState(0);
   const [sells24h, setSells24h] = useState(0);
-  const [loading, setLoading] = useState(Boolean(saleAddress || quoteAsset));
+  const [loading, setLoading] = useState(Boolean(quoteAsset));
   const [error, setError] = useState("");
   const [dexPairAddress, setDexPairAddress] = useState("");
-  const [dexPairLoading, setDexPairLoading] = useState(!(saleAddress || quoteAsset));
+  const [dexPairLoading, setDexPairLoading] = useState(!quoteAsset);
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<any>(null);
   const volumeSeriesRef = useRef<any>(null);
 
-  const isFactoryToken = Boolean(saleAddress && launchBlock != null);
   const isKuboPool = Boolean(quoteAsset);
-  const isDirectToken = isFactoryToken || isKuboPool;
+  const isDirectToken = isKuboPool;
   const hasCandles = candles.length > 0;
 
   useEffect(() => {
@@ -113,19 +108,12 @@ export default function TokenChart({
         if (firstLoad) setLoading(true);
         setError("");
 
-        const query = isKuboPool
-          ? new URLSearchParams({
-              token: tokenAddress,
-              quoteAsset: quoteAsset ?? "USDC",
-              interval: String(interval),
-            })
-          : new URLSearchParams({
-              sale: saleAddress ?? "",
-              startBlock: String(launchBlock),
-              decimals: String(tokenDecimals),
-              interval: String(interval),
-            });
-        const endpoint = isKuboPool ? "/api/kubo/pool" : "/api/chart";
+        const query = new URLSearchParams({
+          token: tokenAddress,
+          quoteAsset: quoteAsset ?? "USDC",
+          interval: String(interval),
+        });
+        const endpoint = "/api/kubo/pool";
         const response = await fetch(`${endpoint}?${query.toString()}`, {
           cache: "no-store",
         });
@@ -169,7 +157,7 @@ export default function TokenChart({
       cancelled = true;
       window.clearInterval(refresh);
     };
-  }, [isDirectToken, isKuboPool, tokenAddress, quoteAsset, saleAddress, launchBlock, tokenDecimals, interval]);
+  }, [isDirectToken, isKuboPool, tokenAddress, quoteAsset, interval]);
 
   useEffect(() => {
     if (isDirectToken) return;
