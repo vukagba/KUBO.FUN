@@ -16,7 +16,6 @@ const BUYBACK_MIN_OUTPUT_BPS: u256 = 9_500;
 struct BuybackData {
     pool_key: PoolKey,
     amount: u128,
-    min_output: u128,
     sqrt_ratio: u256,
     recipient: ContractAddress,
 }
@@ -157,18 +156,9 @@ pub mod KuboBuybackBurner {
             let core = self.core.read();
             let sqrt_ratio = core.get_pool_price(pool_key).sqrt_ratio;
             assert(sqrt_ratio > 0, 'POOL_PRICE_UNAVAILABLE');
-            let token0_per_token1_x128 = muldiv(amount.into(), Q128, sqrt_ratio, false)
-                .expect('BUYBACK_PRICE_MATH');
-            let spot_output = muldiv(token0_per_token1_x128, Q128, sqrt_ratio, false)
-                .expect('BUYBACK_PRICE_MATH');
-            let min_output: u128 = muldiv(spot_output, BUYBACK_MIN_OUTPUT_BPS, 10_000_u256, false)
-                .expect('BUYBACK_MIN_OUTPUT')
-                .try_into()
-                .expect('BUYBACK_MIN_OUTPUT_OVERFLOW');
             let data = BuybackData {
                 pool_key,
                 amount,
-                min_output,
                 sqrt_ratio,
                 recipient: self.custody.read(),
             };
