@@ -104,7 +104,7 @@ describe("Kubo treasury quote budget", () => {
     ).toThrow(/positive/);
   });
 
-  it("rounds up to the smallest quote-token unit", () => {
+  it("rounds down so quote-token precision cannot exceed the USD cap", () => {
     const budget = calculateKuboTreasuryQuoteBudget({
       quoteDecimals: 6,
       oracle: {
@@ -115,6 +115,6 @@ describe("Kubo treasury quote budget", () => {
       requestedBudgetUsdCents: 1,
     });
 
-    expect(budget.quoteAmountBaseUnits).toBe(3_334n);
+    expect(budget.quoteAmountBaseUnits).toBe(3_333n);
   });
 });
