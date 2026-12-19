@@ -382,6 +382,10 @@ pub mod KuboFactory {
             assert(get_caller_address() == self.owner.read(), 'ONLY_OWNER');
             assert(!treasury.is_zero(), 'TREASURY_ZERO');
             let previous_treasury = self.treasury.read();
+            let custody = IKuboPositionCustodyDispatcher {
+                contract_address: self.position_custody.read(),
+            };
+            custody.set_treasury(treasury);
             self.treasury.write(treasury);
             self.emit(TreasuryUpdated { previous_treasury, new_treasury: treasury });
         }
