@@ -33,7 +33,7 @@ pub mod KuboTwapExtension {
     use ekubo::types::i129::i129;
     use ekubo::types::keys::PoolKey;
     use ekubo::types::snapshot::Snapshot;
-    use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, should_record_observation};
+    use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, should_record_observation, should_record_swap};
     use super::{
         IKuboTwapExtension, KUBO_POOL_FEE_1_PERCENT, BUYBACK_TWAP_PERIOD_SECONDS,
         TWAP_OBSERVATION_CAPACITY,
@@ -242,7 +242,7 @@ pub mod KuboTwapExtension {
             // Positions.get_pool_price uses a zero-amount Core swap to
             // refresh extension-aware pool state. Do not let read-only price
             // queries consume observation slots or advance the TWAP history.
-            if params.amount.mag > 0 {
+            if should_record_swap(params.amount.mag, entry.snapshots.read((count - 1) % TWAP_OBSERVATION_CAPACITY).block_timestamp, get_block_timestamp()) {
                 let last_snapshot = entry.snapshots.read((count - 1) % TWAP_OBSERVATION_CAPACITY);
                 let now = get_block_timestamp();
                 let elapsed = now - last_snapshot.block_timestamp;
