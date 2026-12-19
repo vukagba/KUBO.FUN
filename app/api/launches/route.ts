@@ -47,7 +47,7 @@ function normalizeAddress(value: string): string {
   return `0x${BigInt(value).toString(16)}`;
 }
 
-function decodeLaunch(event: StarknetEvent) {
+function decodeLaunch(event: StarknetEvent, strkTokenAddress: string) {
   const token = event.keys[1];
   if (!token) throw new Error("Kubo launch event is missing its token key.");
 
@@ -74,14 +74,12 @@ function decodeLaunch(event: StarknetEvent) {
     symbol: symbol.value,
     creator: normalizeAddress(creator),
     quoteAsset: normalizeAddress(quoteAsset),
-    quoteSymbol: quoteAsset.toLowerCase() === process.env.KUBO_STRK_TOKEN_ADDRESS?.toLowerCase()
-      ? "STRK"
-      : "USDC",
+    quoteSymbol: normalizeAddress(quoteAsset) === normalizeAddress(strkTokenAddress) ? "STRK" : "USDC",
     positionId,
     initialTick: (tickNegative ? -tickMagnitude : tickMagnitude).toString(),
     tokenSupply: supply,
     tokenAmountInPool,
-    launchFeeStrk: (Number(launchFee) / 1e18).toString(),
+    launchFeeStrk: `${launchFee / 10n ** 18n}.${(launchFee % 10n ** 18n).toString().padStart(18, "0").replace(/0+$/, "") || "0"}`,
     transactionHash: event.transaction_hash,
     blockNumber: event.block_number,
   };
@@ -116,6 +114,9 @@ export async function GET() {
         ? "https://api.zan.top/public/starknet-sepolia/rpc/v0_10"
         : "https://api.zan.top/public/starknet-mainnet/rpc/v0_10");
     const provider = new RpcProvider({ nodeUrl: rpcUrl });
+    const strkTokenAddress = network === "sepolia"
+      ? "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d"
+      : "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
     const fromBlock = Math.max(0, Number(process.env.KUBO_FACTORY_START_BLOCK ?? "0"));
     if (!Number.isSafeInteger(fromBlock)) throw new Error("KUBO_FACTORY_START_BLOCK is invalid.");
 
@@ -139,7 +140,7 @@ export async function GET() {
     }
 
     const launches = events
-      .map(decodeLaunch)
+      .map((event) => decodeLaunch(event, strkTokenAddress))
       .sort((a, b) => b.blockNumber - a.blockNumber);
 
     return Response.json(
