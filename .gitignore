@@ -44,8 +44,10 @@ next-env.d.ts
 /contracts/
 /.redesign-backup-*/
 /gecko-removal-backup/
-*.backup-*
+**/*backup*
+**/*.before-*
 *.local-backup
+.env*
 /STARKLAUNCH-REBRAND-AUDIT.txt
 /0n
 /BUY_GAS_RESERVE
