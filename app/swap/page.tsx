@@ -594,7 +594,7 @@ export default function SwapPage() {
             <h1 className="mt-2 text-3xl font-semibold tracking-tight">Swap</h1>
             <p className="mt-2 max-w-xl text-sm text-slate-300">Trade tokens through Ekubo pools with live split routing and an on-chain minimum received check.</p>
           </div>
-          <a href="/discover" className="text-sm font-medium text-slate-300 underline underline-offset-4 hover:text-[#D6B66C]">Back to Discover</a>
+          <a href="/discover" className="text-sm font-medium text-slate-300 underline underline-offset-4 hover:text-[#D6B66C]">Back to Markets</a>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -738,7 +738,7 @@ export default function SwapPage() {
             </section>
             <section className="rounded-2xl border border-white/10 bg-[#202E40] p-5 text-xs leading-5 text-slate-300">
               <p className="font-semibold text-[#D6B66C]">Execution safety</p>
-              <p className="mt-2">Before enabling the Swap button, StarkLaunch simulates the complete wallet multicall on Starknet Mainnet: fee transfer, Ekubo routed swap, on-chain minimum received check and unused-input refund.</p>
+              <p className="mt-2">Before enabling the Swap button, Kubo simulates the complete wallet multicall on Starknet Mainnet: fee transfer, Ekubo routed swap, on-chain minimum received check and unused-input refund.</p>
             </section>
           </aside>
         </div>
