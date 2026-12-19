@@ -36,7 +36,7 @@ pub mod KuboTwapExtension {
     use ekubo::types::i129::i129;
     use ekubo::types::keys::PoolKey;
     use ekubo::types::snapshot::Snapshot;
-    use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, should_record_swap};
+    use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, oldest_observation_index, observation_slot, should_record_swap};
     use super::{
         IKuboTwapExtension, KUBO_POOL_FEE_1_PERCENT, BUYBACK_TWAP_PERIOD_SECONDS,
         TWAP_OBSERVATION_CAPACITY, is_authorized_pool_initializer,
@@ -111,11 +111,7 @@ pub mod KuboTwapExtension {
             current_tick: i129,
             time: u64,
         ) -> i129 {
-            let oldest_index = if count > TWAP_OBSERVATION_CAPACITY {
-                count - TWAP_OBSERVATION_CAPACITY
-            } else {
-                0_u64
-            };
+            let oldest_index = oldest_observation_index(count, TWAP_OBSERVATION_CAPACITY);
             // Find the first observation strictly after the target, then
             // use its predecessor as the interpolation base. The half-open
             // [low, high) search always advances, including the two-element
@@ -124,7 +120,7 @@ pub mod KuboTwapExtension {
             let mut high = count;
             while low < high {
                 let middle = low + (high - low) / 2;
-                let candidate = entry.snapshots.read(middle % TWAP_OBSERVATION_CAPACITY);
+                let candidate = entry.snapshots.read(observation_slot(middle, TWAP_OBSERVATION_CAPACITY));
                 let (next_low, next_high) = lower_bound_step(
                     low, high, candidate.block_timestamp, time,
                 );
@@ -132,7 +128,7 @@ pub mod KuboTwapExtension {
                 high = next_high;
             };
             let index = if low == oldest_index { oldest_index } else { low - 1 };
-            let snapshot = entry.snapshots.read(index % TWAP_OBSERVATION_CAPACITY);
+            let snapshot = entry.snapshots.read(observation_slot(index, TWAP_OBSERVATION_CAPACITY));
             assert(snapshot.block_timestamp <= time, 'TWAP_TIME_BEFORE_HISTORY');
 
             if snapshot.block_timestamp == time {
@@ -145,7 +141,7 @@ pub mod KuboTwapExtension {
                             sign: false,
                         }
             } else {
-                let next = entry.snapshots.read((index + 1) % TWAP_OBSERVATION_CAPACITY);
+                let next = entry.snapshots.read(observation_slot(index + 1, TWAP_OBSERVATION_CAPACITY));
                 interpolate_tick_cumulative(
                     snapshot.tick_cumulative,
                     next.tick_cumulative,
@@ -168,12 +164,8 @@ pub mod KuboTwapExtension {
             let entry = self.pool_state.entry(key);
             let count = entry.count.read();
             assert(count > 0, 'TWAP_POOL_NOT_INITIALIZED');
-            let oldest_index = if count > TWAP_OBSERVATION_CAPACITY {
-                count - TWAP_OBSERVATION_CAPACITY
-            } else {
-                0_u64
-            };
-            let first = entry.snapshots.read(oldest_index % TWAP_OBSERVATION_CAPACITY);
+            let oldest_index = oldest_observation_index(count, TWAP_OBSERVATION_CAPACITY);
+            let first = entry.snapshots.read(observation_slot(oldest_index, TWAP_OBSERVATION_CAPACITY));
             assert(start_time >= first.block_timestamp, 'TWAP_HISTORY_TOO_SHORT');
 
             let current_tick = self.core.read().get_pool_price(pool_key).tick;
@@ -259,7 +251,7 @@ pub mod KuboTwapExtension {
             // Positions.get_pool_price uses a zero-amount Core swap to
             // refresh extension-aware pool state. Do not let read-only price
             // queries consume observation slots or advance the TWAP history.
-            let last_snapshot = entry.snapshots.read((count - 1) % TWAP_OBSERVATION_CAPACITY);
+            let last_snapshot = entry.snapshots.read(observation_slot(count - 1, TWAP_OBSERVATION_CAPACITY));
             let now = get_block_timestamp();
             if should_record_swap(params.amount.mag, last_snapshot.block_timestamp, now) {
                 let elapsed = now - last_snapshot.block_timestamp;
@@ -267,7 +259,7 @@ pub mod KuboTwapExtension {
                 // prior tick. Same-timestamp swaps cannot rewrite elapsed history.
                 let tick = core.get_pool_price(pool_key).tick;
                 entry.snapshots.write(
-                    count % TWAP_OBSERVATION_CAPACITY,
+                    observation_slot(count, TWAP_OBSERVATION_CAPACITY),
                     Snapshot {
                         block_timestamp: now,
                         tick_cumulative: last_snapshot.tick_cumulative
