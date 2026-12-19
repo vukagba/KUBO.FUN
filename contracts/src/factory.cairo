@@ -232,7 +232,7 @@ pub mod KuboFactory {
         pragma_oracle: ContractAddress,
     ) {
         // Refuse deployment on Sepolia, devnets, or any non-Mainnet chain.
-        assert(get_execution_info().unbox().chain_id == STARKNET_MAINNET_CHAIN_ID, 'MAINNET_ONLY');
+        assert(get_execution_info().unbox().tx_info.chain_id == STARKNET_MAINNET_CHAIN_ID, 'MAINNET_ONLY');
         assert(!owner.is_zero(), 'OWNER_ZERO');
         assert(!treasury.is_zero(), 'TREASURY_ZERO');
         assert(token_class_hash.into() != 0, 'TOKEN_CLASS_ZERO');
