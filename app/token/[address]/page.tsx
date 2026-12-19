@@ -4,6 +4,7 @@
 import LaunchTradeHistory from "@/app/components/LaunchTradeHistory";
 import CreatorFeeSettings from "@/app/components/CreatorFeeSettings";
 import HolderRewardsManager from "@/app/components/HolderRewardsManager";
+import HolderRewardsClaim from "@/app/components/HolderRewardsClaim";
 
 import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
@@ -747,6 +748,14 @@ function TokenDetailsContent() {
                 {ownLaunch && token && (
                   <HolderRewardsManager
                     creator={ownLaunch.creator}
+                    positionId={ownLaunch.positionId}
+                    launchTokenAddress={address}
+                    launchTokenSymbol={token.symbol}
+                    quoteSymbol={ownLaunch.quoteSymbol}
+                  />
+                )}
+                {ownLaunch && token && (
+                  <HolderRewardsClaim
                     positionId={ownLaunch.positionId}
                     launchTokenAddress={address}
                     launchTokenSymbol={token.symbol}
