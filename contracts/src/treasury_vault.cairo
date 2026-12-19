@@ -147,7 +147,7 @@ pub mod KuboTreasuryVault {
             assert(!self.reserved.read(launch_id), 'ALREADY_RESERVED');
             assert(amount > 0, 'ZERO_QUOTE_AMOUNT');
 
-            let (feed_id, quote_decimals) = if quote_token == self.strk_token.read() {
+            let (feed_id, quote_decimals, expected_decimals) = if quote_token == self.strk_token.read() {
                 (STRK_USD_FEED, 18_u32, 18_u8)
             } else if quote_token == self.usdc_token.read() {
                 (USDC_USD_FEED, 6_u32, 6_u8)
@@ -156,7 +156,7 @@ pub mod KuboTreasuryVault {
             };
             assert(
                 IQuoteTokenMetadataDispatcher { contract_address: quote_token }.decimals()
-                    == quote_decimals.2,
+                    == expected_decimals,
                 'QUOTE_DECIMALS_MISMATCH',
             );
 
