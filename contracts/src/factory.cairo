@@ -179,7 +179,7 @@ pub mod KuboFactory {
         max_liquidity_for_token0, max_tick, normalize_price_e8, opening_tick,
         predict_deployed_address, tick_to_sqrt_ratio, deploy_syscall,
         Map, StorageMapReadAccess, StorageMapWriteAccess, StoragePointerReadAccess,
-        StoragePointerWriteAccess, Serde, TryInto,
+        StoragePointerWriteAccess, Serde,
     };
 
     #[storage]
