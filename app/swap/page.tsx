@@ -245,7 +245,6 @@ export default function SwapPage() {
   }, [amount, tokenIn]);
 
   // Kubo launch fees are embedded in the pool fee; no second app surcharge.
-  const platformFeeAmount = 0n;
   const routerInputAmount = inputAmount;
 
   const activeSlippage = slippageMode === "custom" ? customSlippage : slippageMode;
@@ -726,7 +725,6 @@ export default function SwapPage() {
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Rate</span><span className="text-right font-medium">{tokenIn && tokenOut && outputAmount > 0n && inputAmount > 0n
                   ? `1 ${tokenIn.symbol} = ${(Number(outputAmount) / Number(inputAmount) * 10 ** (tokenIn.decimals - tokenOut.decimals)).toFixed(6)} ${tokenOut.symbol}` : "—"}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Minimum received</span><span className="text-right font-medium">{formattedMinimum} {tokenOut?.symbol ?? ""}</span></div>
-                <div className="flex justify-between gap-3"><span className="text-slate-400">Kubo platform surcharge (0%)</span><span className="text-right font-medium">{tokenIn && inputAmount > 0n ? formatAmount(platformFeeAmount, tokenIn.decimals) + " " + tokenIn.symbol : "—"}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Amount routed to Ekubo</span><span className="text-right font-medium">{tokenIn && inputAmount > 0n ? formatAmount(routerInputAmount, tokenIn.decimals) + " " + tokenIn.symbol : "—"}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Price impact</span><span className="text-right font-medium">{quote?.price_impact !== undefined ? `${(quote.price_impact * 100).toFixed(3)}%` : "—"}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Estimated gas</span><span className="text-right font-medium">{quote?.estimated_gas_cost?.toLocaleString() ?? "—"} units</span></div>
