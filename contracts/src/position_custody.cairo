@@ -91,8 +91,14 @@ pub mod KuboPositionCustody {
         #[key]
         position_id: u64,
         creator: ContractAddress,
+        token0_gross_fee: u128,
+        token0_protocol_fee: u128,
+        token0_net_fee: u128,
         token0_creator_amount: u128,
         token0_treasury_amount: u128,
+        token1_gross_fee: u128,
+        token1_protocol_fee: u128,
+        token1_net_fee: u128,
         token1_creator_amount: u128,
         token1_treasury_amount: u128,
     }
@@ -223,9 +229,18 @@ pub mod KuboPositionCustody {
 
             // Canonical Starknet Positions deducts its 20% protocol share
             // before sending the remaining 80% to this contract.
-            let (net0, net1) = IPositionsDispatcher {
+            let positions = IPositionsDispatcher {
                 contract_address: self.positions.read(),
-            }.collect_fees(position_id, pool_key, bounds);
+            };
+            let position_info = positions.get_token_info(position_id, pool_key, bounds);
+            let (net0, net1) = positions.collect_fees(position_id, pool_key, bounds);
+
+            // The pre-collection position view reports gross accrued fees;
+            // the collection return values are net of Ekubo's protocol share.
+            assert(position_info.fees0 >= net0, 'TOKEN0_FEE_ACCOUNTING');
+            assert(position_info.fees1 >= net1, 'TOKEN1_FEE_ACCOUNTING');
+            let protocol0 = position_info.fees0 - net0;
+            let protocol1 = position_info.fees1 - net1;
 
             // Split the remaining 80% equally: 40% of gross fees to creator,
             // 40% to Kubo. Any indivisible base-unit remainder goes to treasury.
@@ -267,8 +282,14 @@ pub mod KuboPositionCustody {
                 PositionFeesDistributed {
                     position_id,
                     creator,
+                    token0_gross_fee: position_info.fees0,
+                    token0_protocol_fee: protocol0,
+                    token0_net_fee: net0,
                     token0_creator_amount: creator0,
                     token0_treasury_amount: treasury0,
+                    token1_gross_fee: position_info.fees1,
+                    token1_protocol_fee: protocol1,
+                    token1_net_fee: net1,
                     token1_creator_amount: creator1,
                     token1_treasury_amount: treasury1,
                 },
