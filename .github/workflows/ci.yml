@@ -22,7 +22,7 @@ concurrency:
 jobs:
   validate:
     name: Install, test, lint, and build
-    runs-on: ubuntu-22.04
+    runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - name: Checkout
