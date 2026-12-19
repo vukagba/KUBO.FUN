@@ -137,7 +137,7 @@ export default function CreateToken() {
   async function saveLaunchImages(tokenAddress: string) {
     if (!logo) return;
     const logoUrl = await uploadImage(logo);
-    const response = await fetch("/api/launchpad/metadata", {
+    const response = await fetch("/api/kubo/metadata", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tokenAddress, logoUrl }),
