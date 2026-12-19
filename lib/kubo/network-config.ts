@@ -1,5 +1,6 @@
 export const KUBO_CHAIN_CONFIG = {
   mainnet: {
+    rpcUrl: "https://api.zan.top/public/starknet-mainnet/rpc/v0_10",
     strk: "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
     usdc: "0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb",
     ekuboCore: "0x00000005dd3D2F4429AF886cD1a3b08289DBcEa99A294197E9eB43b0e0325b4b",
