@@ -168,6 +168,7 @@ export async function GET(request: Request) {
           timestamp: parseTimestamp(event.timestamp),
           transactionHash: event.transaction_hash,
           executor: normalizeAddress(event.locker),
+          poolFeeBps: 100,
         };
       })
       .filter((trade): trade is NonNullable<typeof trade> => trade !== null)
@@ -189,7 +190,6 @@ export async function GET(request: Request) {
       poolId: BigInt(pool.pool_id).toString(),
       token: tokenAddress,
       quoteAsset: quoteSymbol,
-      poolFeeBps: "100",
       count: trades.length,
       trades,
     }, { headers: { "Cache-Control": "no-store" } });
