@@ -2,6 +2,7 @@ use ekubo::types::i129::i129;
 use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, should_record_observation, should_record_swap};
 use crate::rewards_distributor::eligible_claim_epoch_end;
 use crate::twap_extension::is_authorized_pool_initializer;
+use crate::factory::opening_tick;
 use starknet::ContractAddress;
 use core::traits::TryInto;
 
@@ -101,4 +102,18 @@ fn twap_rejects_unregistered_pool_initializer() {
     assert(is_authorized_pool_initializer(custody, custody), 'CUSTODY_REJECTED');
     assert(!is_authorized_pool_initializer(attacker, custody), 'ATTACKER_ACCEPTED');
     assert(!is_authorized_pool_initializer(attacker, zero), 'ZERO_CUSTODY_ACCEPTED');
+}
+
+
+#[test]
+fn opening_ticks_use_fixed_50000_strk_valuation_without_oracle() {
+    // 50,000 STRK at 18 decimals, and its $2,300 USDC snapshot at 6 decimals.
+    let strk_tick = opening_tick(50_000_000_000_000_000_000_000);
+    let usdc_tick = opening_tick(2_300_000_000);
+
+    // Both prices are below one quote unit per token. The USDC raw-unit
+    // price is lower because USDC has 6 decimals while the token has 18.
+    assert(strk_tick.sign, 'STRK_TICK_SHOULD_BE_NEGATIVE');
+    assert(usdc_tick.sign, 'USDC_TICK_SHOULD_BE_NEGATIVE');
+    assert(usdc_tick.mag > strk_tick.mag, 'USDC_DECIMAL_SCALING_WRONG');
 }
