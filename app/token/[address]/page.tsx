@@ -740,6 +740,8 @@ function TokenDetailsContent() {
                   <CreatorFeeSettings
                     creator={ownLaunch.creator}
                     positionId={ownLaunch.positionId}
+                    launchTokenAddress={address}
+                    quoteSymbol={ownLaunch.quoteSymbol}
                   />
                 )}
                 {ownLaunch && token && (
