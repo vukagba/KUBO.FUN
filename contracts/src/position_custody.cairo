@@ -17,11 +17,16 @@ pub trait IKuboTokenBurn<TContractState> {
 
 #[starknet::interface]
 pub trait IKuboBuybackBurner<TContractState> {
-    fn buyback_and_burn(
+    fn queue_buyback(
         ref self: TContractState,
         quote_token: ContractAddress,
         launch_token: ContractAddress,
         amount: u128,
+    );
+    fn execute_buyback(
+        ref self: TContractState,
+        quote_token: ContractAddress,
+        launch_token: ContractAddress,
     ) -> u128;
 }
 
@@ -64,6 +69,9 @@ pub trait IKuboPositionCustody<TContractState> {
     fn collect_position_fees(ref self: TContractState, position_id: u64) -> (u128, u128);
 
     fn set_treasury(ref self: TContractState, treasury: ContractAddress);
+    fn set_buyback_burner(ref self: TContractState, burner: ContractAddress);
+    fn burn_buyback_tokens(ref self: TContractState, token: ContractAddress, amount: u128);
+    fn execute_buyback(ref self: TContractState, position_id: u64) -> u128;
     fn set_creator_fee_allocation(
         ref self: TContractState,
         position_id: u64,
@@ -103,6 +111,7 @@ pub mod KuboPositionCustody {
     pub struct Storage {
         owner: ContractAddress,
         treasury: ContractAddress,
+        buyback_burner: ContractAddress,
         core: ContractAddress,
         positions: ContractAddress,
         position_exists: Map<u64, bool>,
@@ -399,10 +408,8 @@ pub mod KuboPositionCustody {
             if burn1 > 0 {
                 assert(!burner_address.is_zero(), 'BUYBACK_BURNER_MISSING');
                 assert(IERC20Dispatcher { contract_address: token1_address }.transfer(burner_address, burn1.into()), 'BUYBACK_FUNDING');
-                let burned = IKuboBuybackBurnerDispatcher { contract_address: burner_address }
-                    .buyback_and_burn(token1_address, token0_address, burn1);
-                assert(burned > 0, 'BUYBACK_NO_BURN');
-                IKuboTokenBurnDispatcher { contract_address: token0_address }.burn_from_custody(burned.into());
+                IKuboBuybackBurnerDispatcher { contract_address: burner_address }
+                    .queue_buyback(token1_address, token0_address, burn1);
             }
             if treasury1 > 0 {
                 assert(IERC20Dispatcher { contract_address: token1_address }.transfer(treasury, treasury1.into()), 'TREASURY_TOKEN1');
@@ -472,6 +479,32 @@ pub mod KuboPositionCustody {
                 self.rewards_distributor.read(position_id),
                 self.buyback_burner.read(position_id),
             )
+        }
+
+        fn set_buyback_burner(ref self: ContractState, burner: ContractAddress) {
+            assert(get_caller_address() == self.owner.read(), 'ONLY_OWNER');
+            assert(!burner.is_zero(), 'BUYBACK_BURNER_ZERO');
+            assert(self.buyback_burner.read().is_zero(), 'BUYBACK_BURNER_ALREADY_SET');
+            self.buyback_burner.write(burner);
+        }
+
+        fn burn_buyback_tokens(
+            ref self: ContractState, token: ContractAddress, amount: u128,
+        ) {
+            assert(get_caller_address() == self.buyback_burner.read(), 'ONLY_BUYBACK_BURNER');
+            assert(!token.is_zero() && amount > 0, 'INVALID_BUYBACK_BURN');
+            IKuboTokenBurnDispatcher { contract_address: token }.burn_from_custody(amount.into());
+        }
+
+        fn execute_buyback(
+            ref self: ContractState, position_id: u64,
+        ) -> u128 {
+            assert(get_caller_address() == self.owner.read(), 'ONLY_FACTORY');
+            assert(self.position_exists.read(position_id), 'UNKNOWN_POSITION');
+            let quote_token = self.position_token1.read(position_id);
+            let launch_token = self.position_token0.read(position_id);
+            IKuboBuybackBurnerDispatcher { contract_address: self.buyback_burner.read() }
+                .execute_buyback(quote_token, launch_token)
         }
 
         fn set_treasury(ref self: ContractState, treasury: ContractAddress) {
