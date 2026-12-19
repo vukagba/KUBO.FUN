@@ -281,7 +281,7 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
     let custom_usdc = Token::Custom(
         CustomToken {
             contract_address: usdc_address,
-            balances_variable_selector: selector!("ERC20_balances"),
+            balances_variable_selector: selector!("balances"),
         },
     );
     set_balance(trader_contract, 1_000_000_000, custom_usdc);
