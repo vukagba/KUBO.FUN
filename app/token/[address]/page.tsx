@@ -7,7 +7,6 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import TokenChart from "@/app/components/TokenChart";
 import BubbleMap from "@/app/components/BubbleMap";
-import BondingCurveTrade from "@/app/components/BondingCurveTrade";
 import ExternalTokenTrade from "@/app/components/ExternalTokenTrade";
 
 type Token = {
@@ -706,7 +705,7 @@ function TokenDetailsContent() {
               <div className="rounded-xl border border-[#D8B65C] bg-[#142238] p-4">
                 <p className="text-xs text-[#F4F0E6]">Price</p>
                 <p className="mt-2 text-xl font-bold text-[#F4F0E6]">{displayedTokenPrice}</p>
-                <p className="mt-1 text-[11px] text-[#F4F0E6]">{token?.usd_price != null ? (dexPriceAvailable ? "DEX Screener" : usingEstimatedPrice ? "Ekubo quote estimate" : "USD indexed price") : nativePriceStrk != null ? "Live StarkLaunch Launchpad bonding curve" : "Price feed unavailable"}</p>
+                <p className="mt-1 text-[11px] text-[#F4F0E6]">{token?.usd_price != null ? (dexPriceAvailable ? "DEX Screener" : usingEstimatedPrice ? "Ekubo quote estimate" : "USD indexed price") : nativePriceStrk != null ? "Live Ekubo pool" : "Price feed unavailable"}</p>
               </div>
             </section>
 
@@ -796,22 +795,12 @@ function TokenDetailsContent() {
                       <p className="mt-1 text-sm font-bold">{compactUsd(ownLaunch ? token.liquidityUsd ?? dexLiquidity : dexLiquidity ?? token.liquidityUsd)}</p>
                     </div>
                   </div>
-                  {ownLaunch ? (
-                    <BondingCurveTrade
-                      saleAddress={ownLaunch.sale}
-                      tokenAddress={address}
-                      tokenSymbol={token.symbol}
-                      tokenDecimals={token.decimals ?? 18}
-                      launchBlock={ownLaunch.blockNumber}
-                    />
-                  ) : (
-                    <ExternalTokenTrade
-                      tokenAddress={address}
-                      tokenSymbol={token.symbol}
-                      tokenName={token.name}
-                      tokenDecimals={token.decimals ?? 18}
-                    />
-                  )}
+                  <ExternalTokenTrade
+                    tokenAddress={address}
+                    tokenSymbol={token.symbol}
+                    tokenName={token.name}
+                    tokenDecimals={token.decimals ?? 18}
+                  />
                 </div>
               </aside>
             </div>
