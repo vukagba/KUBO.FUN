@@ -13,6 +13,12 @@ const USD_PRICE_SCALE: u256 = 100000000;
 const MAX_LAUNCH_BUDGET_USD_E8: u256 = 400000000000;
 const MAX_ORACLE_AGE_SECONDS: u64 = 120;
 const MIN_ORACLE_SOURCES: u32 = 2;
+const MAX_ORACLE_PRICE_USD_E8: u256 = 1000000000000000000000;
+
+#[starknet::interface]
+pub trait IQuoteTokenMetadata<TContractState> {
+    fn decimals(self: @TContractState) -> u8;
+}
 
 #[starknet::interface]
 pub trait IKuboTreasuryVault<TContractState> {
@@ -45,8 +51,10 @@ fn pow10(exponent: u32) -> u256 {
 pub mod KuboTreasuryVault {
     use super::{
         ContractAddress, DataType, IPragmaABIDispatcher, IPragmaABIDispatcherTrait,
-        IERC20Dispatcher, IERC20DispatcherTrait, IKuboTreasuryVault, Map,
-        MAX_LAUNCH_BUDGET_USD_E8, MAX_ORACLE_AGE_SECONDS, MIN_ORACLE_SOURCES,
+        IERC20Dispatcher, IERC20DispatcherTrait, IQuoteTokenMetadataDispatcher,
+        IQuoteTokenMetadataDispatcherTrait, IKuboTreasuryVault, Map,
+        MAX_LAUNCH_BUDGET_USD_E8, MAX_ORACLE_AGE_SECONDS, MAX_ORACLE_PRICE_USD_E8,
+        MIN_ORACLE_SOURCES,
         STRK_USD_FEED, USDC_USD_FEED, USD_PRICE_SCALE, get_block_timestamp,
         get_caller_address, pow10,
     };
@@ -140,12 +148,17 @@ pub mod KuboTreasuryVault {
             assert(amount > 0, 'ZERO_QUOTE_AMOUNT');
 
             let (feed_id, quote_decimals) = if quote_token == self.strk_token.read() {
-                (STRK_USD_FEED, 18_u32)
+                (STRK_USD_FEED, 18_u32, 18_u8)
             } else if quote_token == self.usdc_token.read() {
-                (USDC_USD_FEED, 6_u32)
+                (USDC_USD_FEED, 6_u32, 6_u8)
             } else {
                 panic_with_felt252('QUOTE_NOT_ALLOWED')
             };
+            assert(
+                IQuoteTokenMetadataDispatcher { contract_address: quote_token }.decimals()
+                    == quote_decimals.2,
+                'QUOTE_DECIMALS_MISMATCH',
+            );
 
             let oracle = IPragmaABIDispatcher {
                 contract_address: self.pragma_oracle.read(),
@@ -171,6 +184,7 @@ pub mod KuboTreasuryVault {
                 price.price.into()
             };
             assert(price_usd_e8 > 0, 'ORACLE_NORMALIZED_ZERO');
+            assert(price_usd_e8 <= MAX_ORACLE_PRICE_USD_E8, 'ORACLE_PRICE_TOO_HIGH');
 
             // Compare cross-products rather than a rounded USD quotient. The
             // oracle price is rounded upward when normalized, so this check
