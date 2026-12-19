@@ -205,7 +205,13 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
             amount: i129 { mag: ONE_STRK, sign: false },
         },
     };
-    let buy_quote = router.quote_multi_multihop_swap(array![router_buy]);
+    let buy_quote = router.quote_multi_multihop_swap(array![Swap {
+        route: array![RouteNode { pool_key: strk_pool, sqrt_ratio_limit: 0, skip_ahead: 0 }],
+        token_amount: TokenAmount {
+            token: strk_address,
+            amount: i129 { mag: ONE_STRK, sign: false },
+        },
+    }]);
     let buy_delta = buy_quote.at(0).at(0);
     assert(!buy_delta.amount1.sign && buy_delta.amount1.mag == ONE_STRK, 'ROUTER_BUY_QUOTE_INPUT');
     assert(buy_delta.amount0.sign && buy_delta.amount0.mag > 0, 'ROUTER_BUY_QUOTE_OUTPUT');
@@ -216,7 +222,13 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
     assert(strk.transfer(router_address, ONE_STRK.into()), 'ROUTER_BUY_FUNDING');
     stop_cheat_caller_address(strk_address);
     router.expires(START_TIME + 120);
-    router.multi_multihop_swap(array![router_buy]);
+    router.multi_multihop_swap(array![Swap {
+        route: array![RouteNode { pool_key: strk_pool, sqrt_ratio_limit: 0, skip_ahead: 0 }],
+        token_amount: TokenAmount {
+            token: strk_address,
+            amount: i129 { mag: ONE_STRK, sign: false },
+        },
+    }]);
     let router_buy_minimum: u256 = (buy_delta.amount0.mag.into() * 9_500_u256) / 10_000_u256;
     let router_buy_output = router.clear_minimum_to_recipient(
         strk_token, router_buy_minimum, trader_address,
@@ -245,7 +257,13 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
             amount: i129 { mag: router_sell_amount, sign: false },
         },
     };
-    let sell_quote = router.quote_multi_multihop_swap(array![router_sell]);
+    let sell_quote = router.quote_multi_multihop_swap(array![Swap {
+        route: array![RouteNode { pool_key: strk_pool, sqrt_ratio_limit: 0, skip_ahead: 0 }],
+        token_amount: TokenAmount {
+            token: strk_token,
+            amount: i129 { mag: router_sell_amount, sign: false },
+        },
+    }]);
     let sell_delta = sell_quote.at(0).at(0);
     assert(!sell_delta.amount0.sign && sell_delta.amount0.mag == router_sell_amount, 'ROUTER_SELL_QUOTE_INPUT');
     assert(sell_delta.amount1.sign && sell_delta.amount1.mag > 0, 'ROUTER_SELL_QUOTE_OUTPUT');
@@ -254,7 +272,13 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
     assert(trader_token.transfer(router_address, router_sell_amount.into()), 'ROUTER_SELL_FUNDING');
     stop_cheat_caller_address(strk_token);
     router.expires(START_TIME + 120);
-    router.multi_multihop_swap(array![router_sell]);
+    router.multi_multihop_swap(array![Swap {
+        route: array![RouteNode { pool_key: strk_pool, sqrt_ratio_limit: 0, skip_ahead: 0 }],
+        token_amount: TokenAmount {
+            token: strk_token,
+            amount: i129 { mag: router_sell_amount, sign: false },
+        },
+    }]);
     let router_sell_minimum: u256 = (sell_delta.amount1.mag.into() * 9_500_u256) / 10_000_u256;
     let router_sell_output = router.clear_minimum_to_recipient(
         strk_address, router_sell_minimum, trader_address,
