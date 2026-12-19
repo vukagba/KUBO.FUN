@@ -498,10 +498,9 @@ pub mod KuboFactory {
             let custody = IKuboPositionCustodyDispatcher {
                 contract_address: self.position_custody.read(),
             };
-            assert(
-                get_caller_address() == custody.get_position_creator(position_id),
-                'ONLY_CREATOR',
-            );
+            // Permissionless collection prevents a creator from blocking the
+            // treasury share. The saved creator allocation still controls the
+            // creator pot, and callers cannot redirect either recipient.
             custody.collect_position_fees(position_id)
         }
 
@@ -511,10 +510,9 @@ pub mod KuboFactory {
             let custody = IKuboPositionCustodyDispatcher {
                 contract_address: self.position_custody.read(),
             };
-            assert(
-                get_caller_address() == custody.get_position_creator(position_id),
-                'ONLY_CREATOR',
-            );
+            // Permissionless execution is safe because the creator already
+            // opted into the queued burn allocation; output is fixed to custody
+            // and burned there, never sent to the caller.
             custody.execute_buyback(position_id)
         }
 
