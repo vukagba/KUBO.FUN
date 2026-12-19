@@ -2,7 +2,8 @@ use ekubo::types::i129::i129;
 use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, should_record_observation, should_record_swap};
 use crate::rewards_distributor::eligible_claim_epoch_end;
 use crate::twap_extension::is_authorized_pool_initializer;
-use crate::factory::opening_tick;
+use crate::factory::{opening_sqrt_ratio, opening_tick};
+use ekubo::math::ticks::tick_to_sqrt_ratio;
 use starknet::ContractAddress;
 use core::traits::TryInto;
 
@@ -106,14 +107,41 @@ fn twap_rejects_unregistered_pool_initializer() {
 
 
 #[test]
-fn opening_ticks_use_fixed_50000_strk_valuation_without_oracle() {
-    // 50,000 STRK at 18 decimals, and its $2,300 USDC snapshot at 6 decimals.
+fn opening_ticks_match_ekubo_v5_1_math_without_oracle() {
+    // Ekubo v5.1.0 ticks use sqrt(1.000001)^tick, not 1.0001.
+    // The opening square-root ratios are the exact Q128 integers produced
+    // by the factory's fixed valuation calculation.
+    let strk_sqrt = opening_sqrt_ratio(50_000_000_000_000_000_000_000);
+    let usdc_sqrt = opening_sqrt_ratio(2_300_000_000);
+    assert(
+        strk_sqrt == 2_406_159_691_680_045_115_450_337_724_776_250_528,
+        'STRK_SQRT_RATIO_MISMATCH',
+    );
+    assert(
+        usdc_sqrt == 516_063_760_833_704_781_729_771_573_554,
+        'USDC_SQRT_RATIO_MISMATCH',
+    );
+
     let strk_tick = opening_tick(50_000_000_000_000_000_000_000);
     let usdc_tick = opening_tick(2_300_000_000);
+    assert(strk_tick.sign && strk_tick.mag == 9_903_493, 'STRK_TICK_MISMATCH');
+    assert(usdc_tick.sign && usdc_tick.mag == 40_613_643, 'USDC_TICK_MISMATCH');
 
-    // Both prices are below one quote unit per token. The USDC raw-unit
-    // price is lower because USDC has 6 decimals while the token has 18.
-    assert(strk_tick.sign, 'STRK_TICK_SHOULD_BE_NEGATIVE');
-    assert(usdc_tick.sign, 'USDC_TICK_SHOULD_BE_NEGATIVE');
-    assert(usdc_tick.mag > strk_tick.mag, 'USDC_DECIMAL_SCALING_WRONG');
+    // Prove each opening ratio lies inside the exact Ekubo tick interval.
+    assert(
+        tick_to_sqrt_ratio(strk_tick) <= strk_sqrt,
+        'STRK_TICK_LOWER_BOUND',
+    );
+    assert(
+        strk_sqrt < tick_to_sqrt_ratio(i129 { mag: 9_903_492, sign: true }),
+        'STRK_TICK_UPPER_BOUND',
+    );
+    assert(
+        tick_to_sqrt_ratio(usdc_tick) <= usdc_sqrt,
+        'USDC_TICK_LOWER_BOUND',
+    );
+    assert(
+        usdc_sqrt < tick_to_sqrt_ratio(i129 { mag: 40_613_642, sign: true }),
+        'USDC_TICK_UPPER_BOUND',
+    );
 }
