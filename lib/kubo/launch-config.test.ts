@@ -22,6 +22,11 @@ describe("Kubo launch configuration", () => {
     expect(KUBO_LAUNCH_CONFIG.treasuryLiquidityFunding).toBe(false);
     expect(KUBO_LAUNCH_CONFIG.creatorLiquidityFunding).toBe(false);
     expect(KUBO_LAUNCH_CONFIG.initialLiquidityMode).toBe("ONE_SIDED_CONCENTRATED");
+    expect(KUBO_LAUNCH_CONFIG.ekuboTickSpacing).toBe(1);
+    expect(KUBO_LAUNCH_CONFIG.initialPositionUpperTick).toBe(88_722_883);
+    expect(KUBO_LAUNCH_CONFIG.launchTokenMustBeToken0).toBe(true);
+    expect(KUBO_LAUNCH_CONFIG.usdcUsdPricing).toBe("PEG_1_USD");
+    expect(KUBO_LAUNCH_CONFIG.strkUsdPricing).toBe("PRAGMA_MEDIAN_E8_FRESH_120S_2_SOURCES");
   });
 
   it("encodes exactly one percent using Ekubo's 0.128 pool-fee format", () => {
