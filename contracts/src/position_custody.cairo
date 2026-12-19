@@ -26,6 +26,11 @@ pub trait IKuboBuybackBurner<TContractState> {
 }
 
 #[starknet::interface]
+pub trait IKuboRewardsDistributor<TContractState> {
+    fn register_funding(ref self: TContractState, reward_token: ContractAddress, amount: u128);
+}
+
+#[starknet::interface]
 pub trait IPositionsClear<TContractState> {
     fn clear_minimum_to_recipient(
         self: @TContractState,
@@ -83,6 +88,7 @@ pub mod KuboPositionCustody {
         IPositionsDispatcherTrait, IPositionsClearDispatcher, IPositionsClearDispatcherTrait, IKuboPositionCustody,
         IKuboTokenBurnDispatcher, IKuboTokenBurnDispatcherTrait,
         IKuboBuybackBurnerDispatcher, IKuboBuybackBurnerDispatcherTrait,
+        IKuboRewardsDistributorDispatcher, IKuboRewardsDistributorDispatcherTrait,
         KUBO_POOL_FEE_1_PERCENT, Map, PoolKey, PoolKeyTrait, StorageMapReadAccess,
         StorageMapWriteAccess, StoragePointerReadAccess, StoragePointerWriteAccess,
         TryInto, Zero, get_caller_address, get_contract_address, i129,
@@ -371,6 +377,7 @@ pub mod KuboPositionCustody {
             if holder0 > 0 {
                 assert(!holder_address.is_zero(), 'HOLDER_DISTRIBUTOR_MISSING');
                 assert(IERC20Dispatcher { contract_address: token0_address }.transfer(holder_address, holder0.into()), 'HOLDER_TOKEN0');
+                IKuboRewardsDistributorDispatcher { contract_address: holder_address }.register_funding(token0_address, holder0);
             }
             if burn0 > 0 {
                 IKuboTokenBurnDispatcher { contract_address: token0_address }.burn_from_custody(burn0.into());
@@ -385,6 +392,7 @@ pub mod KuboPositionCustody {
             if holder1 > 0 {
                 assert(!holder_address.is_zero(), 'HOLDER_DISTRIBUTOR_MISSING');
                 assert(IERC20Dispatcher { contract_address: token1_address }.transfer(holder_address, holder1.into()), 'HOLDER_TOKEN1');
+                IKuboRewardsDistributorDispatcher { contract_address: holder_address }.register_funding(token1_address, holder1);
             }
             if burn1 > 0 {
                 assert(!burner_address.is_zero(), 'BUYBACK_BURNER_MISSING');
