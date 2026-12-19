@@ -116,9 +116,17 @@ pub mod KuboRewardsDistributor {
             ref self: ContractState, reward_token: ContractAddress,
         ) -> u64 {
             assert(get_caller_address() == self.creator.read(), 'ONLY_CREATOR');
+            let previous_epoch = self.current_epoch.read(reward_token);
+            if previous_epoch > 0 {
+                assert(
+                    self.epoch_allocated.read((reward_token, previous_epoch))
+                        == self.epoch_funded.read((reward_token, previous_epoch)),
+                    'PREVIOUS_EPOCH_NOT_FULLY_ALLOCATED',
+                );
+            }
             let funded = self.undistributed.read(reward_token);
             assert(funded > 0, 'NO_UNDISTRIBUTED_REWARDS');
-            let epoch = self.current_epoch.read(reward_token) + 1;
+            let epoch = previous_epoch + 1;
             self.current_epoch.write(reward_token, epoch);
             self.epoch_funded.write((reward_token, epoch), funded);
             self.undistributed.write(reward_token, 0);
