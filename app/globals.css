@@ -167,8 +167,8 @@ input::placeholder, textarea::placeholder { color: #777f9c; }
   border-color: rgba(201, 164, 87, .55);
 }
 
-.cosmic-home .stark-primary-cta,
-.stark-primary-cta {
+.cosmic-home .kubo-primary-cta,
+.kubo-primary-cta {
   border: 1px solid rgba(226, 196, 125, .55) !important;
   background: linear-gradient(115deg, #c7a45a, #8e6b2e) !important;
   color: #fff !important;
@@ -176,8 +176,8 @@ input::placeholder, textarea::placeholder { color: #777f9c; }
   box-shadow: 0 8px 24px rgba(142, 107, 46, .22);
 }
 
-.cosmic-home .stark-primary-cta:hover,
-.stark-primary-cta:hover:not(:disabled) {
+.cosmic-home .kubo-primary-cta:hover,
+.kubo-primary-cta:hover:not(:disabled) {
   filter: brightness(1.12);
   box-shadow: 0 10px 30px rgba(166, 126, 49, .3);
 }
@@ -246,7 +246,7 @@ input::placeholder, textarea::placeholder { color: #777f9c; }
 }
 
 
-/* StarkSwap unified black-and-gold finish */
+/* Kubo unified black-and-gold finish */
 :root {
   --background: #080807;
   --foreground: #f5f0e5;
@@ -279,13 +279,13 @@ body {
   background-color: rgba(166,126,49,.22) !important;
 }
 [class*="ring-violet-"], [class*="ring-purple-"] { --tw-ring-color: #c7a45a !important; }
-.stark-primary-cta {
+.kubo-primary-cta {
   border: 1px solid rgba(226,196,125,.65) !important;
   background: linear-gradient(115deg,#c7a45a,#8e6b2e) !important;
   color: #100e09 !important;
   box-shadow: 0 8px 26px rgba(166,126,49,.20) !important;
 }
-.stark-primary-cta:hover:not(:disabled) {
+.kubo-primary-cta:hover:not(:disabled) {
   filter: brightness(1.12);
   box-shadow: 0 10px 30px rgba(166,126,49,.28) !important;
 }
@@ -306,7 +306,7 @@ body {
 /* Trending cards continuous ticker */
 .ticker-track {
   width: max-content;
-  animation: starkswap-ticker 55s linear infinite;
+  animation: kubo-ticker 55s linear infinite;
   will-change: transform;
 }
 
@@ -314,7 +314,7 @@ body {
   animation-play-state: paused;
 }
 
-@keyframes starkswap-ticker {
+@keyframes kubo-ticker {
   from {
     transform: translateX(0);
   }
@@ -330,7 +330,7 @@ body {
 }
 
  
-/* StarkSwap redesign preview: lighter cosmic midnight theme */
+/* Kubo redesign: lighter cosmic midnight theme */
 :root {
   --background: #182333;
   --foreground: #F3F0E8;
@@ -371,7 +371,7 @@ body::before {
 }
 
 
-/* STARKLAUNCH FINAL NAVY AND GOLD THEME */
+/* KUBO FINAL NAVY AND GOLD THEME */
 :root {
   color-scheme: dark;
   --background: #101A2A;
@@ -484,14 +484,14 @@ textarea::placeholder {
 }
 
 /* Keep primary actions gold, not green or purple. */
-.stark-primary-cta {
+.kubo-primary-cta {
   border: 1px solid rgba(239, 211, 145, .72) !important;
   background: linear-gradient(115deg, #E0C27A, #B58A3B) !important;
   color: #101A2A !important;
   box-shadow: 0 8px 26px rgba(181, 138, 59, .18) !important;
 }
 
-.stark-primary-cta:hover:not(:disabled) {
+.kubo-primary-cta:hover:not(:disabled) {
   filter: brightness(1.08);
 }
 
