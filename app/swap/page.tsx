@@ -707,7 +707,7 @@ export default function SwapPage() {
 
             {!wallet ? <div className="mt-5"><WalletConnect /></div> : (
               <button onClick={simulationPassed ? executeSwap : simulateSwap} disabled={busy || quoteLoading || !quote || !amount || !slippageBps}
-                className="kubo-primary-cta mt-5 w-full rounded-xl px-4 py-4 text-sm transition">
+                className="stark-primary-cta mt-5 w-full rounded-xl px-4 py-4 text-sm transition">
                 {busy ? (simulationPassed ? "Confirm in wallet…" : "Simulating swap…") : quoteLoading ? "Getting best route…" : simulationPassed ? "Swap" : "Simulate swap"}
               </button>
             )}
