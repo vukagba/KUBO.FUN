@@ -4,8 +4,6 @@ import { RpcProvider, transaction } from "starknet";
 const CHAIN_ID = "23448594291968334";
 const RPC_URL = "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
 const ROUTER = "0x0199741822c2dc722f6f605204f35e56dbc23bceed54818168c4c49e4fb8737e";
-const SWAP_FEE_TREASURY = "0x00fc36a3bd9046dcb0a091683095e429f41fcea19f40ec1068521c40820d7203";
-const PLATFORM_FEE_BPS = 25n;
 const ADDRESS_PATTERN = /^0x[0-9a-fA-F]{1,64}$/;
 const MAX_U128 = (1n << 128n) - 1n;
 
@@ -148,11 +146,8 @@ export async function POST(request: Request) {
     }
 
     const grossAmount = BigInt(amount);
-    const feeAmount = grossAmount * PLATFORM_FEE_BPS / 10_000n;
-    const amountToSwap = grossAmount - feeAmount;
-    if (feeAmount <= 0n || amountToSwap <= 0n) {
-      throw new Error("Swap amount is too small to cover the 0.25% STARKSWAP fee.");
-    }
+    const amountToSwap = grossAmount;
+    if (amountToSwap <= 0n) throw new Error("Swap amount must be positive.");
     const quoterUrl = ["https://prod-api-quoter.ekubo.org", CHAIN_ID, amountToSwap.toString(), tokenIn, tokenOut].join("/");
     const quoteResponse = await fetch(quoterUrl, { cache: "no-store", signal: AbortSignal.timeout(12000) });
     const quote = await quoteResponse.json() as EkuboQuote & { quote_timestamp: number };
@@ -193,12 +188,10 @@ export async function POST(request: Request) {
       throw new Error("The Ekubo router has a pre-existing input/output balance. Simulation stopped to protect unrelated funds.");
     }
 
-    const [feeLow, feeHigh] = u256(feeAmount);
     const [inputLow, inputHigh] = u256(amountToSwap);
     const [minimumLow, minimumHigh] = u256(minimumOutput);
     const calls = [
       { contract_address: ROUTER, entry_point: "expires", calldata: [deadline.toString()] },
-      { contract_address: tokenIn, entry_point: "transfer", calldata: [SWAP_FEE_TREASURY, feeLow, feeHigh] },
       { contract_address: tokenIn, entry_point: "transfer", calldata: [ROUTER, inputLow, inputHigh] },
       { contract_address: ROUTER, entry_point: "multi_multihop_swap", calldata: encoded.calldata },
       { contract_address: ROUTER, entry_point: "clear_minimum_to_recipient", calldata: [tokenOut, minimumLow, minimumHigh, accountAddress] },
