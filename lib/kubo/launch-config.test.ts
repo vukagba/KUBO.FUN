@@ -36,6 +36,12 @@ describe("Kubo launch configuration", () => {
     expect(KUBO_LAUNCH_CONFIG.ekuboPoolFeeFixedPoint).toBe(KUBO_POOL_FEE_1_PERCENT);
   });
 
+  it("uses a 30-minute Kubo TWAP and a 5% minimum-output guard for buybacks", () => {
+    expect(KUBO_LAUNCH_CONFIG.ekuboPoolExtension).toBe("KUBO_TWAP_EXTENSION");
+    expect(KUBO_LAUNCH_CONFIG.buybackTwapWindowSeconds).toBe(1_800);
+    expect(KUBO_LAUNCH_CONFIG.buybackMinOutputBps).toBe(9_500);
+  });
+
   it("allocates the gross pool fee 40/40/20 without a second Kubo surcharge", () => {
     expect(KUBO_LAUNCH_CONFIG.feeSplitBps).toEqual({
       creator: 4_000,
