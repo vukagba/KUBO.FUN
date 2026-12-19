@@ -1,42 +1,33 @@
 # Kubo.fun
 
-Kubo.fun is a Starknet token launch and trading application.
+Kubo is a Starknet Mainnet token-launch and trading application built around direct Ekubo concentrated liquidity.
 
-## Product direction
+## Product scope
 
-- Direct-to-Ekubo token launches: no bonding curve and no graduation phase.
-- Launch flow initializes the token's Ekubo pool and initial liquidity before trading opens.
-- Discover lists Kubo launches; Markets covers the wider Starknet token market.
-- Swap supports external Ekubo markets.
-- Portfolio, creator dashboard, metrics, wallet connection, and account features are retained.
-- Bridge and Bundler are not part of Kubo.fun.
+- Fixed-supply token launches with a 1 billion token supply.
+- $4,000 target opening fully diluted valuation, priced from a fresh STRK/USD oracle or the native USDC peg.
+- STRK and native USDC quote assets. SOL remains disabled until its Mainnet metadata and routing are verified.
+- Direct one-sided Ekubo liquidity; no bonding curve and no graduation phase.
+- 50 STRK launch creation fee, separate from liquidity and swap fees.
+- Locked position custody, creator fee allocation, holder rewards, burn and buyback support.
+- Mainnet-only wallet and RPC configuration.
 
-## Current migration status
+## Fee model
 
-This repository starts from the separate StarkSwap redesign UI and integration baseline. Legacy launch-factory and curve-dependent routes are migration work, not production-ready Kubo launch infrastructure.
+The 1% Ekubo pool swap fee is allocated 40% to the creator, 40% to the Kubo treasury, and 20% to the Ekubo protocol. Creator allocation controls how the creator's 40% share is divided among creator wallet, holder rewards, and burn/buyback. The 50 STRK launch fee is separate.
 
-The Kubo launch factory and its Ekubo position custody model must be designed, reviewed, tested, and separately approved before any deployment or funds movement. Existing StarkSwap factories and launched tokens are out of scope and must remain untouched.
+## Development and safety
 
-## Local development
+This repository is independent Kubo application and contract work. It must use Starknet Mainnet configuration only; do not introduce Sepolia or other testnet configuration.
 
-Requirements: Node.js 20+ and npm.
+Local compilation, static checks, and off-chain tests are permitted without submitting transactions. Contract deployment, production deployment, and any transaction that moves funds require explicit approval.
 
-```bash
-npm install
-npm run dev
-```
+A successful frontend build does not mean the Kubo factory is deployed or configured. Set the verified Mainnet factory address and deployment start block only after the contract deployment has been separately approved and verified. Until then, launch discovery must remain empty rather than reading another project's factory or launch history.
 
-Open http://localhost:3000.
+## Stack
 
-## Environment
-
-Create a local `.env.local` from the documented example variables. Never commit secrets, service-role keys, wallet credentials, or provider tokens.
-
-## Quality checks
-
-```bash
-npm run lint
-npm run build
-```
-
-See [the direct-Ekubo deployment and verification checklist](docs/DEPLOYMENT_DIRECT_EKUBO.md). Add contract and integration tests as the launch architecture is implemented. A successful build alone is not sufficient for launch readiness.
+- Next.js and React
+- TypeScript
+- Starknet.js
+- Cairo / Scarb
+- Ekubo concentrated liquidity
