@@ -8,7 +8,7 @@ Status: design baseline; not audited and not deployable.
 - A successful launch creates the token, initializes its Ekubo pool at the configured opening price, and creates the initial liquidity position before public trading is enabled.
 - Target opening market capitalization: approximately USD 4,000. The calculation must use a documented token supply and a fresh STRK/USD reference; do not hard-code a legacy factory's reserves or fee.
 - Fixed token supply: exactly 1,000,000,000 tokens per launch; no alternative supply presets.
-- Creators do not choose or calculate a separate STRK liquidity contribution. The launch flow uses a simple platform-defined preset. The actual funding and allocation policy remains a product decision and must be explicit before implementation.
+- Creators do not choose or calculate a separate quote-asset liquidity contribution. The launch flow uses a platform-defined preset. The full fixed supply is allocated through the launch pool flow, with at least 95% reserved for the initial pool; an optional creator first buy may use up to 5% of supply.
 - No temporary opening-buy protection or 15-minute per-buy limit.
 - The initial Ekubo liquidity position is held by Kubo's factory/position-custody contract. There must be no creator-controlled transfer, withdrawal, or position-management path.
 - Existing StarkSwap factories, deployed tokens, and production data are out of scope and must remain untouched.
@@ -48,8 +48,11 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 
 - Buy fee is charged and collected in STRK.
 - Sell fee is charged and collected in the token being sold.
-- The fee denomination is a product invariant and must be reflected consistently in contract accounting, quote calculations, transaction previews, fee events, treasury balances, analytics, and UI labels.
-- Do not silently convert either fee into the other asset. Exact fee rates and any creator/treasury split remain separate decisions and must be explicitly approved before implementation.
+- Approved trading fee: 1%.
+- Approved split: 50% creator, 30% Kubo treasury, 20% Ekubo.
+- Buy fee is collected in STRK; sell fee is collected in the token being sold. Apply the split in the fee's native denomination; do not silently convert either fee.
+- The denomination and split must be reflected consistently in contract accounting, quote calculations, transaction previews, fee events, treasury balances, analytics, and UI labels.
+- Approved launch creation fee: 50 STRK, separate from trading fees and network gas.
 
 ## Security requirements
 
@@ -70,19 +73,32 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Remove legacy curve math and components only after all live imports and API dependencies are replaced.
 - Add Cairo unit/integration tests and end-to-end launch verification. A frontend build alone is not launch readiness.
 
-## Decisions still required before contract implementation
+## Approved Kubo launch settings
 
-- Allocation percentages for the fixed 1,000,000,000-token supply.
-- Quote asset for launches (STRK or another approved asset).
-- Initial liquidity funding source and amount under the simple preset model.
-- Ekubo fee tier, tick spacing, and price-range width.
-- Launch creation fee and Kubo/creator revenue split.
-- Whether position custody is permanently locked or governed by a transparent timelock/DAO policy.
-- Admin upgrade, pause, and emergency-recovery policy.
+- Fixed supply: exactly 1,000,000,000 tokens; no other supply presets.
+- Target opening market capitalization: approximately USD 4,000.
+- Supported quote assets: STRK, USDC, and SOL (the Starknet token contract/address and supported route for SOL must be validated before enabling it in production).
+- Launch creation fee: 50 STRK.
+- Optional creator first buy: up to 5% of supply.
+- Initial pool allocation: at least 95% of supply; full supply participates in the launch allocation model.
+- Trading fee: 1%, split 50% creator / 30% Kubo / 20% Ekubo.
+- Buy fee denomination: STRK. Sell fee denomination: the launched token.
+- No 15-minute opening-buy protection and no per-buy cap.
+- No bonding curve and no graduation; trading begins directly on Ekubo after pool and custody verification.
+- LP position custody: Kubo factory/custody contract; creator cannot withdraw principal.
+
+## Remaining engineering/security decisions before contract implementation
+
+- Exact initial liquidity funding source and quote/token amounts under the preset model; creators must not be asked to calculate or contribute a separate liquidity amount unless separately approved.
+- Ekubo fee tier, tick spacing, extension, and price-range width for each supported quote asset.
+- Exact handling of the optional creator first buy so the supply allocation, 95% minimum pool allocation, and $4,000 opening market cap remain mathematically consistent.
+- Confirm whether LP principal is permanently locked or governed by a transparent timelock/DAO policy; creator withdrawal remains prohibited either way.
+- Admin upgrade, pause, and emergency-recovery policy, including protection against admin withdrawal of user funds or LP principal.
+- Verified Starknet token address/route and pricing source for SOL; do not assume a Solana-native asset can be used as a Starknet Ekubo pool token without a supported Starknet representation.
 
 ## Launchy reference observed 2026-12-19 (reference only; not Kubo defaults)
 
-The current Launchy create flow exposes multiple supply presets and a temporary 15-minute per-buy limit. Kubo will not adopt those settings: Kubo supply is fixed at 1,000,000,000 tokens and has no 15-minute opening-buy protection. Kubo's buy fee is denominated in STRK; its sell fee is denominated in the token being sold. Launchy's other settings remain reference points only and are not Kubo defaults.
+The current Launchy create flow was used as a reference only. Kubo has explicitly approved the settings listed above, with its own 1,000,000,000 fixed supply, $4,000 opening market cap, STRK/USDC/SOL quote assets, 50 STRK launch fee, 1% fee split, and no opening-buy restriction. Do not import other Launchy behavior unless it appears in the approved Kubo settings.
 
 Kubo's confirmed target opening market cap is approximately $4,000, not Launchy's $5,000.
 
