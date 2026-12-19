@@ -9,9 +9,7 @@ import { useWallet } from "./WalletProvider";
 
 const RPC_URL =
   process.env.NEXT_PUBLIC_STARKNET_RPC_URL ??
-  (process.env.NEXT_PUBLIC_STARKNET_NETWORK === "sepolia"
-    ? "https://api.zan.top/public/starknet-sepolia/rpc/v0_10"
-    : "https://api.zan.top/public/starknet-mainnet/rpc/v0_10");
+  "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
 
 function sameAddress(left: string, right: string) {
   try {
@@ -71,9 +69,7 @@ export default function HolderRewardsManager({
 }) {
   const { wallet, account } = useWallet();
   const factoryAddress = process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ?? "";
-  const network = process.env.NEXT_PUBLIC_STARKNET_NETWORK === "sepolia"
-    ? KUBO_CHAIN_CONFIG.sepolia
-    : KUBO_CHAIN_CONFIG.mainnet;
+  const network = KUBO_CHAIN_CONFIG.mainnet;
   const quoteTokenAddress = quoteSymbol === "STRK" ? network.strk : network.usdc;
   const quoteDecimals = quoteSymbol === "STRK" ? 18 : 6;
   const [distributor, setDistributor] = useState("");
