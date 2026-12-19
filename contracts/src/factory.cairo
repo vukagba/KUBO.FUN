@@ -36,6 +36,7 @@ pub trait IQuoteTokenMetadata<TContractState> {
 use crate::position_custody::{
     IKuboPositionCustodyDispatcher, IKuboPositionCustodyDispatcherTrait,
 };
+use crate::twap_extension::{IKuboTwapExtensionDispatcher, IKuboTwapExtensionDispatcherTrait};
 
 const STARKNET_MAINNET_CHAIN_ID: felt252 = 0x534e5f4d41494e;
 const EKUBO_MAINNET_CORE: felt252 = 0x00000005dd3D2F4429AF886cD1a3b08289DBcEa99A294197E9eB43b0e0325b4b;
@@ -282,6 +283,7 @@ pub mod KuboFactory {
         // Deploy one passive, Kubo-specific TWAP extension for every launch
         // created by this factory. Its address becomes part of each pool key.
         let mut twap_calldata: Array<felt252> = array![];
+        get_contract_address().serialize(ref twap_calldata);
         ekubo_core.serialize(ref twap_calldata);
         let (twap_extension_address, _) = deploy_syscall(
             twap_extension_class_hash,
@@ -308,6 +310,8 @@ pub mod KuboFactory {
             false,
         ).unwrap_syscall();
         assert(!custody_address.is_zero(), 'CUSTODY_DEPLOY_FAILED');
+        IKuboTwapExtensionDispatcher { contract_address: twap_extension_address }
+            .set_custody(custody_address);
         self.position_custody.write(custody_address);
 
         let mut buyback_calldata: Array<felt252> = array![];
