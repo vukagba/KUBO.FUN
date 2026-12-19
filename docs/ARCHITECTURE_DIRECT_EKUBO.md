@@ -68,6 +68,13 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Explicitly define whether any admin can upgrade, pause, or recover funds; avoid hidden privileged paths.
 - Test malicious callbacks, reentrancy, wrong token order, dust amounts, rounding, price manipulation, failed token transfers, duplicate launch, and NFT ownership changes.
 
+## Implementation progress
+
+- Added a Scarb workspace under `contracts/` pinned to Ekubo Starknet contracts `v5.1.0` and Cairo `>=2.15.0`.
+- Added an initial `KuboPositionCustody` contract that initializes a 1% pool, transfers the exact token amounts into the canonical Positions manager, mints the position NFT to Kubo custody, deposits liquidity, and lets anyone trigger fee collection with fixed 50/50 net distribution to creator and treasury.
+- The custody contract deliberately has no entrypoint for NFT transfer, position withdrawal, or principal recovery. This is an initial implementation draft and has not yet been compiled, audited, or testnet-tested.
+- Added exact 0.128 fixed-point fee encoding and unit tests for net fee splitting in the TypeScript configuration layer.
+
 ## Migration work still required
 
 - Replace the inherited `CreateToken` call to the old `launch_token` factory entrypoint.
@@ -91,12 +98,12 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - No bonding curve and no graduation; trading begins directly on Ekubo after pool and custody verification.
 - LP position custody: Kubo factory/custody contract; creator cannot withdraw principal.
 
-## Remaining engineering/security decisions before contract implementation
+## Remaining engineering/security decisions before launch-factory integration
 
 - Exact initial liquidity funding source and quote/token amounts under the preset model; creators must not be asked to calculate or contribute a separate liquidity amount unless separately approved.
 - Verify the SOL token's on-chain metadata, decimals, holder/bridge representation, and available Ekubo pool route against the Starknet RPC before enabling launches against it. Native Solana SPL SOL cannot be used directly as an ERC-20-style Starknet Ekubo pool token.
 - Ekubo pool fee encoding, tick spacing, extension, and price-range width for each supported quote asset; the total pool swap fee is the single 1% Launchy-style fee.
-- Verify the deployed Ekubo Positions protocol-fee collection path and implement the creator/Kubo/Ekubo 40/40/20 pool-fee distribution without double-charging.
+- Verify the current deployed Ekubo Positions class against the reviewed v5.1.0 source; compile and test Kubo's new custody contract; then test the creator/Kubo/Ekubo 40/40/20 collection flow on Starknet testnet without double-charging.
 - Exact handling of the optional creator first buy so the supply allocation, 95% minimum pool allocation, and $4,000 opening market cap remain mathematically consistent.
 - Confirm whether LP principal is permanently locked or governed by a transparent timelock/DAO policy; creator withdrawal remains prohibited either way.
 - Admin upgrade, pause, and emergency-recovery policy, including protection against admin withdrawal of user funds or LP principal.
