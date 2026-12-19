@@ -160,12 +160,13 @@ pub mod KuboFactory {
         IKuboPositionCustodyDispatcher, IKuboPositionCustodyDispatcherTrait,
         KUBO_FIXED_SUPPLY, KUBO_LAUNCH_FEE_STRK, KUBO_POOL_FEE_1_PERCENT,
         MAX_ORACLE_AGE_SECONDS, MAX_SALT_ATTEMPTS, Zero,
-        MIN_ORACLE_SOURCES, PRICE_USD_E8_USDC_PEG, SyscallResultTrait,
-        get_block_timestamp, get_caller_address, get_contract_address,
+        MIN_ORACLE_SOURCES, PRICE_USD_E8_USDC_PEG, STARKNET_MAINNET_CHAIN_ID,
+        SyscallResultTrait, get_block_timestamp, get_caller_address, get_contract_address,
+        get_execution_info,
         max_liquidity_for_token0, max_tick, normalize_price_e8, opening_tick,
         predict_deployed_address, tick_to_sqrt_ratio, deploy_syscall,
         Map, StorageMapReadAccess, StorageMapWriteAccess, StoragePointerReadAccess,
-        StoragePointerWriteAccess, ArrayTrait, Serde, SpanTrait, TryInto,
+        StoragePointerWriteAccess, Serde, TryInto,
     };
 
     #[storage]
