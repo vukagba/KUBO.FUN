@@ -45,7 +45,7 @@ export default function MyTradesPage() {
       const launchResponse = await fetch("/api/launches", { cache: "no-store" });
       const launchData = await launchResponse.json();
       if (!launchResponse.ok || !launchData?.success || !Array.isArray(launchData.launches)) {
-        throw new Error(launchData?.error || "Could not load StarkLaunch launches.");
+        throw new Error(launchData?.error || "Could not load Kubo launches.");
       }
       const launches = launchData.launches as Launch[];
       const collected: Trade[] = [];
@@ -85,9 +85,9 @@ export default function MyTradesPage() {
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">StarkLaunch · Wallet activity</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">Kubo · Wallet activity</p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">My Trades</h1>
-            <p className="mt-2 max-w-2xl text-sm text-slate-400">Confirmed buys and sells made by your connected Starknet wallet across StarkLaunch launches.</p>
+            <p className="mt-2 max-w-2xl text-sm text-slate-400">Confirmed buys and sells made by your connected Starknet wallet across Kubo launches.</p>
           </div>
           <div className="flex items-center gap-3">
             {updatedAt && <span className="text-xs text-slate-400">Updated {updatedAt.toLocaleTimeString()}</span>}
@@ -104,7 +104,7 @@ export default function MyTradesPage() {
         ) : (
           <>
             <section className="mt-8 grid gap-4 sm:grid-cols-3">
-              <div className="rounded-2xl border border-white/10 bg-[#17263A] p-5"><p className="text-sm text-slate-400">Confirmed trades</p><p className="mt-3 text-3xl font-bold">{trades.length}</p><p className="mt-2 text-xs text-slate-400">Across indexed StarkLaunch launches</p></div>
+              <div className="rounded-2xl border border-white/10 bg-[#17263A] p-5"><p className="text-sm text-slate-400">Confirmed trades</p><p className="mt-3 text-3xl font-bold">{trades.length}</p><p className="mt-2 text-xs text-slate-400">Across indexed Kubo launches</p></div>
               <div className="rounded-2xl border border-white/10 bg-[#17263A] p-5"><p className="text-sm text-slate-400">Buys</p><p className="mt-3 text-3xl font-bold">{buyCount}</p><p className="mt-2 text-xs text-slate-400">Confirmed on-chain buy events</p></div>
               <div className="rounded-2xl border border-white/10 bg-[#17263A] p-5"><p className="text-sm text-slate-400">Sells</p><p className="mt-3 text-3xl font-bold">{sellCount}</p><p className="mt-2 text-xs text-slate-400">Confirmed on-chain sell events</p></div>
             </section>
@@ -129,12 +129,12 @@ export default function MyTradesPage() {
                       <td className="px-5 py-3 text-xs text-slate-400">#{trade.blockNumber.toLocaleString()} · {relativeTime(trade.blockTimestamp)}</td>
                       <td className="px-5 py-3 text-right"><a href={"https://voyager.online/tx/" + trade.transactionHash} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold underline underline-offset-2">View tx ↗</a></td>
                     </tr>)}
-                    {!visibleTrades.length && <tr><td colSpan={7} className="px-5 py-10 text-center text-sm text-slate-400">{loading ? "Loading confirmed trades…" : filter !== "all" ? "No trades match this filter." : "No StarkLaunch trades found for this wallet yet."}</td></tr>}
+                    {!visibleTrades.length && <tr><td colSpan={7} className="px-5 py-10 text-center text-sm text-slate-400">{loading ? "Loading confirmed trades…" : filter !== "all" ? "No trades match this filter." : "No Kubo trades found for this wallet yet."}</td></tr>}
                   </tbody>
                 </table>
               </div>
             </section>
-            <p className="mt-5 text-xs leading-5 text-slate-400">USD values are estimates using the latest available STRK/USD price, not historical execution-time prices. This page currently indexes trades on StarkLaunch bonding-curve launches; external Ekubo swaps will be added when their transaction history is indexed.</p>
+            <p className="mt-5 text-xs leading-5 text-slate-400">USD values are estimates using the latest available STRK/USD price, not historical execution-time prices. This page currently indexes trades on Kubo bonding-curve launches; external Ekubo swaps will be added when their transaction history is indexed.</p>
           </>
         )}
       </div>
