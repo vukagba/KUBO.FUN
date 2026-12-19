@@ -81,7 +81,7 @@ export default function CreateToken() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [symbol, setSymbol] = useState("");
-  const [quoteAsset, setQuoteAsset] = useState<"STRK" | "USDC">("USDC");
+  const [quoteAsset, setQuoteAsset] = useState<"STRK" | "USDC">("STRK");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [txHash, setTxHash] = useState("");
@@ -455,7 +455,7 @@ export default function CreateToken() {
                     Kubo and the creator deposit no STRK or USDC. The token-only concentrated position starts at the selected fixed quote-asset valuation; buyers bring the quote asset when they trade.
                   </p>
                   <p className="text-xs leading-5 text-slate-400">
-                    Optional creator first buy of up to 5% will be enabled only when it is implemented as a real, funded Ekubo swap.
+                    Creator first buy is not available yet.
                   </p>
                 </section>
 
