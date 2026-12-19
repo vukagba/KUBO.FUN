@@ -1,20 +1,167 @@
-import { NextResponse } from "next/server";
+import { connection } from "next/server";
+import { RpcProvider, hash } from "starknet";
 
-/**
- * Kubo's legacy StarkLaunch factory/indexer is intentionally disconnected.
- * Direct-Ekubo launch events will be indexed here after the new factory ABI
- * and deployment configuration are finalized.
- */
+type StarknetEvent = {
+  keys: string[];
+  data: string[];
+  transaction_hash: string;
+  block_number: number;
+};
+
+function felt(value: string | undefined): bigint {
+  if (!value) throw new Error("Launch event is missing a required felt.");
+  return BigInt(value);
+}
+
+function decodeByteArray(data: string[], start: number): { value: string; next: number } {
+  const wordCount = Number(felt(data[start]));
+  if (!Number.isSafeInteger(wordCount) || wordCount < 0 || wordCount > 4) {
+    throw new Error("Invalid ByteArray word count in Kubo launch event.");
+  }
+
+  let cursor = start + 1;
+  const fullWords = data.slice(cursor, cursor + wordCount);
+  cursor += wordCount;
+  const pendingWord = felt(data[cursor++]);
+  const pendingLength = Number(felt(data[cursor++]));
+
+  if (!Number.isSafeInteger(pendingLength) || pendingLength < 0 || pendingLength > 31) {
+    throw new Error("Invalid ByteArray pending length in Kubo launch event.");
+  }
+
+  const fullHex = fullWords
+    .map((word) => felt(word).toString(16).padStart(62, "0"))
+    .join("");
+  const pendingHex =
+    pendingLength === 0
+      ? ""
+      : pendingWord.toString(16).padStart(pendingLength * 2, "0").slice(-pendingLength * 2);
+
+  return {
+    value: Buffer.from(fullHex + pendingHex, "hex").toString("utf8"),
+    next: cursor,
+  };
+}
+
+function normalizeAddress(value: string): string {
+  return `0x${BigInt(value).toString(16)}`;
+}
+
+function decodeLaunch(event: StarknetEvent) {
+  const token = event.keys[1];
+  if (!token) throw new Error("Kubo launch event is missing its token key.");
+
+  let cursor = 0;
+  const name = decodeByteArray(event.data, cursor);
+  cursor = name.next;
+  const symbol = decodeByteArray(event.data, cursor);
+  cursor = symbol.next;
+
+  const creator = event.data[cursor++];
+  const quoteAsset = event.data[cursor++];
+  const positionId = felt(event.data[cursor++]).toString();
+  const tickMagnitude = felt(event.data[cursor++]);
+  const tickNegative = felt(event.data[cursor++]) !== 0n;
+  const supply = felt(event.data[cursor++]).toString();
+  const tokenAmountInPool = felt(event.data[cursor++]).toString();
+  const launchFeeLow = felt(event.data[cursor++]);
+  const launchFeeHigh = felt(event.data[cursor++]);
+  const launchFee = launchFeeLow + (launchFeeHigh << 128n);
+
+  return {
+    token: normalizeAddress(token),
+    name: name.value,
+    symbol: symbol.value,
+    creator: normalizeAddress(creator),
+    quoteAsset: normalizeAddress(quoteAsset),
+    quoteSymbol: quoteAsset.toLowerCase() === process.env.KUBO_STRK_TOKEN_ADDRESS?.toLowerCase()
+      ? "STRK"
+      : "USDC",
+    positionId,
+    initialTick: (tickNegative ? -tickMagnitude : tickMagnitude).toString(),
+    tokenSupply: supply,
+    tokenAmountInPool,
+    launchFeeStrk: (Number(launchFee) / 1e18).toString(),
+    transactionHash: event.transaction_hash,
+    blockNumber: event.block_number,
+  };
+}
+
 export async function GET() {
-  return NextResponse.json(
-    {
-      success: true,
-      source: "kubo-direct-ekubo",
-      configured: Boolean(process.env.KUBO_DIRECT_EKUBO_FACTORY_ADDRESS),
-      count: 0,
-      launches: [],
-      strk_usd_price: null,
-    },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  await connection();
+
+  const factoryAddress =
+    process.env.KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
+    process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
+    "";
+  if (!factoryAddress) {
+    return Response.json(
+      {
+        success: true,
+        source: "kubo-direct-ekubo",
+        configured: false,
+        count: 0,
+        launches: [],
+        strk_usd_price: null,
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  try {
+    const network = process.env.NEXT_PUBLIC_STARKNET_NETWORK === "sepolia" ? "sepolia" : "mainnet";
+    const rpcUrl =
+      process.env.STARKNET_RPC_URL ??
+      (network === "sepolia"
+        ? "https://api.zan.top/public/starknet-sepolia/rpc/v0_10"
+        : "https://api.zan.top/public/starknet-mainnet/rpc/v0_10");
+    const provider = new RpcProvider({ nodeUrl: rpcUrl });
+    const fromBlock = Math.max(0, Number(process.env.KUBO_FACTORY_START_BLOCK ?? "0"));
+    if (!Number.isSafeInteger(fromBlock)) throw new Error("KUBO_FACTORY_START_BLOCK is invalid.");
+
+    const eventSelector = hash.getSelectorFromName("TokenLaunched");
+    const events: StarknetEvent[] = [];
+    let continuationToken: string | undefined;
+
+    for (let page = 0; page < 20; page++) {
+      const result = await provider.getEvents({
+        address: factoryAddress,
+        from_block: { block_number: fromBlock },
+        to_block: "latest",
+        keys: [[eventSelector]],
+        chunk_size: 100,
+        ...(continuationToken ? { continuation_token: continuationToken } : {}),
+      });
+
+      events.push(...(result.events as StarknetEvent[]));
+      continuationToken = result.continuation_token ?? undefined;
+      if (!continuationToken) break;
+    }
+
+    const launches = events
+      .map(decodeLaunch)
+      .sort((a, b) => b.blockNumber - a.blockNumber);
+
+    return Response.json(
+      {
+        success: true,
+        source: "kubo-direct-ekubo-factory-events",
+        configured: true,
+        network: network === "sepolia" ? "Starknet Sepolia" : "Starknet Mainnet",
+        count: launches.length,
+        launches,
+        strk_usd_price: null,
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch (error) {
+    return Response.json(
+      {
+        success: false,
+        source: "kubo-direct-ekubo-factory-events",
+        error: error instanceof Error ? error.message : "Unable to read Kubo factory events.",
+      },
+      { status: 502, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 }
