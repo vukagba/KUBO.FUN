@@ -3,7 +3,9 @@ use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_st
 use crate::rewards_distributor::eligible_claim_epoch_end;
 use crate::twap_extension::is_authorized_pool_initializer;
 use crate::factory::{opening_sqrt_ratio, opening_tick};
-use ekubo::math::ticks::tick_to_sqrt_ratio;
+use ekubo::math::ticks::{max_tick, tick_to_sqrt_ratio};
+use ekubo::math::max_liquidity::max_liquidity_for_token0;
+use ekubo::math::delta::amount0_delta;
 use starknet::ContractAddress;
 use core::traits::TryInto;
 
@@ -144,4 +146,28 @@ fn opening_ticks_match_ekubo_v5_1_math_without_oracle() {
         usdc_sqrt < tick_to_sqrt_ratio(i129 { mag: 40_613_642, sign: true }),
         'USDC_TICK_UPPER_BOUND',
     );
+}
+
+#[test]
+fn one_sided_ekubo_positions_deposit_at_least_95_percent() {
+    let supply: u128 = 1_000_000_000_000_000_000_000_000_000;
+    let upper = tick_to_sqrt_ratio(max_tick());
+
+    let strk_lower = tick_to_sqrt_ratio(i129 { mag: 9_903_493, sign: true });
+    let strk_liquidity = max_liquidity_for_token0(strk_lower, upper, supply);
+    let strk_deposit = amount0_delta(strk_lower, upper, strk_liquidity, true);
+    let strk_principal_view = amount0_delta(strk_lower, upper, strk_liquidity, false);
+    assert(strk_liquidity == 7_071_066_059_228_444_773_902_915, 'STRK_LIQUIDITY');
+    assert(strk_deposit == 999_999_999_999_999_999_999_999_987, 'STRK_DEPOSIT');
+    assert(strk_principal_view + 1 == strk_deposit, 'STRK_ROUNDING');
+    assert(strk_deposit * 10_000 >= supply * 9_500, 'STRK_BELOW_95_PERCENT');
+
+    let usdc_lower = tick_to_sqrt_ratio(i129 { mag: 40_613_643, sign: true });
+    let usdc_liquidity = max_liquidity_for_token0(usdc_lower, upper, supply);
+    let usdc_deposit = amount0_delta(usdc_lower, upper, usdc_liquidity, true);
+    let usdc_principal_view = amount0_delta(usdc_lower, upper, usdc_liquidity, false);
+    assert(usdc_liquidity == 1_516_574_980_955_801_032, 'USDC_LIQUIDITY');
+    assert(usdc_deposit == 999_999_999_999_999_999_547_387_921, 'USDC_DEPOSIT');
+    assert(usdc_principal_view + 1 == usdc_deposit, 'USDC_ROUNDING');
+    assert(usdc_deposit * 10_000 >= supply * 9_500, 'USDC_BELOW_95_PERCENT');
 }
