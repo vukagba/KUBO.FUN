@@ -125,7 +125,8 @@ export default function TokenChart({
               decimals: String(tokenDecimals),
               interval: String(interval),
             });
-        const response = await fetch(`/api/chart?${query.toString()}`, {
+        const endpoint = isKuboPool ? "/api/kubo/pool" : "/api/chart";
+        const response = await fetch(`${endpoint}?${query.toString()}`, {
           cache: "no-store",
         });
         const result = (await response.json()) as ChartResponse;
@@ -369,11 +370,11 @@ export default function TokenChart({
 
           {loading ? (
             <div className="flex h-[440px] items-center justify-center text-sm text-slate-400">
-              Loading Factory trade history...
+              Loading Ekubo pool history...
             </div>
           ) : error ? (
             <div className="flex h-[440px] flex-col items-center justify-center gap-2 px-6 text-center">
-              <p className="text-sm font-semibold text-[#F4F0E6]">Factory chart unavailable</p>
+              <p className="text-sm font-semibold text-[#F4F0E6]">Ekubo chart unavailable</p>
               <p className="max-w-lg text-xs text-slate-400">{error}</p>
             </div>
           ) : candles.length === 0 ? (
