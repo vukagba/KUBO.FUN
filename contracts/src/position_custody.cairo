@@ -8,6 +8,7 @@ use starknet::{ContractAddress, get_caller_address, get_contract_address};
 use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait};
 use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
 use ekubo::interfaces::erc721::{IERC721Dispatcher, IERC721DispatcherTrait};
+use ekubo::interfaces::erc721::{IERC721Dispatcher, IERC721DispatcherTrait};
 use ekubo::interfaces::positions::{IPositionsDispatcher, IPositionsDispatcherTrait};
 use ekubo::types::bounds::{Bounds, BoundsTrait};
 use ekubo::types::i129::i129;
@@ -217,6 +218,21 @@ pub mod KuboPositionCustody {
 
             let deposited_amount0 = amount0 - unused0;
             let deposited_amount1 = amount1 - unused1;
+            assert(deposited_amount0.into() * 10_000_u256 >= amount0.into() * 9_500_u256, 'POOL_ALLOCATION_BELOW_95');
+            assert(deposited_amount1 == 0, 'QUOTE_SIDE_NOT_ZERO');
+
+            // Ekubo bounds are [lower, upper): at the lower tick, token0-only
+            // liquidity is active and buyers can enter with token1.
+            let pool_price = positions.get_pool_price(pool_key);
+            assert(pool_price.tick == initial_tick, 'INITIAL_TICK_MISMATCH');
+            let position_info = positions.get_token_info(position_id, pool_key, bounds);
+            assert(position_info.liquidity == liquidity, 'POSITION_LIQUIDITY_MISMATCH');
+            assert(position_info.amount0 == deposited_amount0, 'TOKEN0_POSITION_AMOUNT');
+            assert(position_info.amount1 == 0, 'TOKEN1_POSITION_AMOUNT');
+
+            // Positions mints the NFT to its direct caller, this custody contract.
+            let nft = IERC721Dispatcher { contract_address: positions.get_nft_address() };
+            assert(nft.ownerOf(position_id.into()) == get_contract_address(), 'NFT_NOT_CUSTODY');
             assert(deposited_amount0.into() * 10_000_u256 >= amount0.into() * 9_500_u256, 'POOL_ALLOCATION_BELOW_95');
             assert(deposited_amount1 == 0, 'QUOTE_SIDE_NOT_ZERO');
 
