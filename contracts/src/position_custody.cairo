@@ -359,12 +359,12 @@ pub mod KuboPositionCustody {
             let holder_address = self.rewards_distributor.read(position_id);
             let burner_address = self.buyback_burner.read(position_id);
 
-            let wallet0 = bps_amount(creator_pot0, wallet_bps);
             let holder0 = bps_amount(creator_pot0, holder_bps);
-            let burn0 = creator_pot0 - wallet0 - holder0;
-            let wallet1 = bps_amount(creator_pot1, wallet_bps);
+            let burn0 = bps_amount(creator_pot0, burn_bps);
+            let wallet0 = creator_pot0 - holder0 - burn0;
             let holder1 = bps_amount(creator_pot1, holder_bps);
-            let burn1 = creator_pot1 - wallet1 - holder1;
+            let burn1 = bps_amount(creator_pot1, burn_bps);
+            let wallet1 = creator_pot1 - holder1 - burn1;
 
             if wallet0 > 0 {
                 assert(IERC20Dispatcher { contract_address: token0_address }.transfer(creator, wallet0.into()), 'CREATOR_TOKEN0');
@@ -432,7 +432,7 @@ pub mod KuboPositionCustody {
             buyback_burner: ContractAddress,
         ) {
             assert(self.position_exists.read(position_id), 'UNKNOWN_POSITION');
-            assert(get_caller_address() == self.position_creator.read(position_id), 'ONLY_CREATOR');
+            assert(get_caller_address() == self.owner.read(), 'ONLY_FACTORY');
             assert(
                 creator_wallet_bps + holder_rewards_bps + burn_bps == 10_000,
                 'CREATOR_SPLIT_MUST_EQUAL_100',
