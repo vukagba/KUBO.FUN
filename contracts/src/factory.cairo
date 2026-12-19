@@ -38,6 +38,11 @@ use crate::position_custody::{
 };
 
 const STARKNET_MAINNET_CHAIN_ID: felt252 = 0x534e5f4d41494e;
+const EKUBO_MAINNET_CORE: felt252 = 0x00000005dd3D2F4429AF886cD1a3b08289DBcEa99A294197E9eB43b0e0325b4b;
+const EKUBO_MAINNET_POSITIONS: felt252 = 0x02e0af29598b407c8716b17f6d2795eca1b471413fa03fb145a5e33722184067;
+const STRK_MAINNET_TOKEN: felt252 = 0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d;
+const USDC_MAINNET_TOKEN: felt252 = 0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb;
+const PRAGMA_MAINNET_ORACLE: felt252 = 0x02a85bd616f912537c50a49a4076db02c00b29b2cdc8a197ce92ed1837fa875b;
 const KUBO_FIXED_SUPPLY: u128 = 1_000_000_000_000_000_000_000_000_000;
 const KUBO_LAUNCH_FEE_STRK: u256 = 50_000_000_000_000_000_000;
 const KUBO_POOL_FEE_1_PERCENT: u128 = 3402823669209384634633746074317682114;
@@ -162,6 +167,8 @@ pub mod KuboFactory {
         KUBO_FIXED_SUPPLY, KUBO_LAUNCH_FEE_STRK, KUBO_POOL_FEE_1_PERCENT,
         MAX_ORACLE_AGE_SECONDS, MAX_SALT_ATTEMPTS, Zero,
         MIN_ORACLE_SOURCES, PRICE_USD_E8_USDC_PEG, STARKNET_MAINNET_CHAIN_ID,
+        EKUBO_MAINNET_CORE, EKUBO_MAINNET_POSITIONS, STRK_MAINNET_TOKEN,
+        USDC_MAINNET_TOKEN, PRAGMA_MAINNET_ORACLE,
         SyscallResultTrait, get_block_timestamp, get_caller_address, get_contract_address,
         get_execution_info,
         max_liquidity_for_token0, max_tick, normalize_price_e8, opening_tick,
@@ -247,6 +254,10 @@ pub mod KuboFactory {
         assert(!ekubo_positions.is_zero(), 'POSITIONS_ZERO');
         assert(!strk_token.is_zero(), 'STRK_ZERO');
         assert(!usdc_token.is_zero(), 'USDC_ZERO');
+        assert(ekubo_core.into() == EKUBO_MAINNET_CORE, 'EKUBO_CORE_MISMATCH');
+        assert(ekubo_positions.into() == EKUBO_MAINNET_POSITIONS, 'POSITIONS_MISMATCH');
+        assert(strk_token.into() == STRK_MAINNET_TOKEN, 'STRK_ADDRESS_MISMATCH');
+        assert(usdc_token.into() == USDC_MAINNET_TOKEN, 'USDC_ADDRESS_MISMATCH');
         assert(strk_token != usdc_token, 'QUOTE_ASSETS_SAME');
         assert(
             IQuoteTokenMetadataDispatcher { contract_address: strk_token }.decimals() == 18,
@@ -257,6 +268,7 @@ pub mod KuboFactory {
             'USDC_DECIMALS',
         );
         assert(!pragma_oracle.is_zero(), 'PRAGMA_ZERO');
+        assert(pragma_oracle.into() == PRAGMA_MAINNET_ORACLE, 'PRAGMA_ADDRESS_MISMATCH');
         self.owner.write(owner);
         self.treasury.write(treasury);
         self.token_class_hash.write(token_class_hash);
