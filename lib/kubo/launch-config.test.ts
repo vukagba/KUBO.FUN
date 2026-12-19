@@ -24,7 +24,7 @@ describe("Kubo launch configuration", () => {
     expect("kuboPlatformFeeBps" in KUBO_LAUNCH_CONFIG).toBe(false);
   });
 
-  it("allocates the 1% pool fee 50/30/20", () => {
+  it("allocates the 1% pool fee 40/40/20", () => {
     expect(KUBO_LAUNCH_CONFIG.feeSplitBps).toEqual({
       creator: 4_000,
       kubo: 4_000,
