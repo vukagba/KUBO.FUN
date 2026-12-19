@@ -280,6 +280,7 @@ export default function HolderRewardsManager({
       await provider.waitForTransaction(txHash);
       setMessage(`Holder distribution confirmed: ${txHash}`);
       setAllocationsText("");
+      window.dispatchEvent(new Event("kubo-holder-rewards-updated"));
       await loadDistributorState();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not submit holder distribution.");
