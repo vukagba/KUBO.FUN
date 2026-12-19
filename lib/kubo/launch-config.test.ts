@@ -19,6 +19,7 @@ describe("Kubo launch configuration", () => {
     expect(KUBO_LAUNCH_CONFIG.launchFeeStrk).toBe(50n * 10n ** 18n);
     expect(KUBO_LAUNCH_CONFIG.treasuryLaunchBudgetUsdCents).toBe(400_000);
     expect(KUBO_LAUNCH_CONFIG.treasuryOracleMaxAgeSeconds).toBe(120);
+    expect(KUBO_LAUNCH_CONFIG.treasuryDailyBudgetUsdCents).toBe(0);
   });
 
   it("encodes exactly one percent using Ekubo's 0.128 pool-fee format", () => {
