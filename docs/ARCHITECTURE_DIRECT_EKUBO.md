@@ -10,7 +10,7 @@ Status: design baseline; not audited and not deployable.
 - Fixed token supply: exactly 1,000,000,000 tokens per launch; no alternative supply presets.
 - Neither Kubo treasury nor the creator contributes quote-asset capital at launch. Initial quote-side capital is exactly zero. The 50,000 STRK / 2,300 USDC valuation is virtual; it is not deposited, reserved, borrowed, or represented as pool backing.
 - STRK and native USDC are supported quote assets for subsequent buyer-funded trades. SOL remains disabled until its Starknet representation, decimals, and pool route are independently verified.
-- The full fixed supply is allocated through the launch pool flow, with at least 95% reserved for the initial pool; an optional creator first buy may use up to 5% of supply.
+- The full fixed supply is allocated through the launch pool flow, with a 100% target and at least 95% minimum initial-pool allocation. Creator first buy is not implemented and remains unavailable.
 - No temporary opening-buy protection or 15-minute per-buy limit.
 - The initial Ekubo liquidity position NFT is held by Kubo's position-custody contract. There is no creator- or factory-owner entrypoint to transfer the NFT, withdraw principal, or close the position.
 - Existing StarkSwap factories, deployed tokens, and production data are out of scope and must remain untouched.
