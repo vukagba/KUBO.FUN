@@ -126,7 +126,7 @@ export default function LaunchTradeHistory({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold">{title}</h2>
-          <p className="mt-1 text-xs text-slate-400">Pool-specific confirmed swaps · last 24 hours · latest 30 trades</p>
+          <p className="mt-1 text-xs text-slate-400">Pool-specific swaps · recent 24h · latest 30 events; trader attribution uses the Starknet transaction sender</p>
         </div>
         <span className="text-xs text-slate-400">{view === "top-traders" ? rankedTraders.length : visibleTrades.length} {view === "top-traders" ? "traders" : "trades"}</span>
       </div>
@@ -142,7 +142,7 @@ export default function LaunchTradeHistory({
         <p className="py-10 text-center text-sm text-slate-400">Connect your Starknet wallet to view your trades.</p>
       ) : view === "top-traders" ? (
         rankedTraders.length === 0 ? (
-          <p className="py-10 text-center text-sm text-slate-400">Trader rankings appear after confirmed swaps are indexed and wallet addresses are resolved.</p>
+          <p className="py-10 text-center text-sm text-slate-400">Trader rankings appear after confirmed swaps are indexed and transaction senders are resolved.</p>
         ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[580px] text-left text-xs">
@@ -164,7 +164,7 @@ export default function LaunchTradeHistory({
           </div>
         )
       ) : visibleTrades.length === 0 ? (
-        <p className="py-10 text-center text-sm text-slate-400">{view === "wallet" ? "No swaps from this wallet were found in the latest indexed trades." : "No confirmed swaps have been indexed for this pool yet."}</p>
+        <p className="py-10 text-center text-sm text-slate-400">{view === "wallet" ? "No swaps from this wallet were found among recent events with a resolved sender address." : "No confirmed swaps have been indexed for this pool yet."}</p>
       ) : (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[680px] text-left text-xs">
