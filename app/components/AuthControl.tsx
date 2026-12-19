@@ -145,7 +145,7 @@ export default function AuthControl({ variant = "standalone" }: AuthControlProps
       <section
         role="dialog"
         aria-modal="true"
-        aria-labelledby="starklaunch-signin-title"
+        aria-labelledby="kubo-signin-title"
         className="relative my-auto w-full max-w-md rounded-2xl border border-[#D6B66C]/30 bg-[#101A2A] p-6 text-[#F4F0E6] shadow-2xl shadow-black/60 sm:p-8"
       >
         <button
@@ -158,8 +158,8 @@ export default function AuthControl({ variant = "standalone" }: AuthControlProps
         </button>
 
         <div className="mb-6 pr-8">
-          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#D6B66C]">StarkLaunch account</p>
-          <h2 id="starklaunch-signin-title" className="mt-2 text-2xl font-bold tracking-tight">Welcome back</h2>
+          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#D6B66C]">Kubo account</p>
+          <h2 id="kubo-signin-title" className="mt-2 text-2xl font-bold tracking-tight">Welcome back</h2>
           <p className="mt-2 text-sm leading-6 text-slate-400">
             Sign in with your Starknet wallet or receive a secure link by email.
           </p>
