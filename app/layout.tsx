@@ -16,8 +16,25 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Kubo.fun",
+  metadataBase: new URL("https://kubo.fun"),
+  applicationName: "Kubo.fun",
+  title: {
+    default: "Kubo.fun",
+    template: "%s | Kubo.fun",
+  },
   description: "Launch tokens and trade directly through Ekubo on Starknet Mainnet with Kubo.fun.",
+  openGraph: {
+    type: "website",
+    url: "https://kubo.fun",
+    siteName: "Kubo.fun",
+    title: "Kubo.fun",
+    description: "Launch tokens and trade directly through Ekubo on Starknet Mainnet.",
+  },
+  twitter: {
+    card: "summary",
+    title: "Kubo.fun",
+    description: "Launch tokens and trade directly through Ekubo on Starknet Mainnet.",
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
