@@ -46,20 +46,17 @@ Official references:
 
 The sequence must be atomic where the chain and contract interfaces allow it. Any failure must revert the launch rather than leave a token advertised as live without its pool and position.
 
-## Kubo trading fee denomination
+## Kubo trading fee model — Launchy-style
 
-- Buy fee is charged and collected in STRK.
-- Sell fee is charged and collected in the token being sold.
-- Approved trading fee: 1%.
-- Approved split: 50% creator, 30% Kubo treasury, 20% Ekubo.
-- Buy fee is always collected in STRK, even when the selected pool quote asset is USDC or SOL. The launch/trade flow must calculate the 1% buy fee's STRK equivalent using a fresh, validated price/quote, show it separately, and require sufficient STRK balance and approval. Never silently deduct the buy fee in USDC or SOL.
-- Sell fee is collected in the launched token being sold.
-- Apply the 50/30/20 split in the fee's native denomination; do not silently convert either fee.
-- This 1% is Kubo's separate platform trading fee, not the Ekubo pool's swap fee. Ekubo pool fees are additional and charged separately. The buy fee must be collected in STRK even for USDC/SOL quote pools; the sell fee is collected in the launched token. Split this Kubo platform fee 50% creator / 30% Kubo / 20% Ekubo platform-fee share in the same denomination.
-- Ekubo's own pool swap fee is a separate pool parameter and remains undecided. Do not set it to 1% merely because Kubo's platform fee is 1%.
-- Ekubo's Positions contract also applies its own protocol-fee mechanism when LP fees are collected. That is separate from Kubo's 20% platform-fee allocation; do not count it twice or assume it satisfies Kubo's 20% allocation. The official recipient/settlement path for Kubo's 20% Ekubo platform-fee share must be verified before contract implementation.
-- The denomination and split must be reflected consistently in contract accounting, quote calculations, transaction previews, fee events, treasury balances, analytics, and UI labels.
-- Approved launch creation fee: 50 STRK, separate from trading fees and network gas.
+- Kubo uses one 1% Ekubo pool swap fee per trade. There is no additional 1% Kubo platform fee layered on top.
+- The 1% pool fee is shared as: 50% creator, 30% Kubo treasury, and 20% Ekubo protocol.
+- On a $1,000 trade, the total pool fee is $10: $5 creator share, $3 Kubo share, and $2 Ekubo share.
+- Fee denomination follows the pool swap: buys pay the fee in the pool's quote/input asset (STRK or USDC; SOL only after on-chain verification), and sells pay it in the launched token. Do not force a separate STRK fee for USDC-quoted buys.
+- The split must apply to swaps executed through any interface against the Kubo-created pool, not only swaps routed through the Kubo website. Implement fee sharing at the pool/position/contract layer; a frontend-only surcharge is not equivalent.
+- Ekubo's canonical Starknet Positions contract charges a 20% protocol fee on swap fees collected by liquidity providers. Confirm the precise position custody and fee-collection path against the deployed canonical contracts. The intended Launchy-style accounting is 50% creator / 30% Kubo / 20% Ekubo of the gross 1% pool fee; do not add another 20% charge on top or double-count the canonical Ekubo protocol fee.
+- The exact contract path must demonstrate that creator and Kubo receive their intended shares while Ekubo receives its protocol share. Do not assume that simply setting a 1% pool fee automatically creates the 50/30/20 distribution.
+- Show the single 1% pool fee and its three-way split clearly in the trade preview and analytics. Ekubo protocol accounting must be reported separately from Kubo revenue.
+- Approved launch creation fee: 50 STRK, separate from pool trading fees and network gas.
 
 ## Security requirements
 
@@ -88,8 +85,8 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Launch creation fee: 50 STRK.
 - Optional creator first buy: up to 5% of supply.
 - Initial pool allocation: at least 95% of supply; full supply participates in the launch allocation model.
-- Trading fee: 1%, split 50% creator / 30% Kubo / 20% Ekubo.
-- Buy fee denomination: STRK. Sell fee denomination: the launched token.
+- Single Ekubo pool swap fee: 1%, split 50% creator / 30% Kubo / 20% Ekubo.
+- Buy-side fee is denominated in the pool quote asset; sell-side fee is denominated in the launched token. No second Kubo 1% surcharge.
 - No 15-minute opening-buy protection and no per-buy cap.
 - No bonding curve and no graduation; trading begins directly on Ekubo after pool and custody verification.
 - LP position custody: Kubo factory/custody contract; creator cannot withdraw principal.
@@ -99,7 +96,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Exact initial liquidity funding source and quote/token amounts under the preset model; creators must not be asked to calculate or contribute a separate liquidity amount unless separately approved.
 - Verify the SOL token's on-chain metadata, decimals, holder/bridge representation, and available Ekubo pool route against the Starknet RPC before enabling launches against it. Native Solana SPL SOL cannot be used directly as an ERC-20-style Starknet Ekubo pool token.
 - Ekubo pool fee tier, tick spacing, extension, and price-range width for each supported quote asset; this is separate from Kubo's 1% platform trading fee.
-- Official recipient and settlement path for Kubo's 20% platform-fee share allocated to Ekubo.
+- Verify the deployed Ekubo Positions protocol-fee collection path and implement the creator/Kubo/Ekubo 50/30/20 pool-fee distribution without double-charging.
 - Exact handling of the optional creator first buy so the supply allocation, 95% minimum pool allocation, and $4,000 opening market cap remain mathematically consistent.
 - Confirm whether LP principal is permanently locked or governed by a transparent timelock/DAO policy; creator withdrawal remains prohibited either way.
 - Admin upgrade, pause, and emergency-recovery policy, including protection against admin withdrawal of user funds or LP principal.
@@ -107,7 +104,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 
 ## Launchy reference observed 2026-12-19 (reference only; not Kubo defaults)
 
-The current Launchy create flow was used as a reference only. Kubo has explicitly approved the settings listed above, with its own 1,000,000,000 fixed supply, $4,000 opening market cap, STRK/USDC/SOL quote assets, 50 STRK launch fee, 1% fee split, and no opening-buy restriction. Do not import other Launchy behavior unless it appears in the approved Kubo settings.
+The current Launchy create flow was used as a reference only. Kubo has explicitly approved the settings listed above, with its own 1,000,000,000 fixed supply, $4,000 opening market cap, STRK/USDC/SOL quote assets, 50 STRK launch fee, one 1% pool fee split 50/30/20, and no opening-buy restriction. Do not import other Launchy behavior unless it appears in the approved Kubo settings.
 
 Kubo's confirmed target opening market cap is approximately $4,000, not Launchy's $5,000.
 
