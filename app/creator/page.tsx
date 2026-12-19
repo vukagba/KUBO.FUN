@@ -187,7 +187,7 @@ export default function CreatorDashboardPage() {
     <div className="mx-auto max-w-7xl">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">StarkLaunch · Creator tools</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">Kubo · Creator tools</p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Creator dashboard</h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-400">Performance and on-chain activity for tokens launched by your connected wallet.</p>
         </div>
@@ -269,7 +269,7 @@ export default function CreatorDashboardPage() {
                 <div><p className="text-sm font-semibold">{usd(tokenVolume)}</p><p className="mt-1 text-xs text-slate-400">Indexed volume · {trades.length} trades</p></div>
                 <div><p className="text-sm font-semibold">{compact(traders)}</p><p className="mt-1 text-xs text-slate-400">Unique traders</p></div>
               </div>)}</div>
-              : <div className="px-6 py-16 text-center"><h3 className="text-lg font-semibold">No launches found for this wallet</h3><p className="mx-auto mt-2 max-w-lg text-sm text-slate-400">When this wallet creates a token through the StarkLaunch Factory, it will appear here with its live curve reserves and indexed trading activity.</p><a href="/#create-token" className="stark-primary-cta mt-5 inline-flex rounded-xl px-5 py-3 text-sm">Launch a Token</a></div>}
+              : <div className="px-6 py-16 text-center"><h3 className="text-lg font-semibold">No launches found for this wallet</h3><p className="mx-auto mt-2 max-w-lg text-sm text-slate-400">When this wallet creates a token through the Kubo Factory, it will appear here with its live curve reserves and indexed trading activity.</p><a href="/#create-token" className="stark-primary-cta mt-5 inline-flex rounded-xl px-5 py-3 text-sm">Launch a Token</a></div>}
         </section>
 
         <section className="mt-8 overflow-hidden rounded-2xl border border-white/10 bg-[#17263A]">
