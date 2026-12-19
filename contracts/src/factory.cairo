@@ -130,11 +130,14 @@ fn predict_deployed_address(
 // Opening valuation is denominated directly in the selected quote asset.
 // The market-cap argument is in that token's smallest units; dividing by the
 // fixed 1B-token supply gives the raw token1/token0 pool price.
-pub fn opening_tick(quote_market_cap_raw: u256) -> i129 {
+pub fn opening_sqrt_ratio(quote_market_cap_raw: u256) -> u256 {
     assert(quote_market_cap_raw > 0, 'QUOTE_MARKET_CAP_ZERO');
     let price_x128 = (quote_market_cap_raw * Q128) / KUBO_FIXED_SUPPLY.into();
-    let sqrt_ratio: u256 = Sqrt::sqrt(price_x128 * Q128).into();
-    sqrt_ratio_to_tick(sqrt_ratio)
+    Sqrt::sqrt(price_x128 * Q128).into()
+}
+
+pub fn opening_tick(quote_market_cap_raw: u256) -> i129 {
+    sqrt_ratio_to_tick(opening_sqrt_ratio(quote_market_cap_raw))
 }
 
 #[starknet::contract]
