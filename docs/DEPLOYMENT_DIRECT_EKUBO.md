@@ -47,7 +47,7 @@ After independent verification, record the factory deployment block and all cont
 
 Use the constants in \`lib/kubo/network-config.ts\`. The native USDC addresses are from Circle's official Starknet deployment notice. Do not substitute bridged USDC.e.
 
-The factory constructor verifies STRK has 18 decimals and native USDC has 6 decimals. The launch function rechecks the selected quote token's decimals.
+The factory constructor is Mainnet-only and pins Ekubo Core, canonical Ekubo Positions, STRK, native USDC, and the Pragma oracle to the verified Starknet Mainnet addresses in `lib/kubo/network-config.ts`; it also verifies STRK has 18 decimals and native USDC has 6 decimals. The TWAP extension independently enforces the Mainnet chain ID and official Ekubo Core address. The launch function rechecks the selected quote token's decimals.
 
 ## Launch transaction invariants
 
