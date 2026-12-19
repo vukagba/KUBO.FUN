@@ -46,16 +46,16 @@ Official references:
 
 The sequence must be atomic where the chain and contract interfaces allow it. Any failure must revert the launch rather than leave a token advertised as live without its pool and position.
 
-## Kubo trading fee model — Launchy-style
+## Kubo trading fee model — Launchy-style, 40/40/20
 
-- Kubo uses one 1% Ekubo pool swap fee per trade. There is no additional 1% Kubo platform fee layered on top.
-- The 1% pool fee is shared as: 50% creator, 30% Kubo treasury, and 20% Ekubo protocol.
-- On a $1,000 trade, the total pool fee is $10: $5 creator share, $3 Kubo share, and $2 Ekubo share.
-- Fee denomination follows the pool swap: buys pay the fee in the pool's quote/input asset (STRK or USDC; SOL only after on-chain verification), and sells pay it in the launched token. Do not force a separate STRK fee for USDC-quoted buys.
-- The split must apply to swaps executed through any interface against the Kubo-created pool, not only swaps routed through the Kubo website. Implement fee sharing at the pool/position/contract layer; a frontend-only surcharge is not equivalent.
-- Ekubo's canonical Starknet Positions contract charges a 20% protocol fee on swap fees collected by liquidity providers. Confirm the precise position custody and fee-collection path against the deployed canonical contracts. The intended Launchy-style accounting is 50% creator / 30% Kubo / 20% Ekubo of the gross 1% pool fee; do not add another 20% charge on top or double-count the canonical Ekubo protocol fee.
-- The exact contract path must demonstrate that creator and Kubo receive their intended shares while Ekubo receives its protocol share. Do not assume that simply setting a 1% pool fee automatically creates the 50/30/20 distribution.
-- Show the single 1% pool fee and its three-way split clearly in the trade preview and analytics. Ekubo protocol accounting must be reported separately from Kubo revenue.
+- Kubo uses one 1% Ekubo pool swap fee per trade. There is no additional 1% Kubo platform surcharge.
+- The gross 1% pool fee is economically allocated as 40% creator / 40% Kubo treasury / 20% Ekubo protocol. On a $1,000 trade: $4 creator, $4 Kubo, and $2 Ekubo.
+- On canonical Starknet Ekubo Positions, the protocol fee is 20% of the swap fees earned by the liquidity position when those fees are collected. It is taken from LP-earned swap fees, not added as a second charge on the trader and not taken from deposited/withdrawn principal.
+- Under the intended 40/40/20 accounting, the position's gross 1% swap-fee accrual is $10 per $1,000 trade; Ekubo's 20% protocol share is $2, leaving $8 net LP fees. The remaining $8 is split equally: $4 creator and $4 Kubo. This assumes the Kubo position/custody and fee-claim contracts can direct the net LP proceeds to those two beneficiaries. Verify this exact flow against deployed Starknet contracts before implementation.
+- The split must apply to swaps executed through any interface against the Kubo-created pool, not only swaps routed through the Kubo website. A frontend-only surcharge is not equivalent.
+- Do not configure an extra 0.2% trader surcharge for Ekubo. Ekubo Core charges no protocol fee on swaps; the canonical Starknet Positions contract takes its protocol share when LP fees are collected.
+- The trader's costs are the pool swap fee (1% for the Kubo pool) and network gas. A route through additional pools can incur those pools' own fees; configured pool extensions may also add fees. Do not add an extension surcharge unless explicitly selected and disclosed.
+- Show the single 1% pool fee and its 40/40/20 economic allocation clearly in the trade preview and analytics. Report Ekubo's protocol share separately from Kubo treasury revenue.
 - Approved launch creation fee: 50 STRK, separate from pool trading fees and network gas.
 
 ## Security requirements
@@ -85,7 +85,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Launch creation fee: 50 STRK.
 - Optional creator first buy: up to 5% of supply.
 - Initial pool allocation: at least 95% of supply; full supply participates in the launch allocation model.
-- Single Ekubo pool swap fee: 1%, split 50% creator / 30% Kubo / 20% Ekubo.
+- Single Ekubo pool swap fee: 1%, split 50% creator / 40% Kubo / 20% Ekubo.
 - Buy-side fee is denominated in the pool quote asset; sell-side fee is denominated in the launched token. No second Kubo 1% surcharge.
 - No 15-minute opening-buy protection and no per-buy cap.
 - No bonding curve and no graduation; trading begins directly on Ekubo after pool and custody verification.
