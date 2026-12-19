@@ -28,9 +28,11 @@ pub trait IKuboBuybackBurner<TContractState> {
 
 #[starknet::contract]
 pub mod KuboBuybackBurner {
+    use core::num::traits::Zero;
+    use core::traits::TryInto;
     use super::{
-        BuybackData, ContractAddress, ICoreDispatcher, ICoreDispatcherTrait, IERC20Dispatcher,
-        IERC20DispatcherTrait, IKuboBuybackBurner, ILocker, KUBO_POOL_FEE_1_PERCENT,
+        BuybackData, ContractAddress, ICoreDispatcher, ICoreDispatcherTrait,
+        IKuboBuybackBurner, ILocker, KUBO_POOL_FEE_1_PERCENT,
         SwapParameters, call_core_with_callback, consume_callback_data, get_caller_address,
         get_contract_address, handle_delta, i129, max_sqrt_ratio, serialize, PoolKey,
     };
