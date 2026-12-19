@@ -49,7 +49,7 @@ pub mod KuboToken {
     ) {
         assert(!initial_holder.is_zero(), 'HOLDER_ZERO');
         assert(!authorized_burner.is_zero(), 'BURNER_ZERO');
-        assert(name.len() > 0 && name.len() <= 31, 'NAME_LENGTH');
+        assert(name.len() > 0 && name.len() <= 100, 'NAME_LENGTH');
         assert(symbol.len() > 0 && symbol.len() <= 10, 'SYMBOL_LENGTH');
 
         self.erc20.initializer(name, symbol);
