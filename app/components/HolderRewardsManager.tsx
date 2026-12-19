@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { Call } from "@starknet-io/types-js";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
@@ -103,7 +104,7 @@ export default function HolderRewardsManager({
   const totalToAllocate = parsed.rows.reduce((sum, row) => sum + row.rawAmount, 0n);
   const isValidTotal = parsed.rows.length > 0 && totalToAllocate > 0n && totalToAllocate <= remaining;
 
-  async function loadDistributorState() {
+  const loadDistributorState = useCallback(async () => {
     if (!factoryAddress || !positionId) return;
     const provider = new RpcProvider({ nodeUrl: RPC_URL });
     const result = await provider.callContract({
@@ -157,7 +158,7 @@ export default function HolderRewardsManager({
       setEpochFunded(0n);
       setEpochAllocated(0n);
     }
-  }
+  }, [factoryAddress, positionId, rewardToken]);
 
   useEffect(() => {
     if (!isCreator || !factoryAddress) return;
@@ -173,7 +174,7 @@ export default function HolderRewardsManager({
     return () => {
       active = false;
     };
-  }, [isCreator, factoryAddress, positionId, rewardToken]);
+  }, [isCreator, factoryAddress, loadDistributorState]);
 
   async function submitDistribution() {
     if (!wallet || !account?.address) {
@@ -256,7 +257,7 @@ export default function HolderRewardsManager({
         throw new Error("The holder allocation total exceeds the available reward balance.");
       }
 
-      const calls = [];
+      const calls: Call[] = [];
       if (startNewEpoch) {
         calls.push({
           contract_address: distributor,
