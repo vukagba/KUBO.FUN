@@ -21,7 +21,8 @@ type MarketToken = {
   created_at?: string | null;
   source?: string;
   isOurLaunch?: boolean;
-  sale?: string;
+  quoteSymbol?: "STRK" | "USDC";
+  positionId?: string;
   creator?: string;
   blockNumber?: number;
 };
@@ -159,11 +160,11 @@ export default function ExploreMarkets({
             liquidityUsd: Number(launch.liquidityUsd) > 0 ? Number(launch.liquidityUsd) : null,
             trades24h: existing?.trades24h ?? 0,
             dexes: existing?.dexes ?? [],
-            sources: Array.from(new Set([...(existing?.sources ?? []), "StarkLaunch Factory"])),
+            sources: Array.from(new Set([...(existing?.sources ?? []), "Kubo Factory"])),
             created_at: existing?.created_at ?? null,
-            source: "StarkLaunch Factory",
+            source: "Kubo Factory",
             isOurLaunch: true,
-            sale: launch.sale,
+            sale: launch.positionId,
             creator: launch.creator,
             blockNumber: Number(launch.blockNumber) || undefined,
           });
@@ -218,7 +219,7 @@ export default function ExploreMarkets({
           <div>
             <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-slate-400">Starknet ecosystem</p>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Markets</h1>
-            <p className="mt-2 max-w-2xl text-sm text-slate-300">Explore tokens trading across Starknet, including launches from StarkLaunch.</p>
+            <p className="mt-2 max-w-2xl text-sm text-slate-300">Explore Starknet tokens and Kubo launches with direct Ekubo liquidity.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <a href="/discover" className="rounded-xl border border-white/15 bg-[#202E40] px-4 py-2.5 text-sm font-semibold text-slate-100 hover:bg-[#26364B]">Our launches</a>
@@ -283,7 +284,7 @@ export default function ExploreMarkets({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <h2 className="truncate text-base font-bold text-[#F3F0E8] group-hover:text-[#E5C47D]">{token.name}</h2>
-                        {token.isOurLaunch && <span className="shrink-0 rounded-md border border-[#D6B66C] bg-[#D8B66C]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#765713]">StarkLaunch</span>}
+                        {token.isOurLaunch && <span className="shrink-0 rounded-md border border-[#D6B66C] bg-[#D8B66C]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#765713]">Kubo</span>}
                       </div>
                       <p className="mt-1 truncate text-xs font-medium text-slate-400">{token.symbol} · {shortAddress(token.address)}</p>
                       <p className="mt-1 truncate text-[10px] text-slate-500">{token.sources.join(" · ") || token.source || "Starknet"}</p>
