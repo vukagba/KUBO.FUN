@@ -44,6 +44,16 @@ pub trait IKuboPositionCustody<TContractState> {
     fn collect_position_fees(ref self: TContractState, position_id: u64) -> (u128, u128);
 
     fn set_treasury(ref self: TContractState, treasury: ContractAddress);
+    fn set_creator_fee_allocation(
+        ref self: TContractState,
+        position_id: u64,
+        creator_wallet_bps: u16,
+        holder_rewards_bps: u16,
+        burn_bps: u16,
+        rewards_distributor: ContractAddress,
+        buyback_burner: ContractAddress,
+    );
+    fn get_creator_fee_allocation(self: @TContractState, position_id: u64) -> (u16, u16, u16, ContractAddress, ContractAddress);
 
     fn get_position_creator(self: @TContractState, position_id: u64) -> ContractAddress;
 
@@ -78,6 +88,16 @@ pub mod KuboPositionCustody {
         position_lower_sign: Map<u64, bool>,
         position_upper_mag: Map<u64, u128>,
         position_upper_sign: Map<u64, bool>,
+        creator_wallet_bps: Map<u64, u16>,
+        holder_rewards_bps: Map<u64, u16>,
+        creator_burn_bps: Map<u64, u16>,
+        rewards_distributor: Map<u64, ContractAddress>,
+        buyback_burner: Map<u64, ContractAddress>,
+        creator_wallet_bps: Map<u64, u16>,
+        holder_rewards_bps: Map<u64, u16>,
+        creator_burn_bps: Map<u64, u16>,
+        rewards_distributor: Map<u64, ContractAddress>,
+        buyback_burner: Map<u64, ContractAddress>,
     }
 
     #[event]
@@ -115,6 +135,10 @@ pub mod KuboPositionCustody {
         token1_net_fee: u128,
         token1_creator_amount: u128,
         token1_treasury_amount: u128,
+        token0_holder_amount: u128,
+        token0_burn_amount: u128,
+        token1_holder_amount: u128,
+        token1_burn_amount: u128,
     }
 
     #[derive(Drop, starknet::Event)]
@@ -249,6 +273,9 @@ pub mod KuboPositionCustody {
             self.position_lower_sign.write(position_id, bounds.lower.sign);
             self.position_upper_mag.write(position_id, bounds.upper.mag);
             self.position_upper_sign.write(position_id, bounds.upper.sign);
+            self.creator_wallet_bps.write(position_id, 10_000);
+            self.holder_rewards_bps.write(position_id, 0);
+            self.creator_burn_bps.write(position_id, 0);
 
             self.emit(
                 PositionCreated {
