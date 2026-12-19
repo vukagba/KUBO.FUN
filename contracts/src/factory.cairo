@@ -170,6 +170,7 @@ pub mod KuboFactory {
         token_class_hash: ClassHash,
         position_custody: ContractAddress,
         buyback_burner: ContractAddress,
+        rewards_distributor_class_hash: ClassHash,
         rewards_distributors: Map<u64, ContractAddress>,
         strk_token: ContractAddress,
         usdc_token: ContractAddress,
@@ -247,6 +248,7 @@ pub mod KuboFactory {
         self.owner.write(owner);
         self.treasury.write(treasury);
         self.token_class_hash.write(token_class_hash);
+        self.rewards_distributor_class_hash.write(rewards_distributor_class_hash);
         let mut custody_calldata: Array<felt252> = array![];
         owner.serialize(ref custody_calldata);
         treasury.serialize(ref custody_calldata);
@@ -419,7 +421,7 @@ pub mod KuboFactory {
             creator.serialize(ref rewards_calldata);
             self.position_custody.read().serialize(ref rewards_calldata);
             let (rewards_address, _) = deploy_syscall(
-                rewards_distributor_class_hash,
+                self.rewards_distributor_class_hash.read(),
                 position_id.into(),
                 rewards_calldata.span(),
                 false,
