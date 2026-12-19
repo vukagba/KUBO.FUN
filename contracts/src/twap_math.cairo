@@ -54,3 +54,14 @@ pub fn should_record_observation(last_timestamp: u64, now: u64) -> bool {
 pub fn should_record_swap(amount: u128, last_timestamp: u64, now: u64) -> bool {
     amount > 0 && now > last_timestamp
 }
+
+
+/// Absolute index of the oldest observation still retained by the ring buffer.
+pub fn oldest_observation_index(count: u64, capacity: u64) -> u64 {
+    if count > capacity { count - capacity } else { 0_u64 }
+}
+
+/// Physical storage slot for an absolute observation index.
+pub fn observation_slot(index: u64, capacity: u64) -> u64 {
+    index % capacity
+}
