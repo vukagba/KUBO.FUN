@@ -181,8 +181,8 @@ pub mod KuboToken {
             self.balances.write(recipient, self.balances.read(recipient) + amount);
             self.emit(
                 Transfer {
-                    from_address: sender,
-                    to_address: recipient,
+                    from: sender,
+                    to: recipient,
                     value: amount,
                 },
             );
