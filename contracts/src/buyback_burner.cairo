@@ -1,6 +1,6 @@
+use core::traits::TryInto;
 use starknet::{ContractAddress, get_caller_address, get_contract_address};
 use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait, ILocker};
-use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
 use ekubo::components::util::{call_core_with_callback, consume_callback_data, handle_delta, serialize};
 use ekubo::math::ticks::max_sqrt_ratio;
 use ekubo::types::i129::i129;
@@ -34,7 +34,6 @@ pub mod KuboBuybackBurner {
         SwapParameters, call_core_with_callback, consume_callback_data, get_caller_address,
         get_contract_address, handle_delta, i129, max_sqrt_ratio, serialize, PoolKey,
     };
-    use core::num::traits::Zero;
 
     #[storage]
     pub struct Storage {
