@@ -19,7 +19,9 @@ Status: design baseline; not audited and not deployable.
 
 - Ekubo uses a singleton Core contract. Token-moving actions run inside Core's `lock` callback and settle net deltas before the lock closes.
 - Kubo delegates LP NFT minting and liquidity deposits to Ekubo's canonical Positions manager. Its `deposit_amounts` implementation calls Core.lock and handles the `locked` callback internally; Kubo custody does not reimplement the LP accounting.
-- Kubo's dedicated buyback burner implements `ILocker#locked` for creator-selected quote-fee buybacks. It swaps quote token for the launched token through the same Ekubo pool, returns the bought tokens to custody, and custody invokes the token's authorized burn function.
+- Kubo's dedicated buyback burner implements `ILocker#locked` for creator-selected quote-fee buybacks. It reads a 30-minute time-weighted average tick from Kubo's own Ekubo extension, uses that TWAP as the reference for its 5% minimum-output guard, swaps through the same extension-enabled pool, returns the bought tokens to custody, and custody invokes the token's authorized burn function.
+- Kubo's custom TWAP extension is passive: it validates the 1% fee and tick-spacing-1 pool configuration, records the initial observation after pool initialization, and accumulates the pre-swap tick once per distinct block timestamp. It does not change swap deltas, fees, or liquidity math. Every Kubo pool uses the same factory-owned extension address; observations are isolated by the unique token/quote pair.
+- The official Ekubo Oracle extension is not compatible with Kubo's current pool configuration: its pair-key conversion requires fee 0 and maximum tick spacing, and its position-update hook requires full-range bounds. Kubo therefore uses its own narrowly scoped extension rather than attaching the official Oracle to a concentrated 1%-fee pool.
 - Pool identity includes token0, token1, fee, tick_spacing, and extension. Starknet uses a u128 0.128 fixed-point pool fee and u256 64.128 sqrt ratio.
 - Starknet mainnet official addresses (verify again against the official docs at release time):
   - Core: `0x00000005dd3D2F4429AF886cD1a3b08289DBcEa99A294197E9eB43b0e0325b4b`
@@ -43,7 +45,7 @@ Official references:
 1. Validate metadata, supply, creator, quote asset, and launch parameters.
 2. Deploy the ERC-20 token with the intended fixed supply and explicit allocation rules.
 3. Derive the opening price from the fixed supply and USD 4,000 implied market cap. This sets price only; it must not calculate or transfer a $4,000 quote reserve.
-4. Initialize the Ekubo pool using a reviewed fee tier, tick spacing, and extension configuration.
+4. Initialize the Ekubo pool with the Kubo TWAP extension address in `PoolKey.extension`, the 1% fee, and tick spacing 1. The extension registers `after_initialize_pool` and `before_swap` call points before any Kubo pool is initialized.
 5. Ensure the launched token address sorts numerically below the selected quote token. The factory searches deterministic deployment salts before deploying; this guarantees the launched token is token0 and the quote asset is token1.
 6. Set tick spacing to 1, initialize the pool exactly at the position's lower tick, and use the maximum valid upper tick. At the inclusive lower boundary, Ekubo's position is active but requires only token0. Deposit the fixed token supply through an explicit-amount Positions call; no STRK or USDC is deposited by Kubo or the creator.
 7. Mint the position NFT directly to Kubo custody. Clear only the unique launched token's unused rounding remainder back to custody; never clear the shared quote-token balance held by Ekubo Positions.
@@ -72,6 +74,8 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - No arbitrary external call or user-controlled token recipient in the launch path.
 - Validate token ordering, decimals, fee encoding, tick spacing, sqrt price bounds, and both token amounts on-chain.
 - Protect initialization from front-running and duplicate launch/pool creation.
+- Buyback execution must fail closed until the pool has a complete 30-minute TWAP history. Its 5% minimum-output threshold is measured against the TWAP, never the current spot price. Test same-block manipulation, sustained manipulation, large price impact, stale/insufficient history, and failed swaps that must leave queued quote funds intact.
+- Benchmark the TWAP extension's per-distinct-timestamp storage writes and binary-search reads. Its observation history is currently append-only; storage growth and long-lived pool gas costs require measurement before Mainnet approval.
 - Enforce a single canonical Kubo factory and authenticated launch events.
 - Explicitly define whether any admin can upgrade, pause, or recover funds; avoid hidden privileged paths.
 - Test malicious callbacks, reentrancy, wrong token order, dust amounts, rounding, price manipulation, failed token transfers, duplicate launch, and NFT ownership changes.
@@ -125,7 +129,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Verify the SOL token's on-chain metadata, decimals, holder/bridge representation, and available Ekubo pool route against the Starknet RPC before enabling launches against it. Native Solana SPL SOL cannot be used directly as an ERC-20-style Starknet Ekubo pool token.
 - Ekubo pool fee encoding, tick spacing, extension, and price-range width for each supported quote asset; the total pool swap fee is the single 1% Launchy-style fee.
 - Verify the current deployed Ekubo Positions class against the reviewed v5.1.0 source; compile and test Kubo's new factory/custody/buyback/rewards contracts; then validate the creator/Kubo/Ekubo 40/40/20 collection flow in local simulations before Mainnet deployment. Verify the live flow on Mainnet only after explicit deployment approval.
-- The quote-fee buyback router queues quote allocations and executes them separately with a 5% minimum-output guard calculated against the pre-swap spot-price estimate for the amount actually spent. Test this threshold under realistic price impact before enabling buyback-and-burn.
+- The quote-fee buyback burner queues quote allocations and executes them separately. It now calculates the 5% minimum-output guard from a fixed 30-minute geometric TWAP maintained by Kubo's custom Ekubo extension, not from spot price. Buyback remains unavailable until a full 30-minute observation window exists. This implementation is a security improvement but is not audited; test realistic price impact and adversarial same-block/sustained manipulation before enabling buyback-and-burn.
 - The creator token page now exposes wallet/holder/burn allocation settings and a holder reward distribution tool. The creator pastes verified snapshot rows as `address, amount`; the tool opens or continues a reward epoch and submits claimable amounts. The app does not yet generate the holder snapshot automatically, so the creator must supply a verified holder list.
 - Exact handling of the optional creator first buy so the supply allocation, 95% minimum pool allocation, and $4,000 opening market cap remain mathematically consistent.
 - The current custody design permanently locks LP principal because it exposes no withdrawal, NFT transfer, or close method. Verify this invariant with deployed-contract tests and independent review.
