@@ -91,7 +91,8 @@ export default function HolderRewardsManager({
   const isCreator = Boolean(account?.address && sameAddress(account.address, creator));
   const rewardToken = rewardAsset === "launch" ? launchTokenAddress : quoteTokenAddress;
   const rewardDecimals = rewardAsset === "launch" ? 18 : quoteDecimals;
-  const remaining = undistributed > 0n ? undistributed : epochFunded - epochAllocated;
+  const activeEpochRemaining = epochFunded - epochAllocated;
+  const remaining = epoch > 0 && activeEpochRemaining > 0n ? activeEpochRemaining : undistributed;
 
   const parsed = useMemo(() => {
     try {
@@ -215,33 +216,11 @@ export default function HolderRewardsManager({
       ]);
       const pending = BigInt(pendingData[0] ?? "0");
       const currentEpoch = Number(epochData[0] ?? "0");
-      const startNewEpoch = pending > 0n;
+      let startNewEpoch = false;
       let targetEpoch = currentEpoch;
       let available = 0n;
 
-      if (startNewEpoch) {
-        if (currentEpoch > 0) {
-          const [fundedData, allocatedData] = await Promise.all([
-            provider.callContract({
-              contractAddress: distributor,
-              entrypoint: "get_epoch_funded",
-              calldata: [rewardToken, String(currentEpoch)],
-            }),
-            provider.callContract({
-              contractAddress: distributor,
-              entrypoint: "get_epoch_allocated",
-              calldata: [rewardToken, String(currentEpoch)],
-            }),
-          ]);
-          if (BigInt(fundedData[0] ?? "0") !== BigInt(allocatedData[0] ?? "0")) {
-            throw new Error("Finish allocating the previous reward epoch before starting another.");
-          }
-        }
-        targetEpoch = currentEpoch + 1;
-        available = pending;
-      } else if (currentEpoch === 0) {
-        throw new Error("There are no collected holder rewards to distribute yet.");
-      } else {
+      if (currentEpoch > 0) {
         const [fundedData, allocatedData] = await Promise.all([
           provider.callContract({
             contractAddress: distributor,
@@ -254,7 +233,23 @@ export default function HolderRewardsManager({
             calldata: [rewardToken, String(currentEpoch)],
           }),
         ]);
-        available = BigInt(fundedData[0] ?? "0") - BigInt(allocatedData[0] ?? "0");
+        const funded = BigInt(fundedData[0] ?? "0");
+        const allocated = BigInt(allocatedData[0] ?? "0");
+        if (allocated < funded) {
+          available = funded - allocated;
+        } else if (pending > 0n) {
+          startNewEpoch = true;
+          targetEpoch = currentEpoch + 1;
+          available = pending;
+        }
+      } else if (pending > 0n) {
+        startNewEpoch = true;
+        targetEpoch = 1;
+        available = pending;
+      }
+
+      if (available === 0n) {
+        throw new Error("There are no unallocated holder rewards available.");
       }
       if (totalToAllocate > available) {
         throw new Error("The holder allocation total exceeds the available reward balance.");
