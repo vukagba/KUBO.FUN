@@ -32,3 +32,8 @@ block_id.number = "18402000"
 
 [tool.snforge]
 exit_first = true
+
+[profile.dev.cairo]
+unstable-add-statements-functions-debug-info = true
+unstable-add-statements-code-locations-debug-info = true
+panic-backtrace = true
