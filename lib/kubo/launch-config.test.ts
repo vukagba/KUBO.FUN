@@ -16,6 +16,7 @@ describe("Kubo launch configuration", () => {
 
   it("uses the approved opening market cap and launch fee", () => {
     expect(KUBO_LAUNCH_CONFIG.targetOpeningMarketCapUsd).toBe(4_000);
+    expect(KUBO_LAUNCH_CONFIG.initialTokenPriceUsd).toBe(0.000004);
     expect(KUBO_LAUNCH_CONFIG.launchFeeStrk).toBe(50n * 10n ** 18n);
     expect(KUBO_LAUNCH_CONFIG.initialQuoteCapitalUsdCents).toBe(0);
     expect(KUBO_LAUNCH_CONFIG.treasuryLiquidityFunding).toBe(false);
