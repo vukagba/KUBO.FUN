@@ -10,7 +10,7 @@ use starknet::storage::{
 };
 use starknet::{
     ClassHash, ContractAddress, SyscallResultTrait, get_block_timestamp, get_caller_address,
-    get_contract_address,
+    get_contract_address, get_execution_info,
 };
 use starknet::syscalls::deploy_syscall;
 use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
@@ -37,6 +37,7 @@ use crate::position_custody::{
     IKuboPositionCustodyDispatcher, IKuboPositionCustodyDispatcherTrait,
 };
 
+const STARKNET_MAINNET_CHAIN_ID: felt252 = 0x534e5f4d41494e;
 const KUBO_FIXED_SUPPLY: u128 = 1_000_000_000_000_000_000_000_000_000;
 const KUBO_LAUNCH_FEE_STRK: u256 = 50_000_000_000_000_000_000;
 const KUBO_POOL_FEE_1_PERCENT: u128 = 3402823669209384634633746074317682114;
@@ -229,6 +230,8 @@ pub mod KuboFactory {
         usdc_token: ContractAddress,
         pragma_oracle: ContractAddress,
     ) {
+        // Refuse deployment on Sepolia, devnets, or any non-Mainnet chain.
+        assert(get_execution_info().unbox().chain_id == STARKNET_MAINNET_CHAIN_ID, 'MAINNET_ONLY');
         assert(!owner.is_zero(), 'OWNER_ZERO');
         assert(!treasury.is_zero(), 'TREASURY_ZERO');
         assert(token_class_hash.into() != 0, 'TOKEN_CLASS_ZERO');
