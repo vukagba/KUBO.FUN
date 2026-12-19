@@ -738,7 +738,7 @@ export default function SwapPage() {
             </section>
             <section className="rounded-2xl border border-white/10 bg-[#202E40] p-5 text-xs leading-5 text-slate-300">
               <p className="font-semibold text-[#D6B66C]">Execution safety</p>
-              <p className="mt-2">Before enabling the Swap button, StarkLaunch simulates the complete wallet multicall on Starknet Mainnet: fee transfer, Ekubo routed swap, on-chain minimum received check and unused-input refund.</p>
+              <p className="mt-2">Before enabling the Swap button, Kubo simulates the complete wallet multicall on Starknet Mainnet: fee transfer, Ekubo routed swap, on-chain minimum received check and unused-input refund.</p>
             </section>
           </aside>
         </div>
