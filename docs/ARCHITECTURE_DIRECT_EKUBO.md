@@ -6,10 +6,10 @@ Status: design baseline; not audited and not deployable.
 
 - Kubo launches do not use a bonding curve or a graduation stage.
 - A successful launch creates the token, initializes its Ekubo pool at the configured opening price, and creates the initial liquidity position before public trading is enabled.
-- Target opening market capitalization: approximately USD 4,000. The calculation must use a documented token supply and a fresh STRK/USD reference; do not hard-code a legacy factory's reserves or fee.
+- Target opening market capitalization: USD 4,000. This is an implied valuation derived from the initial pool price and fixed supply, not a cash balance or liquidity target.
 - Fixed token supply: exactly 1,000,000,000 tokens per launch; no alternative supply presets.
-- Creators do not choose or calculate a separate quote-asset liquidity contribution. Kubo treasury funds the quote side, with a hard maximum budget of USD 4,000 per launch. The quote amount is derived from the selected asset's on-chain USD oracle price and token decimals. The amount is rounded down and the contract checks the USD cap using conservative fixed-point arithmetic.
-- Treasury funding is limited to the approved STRK and native USDC assets. SOL remains disabled until its Starknet representation, decimals, price feed, and pool route are independently verified.
+- Neither Kubo treasury nor the creator contributes quote-asset capital at launch. Initial quote-side capital is exactly zero. The $4,000 figure is not deposited, reserved, borrowed, or represented as pool backing.
+- STRK and native USDC are supported quote assets for subsequent buyer-funded trades. SOL remains disabled until its Starknet representation, decimals, and pool route are independently verified.
 - The full fixed supply is allocated through the launch pool flow, with at least 95% reserved for the initial pool; an optional creator first buy may use up to 5% of supply.
 - No temporary opening-buy protection or 15-minute per-buy limit.
 - The initial Ekubo liquidity position is held by Kubo's factory/position-custody contract. There must be no creator-controlled transfer, withdrawal, or position-management path.
@@ -42,9 +42,9 @@ Official references:
 
 1. Validate metadata, supply, creator, quote asset, and launch parameters.
 2. Deploy the ERC-20 token with the intended fixed supply and explicit allocation rules.
-3. Derive the opening price from the selected supply and USD 4,000 target market cap; convert using a fresh, validated STRK/USD price.
+3. Derive the opening price from the fixed supply and USD 4,000 implied market cap. This sets price only; it must not calculate or transfer a $4,000 quote reserve.
 4. Initialize the Ekubo pool using a reviewed fee tier, tick spacing, and extension configuration.
-5. Approve and deposit the exact initial token/quote amounts into Ekubo through the supported Positions API.
+5. Create a one-sided concentrated-liquidity position using only the launch token inventory, with the range boundary and initial sqrt price mathematically aligned to the $4,000 implied opening valuation. No STRK or USDC is deposited by Kubo or the creator.
 6. Mint the position NFT directly to the Kubo custody contract.
 7. Verify on-chain that the pool exists, price is within the configured bounds, the NFT owner is Kubo custody, and the position liquidity is non-zero.
 8. Only then emit/record the Kubo launch event and make the token tradable in Discover and token detail pages.
@@ -81,10 +81,8 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - The custody deposit path checks that the shared Positions contract has no pre-existing balances for either token, funds only the launch's approved budgets, uses Ekubo's `mint_and_deposit_and_clear_both` helper, returns unused amounts to the factory, and verifies that no token balance remains in Positions. This avoids consuming or stranding another position owner's dust.
 - The custody contract deliberately has no entrypoint for NFT transfer, position withdrawal, or principal recovery. These are initial implementation drafts and have not yet been compiled, audited, or testnet-tested.
 - Added exact 0.128 fixed-point fee encoding and unit tests for net fee splitting in the TypeScript configuration layer.
-- Added a quote-budget calculator that converts a maximum USD 4,000 treasury allocation into STRK or USDC base units using a fresh price, validates timestamps and decimals, and rounds down so token-unit precision cannot exceed the cap.
-- Added TypeScript tests for STRK/USDC conversions, lower budget limits, stale/future prices, unsupported decimals, and conservative rounding.
-- Added an initial `KuboTreasuryVault` Cairo contract using Pragma's median on-chain price feeds. Only the configured factory can reserve funds; it accepts only the configured STRK and native USDC contracts, verifies on-chain decimals, requires at least two aggregated sources, rejects prices older than 120 seconds, normalizes prices conservatively, and enforces the USD 4,000 cap on-chain before transferring quote tokens to the factory.
-- The vault has an owner-controlled UTC-day aggregate spend cap and starts with that cap set to zero, pausing all launch funding until the treasury owner configures a limit. The treasury owner can withdraw only to the configured treasury address.
+- The prior treasury quote-budget calculator and vault were exploratory drafts for a funding model that Kubo has rejected. They must not be wired into the launch path or receive treasury funds. Remove them once references and tests are cleanly migrated.
+- The replacement launch path must prove, with Ekubo math and testnet swaps, that a token-only concentrated position can establish the target initial price and accept buyer-funded quote assets without hidden quote reserves.
 
 ## Migration work still required
 
@@ -128,7 +126,7 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 
 The current Launchy create flow was used as a reference only. Kubo has explicitly approved the settings listed above, with its own 1,000,000,000 fixed supply, $4,000 opening market cap, STRK/USDC/SOL quote assets, 50 STRK launch fee, one 1% pool fee economically allocated 40/40/20, and no opening-buy restriction. Do not import other Launchy behavior unless it appears in the approved Kubo settings.
 
-Kubo's confirmed target opening market cap is approximately $4,000, not Launchy's $5,000.
+Kubo's confirmed target opening market cap is $4,000, not Launchy's $5,000. This is an implied valuation, not $4,000 cash or pool liquidity.
 
 References:
 - https://starklaunchy.fun/create
