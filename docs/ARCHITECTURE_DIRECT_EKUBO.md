@@ -114,8 +114,8 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - Target opening market capitalization: USD 4,000 implied valuation; initial price is USD 0.000004 per token at a 1 billion fixed supply. This is not deposited liquidity.
 - Supported quote assets in the current factory draft: STRK and native USDC. The factory receives the verified Starknet Mainnet token addresses at deployment and verifies their decimals (STRK 18, USDC 6). Native USDC is `0x033068F6539f8e6e6b131e6B2B814e6c34A5224bC66947c47DaB9dFeE93b35fb`. SOL remains disabled pending token metadata, decimals, and live Ekubo route verification. Do not label USDC.e as native USDC.
 - Launch creation fee: 50 STRK.
-- Optional creator first buy: up to 5% of supply.
-- Initial pool allocation: at least 95% of supply; full supply participates in the launch allocation model.
+- Creator first-buy is not implemented; the current factory deposits the full fixed supply through the launch pool flow. Do not expose or advertise first-buy until a real funded swap is implemented and verified.
+- Initial pool allocation: at least 95% of supply; the current factory targets 100%.
 - Single Ekubo pool swap fee: 1%; Ekubo takes 20% of LP fees at collection, Kubo treasury receives 50% of the remaining 80%, and the creator controls the other 50% of that net pot (40% of gross fees).
 - Buy-side LP fees are denominated in the pool quote asset; sell-side LP fees are denominated in the launched token. No second Kubo 1% surcharge. The creator can send their net share to their wallet, holders, or burn/buyback.
 - No 15-minute opening-buy protection and no per-buy cap.
