@@ -42,9 +42,9 @@ Also review the wallet transaction and market-data paths:
 
 ## Current evidence and limitations
 
-- Contract unit tests and Mainnet-fork scenarios have passed on earlier source revisions. The current TWAP ring helpers and extended holder-reward fork scenario require one new run; see `docs/DEPLOYMENT_DIRECT_EKUBO.md`.
+- The release contract suite passed (14/14), release build passed, and the updated Mainnet-fork suite passed (3/3). These results are test evidence, not an independent audit.
 - The fork tests exercise the pinned Mainnet dependencies and Router against a local Mainnet fork. They do not move funds or submit Mainnet transactions.
-- No Kubo factory or Kubo pool is deployed on Mainnet. Therefore live Kubo launch-event indexing, pool OHLC/TVL, trade-event decoding, and browser wallet flows cannot be proven end-to-end until a separately approved deployment or a controlled integration environment exists.
+- The Kubo factory is deployed on Mainnet. No token or pool has been launched; factory launch count is zero. Therefore live Kubo launch-event indexing, pool OHLC/TVL, trade-event decoding, and browser wallet flows cannot be proven end-to-end until a separately approved deployment or a controlled integration environment exists.
 - The current trade view is limited to the latest 30 swaps returned from Ekubo's recent 24-hour event feed. It is not an all-time Kubo-owned indexer. Sender attribution may be unavailable when Starknet RPC transaction lookup fails.
 - Fork gas/resource reporting is still required. Fork estimates do not replace actual Mainnet receipt data.
 - GitHub Actions has failed before producing job steps or logs in recent runs. Local validation is the available evidence; do not count those CI runs as passing.
@@ -52,4 +52,4 @@ Also review the wallet transaction and market-data paths:
 
 ## Release boundary
 
-No class declaration, factory deployment, production deployment, Mainnet transaction, launch enablement, or funds movement is authorized by this review handoff. Each production action still requires explicit user approval.
+Six class declarations and the factory deployment have already been explicitly authorized and completed. This handoff does not authorize a token launch, launch enablement, production website deployment, or further funds movement; each remains a separate user-approved action.
