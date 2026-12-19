@@ -8,11 +8,17 @@ export const KUBO_POOL_FEE_1_PERCENT = EKUBO_FEE_DENOMINATOR / 100n;
 export const KUBO_LAUNCH_CONFIG = {
   tokenSupply: 1_000_000_000n,
   tokenDecimals: 18,
-  targetOpeningMarketCapUsd: 4_000,
-  initialTokenPriceUsd: 0.000004,
+  targetOpeningMarketCapStrk: 50_000,
+  initialTokenPriceStrk: 0.00005,
+  // Fixed reference snapshot on 19 Dec 2026: 1 STRK = $0.046.
+  strkUsdReferencePrice: 0.046,
+  targetOpeningMarketCapUsdAtReference: 2_300,
+  initialTokenPriceUsdAtReference: 0.0000023,
+  targetOpeningMarketCapUsdc: 2_300,
+  initialTokenPriceUsdc: 0.0000023,
   launchFeeStrk: 50n * 10n ** 18n,
-  // $4,000 is the implied opening market capitalization, not cash or liquidity.
-  initialQuoteCapitalUsdCents: 0,
+  // The opening valuation is virtual; no quote capital is deposited.
+  initialQuoteCapitalQuoteUnits: 0,
   treasuryLiquidityFunding: false,
   creatorLiquidityFunding: false,
   initialLiquidityMode: "ONE_SIDED_CONCENTRATED",
@@ -24,7 +30,8 @@ export const KUBO_LAUNCH_CONFIG = {
   initialPositionUpperTick: 88_722_883,
   launchTokenMustBeToken0: true,
   usdcUsdPricing: "PEG_1_USD",
-  strkUsdPricing: "PRAGMA_MEDIAN_E8_FRESH_120S_3_SOURCES",
+  // Oracle may power optional USD display/analytics, never launch eligibility or opening ticks.
+  strkUsdPricing: "OPTIONAL_ORACLE_DISPLAY_ONLY",
   // One 1% Ekubo pool fee, shared by all trades through this pool.
   ekuboPoolSwapFeeBps: 100,
   ekuboPoolFeeFixedPoint: KUBO_POOL_FEE_1_PERCENT,
@@ -51,7 +58,7 @@ export const KUBO_QUOTE_ASSETS = [
     symbol: "STRK",
     address: KUBO_CHAIN_CONFIG.mainnet.strk,
     decimals: 18,
-    status: "pending-mainnet-oracle-verification",
+    status: "enabled",
   },
   {
     symbol: "USDC",
