@@ -85,14 +85,6 @@ function formatUsd(value?: number | null) {
 }
 
 
-function formatStrk(value?: number | null) {
-  if (value == null || !Number.isFinite(value)) return "Unavailable";
-
-  return new Intl.NumberFormat("en-US", {
-    maximumSignificantDigits: 10,
-    minimumSignificantDigits: 1,
-  }).format(value);
-}
 
 function shortAddress(address: string) {
   return `${address.slice(0, 12)}...${address.slice(-8)}`;
@@ -686,7 +678,6 @@ function TokenDetailsContent() {
                 <TokenChart
                   key={normalizeAddress(address)}
                   tokenAddress={address}
-                  tokenDecimals={token.decimals ?? 18}
                   quoteAsset={ownLaunch?.quoteSymbol ?? null}
                 />
                 {ownLaunch && (
@@ -737,7 +728,6 @@ function TokenDetailsContent() {
                     <div className="p-6">
                       <LaunchTradeHistory
                         tokenSymbol={token.symbol}
-                        tokenDecimals={token.decimals ?? 18}
                       />
                     </div>
                   )}
