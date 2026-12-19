@@ -45,6 +45,7 @@ pub mod KuboRewardsDistributor {
         epoch_funded: Map<(ContractAddress, u64), u128>,
         epoch_allocated: Map<(ContractAddress, u64), u128>,
         claimable: Map<(ContractAddress, u64, ContractAddress), u128>,
+        claimable_total: Map<(ContractAddress, ContractAddress), u128>,
         claimed: Map<(ContractAddress, u64, ContractAddress), bool>,
     }
 
@@ -156,6 +157,11 @@ pub mod KuboRewardsDistributor {
             let next_allocated = allocated - previous + amount;
             assert(next_allocated <= self.epoch_funded.read((reward_token, epoch)), 'OVER_ALLOCATED');
             self.claimable.write(key, amount);
+            let total_key = (reward_token, account);
+            self.claimable_total.write(
+                total_key,
+                self.claimable_total.read(total_key) - previous + amount,
+            );
             self.epoch_allocated.write((reward_token, epoch), next_allocated);
             self.emit(ClaimAllocationSet { reward_token, epoch, account, amount });
         }
@@ -169,6 +175,8 @@ pub mod KuboRewardsDistributor {
             let amount = self.claimable.read(key);
             assert(amount > 0, 'NOTHING_TO_CLAIM');
             self.claimed.write(key, true);
+            let total_key = (reward_token, account);
+            self.claimable_total.write(total_key, self.claimable_total.read(total_key) - amount);
             assert(
                 IERC20Dispatcher { contract_address: reward_token }
                     .transfer(account, amount.into()),
@@ -201,6 +209,7 @@ pub mod KuboRewardsDistributor {
                 epoch += 1;
             };
             assert(total_claimed > 0, 'NOTHING_TO_CLAIM');
+            self.claimable_total.write((reward_token, account), 0);
             total_claimed
         }
 
@@ -209,17 +218,7 @@ pub mod KuboRewardsDistributor {
             reward_token: ContractAddress,
             account: ContractAddress,
         ) -> u128 {
-            let current_epoch = self.current_epoch.read(reward_token);
-            let mut epoch = 1_u64;
-            let mut total = 0_u128;
-            while epoch <= current_epoch {
-                let key = (reward_token, epoch, account);
-                if !self.claimed.read(key) {
-                    total += self.claimable.read(key);
-                }
-                epoch += 1;
-            };
-            total
+            self.claimable_total.read((reward_token, account))
         }
 
         fn get_undistributed(
