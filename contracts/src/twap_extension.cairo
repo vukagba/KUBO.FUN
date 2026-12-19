@@ -20,7 +20,10 @@ pub mod KuboTwapExtension {
         Map, StorageMapReadAccess, StorageMapWriteAccess, StoragePointerReadAccess,
         StoragePointerWriteAccess, StoragePath, StoragePathEntry,
     };
-    use starknet::{get_block_timestamp, get_contract_address, ContractAddress};
+    use starknet::{
+        get_block_timestamp, get_contract_address, get_execution_info, ContractAddress,
+        SyscallResultTrait,
+    };
     use crate::components::util::check_caller_is_core;
     use crate::interfaces::core::{
         ICoreDispatcher, ICoreDispatcherTrait, IExtension, SwapParameters,
@@ -37,6 +40,8 @@ pub mod KuboTwapExtension {
         TWAP_OBSERVATION_CAPACITY,
     };
 
+    const STARKNET_MAINNET_CHAIN_ID: felt252 = 0x534e5f4d41494e;
+
     #[starknet::storage_node]
     struct PoolState {
         count: u64,
@@ -51,6 +56,10 @@ pub mod KuboTwapExtension {
 
     #[constructor]
     fn constructor(ref self: ContractState, core: ContractAddress) {
+        assert(
+            get_execution_info().unbox().tx_info.chain_id == STARKNET_MAINNET_CHAIN_ID,
+            'MAINNET_ONLY',
+        );
         assert(!core.is_zero(), 'CORE_ZERO');
         self.core.write(ICoreDispatcher { contract_address: core });
         self.core.read().set_call_points(
