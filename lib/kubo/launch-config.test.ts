@@ -17,19 +17,18 @@ describe("Kubo launch configuration", () => {
     expect(KUBO_LAUNCH_CONFIG.launchFeeStrk).toBe(50n * 10n ** 18n);
   });
 
-  it("charges buy fees in STRK and sell fees in the launched token", () => {
-    expect(KUBO_LAUNCH_CONFIG.buyFeeCurrency).toBe("STRK");
+  it("uses one 1% Ekubo pool swap fee, not a second Kubo platform fee", () => {
+    expect(KUBO_LAUNCH_CONFIG.ekuboPoolSwapFeeBps).toBe(100);
+    expect(KUBO_LAUNCH_CONFIG.buyFeeCurrency).toBe("QUOTE_ASSET");
     expect(KUBO_LAUNCH_CONFIG.sellFeeCurrency).toBe("TOKEN");
-    expect(KUBO_LAUNCH_CONFIG.kuboPlatformFeeBps).toBe(100);
-    expect(KUBO_LAUNCH_CONFIG.ekuboPoolFeeTier).toBeNull();
-    expect(KUBO_LAUNCH_CONFIG.ekuboPoolFeesIncludedInKuboPlatformFee).toBe(false);
+    expect("kuboPlatformFeeBps" in KUBO_LAUNCH_CONFIG).toBe(false);
   });
 
-  it("allocates the trading fee 50/30/20", () => {
+  it("allocates the 1% pool fee 50/30/20", () => {
     expect(KUBO_LAUNCH_CONFIG.feeSplitBps).toEqual({
       creator: 5_000,
       kubo: 3_000,
-      ekuboPlatformShare: 2_000,
+      ekuboProtocol: 2_000,
     });
     expect(validateKuboFeeSplit()).toBe(true);
   });
