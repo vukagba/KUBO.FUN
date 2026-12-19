@@ -56,4 +56,4 @@ jobs:
 
       - name: Build Cairo contracts
         working-directory: contracts
-        run: scarb build --release
+        run: scarb --release build
