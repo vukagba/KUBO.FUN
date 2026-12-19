@@ -3,6 +3,7 @@ use core::result::ResultTrait;
 use core::serde::Serde;
 use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait};
 use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
+use ekubo::interfaces::router::{RouteNode, Swap, TokenAmount};
 use ekubo::types::i129::i129;
 use ekubo::types::keys::PoolKey;
 use kubo_contracts::buyback_burner::{
@@ -35,11 +36,32 @@ trait IAdvancedTwap<TContractState> {
     fn get_average_tick_over_last(self: @TContractState, pool_key: PoolKey) -> i129;
 }
 
+#[starknet::interface]
+trait IRouterForkTest<TContractState> {
+    fn quote_multi_multihop_swap(
+        self: @TContractState,
+        swaps: Array<Swap>,
+    ) -> Array<Array<ekubo::types::delta::Delta>>;
+    fn multi_multihop_swap(
+        ref self: TContractState,
+        swaps: Array<Swap>,
+    ) -> Array<Array<ekubo::types::delta::Delta>>;
+    fn expires(self: @TContractState, at: u64);
+    fn clear_minimum_to_recipient(
+        self: @TContractState,
+        token: ContractAddress,
+        minimum: u256,
+        recipient: ContractAddress,
+    ) -> u256;
+}
+
 const SN_MAIN: felt252 = 0x534e5f4d41494e;
 const EKUBO_CORE: felt252 =
     0x00000005dd3D2F4429AF886cD1a3b08289DBcEa99A294197E9eB43b0e0325b4b;
 const EKUBO_POSITIONS: felt252 =
     0x02e0af29598b407c8716b17f6d2795eca1b471413fa03fb145a5e33722184067;
+const EKUBO_ROUTER: felt252 =
+    0x0199741822c2dc722f6f605204f35e56dbc23bceed54818168c4c49e4fb8737e;
 const STRK: felt252 =
     0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d;
 const USDC: felt252 =
@@ -166,6 +188,83 @@ fn advanced_mainnet_buyback_twap_sell_and_usdc_scenarios() {
         tick_spacing: 1,
         extension: twap_address,
     };
+
+    // Exercise the deployed Ekubo Router itself against Kubo's custom TWAP pool.
+    // This mirrors the frontend's quote -> transfer -> multi-hop swap -> clear flow.
+    let router_address: ContractAddress = EKUBO_ROUTER.try_into().unwrap();
+    let router = IRouterForkTestDispatcher { contract_address: router_address };
+    let router_buy_route = RouteNode {
+        pool_key: strk_pool,
+        sqrt_ratio_limit: 0,
+        skip_ahead: 0,
+    };
+    let router_buy = Swap {
+        route: array![router_buy_route],
+        token_amount: TokenAmount {
+            token: strk_address,
+            amount: i129 { mag: ONE_STRK, sign: false },
+        },
+    };
+    let buy_quote = router.quote_multi_multihop_swap(array![router_buy]);
+    let buy_delta = buy_quote.at(0).at(0);
+    assert(!buy_delta.amount1.sign && buy_delta.amount1.mag == ONE_STRK, 'ROUTER_BUY_QUOTE_INPUT');
+    assert(buy_delta.amount0.sign && buy_delta.amount0.mag > 0, 'ROUTER_BUY_QUOTE_OUTPUT');
+    let trader_token = IERC20Dispatcher { contract_address: strk_token };
+    let token_before_router_buy = trader_token.balanceOf(trader_address);
+    let quote_before_router_buy = strk.balanceOf(trader_address);
+    start_cheat_caller_address(strk_address, trader_address);
+    assert(strk.transfer(router_address, ONE_STRK.into()), 'ROUTER_BUY_FUNDING');
+    stop_cheat_caller_address(strk_address);
+    router.expires(START_TIME + 120);
+    router.multi_multihop_swap(array![router_buy]);
+    let router_buy_minimum: u256 = (buy_delta.amount0.mag.into() * 9_500_u256) / 10_000_u256;
+    let router_buy_output = router.clear_minimum_to_recipient(
+        strk_token, router_buy_minimum, trader_address,
+    );
+    router.clear_minimum_to_recipient(strk_address, 0, trader_address);
+    assert(router_buy_output >= router_buy_minimum, 'ROUTER_BUY_MINIMUM');
+    assert(
+        trader_token.balanceOf(trader_address) == token_before_router_buy + router_buy_output,
+        'ROUTER_BUY_TOKEN_DELTA',
+    );
+    assert(
+        strk.balanceOf(trader_address) + ONE_STRK.into() == quote_before_router_buy,
+        'ROUTER_BUY_QUOTE_DELTA',
+    );
+
+    let router_sell_amount: u128 = (router_buy_output.try_into().unwrap()) / 10;
+    let router_sell_route = RouteNode {
+        pool_key: strk_pool,
+        sqrt_ratio_limit: 0,
+        skip_ahead: 0,
+    };
+    let router_sell = Swap {
+        route: array![router_sell_route],
+        token_amount: TokenAmount {
+            token: strk_token,
+            amount: i129 { mag: router_sell_amount, sign: false },
+        },
+    };
+    let sell_quote = router.quote_multi_multihop_swap(array![router_sell]);
+    let sell_delta = sell_quote.at(0).at(0);
+    assert(!sell_delta.amount0.sign && sell_delta.amount0.mag == router_sell_amount, 'ROUTER_SELL_QUOTE_INPUT');
+    assert(sell_delta.amount1.sign && sell_delta.amount1.mag > 0, 'ROUTER_SELL_QUOTE_OUTPUT');
+    let quote_before_router_sell = strk.balanceOf(trader_address);
+    start_cheat_caller_address(strk_token, trader_address);
+    assert(trader_token.transfer(router_address, router_sell_amount.into()), 'ROUTER_SELL_FUNDING');
+    stop_cheat_caller_address(strk_token);
+    router.expires(START_TIME + 120);
+    router.multi_multihop_swap(array![router_sell]);
+    let router_sell_minimum: u256 = (sell_delta.amount1.mag.into() * 9_500_u256) / 10_000_u256;
+    let router_sell_output = router.clear_minimum_to_recipient(
+        strk_address, router_sell_minimum, trader_address,
+    );
+    router.clear_minimum_to_recipient(strk_token, 0, trader_address);
+    assert(router_sell_output >= router_sell_minimum, 'ROUTER_SELL_MINIMUM');
+    assert(
+        strk.balanceOf(trader_address) == quote_before_router_sell + router_sell_output,
+        'ROUTER_SELL_QUOTE_DELTA',
+    );
 
     // A newly initialized pool must not pretend it has a full 30-minute history.
     let early_twap = twap_safe.get_average_tick_over_last(strk_pool);
