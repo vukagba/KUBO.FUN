@@ -65,13 +65,8 @@ export default function WalletConnect() {
     clearError();
     refreshWallets();
     setShowAccountMenu(false);
-
-    if (wallets.length > 0) {
-      setShowWallets(false);
-      void chooseWallet(wallets[0]);
-      return;
-    }
-
+    // Always show the chooser. Never silently select the first discovered wallet:
+    // the user must be able to choose the account/provider they intend to use.
     setShowWallets(true);
   }
 
@@ -235,6 +230,40 @@ export default function WalletConnect() {
             Compatible installed wallets connect directly. Other options open
             the official Starknet wallet directory.
           </p>
+
+          {wallets.length > 0 && (
+            <div className="mb-3 space-y-1">
+              <p className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#C5B88F]">
+                Detected wallets — choose one
+              </p>
+              {wallets.map((detectedWallet, index) => {
+                const detectedAccount = detectedWallet.accounts?.[0];
+                const isSelected = wallet?.features["starknet:walletApi"].id ===
+                  detectedWallet.features["starknet:walletApi"].id;
+                return (
+                  <button
+                    key={`${detectedWallet.name}-${detectedWallet.features["starknet:walletApi"].id}-${index}`}
+                    type="button"
+                    onClick={() => void chooseWallet(detectedWallet)}
+                    disabled={connecting || isSelected}
+                    className="flex w-full items-center justify-between gap-3 rounded-lg border border-[#A98743]/40 bg-[#C7A45A]/[0.06] px-3 py-3 text-left transition hover:bg-[#C7A45A]/15 disabled:opacity-60"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-[#F3E8D0]">
+                        {detectedWallet.name}
+                      </span>
+                      <span className="block truncate text-[10px] text-white/55">
+                        {detectedAccount?.address ? shortenAddress(detectedAccount.address) : "Unlock to connect"}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[10px] text-[#E4C47B]">
+                      {isSelected ? "Connected" : "Select"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {WALLET_DIRECTORY.map((entry) => {
             const detected = wallets.find((item) =>
