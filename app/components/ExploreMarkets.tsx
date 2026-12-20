@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 
 type MarketToken = {
   address: string;
@@ -21,7 +22,8 @@ type MarketToken = {
   created_at?: string | null;
   source?: string;
   isOurLaunch?: boolean;
-  sale?: string;
+  quoteSymbol?: "STRK" | "USDC";
+  positionId?: string;
   creator?: string;
   blockNumber?: number;
 };
@@ -159,11 +161,11 @@ export default function ExploreMarkets({
             liquidityUsd: Number(launch.liquidityUsd) > 0 ? Number(launch.liquidityUsd) : null,
             trades24h: existing?.trades24h ?? 0,
             dexes: existing?.dexes ?? [],
-            sources: Array.from(new Set([...(existing?.sources ?? []), "StarkLaunch Factory"])),
+            sources: Array.from(new Set([...(existing?.sources ?? []), "KuboFun Factory"])),
             created_at: existing?.created_at ?? null,
-            source: "StarkLaunch Factory",
+            source: "KuboFun Factory",
             isOurLaunch: true,
-            sale: launch.sale,
+            positionId: launch.positionId,
             creator: launch.creator,
             blockNumber: Number(launch.blockNumber) || undefined,
           });
@@ -212,25 +214,25 @@ export default function ExploreMarkets({
   const paginatedTokens = filtered.slice((safeCurrentPage - 1) * TOKENS_PER_PAGE, safeCurrentPage * TOKENS_PER_PAGE);
 
   return (
-    <main className="min-h-screen bg-[#101A2A] px-4 py-8 text-[#F3F0E8] sm:px-6 lg:px-10">
+    <main className="min-h-screen bg-[#101A2A] px-4 py-8 text-[#F3F0E8] sm:px-6 lg:px-10 kubofun-explore-page">
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-col gap-5 border-b border-white/10 pb-7 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-slate-400">Starknet ecosystem</p>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Markets</h1>
-            <p className="mt-2 max-w-2xl text-sm text-slate-300">Explore tokens trading across Starknet, including launches from StarkLaunch.</p>
+            <p className="mt-2 max-w-2xl text-sm text-slate-300">Explore Starknet tokens and KuboFun launches with direct Ekubo liquidity.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <a href="/discover" className="rounded-xl border border-white/15 bg-[#202E40] px-4 py-2.5 text-sm font-semibold text-slate-100 hover:bg-[#26364B]">Our launches</a>
-            <a href="/#create-token" className="stark-primary-cta rounded-xl px-4 py-2.5 text-sm transition-colors">Launch a Token</a>
+            <Link href="/discover" className="rounded-xl border border-white/15 bg-[#202E40] px-4 py-2.5 text-sm font-semibold text-slate-100 hover:bg-[#26364B]">Our launches</Link>
+            <Link href="/#create-token" className="kubo-primary-cta rounded-xl px-4 py-2.5 text-sm transition-colors">Launch a Token</Link>
           </div>
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Source feeds</span>
-          <a href="/markets/sources/ekubo" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">Ekubo</a>
-          <a href="/markets/sources/dex-screener" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">DEX Screener</a>
-          <a href="/markets/sources/launchy" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">Launchy</a>
+          <Link href="/markets/sources/ekubo" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">Ekubo</Link>
+          <Link href="/markets/sources/dex-screener" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">DEX Screener</Link>
+          <Link href="/markets/sources/launchy" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">Launchy</Link>
         </div>
 
         <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -277,13 +279,13 @@ export default function ExploreMarkets({
           <>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
               {paginatedTokens.map((token) => (
-                <a key={token.address} href={`/token/${encodeURIComponent(token.address)}`} className="group min-w-0 rounded-xl border border-white/10 bg-[#202E40] p-4 shadow-[0_2px_10px_rgba(21,23,26,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-[#D6B66C] hover:shadow-[0_10px_28px_rgba(21,23,26,0.09)]">
+                <Link key={token.address} href={`/token/${encodeURIComponent(token.address)}`} className="group min-w-0 rounded-xl border border-white/10 bg-[#202E40] p-4 shadow-[0_2px_10px_rgba(21,23,26,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-[#D6B66C] hover:shadow-[0_10px_28px_rgba(21,23,26,0.09)]">
                   <div className="flex items-start gap-3">
                     {token.logo_url ? <img src={token.logo_url} alt="" className="h-10 w-10 shrink-0 rounded-full border border-white/15 bg-[#202E40] object-cover" /> : <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#26364B] text-sm font-bold text-[#D6B66C]">{token.symbol.slice(0, 1)}</div>}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <h2 className="truncate text-base font-bold text-[#F3F0E8] group-hover:text-[#E5C47D]">{token.name}</h2>
-                        {token.isOurLaunch && <span className="shrink-0 rounded-md border border-[#D6B66C] bg-[#D8B66C]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#765713]">StarkLaunch</span>}
+                        {token.isOurLaunch && <span className="shrink-0 rounded-md border border-[#D6B66C] bg-[#D8B66C]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#765713]">KuboFun</span>}
                       </div>
                       <p className="mt-1 truncate text-xs font-medium text-slate-400">{token.symbol} · {shortAddress(token.address)}</p>
                       <p className="mt-1 truncate text-[10px] text-slate-500">{token.sources.join(" · ") || token.source || "Starknet"}</p>
@@ -296,7 +298,7 @@ export default function ExploreMarkets({
                     <div><p className="text-[10px] font-semibold uppercase tracking-wider text-[#D6B66C]">24h volume</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-[#F3F0E8]">{money(token.volume24hUsd)}</p></div>
                     <div><p className="text-[10px] font-semibold uppercase tracking-wider text-[#D6B66C]">Liquidity</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-[#F3F0E8]">{token.liquidityUsd != null && token.liquidityUsd > 0 ? money(token.liquidityUsd) : strkAmount(token.liquidity_strk)}</p></div>
                   </div>
-                </a>
+                </Link>
               ))}
             </div>
             <div className="mt-6 flex flex-col gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-center sm:justify-between">

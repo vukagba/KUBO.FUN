@@ -10,7 +10,7 @@ export default function ExplorePage() {
   const [tab, setTab] = useState<ExploreTab>("markets");
 
   return (
-    <div className="min-h-screen bg-[#101A2A] text-white">
+    <div className="kubofun-explore-shell min-h-screen bg-[#101A2A] text-white">
       <div className="mx-auto max-w-[1500px] px-4 pt-7 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -21,7 +21,7 @@ export default function ExplorePage() {
               Explore
             </h1>
             <p className="mt-2 text-sm text-slate-400">
-              Discover Starknet markets and verified StarkLaunch launches.
+              Discover Starknet markets and verified KuboFun launches.
             </p>
           </div>
 

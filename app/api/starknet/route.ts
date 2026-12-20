@@ -1,13 +1,13 @@
 
 import { RpcProvider } from "starknet";
 import { NextResponse } from "next/server";
+import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 
 export async function GET(request: Request) {
   void request.url;
   try {
     const provider = await RpcProvider.create({
-      nodeUrl:
-        "https://api.zan.top/public/starknet-mainnet/rpc/v0_10",
+      nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl,
     });
 
     const block = await provider.getBlock("latest");

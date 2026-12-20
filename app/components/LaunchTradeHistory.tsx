@@ -1,308 +1,212 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useWallet } from "./WalletProvider";
 
-type Trade = {
-  type: "buy" | "sell";
-  trader: string;
-  strkAmount: string;
+type KuboTrade = {
+  side: "BUY" | "SELL";
   tokenAmount: string;
-  fee: string;
-  feeCurrency: "STRK" | "TOKEN";
+  quoteAmount: string;
+  tokenAmountRaw: string;
+  quoteAmountRaw: string;
+  timestamp: number;
   transactionHash: string;
-  blockNumber: number;
-  blockTimestamp?: number | null;
-  strkUsdValue?: number | null;
+  trader: string | null;
+  poolFeeBps: number;
 };
 
-type Tab = "Trades" | "Holders" | "Your trades" | "Top traders";
+type TradeResponse = {
+  success?: boolean;
+  count?: number;
+  trades?: KuboTrade[];
+  error?: string;
+};
 
-function formatAmount(value: string, decimals: number): string {
-  try {
-    const amount = BigInt(value);
-    const divisor = 10n ** BigInt(decimals);
-    const whole = amount / divisor;
-    const fraction = (amount % divisor)
-      .toString()
-      .padStart(decimals, "0")
-      .slice(0, 6)
-      .replace(/0+$/, "");
+type TradeView = "trades" | "wallet" | "top-traders";
 
-    return fraction ? `${whole}.${fraction}` : whole.toString();
-  } catch {
-    return "—";
-  }
+function shortAddress(value: string | null) {
+  if (!value) return "Unavailable";
+  return `${value.slice(0, 7)}…${value.slice(-5)}`;
 }
 
-function shortAddress(address: string): string {
-  return `${address.slice(0, 8)}...${address.slice(-6)}`;
+function formatAmount(value: string) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return value;
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 }).format(number);
 }
 
-function shortHash(hash: string): string {
-  return `${hash.slice(0, 8)}...${hash.slice(-4)}`;
-}
-
-function formatTradeTime(timestamp?: number | null): string {
-  if (!timestamp || !Number.isFinite(timestamp)) return "—";
-  const seconds = Math.max(0, Math.floor(Date.now() / 1000) - timestamp);
-  if (seconds < 60) return "just now";
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} mins ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)} hrs ago`;
-  if (seconds < 604800) return `${Math.floor(seconds / 86400)} days ago`;
-  return new Date(timestamp * 1000).toLocaleDateString();
-}
-
-function formatUsd(value?: number | null): string {
-  if (value == null || !Number.isFinite(value)) return "—";
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 6,
-  }).format(value);
+function formatTime(timestamp: number) {
+  if (!timestamp) return "Time unavailable";
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).format(new Date(timestamp * 1000));
 }
 
 export default function LaunchTradeHistory({
-  saleAddress,
+  tokenAddress,
   tokenSymbol,
-  tokenDecimals,
-  launchBlock,
+  quoteAsset,
+  view = "trades",
 }: {
-  saleAddress: string | null;
+  tokenAddress: string;
   tokenSymbol: string;
-  tokenDecimals: number;
-  launchBlock?: number | null;
+  quoteAsset: "STRK" | "USDC";
+  view?: TradeView;
 }) {
-  const [trades, setTrades] = useState<Trade[]>([]);
+  const { account } = useWallet();
+  const [trades, setTrades] = useState<KuboTrade[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [isStale, setIsStale] = useState(false);
-  const [activeTab, setActiveTab] = useState<Tab>("Trades");
-
-  const refreshTrades = useCallback(async () => {
-    if (!saleAddress) {
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const startBlockParam = launchBlock == null ? "" : "&startBlock=" + encodeURIComponent(String(launchBlock));
-      const response = await fetch(
-        `/api/trades?sale=${encodeURIComponent(saleAddress)}${startBlockParam}`,
-        { cache: "no-store" }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.error || "Could not load trades.");
-      }
-
-      setTrades(result.trades ?? []);
-      setIsStale(Boolean(result.stale));
-      setError("");
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not load on-chain trades."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [saleAddress, launchBlock]);
 
   useEffect(() => {
-    void refreshTrades();
+    let active = true;
+    let firstLoad = true;
 
-    const interval = window.setInterval(() => {
-      void refreshTrades();
-    }, 15000);
+    async function loadTrades() {
+      try {
+        if (firstLoad) setLoading(true);
+        const query = new URLSearchParams({ token: tokenAddress, quoteAsset });
+        const response = await fetch(`/api/trades?${query.toString()}`, { cache: "no-store" });
+        const result = await response.json() as TradeResponse;
+        if (!response.ok || !result.success) {
+          throw new Error(result.error || "Could not load Ekubo trade history.");
+        }
+        if (!active) return;
+        setTrades(Array.isArray(result.trades) ? result.trades : []);
+        setError("");
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "Could not load Ekubo trade history.");
+      } finally {
+        if (active && firstLoad) {
+          setLoading(false);
+          firstLoad = false;
+        }
+      }
+    }
 
-    return () => window.clearInterval(interval);
-  }, [refreshTrades]);
+    void loadTrades();
+    const timer = window.setInterval(() => void loadTrades(), 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [tokenAddress, quoteAsset]);
 
-  const tabs: Tab[] = ["Trades", "Holders", "Your trades", "Top traders"];
+  const walletTrades = account?.address
+    ? trades.filter((trade) => trade.trader?.toLowerCase() === account.address.toLowerCase())
+    : [];
+  const rankedTraders = (() => {
+    const totals = new Map<string, { buys: number; sells: number; volume: bigint; lastTrade: number }>();
+    for (const trade of trades) {
+      if (!trade.trader) continue;
+      const key = trade.trader.toLowerCase();
+      const current = totals.get(key) ?? { buys: 0, sells: 0, volume: 0n, lastTrade: 0 };
+      if (trade.side === "BUY") current.buys += 1;
+      else current.sells += 1;
+      current.volume += BigInt(trade.quoteAmountRaw);
+      current.lastTrade = Math.max(current.lastTrade, trade.timestamp);
+      totals.set(key, current);
+    }
+    return [...totals.entries()]
+      .map(([trader, stats]) => ({ trader, ...stats }))
+      .sort((left, right) => left.volume === right.volume ? right.lastTrade - left.lastTrade : left.volume > right.volume ? -1 : 1)
+      .slice(0, 10);
+  })();
+
+  const title = view === "wallet" ? "Your trades" : view === "top-traders" ? "Top traders" : `Recent Ekubo trades · ${tokenSymbol}/${quoteAsset}`;
+  const visibleTrades = view === "wallet" ? walletTrades : trades;
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#17263A] text-[#F4F0E6] shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#17263A] px-4 pt-4">
-        <div className="flex flex-wrap items-center gap-5">
-          {tabs.map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`relative pb-3 text-sm font-semibold transition-colors ${
-                activeTab === tab
-                  ? "text-gray-950"
-                  : "text-slate-400 hover:text-[#F4F0E6]"
-              }`}
-            >
-              {tab}
-              {activeTab === tab && (
-                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-gray-900" />
-              )}
-            </button>
-          ))}
+    <section className="rounded-xl border border-white/10 bg-[#17263A] p-4 text-[#F4F0E6] sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-semibold">{title}</h2>
+          <p className="mt-1 text-xs text-slate-400">Pool-specific swaps · recent 24h · latest 30 events; trader attribution uses the Starknet transaction sender</p>
         </div>
-
-        <div className="mb-3 flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
-            Live
-          </span>
-        </div>
+        <span className="text-xs text-slate-400">{view === "top-traders" ? rankedTraders.length : visibleTrades.length} {view === "top-traders" ? "traders" : "trades"}</span>
       </div>
 
-      {activeTab === "Trades" ? (
-        <>
-          <div className="flex items-center justify-between gap-3 bg-[#17263A] px-4 py-3">
-            <div>
-              <p className="text-sm font-semibold text-[#F4F0E6]">Recent trades</p>
-              <p className="mt-0.5 text-xs text-slate-400">
-                Confirmed bonding-curve activity on Starknet
-              </p>
-              {isStale && (
-                <p className="mt-1 text-xs text-amber-700">
-                  Showing the last cached results; live indexing is temporarily unavailable.
-                </p>
-              )}
-            </div>
-
-            <button
-              onClick={() => {
-                setLoading(true);
-                void refreshTrades();
-              }}
-              disabled={loading}
-              className="rounded-lg border border-white/15 bg-[#17263A] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-[#22344A] disabled:opacity-50"
-            >
-              {loading ? "Loading..." : "Refresh"}
-            </button>
-          </div>
-
-          {error && trades.length === 0 ? (
-            <div className="bg-[#17263A] px-4 pb-5 text-sm text-red-600">
-              {error}
-            </div>
-          ) : loading && trades.length === 0 ? (
-            <div className="bg-[#17263A] px-4 py-10 text-center text-sm text-slate-400">
-              Loading confirmed trades...
-            </div>
-          ) : trades.length === 0 ? (
-            <div className="bg-[#17263A] px-4 py-10 text-center text-sm text-slate-400">
-              No confirmed trades yet.
-            </div>
-          ) : (
-            <div className="overflow-x-auto bg-[#17263A]">
-              <table className="w-full min-w-[1040px] text-left">
-                <thead>
-                  <tr className="border-y border-white/10 bg-[#1B2B40] text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    <th className="px-4 py-3">Type</th>
-                    <th className="px-4 py-3">Time</th>
-                    <th className="px-4 py-3">Trader</th>
-                    <th className="px-4 py-3 text-right">STRK</th>
-                    <th className="px-4 py-3 text-right">USD est.</th>
-                    <th className="px-4 py-3 text-right">{tokenSymbol}</th>
-                    <th className="px-4 py-3 text-right">Fee</th>
-                    <th className="px-4 py-3 text-right">Block</th>
-                    <th className="px-4 py-3 text-right">Tx</th>
+      {loading ? (
+        <p className="py-10 text-center text-sm text-slate-400">Loading confirmed swaps…</p>
+      ) : error ? (
+        <div className="py-8 text-center">
+          <p className="text-sm font-medium text-[#F4F0E6]">Trade history unavailable</p>
+          <p className="mx-auto mt-2 max-w-xl break-words text-xs text-slate-400">{error}</p>
+        </div>
+      ) : view === "wallet" && !account?.address ? (
+        <p className="py-10 text-center text-sm text-slate-400">Connect your Starknet wallet to view your trades.</p>
+      ) : view === "top-traders" ? (
+        rankedTraders.length === 0 ? (
+          <p className="py-10 text-center text-sm text-slate-400">Trader rankings appear after confirmed swaps are indexed and transaction senders are resolved.</p>
+        ) : (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[580px] text-left text-xs">
+              <thead className="border-b border-white/10 text-slate-400">
+                <tr><th className="px-3 py-3 font-medium"># / Trader</th><th className="px-3 py-3 text-right font-medium">Buys</th><th className="px-3 py-3 text-right font-medium">Sells</th><th className="px-3 py-3 text-right font-medium">Volume ({quoteAsset})</th><th className="px-3 py-3 text-right font-medium">Last trade</th></tr>
+              </thead>
+              <tbody>
+                {rankedTraders.map((trader, index) => (
+                  <tr key={trader.trader} className="border-b border-white/5 last:border-0">
+                    <td className="px-3 py-3"><span className="mr-2 text-slate-500">{index + 1}.</span><span className="font-mono">{shortAddress(trader.trader)}</span></td>
+                    <td className="px-3 py-3 text-right text-[#D8B66C]">{trader.buys}</td>
+                    <td className="px-3 py-3 text-right text-rose-400">{trader.sells}</td>
+                    <td className="px-3 py-3 text-right font-medium tabular-nums">{formatAmount(formatUnits(trader.volume, quoteAsset === "STRK" ? 18 : 6))}</td>
+                    <td className="px-3 py-3 text-right text-slate-400">{formatTime(trader.lastTrade)}</td>
                   </tr>
-                </thead>
-
-                <tbody>
-                  {trades.map((trade, index) => (
-                    <tr
-                      key={`${trade.transactionHash}-${index}`}
-                      className="border-b border-white/10 text-xs transition hover:bg-[#1B2B40]"
-                    >
-                      <td className="whitespace-nowrap px-4 py-4">
-                        <span
-                          className={`inline-flex items-center gap-1.5 font-semibold ${
-                            trade.type === "buy"
-                              ? "text-emerald-700"
-                              : "text-red-600"
-                          }`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              trade.type === "buy"
-                                ? "bg-emerald-500"
-                                : "bg-red-500"
-                            }`}
-                          />
-                          {trade.type === "buy" ? "Buy" : "Sell"}
-                        </span>
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-4 text-slate-300" title={trade.blockTimestamp ? new Date(trade.blockTimestamp * 1000).toLocaleString() : "Block timestamp unavailable"}>
-                        {formatTradeTime(trade.blockTimestamp)}
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-4 font-mono text-slate-200">
-                        {shortAddress(trade.trader)}
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-4 text-right font-medium text-[#F4F0E6]">
-                        {formatAmount(trade.strkAmount, 18)}
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-4 text-right font-medium text-slate-200" title="Estimated using the current STRK/USD quote">
-                        {formatUsd(trade.strkUsdValue)}
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-4 text-right font-medium text-[#F4F0E6]">
-                        {formatAmount(trade.tokenAmount, tokenDecimals)}
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-4 text-right font-medium text-slate-200">
-                        {formatAmount(trade.fee, trade.feeCurrency === "STRK" ? 18 : tokenDecimals)}{" "}
-                        {trade.feeCurrency === "STRK" ? "STRK" : tokenSymbol}
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-4 text-right font-mono text-slate-300">
-                        {trade.blockNumber.toLocaleString()}
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-4 text-right">
-                        <a
-                          href={`https://voyager.online/tx/${trade.transactionHash}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title={trade.transactionHash}
-                          className="font-mono text-slate-200 transition hover:text-black hover:underline"
-                        >
-                          {shortHash(trade.transactionHash)} ↗
-                        </a>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {error && trades.length > 0 && (
-            <p className="bg-[#17263A] px-4 py-2 text-xs text-amber-700">
-              Refresh warning: {error}
-            </p>
-          )}
-
-          <div className="border-t border-white/10 bg-[#1B2B40] px-4 py-3">
-            <p className="text-[10px] leading-5 text-slate-400">
-              Trade amounts and block numbers come from confirmed on-chain
-              events. Time is the block's timestamp. USD is an estimate using
-              the current STRK/USD quote, not the historical trade-time price.
-            </p>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </>
+        )
+      ) : visibleTrades.length === 0 ? (
+        <p className="py-10 text-center text-sm text-slate-400">{view === "wallet" ? "No swaps from this wallet were found among recent events with a resolved sender address." : "No confirmed swaps have been indexed for this pool yet."}</p>
       ) : (
-        <div className="bg-[#17263A] px-5 py-12 text-center">
-          <p className="text-sm font-semibold text-[#F4F0E6]">{activeTab}</p>
-          <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-slate-400">
-            This data is not indexed yet. Nothing will be displayed here until
-            it can be retrieved and verified from Starknet.
-          </p>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[680px] text-left text-xs">
+            <thead className="border-b border-white/10 text-slate-400">
+              <tr>
+                <th className="px-3 py-3 font-medium">Type / Time</th>
+                <th className="px-3 py-3 text-right font-medium">{tokenSymbol}</th>
+                <th className="px-3 py-3 text-right font-medium">{quoteAsset}</th>
+                <th className="px-3 py-3 text-right font-medium">Pool fee</th>
+                <th className="px-3 py-3 font-medium">Trader</th>
+                <th className="px-3 py-3 text-right font-medium">Transaction</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleTrades.map((trade, index) => (
+                <tr key={`${trade.transactionHash}-${index}`} className="border-b border-white/5 last:border-0">
+                  <td className="px-3 py-3">
+                    <span className={trade.side === "BUY" ? "font-semibold text-[#D8B66C]" : "font-semibold text-rose-400"}>{trade.side}</span>
+                    <span className="mt-1 block whitespace-nowrap text-[11px] text-slate-400">{formatTime(trade.timestamp)}</span>
+                  </td>
+                  <td className="px-3 py-3 text-right font-medium tabular-nums">{formatAmount(trade.tokenAmount)}</td>
+                  <td className="px-3 py-3 text-right font-medium tabular-nums">{formatAmount(trade.quoteAmount)}</td>
+                  <td className="px-3 py-3 text-right text-slate-400">{(trade.poolFeeBps / 100).toFixed(2)}%</td>
+                  <td className="px-3 py-3 font-mono text-slate-300">{shortAddress(trade.trader)}</td>
+                  <td className="px-3 py-3 text-right">
+                    <a href={`https://voyager.online/tx/${encodeURIComponent(trade.transactionHash)}`} target="_blank" rel="noopener noreferrer" className="font-medium text-[#D8B66C] hover:underline">
+                      {shortAddress(trade.transactionHash)}
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </section>
   );
+}
+
+function formatUnits(raw: bigint, decimals: number): string {
+  const scale = 10n ** BigInt(decimals);
+  const whole = raw / scale;
+  const fraction = (raw % scale).toString().padStart(decimals, "0").replace(/0+$/, "");
+  return `${whole}${fraction ? `.${fraction}` : ""}`;
 }

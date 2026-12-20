@@ -1,12 +1,13 @@
 {
-  "name": "stark-launch",
+  "name": "kubo-fun",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run"
   },
   "dependencies": {
     "@starknet-io/get-starknet-discovery": "^6.1.4",

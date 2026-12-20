@@ -1,255 +1,210 @@
-import { RpcProvider, hash } from "starknet";
-import { connection, NextResponse } from "next/server";
+import { connection } from "next/server";
+import { RpcProvider } from "starknet";
+import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
+import { KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
 
-const RPC_URL = "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
-const LAUNCH_TX = "0x01eb7673c64640f4bdc84fb957f68234b176f36b624c5e7090b88f71729259b6";
-const CACHE_TTL_MS = 30_000;
-const STALE_TTL_MS = 10 * 60_000;
+const CHAIN_ID = "23448594291968334";
+const MAX_TRADES = 30;
 
-type Trade = {
-  type: "buy" | "sell";
-  trader: string;
-  strkAmount?: string;
-  grossStrkAmount?: string;
-  fee: string;
-  feeCurrency: "STRK" | "TOKEN";
-  tokenAmount?: string;
-  curveTokenAmount?: string;
-  transactionHash: string;
-  blockNumber: number;
-  blockTimestamp?: number | null;
-  strkUsdValue?: number | null;
+type EkuboPairEvent = {
+  type: number;
+  core_address: string;
+  locker: string;
+  timestamp: string;
+  transaction_hash: string;
+  delta0: string;
+  delta1: string;
 };
 
-type TradeCacheEntry = { trades: Trade[]; savedAt: number };
-const tradeCache = new Map<string, TradeCacheEntry>();
-const inFlight = new Map<string, Promise<Trade[]>>();
-
-function asHex(value: string) {
+function normalizeAddress(value: string) {
   return `0x${BigInt(value).toString(16)}`;
 }
 
-function readU256(low: string, high: string) {
-  return (BigInt(low) + (BigInt(high) << 128n)).toString();
+function formatUnits(raw: bigint, decimals: number): string {
+  const negative = raw < 0n;
+  const absolute = negative ? -raw : raw;
+  const scale = 10n ** BigInt(decimals);
+  const whole = absolute / scale;
+  const fraction = (absolute % scale).toString().padStart(decimals, "0").replace(/0+$/, "");
+  return `${negative ? "-" : ""}${whole}${fraction ? `.${fraction}` : ""}`;
 }
 
-const PRAGMA_ORACLE = "0x2a85bd616f912537c50a49a4076db02c00b29b2cdc8a197ce92ed1837fa875b";
-const PRAGMA_STRK_USD_FEED = "0x5354524b2f555344";
-const MAX_ORACLE_AGE_SECONDS = 10 * 60;
-const blockTimestampCache = new Map<number, number>();
-
-async function getStrkUsdPrice(provider: RpcProvider): Promise<number | null> {
-  try {
-    const result = await provider.callContract({
-      contractAddress: PRAGMA_ORACLE,
-      entrypoint: "get_data_median",
-      calldata: ["0x0", PRAGMA_STRK_USD_FEED],
-    });
-    const rawPrice = BigInt(result[0] ?? "0");
-    const decimals = Number(BigInt(result[1] ?? "0"));
-    const updatedAt = Number(BigInt(result[2] ?? "0"));
-    const sources = Number(BigInt(result[3] ?? "0"));
-    const age = Math.floor(Date.now() / 1000) - updatedAt;
-
-    if (
-      rawPrice > 0n &&
-      Number.isInteger(decimals) && decimals >= 0 && decimals <= 18 &&
-      updatedAt > 0 && age >= 0 && age <= MAX_ORACLE_AGE_SECONDS &&
-      Number.isInteger(sources) && sources > 0
-    ) {
-      const price = Number(rawPrice) / Math.pow(10, decimals);
-      if (Number.isFinite(price) && price > 0) return price;
-    }
-  } catch (error) {
-    console.warn("Trade history Pragma STRK/USD read failed; trying fallbacks:", error);
-  }
-
-  const fallbacks = [
-    {
-      url: "https://coins.llama.fi/prices/current/coingecko:starknet",
-      read: (data: any) => data?.coins?.["coingecko:starknet"]?.price,
-    },
-    {
-      url: "https://api.coingecko.com/api/v3/simple/price?ids=starknet&vs_currencies=usd",
-      read: (data: any) => data?.starknet?.usd,
-    },
-  ];
-
-  for (const fallback of fallbacks) {
-    try {
-      const response = await fetch(fallback.url, {
-        next: { revalidate: 60 },
-        headers: { accept: "application/json" },
-      });
-      if (!response.ok) continue;
-      const price = Number(fallback.read(await response.json()));
-      if (Number.isFinite(price) && price > 0) return price;
-    } catch (error) {
-      console.warn("Trade history STRK/USD fallback failed:", error);
-    }
-  }
-  return null;
+function parseTimestamp(value: string): number {
+  const numeric = Number(value);
+  if (Number.isFinite(numeric) && numeric > 0) return numeric > 1e12 ? Math.floor(numeric / 1000) : Math.floor(numeric);
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? Math.floor(parsed / 1000) : 0;
 }
 
-async function loadTrades(sale: string, requestedStartBlock: number | null): Promise<Trade[]> {
-  const provider = new RpcProvider({ nodeUrl: RPC_URL });
-  let startBlock = requestedStartBlock;
-
-  // Older analytics callers may omit the token launch block. Token detail views
-  // pass the exact Factory block; this fallback preserves older integrations.
-  if (startBlock == null) {
-    const receipt: any = await provider.getTransactionReceipt(LAUNCH_TX);
-    if (receipt.block_number === undefined) {
-      throw new Error("Launch block is not available yet.");
-    }
-    startBlock = Number(receipt.block_number);
+async function getJson(url: string, stage: string) {
+  const response = await fetch(url, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+    headers: { accept: "application/json" },
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(`${stage} returned HTTP ${response.status}.`);
   }
+  return body;
+}
 
-  const bought = hash.getSelectorFromName("Bought");
-  const sold = hash.getSelectorFromName("Sold");
-  const soldWithTokenFee = hash.getSelectorFromName("SoldWithTokenFee");
-  const trades: Trade[] = [];
-  let continuationToken: string | undefined;
-
-  do {
-    const page: any = await provider.getEvents({
-      address: sale,
-      from_block: { block_number: startBlock },
-      to_block: "latest",
-      keys: [[bought, sold, soldWithTokenFee]],
-      chunk_size: 1000,
-      continuation_token: continuationToken,
-    });
-
-    for (const event of page.events ?? []) {
-      if (event.keys.length < 2) continue;
-      const eventType = event.keys[0].toLowerCase();
-      const data = event.data ?? [];
-
-      if (eventType === bought.toLowerCase() && data.length >= 6) {
-        trades.push({
-          type: "buy",
-          trader: asHex(event.keys[1]),
-          strkAmount: readU256(data[0], data[1]),
-          fee: readU256(data[2], data[3]),
-          feeCurrency: "STRK",
-          tokenAmount: readU256(data[4], data[5]),
-          transactionHash: event.transaction_hash,
-          blockNumber: event.block_number,
-        });
-      } else if (eventType === sold.toLowerCase() && data.length >= 8) {
-        trades.push({
-          type: "sell",
-          trader: asHex(event.keys[1]),
-          tokenAmount: readU256(data[0], data[1]),
-          grossStrkAmount: readU256(data[2], data[3]),
-          fee: readU256(data[4], data[5]),
-          strkAmount: readU256(data[6], data[7]),
-          feeCurrency: "STRK",
-          transactionHash: event.transaction_hash,
-          blockNumber: event.block_number,
-        });
-      } else if (eventType === soldWithTokenFee.toLowerCase() && data.length >= 8) {
-        trades.push({
-          type: "sell",
-          trader: asHex(event.keys[1]),
-          tokenAmount: readU256(data[0], data[1]),
-          fee: readU256(data[2], data[3]),
-          curveTokenAmount: readU256(data[4], data[5]),
-          strkAmount: readU256(data[6], data[7]),
-          feeCurrency: "TOKEN",
-          transactionHash: event.transaction_hash,
-          blockNumber: event.block_number,
-        });
-      }
-    }
-
-    continuationToken = page.continuation_token;
-  } while (continuationToken);
-
-  // Resolve each confirmed block's canonical timestamp once, with bounded RPC
-  // concurrency. A missing timestamp stays null rather than being fabricated.
-  const blockNumbers = [...new Set(trades.map((trade) => trade.blockNumber))];
-  for (let offset = 0; offset < blockNumbers.length; offset += 8) {
-    await Promise.all(blockNumbers.slice(offset, offset + 8).map(async (blockNumber) => {
-      if (blockTimestampCache.has(blockNumber)) return;
+async function getTraderAddresses(provider: RpcProvider, hashes: string[]) {
+  const result = new Map<string, string | null>();
+  for (let index = 0; index < hashes.length; index += 5) {
+    const batch = hashes.slice(index, index + 5);
+    const resolved = await Promise.all(batch.map(async (transactionHash) => {
       try {
-        const block: any = await provider.getBlockWithTxHashes(blockNumber);
-        if (Number.isFinite(Number(block.timestamp)) && Number(block.timestamp) > 0) {
-          blockTimestampCache.set(blockNumber, Number(block.timestamp));
-        }
-      } catch (error) {
-        console.warn("Could not resolve trade block timestamp:", blockNumber, error);
+        const transaction = await provider.getTransaction(transactionHash) as { sender_address?: string };
+        return [transactionHash, transaction.sender_address ? normalizeAddress(transaction.sender_address) : null] as const;
+      } catch {
+        return [transactionHash, null] as const;
       }
     }));
+    for (const [transactionHash, trader] of resolved) result.set(transactionHash, trader);
   }
-
-  const strkUsdPrice = await getStrkUsdPrice(provider);
-  for (const trade of trades) {
-    trade.blockTimestamp = blockTimestampCache.get(trade.blockNumber) ?? null;
-    const rawStrk = trade.strkAmount ? BigInt(trade.strkAmount) : 0n;
-    const strkAmount = Number(rawStrk) / 1e18;
-    trade.strkUsdValue =
-      strkUsdPrice != null && Number.isFinite(strkAmount)
-        ? strkAmount * strkUsdPrice
-        : null;
-  }
-
-  trades.sort((a, b) => Number(b.blockNumber) - Number(a.blockNumber));
-  return trades;
+  return result;
 }
 
 export async function GET(request: Request) {
   await connection();
 
-  const params = new URL(request.url).searchParams;
-  const sale = params.get("sale");
-  const rawStartBlock = params.get("startBlock");
-  const requestedStartBlock = rawStartBlock == null ? null : Number(rawStartBlock);
-  if (!sale || !/^0x[0-9a-fA-F]+$/.test(sale)) {
-    return NextResponse.json({ success: false, error: "Invalid sale address." }, { status: 400 });
-  }
-  if (rawStartBlock != null && (!Number.isSafeInteger(requestedStartBlock) || (requestedStartBlock as number) < 0)) {
-    return NextResponse.json({ success: false, error: "Invalid launch block." }, { status: 400 });
-  }
-
-  const cacheKey = sale.toLowerCase() + ":" + (requestedStartBlock == null ? "legacy" : String(requestedStartBlock));
-  const cached = tradeCache.get(cacheKey);
-  const now = Date.now();
-
-  if (cached && now - cached.savedAt < CACHE_TTL_MS) {
-    return NextResponse.json({ success: true, trades: cached.trades, cached: true });
-  }
-
   try {
-    let requestPromise = inFlight.get(cacheKey);
-    if (!requestPromise) {
-      requestPromise = loadTrades(sale, requestedStartBlock)
-        .then((trades) => {
-          tradeCache.set(cacheKey, { trades, savedAt: Date.now() });
-          return trades;
-        })
-        .finally(() => inFlight.delete(cacheKey));
-      inFlight.set(cacheKey, requestPromise);
+    const { searchParams } = new URL(request.url);
+    const tokenInput = searchParams.get("token") ?? "";
+    const quoteSymbol = (searchParams.get("quoteAsset") ?? "USDC").toUpperCase();
+
+    if (!/^0x[0-9a-fA-F]{1,64}$/.test(tokenInput) || BigInt(tokenInput) === 0n) {
+      return Response.json({ success: false, error: "A valid KuboFun token address is required." }, { status: 400 });
+    }
+    if (quoteSymbol !== "STRK" && quoteSymbol !== "USDC") {
+      return Response.json({ success: false, error: "Unsupported KuboFun quote asset." }, { status: 400 });
     }
 
-    const trades = await requestPromise;
-    return NextResponse.json({ success: true, trades, cached: false, stale: false, indexedFromBlock: requestedStartBlock });
-  } catch (error) {
-    if (cached && Date.now() - cached.savedAt < STALE_TTL_MS) {
-      console.warn("Trade history RPC limited; serving cached on-chain trades:", error);
-      return NextResponse.json({
-        success: true,
-        trades: cached.trades,
-        cached: true,
-        stale: true,
-      });
+    const network = KUBO_CHAIN_CONFIG.mainnet;
+    const tokenAddress = normalizeAddress(tokenInput);
+    const quoteAddress = quoteSymbol === "STRK" ? network.strk : network.usdc;
+    if (BigInt(tokenAddress) >= BigInt(quoteAddress)) {
+      return Response.json({ success: false, error: "The token is not ordered as token0 for its KuboFun launch pool." }, { status: 409 });
     }
 
-    console.error("Trade history error:", error);
-    return NextResponse.json(
-      { success: false, error: "Trade history is temporarily rate-limited. Please retry shortly." },
-      { status: 503, headers: { "Retry-After": "15" } }
+    const factoryAddress =
+      process.env.KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
+      process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
+      "";
+    if (!factoryAddress) {
+      return Response.json({ success: false, error: "KuboFun factory address is not configured." }, { status: 503 });
+    }
+
+    const provider = new RpcProvider({ nodeUrl: network.rpcUrl });
+    const [extensionResult, decimalsResult] = await Promise.all([
+      provider.callContract({
+        contractAddress: factoryAddress,
+        entrypoint: "get_twap_extension",
+        calldata: [],
+      }, "latest"),
+      provider.callContract({
+        contractAddress: tokenAddress,
+        entrypoint: "decimals",
+        calldata: [],
+      }, "latest"),
+    ]);
+
+    const extensionAddress = normalizeAddress(extensionResult[0] ?? "0x0");
+    if (BigInt(extensionAddress) === 0n) throw new Error("KuboFun factory returned no TWAP extension.");
+    const tokenDecimals = Number(BigInt(decimalsResult[0] ?? "0"));
+    if (!Number.isInteger(tokenDecimals) || tokenDecimals < 0 || tokenDecimals > 36) {
+      throw new Error("On-chain KuboFun token decimals are invalid or unavailable.");
+    }
+    const quoteDecimals = quoteSymbol === "STRK" ? 18 : 6;
+
+    const poolUrl = new URL(`https://prod-api.ekubo.org/poolKeys/${CHAIN_ID}/${network.ekuboCore}`);
+    poolUrl.searchParams.set("tokenA", tokenAddress);
+    poolUrl.searchParams.set("tokenB", quoteAddress);
+    poolUrl.searchParams.set("extension", extensionAddress);
+    poolUrl.searchParams.set("limit", "200");
+
+    let pool: { pool_id: string; pool_key: { token0: string; token1: string; fee: string; tick_spacing: number | string; extension: string } } | null = null;
+    let cursor: string | null = null;
+    for (let page = 0; page < 5 && !pool; page++) {
+      const url = new URL(poolUrl);
+      if (cursor) url.searchParams.set("after", cursor);
+      const poolResponse = await getJson(url.toString(), "KuboFun Ekubo pool lookup");
+      pool = (poolResponse.pools ?? []).find((candidate: any) => {
+        const key = candidate.pool_key;
+        return key &&
+          normalizeAddress(key.token0) === tokenAddress &&
+          normalizeAddress(key.token1) === normalizeAddress(quoteAddress) &&
+          BigInt(key.fee) === KUBO_POOL_FEE_1_PERCENT &&
+          Number(key.tick_spacing) === 1 &&
+          BigInt(key.extension) === BigInt(extensionAddress);
+      }) ?? null;
+      cursor = poolResponse.next_cursor ?? null;
+      if (!pool && !poolResponse.has_more) break;
+    }
+
+    if (!pool?.pool_id) {
+      return Response.json({ success: false, error: "The KuboFun 1% pool is not indexed yet." }, { status: 404 });
+    }
+
+    const eventsUrl = new URL(
+      `https://prod-api.ekubo.org/tokens/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/events`,
     );
+    eventsUrl.searchParams.set("coreAddress", network.ekuboCore);
+    eventsUrl.searchParams.set("poolId", BigInt(pool.pool_id).toString());
+    const eventResponse = await getJson(eventsUrl.toString(), "Ekubo pool events");
+    const events = (eventResponse.data ?? []) as EkuboPairEvent[];
+
+    // Ekubo pair-event type 0 is a Core Swapped event; type 1 is a
+    // position update and must never be presented as a user trade.
+    const swaps = events
+      .filter((event) => event.type === 0)
+      .map((event) => {
+        const deltaToken = BigInt(event.delta0);
+        const deltaQuote = BigInt(event.delta1);
+        if (deltaToken === 0n || deltaQuote === 0n || (deltaToken < 0n) === (deltaQuote < 0n)) return null;
+        return {
+          side: deltaToken < 0n ? "BUY" as const : "SELL" as const,
+          tokenAmountRaw: (deltaToken < 0n ? -deltaToken : deltaToken).toString(),
+          quoteAmountRaw: (deltaQuote < 0n ? -deltaQuote : deltaQuote).toString(),
+          tokenAmount: formatUnits(deltaToken < 0n ? -deltaToken : deltaToken, tokenDecimals),
+          quoteAmount: formatUnits(deltaQuote < 0n ? -deltaQuote : deltaQuote, quoteDecimals),
+          timestamp: parseTimestamp(event.timestamp),
+          transactionHash: event.transaction_hash,
+          executor: normalizeAddress(event.locker),
+          poolFeeBps: 100,
+        };
+      })
+      .filter((trade): trade is NonNullable<typeof trade> => trade !== null)
+      .filter((trade) => trade.timestamp > 0 && Boolean(trade.transactionHash))
+      // The upstream event feed's ordering is not part of our API contract.
+      // Sort explicitly so the UI always receives the newest 30 swaps.
+      .sort((left, right) => right.timestamp - left.timestamp)
+      .slice(0, MAX_TRADES);
+
+    const traderByHash = await getTraderAddresses(
+      provider,
+      [...new Set(swaps.map((trade) => trade.transactionHash))],
+    );
+    const trades = swaps.map((trade) => ({
+      ...trade,
+      trader: traderByHash.get(trade.transactionHash) ?? null,
+    }));
+
+    return Response.json({
+      success: true,
+      source: "Ekubo indexed Core Swapped events",
+      network: "Starknet Mainnet",
+      poolId: BigInt(pool.pool_id).toString(),
+      token: tokenAddress,
+      quoteAsset: quoteSymbol,
+      count: trades.length,
+      trades,
+    }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return Response.json({
+      success: false,
+      error: error instanceof Error ? error.message : "Could not load KuboFun trade history.",
+    }, { status: 502, headers: { "Cache-Control": "no-store" } });
   }
 }

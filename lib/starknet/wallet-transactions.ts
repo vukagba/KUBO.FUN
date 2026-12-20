@@ -37,3 +37,19 @@ export async function submitWalletTransaction(
 
   return result.transaction_hash;
 }
+
+
+export async function waitForSuccessfulTransaction(
+  provider: { waitForTransaction: (transactionHash: string) => Promise<unknown> },
+  transactionHash: string,
+) {
+  const receipt = await provider.waitForTransaction(transactionHash) as {
+    execution_status?: string;
+    revert_reason?: unknown;
+  };
+  if (receipt.execution_status === "REVERTED") {
+    const reason = typeof receipt.revert_reason === "string" ? `: ${receipt.revert_reason}` : "";
+    throw new Error(`Transaction was included but reverted on Starknet${reason}`);
+  }
+  return receipt;
+}

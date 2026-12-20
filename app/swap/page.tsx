@@ -6,13 +6,12 @@ import type { Call } from "@starknet-io/types-js";
 import { useWallet } from "../components/WalletProvider";
 import WalletConnect from "../components/WalletConnect";
 import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
-import BondingCurveTrade from "@/app/components/BondingCurveTrade";
+import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 
-const RPC_URL = "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
+const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
 const ROUTER = "0x0199741822c2dc722f6f605204f35e56dbc23bceed54818168c4c49e4fb8737e";
-const SWAP_FEE_TREASURY = "0x00fc36a3bd9046dcb0a091683095e429f41fcea19f40ec1068521c40820d7203";
-const PLATFORM_FEE_BPS = 25n;
-const STRK = "0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
+const STRK = KUBO_CHAIN_CONFIG.mainnet.strk;
+const USDC = KUBO_CHAIN_CONFIG.mainnet.usdc;
 const ETH = "0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7";
 const GAS_RESERVE = 10n ** 16n;
 const MAX_U128 = (1n << 128n) - 1n;
@@ -190,7 +189,6 @@ function parseSlippage(value: string): bigint {
 export default function SwapPage() {
   type FactoryLaunch = {
     token: string;
-    sale: string;
     name: string;
     symbol: string;
     decimals: number;
@@ -198,72 +196,11 @@ export default function SwapPage() {
     logoUrl?: string | null;
   };
 
-  const [swapMode, setSwapMode] = useState<"pad" | "ekubo">("ekubo");
   const [factoryLaunches, setFactoryLaunches] = useState<FactoryLaunch[]>([]);
-  const [selectedLaunchAddress, setSelectedLaunchAddress] = useState("");
-  const [launchesLoading, setLaunchesLoading] = useState(false);
-  const [launchesError, setLaunchesError] = useState("");
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadFactoryLaunches() {
-      setLaunchesLoading(true);
-      setLaunchesError("");
-
-      try {
-        const response = await fetch("/api/launches", { cache: "no-store", signal: AbortSignal.timeout(15000) });
-        const data = await response.json();
-        const expectedFactory =
-          "0x0543c0ed48dd86a9da4cc9936650766e65d5e95c1f01914ee8182d8728784b5b";
-        const verifiedFactories = Array.isArray(data?.factories)
-          ? data.factories.map((address: string) => String(address).toLowerCase())
-          : [];
-
-        if (
-          !response.ok ||
-          !data?.success ||
-          !Array.isArray(data.launches) ||
-          !verifiedFactories.includes(expectedFactory)
-        ) {
-          throw new Error(
-            data?.error || "Could not verify the StarkLaunch Factory launches."
-          );
-        }
-
-        if (!active) return;
-        const launches = data.launches as FactoryLaunch[];
-        setFactoryLaunches(launches);
-        setSelectedLaunchAddress((current) =>
-          launches.some((launch) => launch.token.toLowerCase() === current.toLowerCase())
-            ? current
-            : launches[0]?.token || ""
-        );
-      } catch (error) {
-        if (active) {
-          setLaunchesError(
-            error instanceof Error ? error.message : "Could not load Factory launches."
-          );
-        }
-      } finally {
-        if (active) setLaunchesLoading(false);
-      }
-    }
-
-    void loadFactoryLaunches();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const selectedLaunch =
-    factoryLaunches.find(
-      (launch) => launch.token.toLowerCase() === selectedLaunchAddress.toLowerCase()
-    ) ?? null;
   const { wallet, account } = useWallet();
   const [tokens, setTokens] = useState<Token[]>([]);
-  const [tokenInAddress, setTokenInAddress] = useState(STRK);
-  const [tokenOutAddress, setTokenOutAddress] = useState(ETH);
+  const [tokenInAddress, setTokenInAddress] = useState<string>(STRK);
+  const [tokenOutAddress, setTokenOutAddress] = useState<string>(ETH);
   const [amount, setAmount] = useState("1");
   const [quote, setQuote] = useState<EkuboQuote | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
@@ -278,14 +215,59 @@ export default function SwapPage() {
   const [txHash, setTxHash] = useState("");
   const [simulatedKey, setSimulatedKey] = useState("");
 
-  const tokenIn = useMemo(() => tokens.find(t => t.address.toLowerCase() === tokenInAddress.toLowerCase()) ??
-    (tokenInAddress === STRK ? { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 } :
-      tokenInAddress === ETH ? { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 } : null), [tokens, tokenInAddress]);
-  const tokenOut = useMemo(() => tokens.find(t => t.address.toLowerCase() === tokenOutAddress.toLowerCase()) ??
-    (tokenOutAddress === STRK ? { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 } :
-      tokenOutAddress === ETH ? { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 } : null), [tokens, tokenOutAddress]);
+  useEffect(() => {
+    let active = true;
+    const loadFactoryLaunches = async () => {
+      try {
+        const response = await fetch("/api/launches", { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok || !data.success || !Array.isArray(data.launches)) return;
+        const launches: FactoryLaunch[] = data.launches
+          .filter((launch: Partial<FactoryLaunch>) =>
+            typeof launch.token === "string" &&
+            typeof launch.name === "string" &&
+            typeof launch.symbol === "string"
+          )
+          .map((launch: Partial<FactoryLaunch>) => ({
+            token: normalizeAddress(launch.token as string),
+            name: launch.name as string,
+            symbol: launch.symbol as string,
+            decimals: 18,
+            blockNumber: Number.isSafeInteger(launch.blockNumber) ? launch.blockNumber as number : 0,
+            logoUrl: typeof launch.logoUrl === "string" ? launch.logoUrl : null,
+          }));
+        if (active) setFactoryLaunches(launches);
+      } catch {
+        // Factory launches are supplemental token metadata; the Ekubo token
+        // registry remains usable if the factory event feed is temporarily down.
+      }
+    };
+    void loadFactoryLaunches();
+    const refresh = window.setInterval(() => void loadFactoryLaunches(), 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(refresh);
+    };
+  }, []);
 
-  // Factory metadata is for display only. Ekubo routing still uses `tokens`.
+  const tokenIn = useMemo(() => tokens.find(t => t.address.toLowerCase() === tokenInAddress.toLowerCase()) ??
+    (() => {
+      const launched = factoryLaunches.find(t => t.token.toLowerCase() === tokenInAddress.toLowerCase());
+      if (launched) return { address: normalizeAddress(launched.token), name: launched.name, symbol: launched.symbol, decimals: launched.decimals, logo_url: launched.logoUrl ?? null };
+      return tokenInAddress === STRK ? { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 } :
+        tokenInAddress === USDC ? { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6 } :
+        tokenInAddress === ETH ? { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 } : null;
+    })(), [tokens, tokenInAddress, factoryLaunches]);
+  const tokenOut = useMemo(() => tokens.find(t => t.address.toLowerCase() === tokenOutAddress.toLowerCase()) ??
+    (() => {
+      const launched = factoryLaunches.find(t => t.token.toLowerCase() === tokenOutAddress.toLowerCase());
+      if (launched) return { address: normalizeAddress(launched.token), name: launched.name, symbol: launched.symbol, decimals: launched.decimals, logo_url: launched.logoUrl ?? null };
+      return tokenOutAddress === STRK ? { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 } :
+        tokenOutAddress === USDC ? { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6 } :
+        tokenOutAddress === ETH ? { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 } : null;
+    })(), [tokens, tokenOutAddress, factoryLaunches]);
+
+  // Factory event data adds KuboFun tokens to the selector; a fresh Ekubo quote is still required to trade them.
   const tokenInLaunch = factoryLaunches.find(
     launch => launch.token.toLowerCase() === tokenInAddress.toLowerCase()
   ) ?? null;
@@ -305,8 +287,8 @@ export default function SwapPage() {
     catch { return 0n; }
   }, [amount, tokenIn]);
 
-  const platformFeeAmount = inputAmount * PLATFORM_FEE_BPS / 10_000n;
-  const routerInputAmount = inputAmount - platformFeeAmount;
+  // KuboFun launch fees are embedded in the pool fee; no second app surcharge.
+  const routerInputAmount = inputAmount;
 
   const activeSlippage = slippageMode === "custom" ? customSlippage : slippageMode;
   const slippageBps = useMemo(() => {
@@ -335,6 +317,7 @@ export default function SwapPage() {
         const params = new URLSearchParams(window.location.search);
         const presetIn = params.get("tokenIn");
         const presetOut = params.get("tokenOut");
+        const quoteAsset = params.get("quoteAsset") === "USDC" ? USDC : STRK;
         const presetAddress = presetIn || presetOut;
         if (presetAddress && /^0x[0-9a-fA-F]{1,64}$/.test(presetAddress)) {
           const normalized = normalizeAddress(presetAddress);
@@ -350,9 +333,9 @@ export default function SwapPage() {
           }
           if (presetIn) {
             setTokenInAddress(normalized);
-            setTokenOutAddress(STRK);
+            setTokenOutAddress(quoteAsset);
           } else if (presetOut) {
-            setTokenInAddress(STRK);
+            setTokenInAddress(quoteAsset);
             setTokenOutAddress(normalized);
           }
         }
@@ -559,11 +542,10 @@ export default function SwapPage() {
         throw new Error("The Ekubo router has a pre-existing token balance. Swap paused to protect against sweeping unrelated router funds.");
       }
 
-      if (platformFeeAmount <= 0n || routerInputAmount <= 0n) {
-        throw new Error("This swap is too small to cover the 0.25% STARKLAUNCH fee. Increase the amount.");
+      if (routerInputAmount <= 0n) {
+        throw new Error("Enter a valid swap amount.");
       }
       const routerSwapData = buildRouterSwaps(quote, tokenIn, tokenOut, routerInputAmount);
-      const [feeLow, feeHigh] = splitU256(platformFeeAmount);
       const [inputLow, inputHigh] = splitU256(routerInputAmount);
       const [minimumLow, minimumHigh] = splitU256(minimumOutput);
       const deadline = BigInt(quote.quote_timestamp + 30);
@@ -572,11 +554,6 @@ export default function SwapPage() {
           contract_address: ROUTER,
           entry_point: "expires",
           calldata: [deadline.toString()],
-        },
-        {
-          contract_address: tokenIn.address,
-          entry_point: "transfer",
-          calldata: [SWAP_FEE_TREASURY, feeLow, feeHigh],
         },
         {
           contract_address: tokenIn.address,
@@ -614,15 +591,28 @@ export default function SwapPage() {
   const selectClass = "w-full appearance-none rounded-lg border border-white/15 bg-[#182333] px-3 py-3 text-sm font-semibold text-[#F3F0E8] outline-none focus:border-[#D6B66C]";
   const pinnedTokens: Token[] = [
     { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 },
+    { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6 },
     { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 },
   ];
   // Enrich existing Ekubo tokens with verified factory metadata.
   // Do not add factory-only tokens to the executable Ekubo token list.
+  const factoryTokens: Token[] = factoryLaunches.map(launch => ({
+    address: normalizeAddress(launch.token),
+    name: launch.name,
+    symbol: launch.symbol,
+    decimals: launch.decimals,
+  }));
+  const availableTokens = [...tokens, ...factoryTokens];
+  const uniqueTokens = availableTokens.filter((token, index, all) =>
+    all.findIndex(candidate =>
+      candidate.address.toLowerCase() === token.address.toLowerCase()
+    ) === index
+  );
   const displayTokens = [
     ...pinnedTokens.filter(pinned =>
-      !tokens.some(token => token.address.toLowerCase() === pinned.address.toLowerCase())
+      !uniqueTokens.some(token => token.address.toLowerCase() === pinned.address.toLowerCase())
     ),
-    ...tokens,
+    ...uniqueTokens,
   ].map(token => {
     const launch = factoryLaunches.find(
       item => item.token.toLowerCase() === token.address.toLowerCase()
@@ -638,7 +628,7 @@ export default function SwapPage() {
 
   return (
     <>
-      <section className="border-b border-white/10 bg-[#101A2A] px-4 py-7 text-white sm:px-8">
+      <section className="kubofun-trade-surface border-b border-white/10 bg-[#101A2A] px-4 py-7 text-white sm:px-8">
         <div className="mx-auto max-w-[1120px]">
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#D6B66C]">
             Starknet trading
@@ -647,102 +637,15 @@ export default function SwapPage() {
             <div>
               <h1 className="text-3xl font-semibold tracking-tight">Swap</h1>
               <p className="mt-2 text-sm text-slate-400">
-                Trade StarkLaunch bonding-curve tokens or swap through Ekubo liquidity.
+                Trade tokens through Ekubo pools with live split routing and on-chain execution checks.
               </p>
             </div>
-            <div className="flex rounded-xl border border-white/10 bg-[#17263A]/[0.04] p-1">
-              <button
-                type="button"
-                onClick={() => setSwapMode("pad")}
-                className={`rounded-lg px-5 py-2.5 text-sm font-semibold transition ${
-                  swapMode === "pad"
-                    ? "bg-gradient-to-r from-[#C7A45A] to-[#8E6B2E] text-[#100E09]"
-                    : "text-slate-400 hover:text-white"
-                }`}
-              >
-                StarkLaunch Pad
-              </button>
-              <button
-                type="button"
-                onClick={() => setSwapMode("ekubo")}
-                className={`rounded-lg px-5 py-2.5 text-sm font-semibold transition ${
-                  swapMode === "ekubo"
-                    ? "bg-gradient-to-r from-[#C7A45A] to-[#8E6B2E] text-[#100E09]"
-                    : "text-slate-400 hover:text-white"
-                }`}
-              >
-                Ekubo
-              </button>
-            </div>
+
           </div>
         </div>
       </section>
 
-      {swapMode === "pad" ? (
-        <main className="min-h-screen bg-[#101A2A] px-4 py-8 text-white sm:px-8">
-          <div className="mx-auto max-w-[760px]">
-            <section className="rounded-2xl border border-white/10 bg-[#17263A]/[0.04] p-5 sm:p-7">
-              <h2 className="text-lg font-semibold">StarkLaunch bonding curve</h2>
-              <p className="mt-1 text-sm text-slate-400">
-                Select a verified StarkLaunch Factory launch to buy or sell through its bonding curve.
-              </p>
-
-              <label className="mt-6 block text-xs font-semibold text-slate-300">
-                Select launched token
-              </label>
-              <select
-                value={selectedLaunchAddress}
-                onChange={(event) => setSelectedLaunchAddress(event.target.value)}
-                disabled={launchesLoading || factoryLaunches.length === 0}
-                className="mt-2 h-12 w-full rounded-xl border border-white/10 bg-[#111827] px-3 text-sm text-white outline-none focus:border-[#C7A45A] disabled:opacity-50"
-              >
-                {factoryLaunches.length === 0 && (
-                  <option value="">
-                    {launchesLoading ? "Loading verified launches…" : "No verified launches available"}
-                  </option>
-                )}
-                {factoryLaunches.map((launch) => (
-                  <option key={launch.token} value={launch.token}>
-                    {launch.name} ({launch.symbol})
-                  </option>
-                ))}
-              </select>
-
-              {launchesError && (
-                <p className="mt-3 rounded-lg border border-red-400/20 bg-red-400/10 p-3 text-xs text-red-200">
-                  {launchesError}
-                </p>
-              )}
-
-              {selectedLaunch ? (
-                <div className="mt-5">
-                  <div className="mb-4 rounded-xl border border-white/10 bg-[#0D192A]/60 p-3">
-                    <p className="text-sm font-semibold">{selectedLaunch.name} · {selectedLaunch.symbol}</p>
-                    <p className="mt-1 break-all text-[10px] text-slate-500">
-                      Token: {selectedLaunch.token}
-                    </p>
-                  </div>
-                  <BondingCurveTrade
-                    key={selectedLaunch.token}
-                    saleAddress={selectedLaunch.sale}
-                    tokenAddress={selectedLaunch.token}
-                    tokenSymbol={selectedLaunch.symbol}
-                    tokenDecimals={selectedLaunch.decimals ?? 18}
-                    launchBlock={selectedLaunch.blockNumber}
-                  />
-                </div>
-              ) : (
-                <p className="mt-5 rounded-xl border border-white/10 bg-[#0D192A]/60 p-5 text-center text-sm text-slate-400">
-                  {launchesLoading
-                    ? "Loading Factory launches…"
-                    : "No verified StarkLaunch tokens are available to trade yet."}
-                </p>
-              )}
-            </section>
-          </div>
-        </main>
-      ) : (
-    <main className="min-h-screen bg-[#101A2A] px-4 py-8 text-[#F3F0E8] sm:px-8">
+          <main className="kubofun-trade-surface min-h-screen bg-[#101A2A] px-4 py-8 text-[#F3F0E8] sm:px-8">
       <div className="mx-auto max-w-[1120px]">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -863,11 +766,11 @@ export default function SwapPage() {
 
             {!wallet ? <div className="mt-5"><WalletConnect /></div> : (
               <button onClick={simulationPassed ? executeSwap : simulateSwap} disabled={busy || quoteLoading || !quote || !amount || !slippageBps}
-                className="stark-primary-cta mt-5 w-full rounded-xl px-4 py-4 text-sm transition">
+                className="kubo-primary-cta mt-5 w-full rounded-xl px-4 py-4 text-sm transition">
                 {busy ? (simulationPassed ? "Confirm in wallet…" : "Simulating swap…") : quoteLoading ? "Getting best route…" : simulationPassed ? "Swap" : "Simulate swap"}
               </button>
             )}
-            <p className="mt-3 text-center text-[10px] leading-5 text-slate-400">The 0.25% StarkLaunch fee, Ekubo swap, minimum-output check and unused-input refund are submitted together in one wallet transaction.</p>
+            <p className="mt-3 text-center text-[10px] leading-5 text-slate-400">Ekubo routing, the on-chain minimum-output check and unused-input refund are submitted together in one wallet transaction.</p>
           </section>
 
           <aside className="space-y-4">
@@ -877,7 +780,6 @@ export default function SwapPage() {
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Rate</span><span className="text-right font-medium">{tokenIn && tokenOut && outputAmount > 0n && inputAmount > 0n
                   ? `1 ${tokenIn.symbol} = ${(Number(outputAmount) / Number(inputAmount) * 10 ** (tokenIn.decimals - tokenOut.decimals)).toFixed(6)} ${tokenOut.symbol}` : "—"}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Minimum received</span><span className="text-right font-medium">{formattedMinimum} {tokenOut?.symbol ?? ""}</span></div>
-                <div className="flex justify-between gap-3"><span className="text-slate-400">STARKLAUNCH fee (0.25%)</span><span className="text-right font-medium">{tokenIn && inputAmount > 0n ? formatAmount(platformFeeAmount, tokenIn.decimals) + " " + tokenIn.symbol : "—"}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Amount routed to Ekubo</span><span className="text-right font-medium">{tokenIn && inputAmount > 0n ? formatAmount(routerInputAmount, tokenIn.decimals) + " " + tokenIn.symbol : "—"}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Price impact</span><span className="text-right font-medium">{quote?.price_impact !== undefined ? `${(quote.price_impact * 100).toFixed(3)}%` : "—"}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Estimated gas</span><span className="text-right font-medium">{quote?.estimated_gas_cost?.toLocaleString() ?? "—"} units</span></div>
@@ -894,13 +796,12 @@ export default function SwapPage() {
             </section>
             <section className="rounded-2xl border border-white/10 bg-[#202E40] p-5 text-xs leading-5 text-slate-300">
               <p className="font-semibold text-[#D6B66C]">Execution safety</p>
-              <p className="mt-2">Before enabling the Swap button, StarkLaunch simulates the complete wallet multicall on Starknet Mainnet: fee transfer, Ekubo routed swap, on-chain minimum received check and unused-input refund.</p>
+              <p className="mt-2">Before enabling the Swap button, KuboFun simulates account execution for the complete multicall on Starknet Mainnet: token transfer, Ekubo routed swap, on-chain minimum received check and unused-input refund. Your wallet separately performs its own signing and validation when you approve the transaction.</p>
             </section>
           </aside>
         </div>
       </div>
     </main>
-      )}
     </>
   );
 }

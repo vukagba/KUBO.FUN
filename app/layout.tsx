@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { WalletProvider } from "./components/WalletProvider";
 import AppShell from "./components/AppShell";
+import { ThemeProvider } from "./components/ThemeProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,8 +17,25 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "StarkLaunch",
-  description: "Discover, launch and trade tokens on Starknet with StarkLaunch.",
+  metadataBase: new URL("https://kubo.fun"),
+  applicationName: "KuboFun",
+  title: {
+    default: "KuboFun",
+    template: "%s | KuboFun",
+  },
+  description: "Launch tokens and trade directly through Ekubo on Starknet Mainnet with KuboFun.",
+  openGraph: {
+    type: "website",
+    url: "https://kubo.fun",
+    siteName: "KuboFun",
+    title: "KuboFun",
+    description: "Launch tokens and trade directly through Ekubo on Starknet Mainnet.",
+  },
+  twitter: {
+    card: "summary",
+    title: "KuboFun",
+    description: "Launch tokens and trade directly through Ekubo on Starknet Mainnet.",
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -27,9 +45,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <WalletProvider>
-          <AppShell>{children}</AppShell>
-        </WalletProvider>
+        <ThemeProvider>
+          <WalletProvider>
+            <AppShell>{children}</AppShell>
+          </WalletProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

@@ -49,7 +49,15 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const [store, setStore] = useState<Store | null>(null);
   const autoReconnectAttempted = useRef(false);
-  const SAVED_WALLET_KEY = "starklaunch-connected-wallet";
+  const SAVED_WALLET_KEY = "kubo-connected-wallet";
+const MAINNET_CHAIN = "starknet:0x534e5f4d41494e";
+
+function assertMainnetAccount(account: StarknetWalletAccount) {
+  const activeChain = account.chains?.[0]?.toLowerCase();
+  if (activeChain !== MAINNET_CHAIN) {
+    throw new Error("KuboFun supports Starknet Mainnet only. Switch your wallet to Mainnet and reconnect.");
+  }
+}
 
   useEffect(() => {
     const discovery = getBrowserStore();
@@ -72,7 +80,14 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       "change",
       ({ accounts }) => {
         const nextAccount = accounts?.[0] ?? null;
+        if (nextAccount && nextAccount.chains?.[0]?.toLowerCase() !== MAINNET_CHAIN) {
+          setError("KuboFun supports Starknet Mainnet only. Switch your wallet to Mainnet.");
+          setAccount(null);
+          setWallet(null);
+          return;
+        }
         setAccount(nextAccount);
+        if (nextAccount) setError("");
         if (!nextAccount) setWallet(null);
       },
     );
@@ -101,6 +116,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         if (!connectedAccount) {
           throw new Error("The wallet did not return an account. Unlock it and try again.");
         }
+        assertMainnetAccount(connectedAccount);
 
         setWallet(selectedWallet);
         setAccount(connectedAccount);

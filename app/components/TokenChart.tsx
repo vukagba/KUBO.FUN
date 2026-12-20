@@ -64,14 +64,10 @@ function formatRelativeTime(timestamp: number) {
 
 export default function TokenChart({
   tokenAddress,
-  saleAddress,
-  launchBlock,
-  tokenDecimals = 18,
+  quoteAsset,
 }: {
   tokenAddress: string;
-  saleAddress?: string | null;
-  launchBlock?: number | null;
-  tokenDecimals?: number;
+  quoteAsset?: "STRK" | "USDC" | null;
 }) {
   const [interval, setInterval] = useState<number>(300);
   const [candles, setCandles] = useState<Candle[]>([]);
@@ -86,20 +82,21 @@ export default function TokenChart({
   const [sellVolume24h, setSellVolume24h] = useState(0);
   const [buys24h, setBuys24h] = useState(0);
   const [sells24h, setSells24h] = useState(0);
-  const [loading, setLoading] = useState(Boolean(saleAddress));
+  const [loading, setLoading] = useState(Boolean(quoteAsset));
   const [error, setError] = useState("");
   const [dexPairAddress, setDexPairAddress] = useState("");
-  const [dexPairLoading, setDexPairLoading] = useState(!saleAddress);
+  const [dexPairLoading, setDexPairLoading] = useState(!quoteAsset);
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<any>(null);
   const volumeSeriesRef = useRef<any>(null);
 
-  const isFactoryToken = Boolean(saleAddress && launchBlock != null);
+  const isKuboPool = Boolean(quoteAsset);
+  const isDirectToken = isKuboPool;
   const hasCandles = candles.length > 0;
 
   useEffect(() => {
-    if (!isFactoryToken || !saleAddress || launchBlock == null) return;
+    if (!isDirectToken) return;
 
     let cancelled = false;
     let firstLoad = true;
@@ -110,18 +107,18 @@ export default function TokenChart({
         setError("");
 
         const query = new URLSearchParams({
-          sale: saleAddress ?? "",
-          startBlock: String(launchBlock),
-          decimals: String(tokenDecimals),
+          token: tokenAddress,
+          quoteAsset: quoteAsset ?? "USDC",
           interval: String(interval),
         });
-        const response = await fetch(`/api/chart?${query.toString()}`, {
+        const endpoint = "/api/kubo/pool";
+        const response = await fetch(`${endpoint}?${query.toString()}`, {
           cache: "no-store",
         });
         const result = (await response.json()) as ChartResponse;
 
         if (!response.ok || !result.success) {
-          throw new Error(result.error || "Could not load factory chart data.");
+          throw new Error(result.error || "Could not load Ekubo chart data.");
         }
         if (cancelled) return;
 
@@ -141,7 +138,7 @@ export default function TokenChart({
         setError("");
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Could not load factory chart data.");
+          setError(err instanceof Error ? err.message : "Could not load Ekubo chart data.");
         }
       } finally {
         if (!cancelled && firstLoad) {
@@ -158,10 +155,10 @@ export default function TokenChart({
       cancelled = true;
       window.clearInterval(refresh);
     };
-  }, [isFactoryToken, saleAddress, launchBlock, tokenDecimals, interval]);
+  }, [isDirectToken, isKuboPool, tokenAddress, quoteAsset, interval]);
 
   useEffect(() => {
-    if (isFactoryToken) return;
+    if (isDirectToken) return;
 
     let cancelled = false;
     setDexPairAddress("");
@@ -186,11 +183,11 @@ export default function TokenChart({
     return () => {
       cancelled = true;
     };
-  }, [tokenAddress, isFactoryToken]);
+  }, [tokenAddress, isDirectToken]);
 
   useEffect(() => {
     const container = chartContainerRef.current;
-    if (!isFactoryToken || !hasCandles || !container) return;
+    if (!isDirectToken || !hasCandles || !container) return;
 
     const chart = createChart(container, {
       width: container.clientWidth,
@@ -268,7 +265,7 @@ export default function TokenChart({
       volumeSeriesRef.current = null;
       chart.remove();
     };
-  }, [isFactoryToken, loading, hasCandles]);
+  }, [isDirectToken, loading, hasCandles]);
 
   useEffect(() => {
     if (!candleSeriesRef.current || !volumeSeriesRef.current) return;
@@ -285,7 +282,7 @@ export default function TokenChart({
       color: candle.close >= candle.open ? "rgba(22, 163, 74, 0.28)" : "rgba(220, 38, 38, 0.28)",
     })));
     chartRef.current?.timeScale().fitContent();
-  }, [candles, isFactoryToken]);
+  }, [candles, isDirectToken]);
 
   const latestCandle = candles.length ? candles[candles.length - 1] : null;
   const activeCandle = selectedCandle ?? latestCandle;
@@ -297,8 +294,8 @@ export default function TokenChart({
   const formatPercent = (value: number | null) => value == null ? "—" : (value >= 0 ? "+" : "") + value.toFixed(2) + "%";
 
   const latestLabel = useMemo(
-    () => currentPrice == null ? "Waiting for first trade" : `${formatPrice(currentPrice)} STRK`,
-    [currentPrice]
+    () => currentPrice == null ? "Waiting for first trade" : isKuboPool ? `${formatPrice(currentPrice)}` : `${formatPrice(currentPrice)} STRK`,
+    [currentPrice, isKuboPool]
   );
 
   return (
@@ -307,10 +304,10 @@ export default function TokenChart({
         <div>
           <h2 className="text-xl font-bold text-[#F4F0E6]">Price chart</h2>
           <p className="mt-1 text-xs text-slate-400">
-            {isFactoryToken ? "Live price history indexed from STARKLAUNCH Factory trades · STRK" : "Trading chart powered by DEX Screener."}
+            {isKuboPool ? `Live KuboFun Ekubo pool history · ${quoteAsset} / USD` : "Trading chart powered by DEX Screener."}
           </p>
         </div>
-        {isFactoryToken && (
+        {isDirectToken && (
           <div className="text-right">
             <p className="text-xs text-slate-400">Latest trade price</p>
             <p className="mt-1 text-lg font-bold text-[#F4F0E6]">{latestLabel}</p>
@@ -318,19 +315,19 @@ export default function TokenChart({
         )}
       </div>
 
-      {isFactoryToken ? (
+      {isDirectToken ? (
         <>
           {latestCandle && (
             <div className="grid grid-cols-2 gap-px border-b border-white/10 bg-[#17263A] sm:grid-cols-4 lg:grid-cols-7">
               {[
                 { label: "24H CHANGE", value: formatPercent(priceChange24h), color: priceChange24h == null ? "text-slate-400" : priceChange24h >= 0 ? "text-[#D8B65C]" : "text-red-600" },
-                { label: "24H VOLUME", value: formatVolume(volume24h) + " STRK" },
+                { label: "24H VOLUME", value: formatVolume(volume24h) + (isKuboPool ? " USD" : " STRK") },
                 { label: "CANDLE CHANGE", value: formatPercent(candleChange), color: candleChange == null ? "text-slate-400" : candleChange >= 0 ? "text-[#D8B65C]" : "text-red-600" },
                 { label: "OPEN", value: activeCandle ? formatPrice(activeCandle.open) : "—" },
                 { label: "HIGH", value: activeCandle ? formatPrice(activeCandle.high) : "—" },
                 { label: "LOW", value: activeCandle ? formatPrice(activeCandle.low) : "—" },
                 { label: "CLOSE", value: activeCandle ? formatPrice(activeCandle.close) : "—" },
-                { label: "CANDLE VOLUME", value: activeCandle ? formatVolume(activeCandle.volume) + " STRK" : "—" },
+                { label: "CANDLE VOLUME", value: activeCandle ? formatVolume(activeCandle.volume) + (isKuboPool ? " USD" : " STRK") : "—" },
               ].map((stat) => (
                 <div key={stat.label} className="bg-[#101A2A] px-4 py-3">
                   <p className="text-[10px] font-semibold tracking-wide text-slate-400">{stat.label}</p>
@@ -353,17 +350,17 @@ export default function TokenChart({
               ))}
             </div>
             <span className="text-[11px] text-slate-400">
-              {tradeCount.toLocaleString()} indexed trades
+              {tradeCount.toLocaleString()} trades in chart window
             </span>
           </div>
 
           {loading ? (
             <div className="flex h-[440px] items-center justify-center text-sm text-slate-400">
-              Loading Factory trade history...
+              Loading Ekubo pool history...
             </div>
           ) : error ? (
             <div className="flex h-[440px] flex-col items-center justify-center gap-2 px-6 text-center">
-              <p className="text-sm font-semibold text-[#F4F0E6]">Factory chart unavailable</p>
+              <p className="text-sm font-semibold text-[#F4F0E6]">Ekubo chart unavailable</p>
               <p className="max-w-lg text-xs text-slate-400">{error}</p>
             </div>
           ) : candles.length === 0 ? (
@@ -374,20 +371,20 @@ export default function TokenChart({
           ) : (
             <div className="relative">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#101A2A] px-4 py-2 text-[11px] text-slate-400">
-                <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-emerald-600/60" />Volume (STRK)</span>
+                <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-emerald-600/60" />Volume ({isKuboPool ? "USD" : "STRK"})</span>
                 <span>{activeCandle ? `${formatRelativeTime(activeCandle.time)} · ${activeCandle.trades} trades` : "Move over a candle for its details"}</span>
               </div>
               <div ref={chartContainerRef} className="h-[440px] w-full" />
             </div>
           )}
-          <div className="grid grid-cols-2 gap-3 border-t border-white/10 px-5 py-4 sm:grid-cols-4">
+          {!isKuboPool && <div className="grid grid-cols-2 gap-3 border-t border-white/10 px-5 py-4 sm:grid-cols-4">
             <div><p className="text-[10px] font-semibold text-slate-400">24H BUYS</p><p className="mt-1 text-sm font-bold text-[#D8B65C]">{buys24h.toLocaleString()} <span className="font-normal text-slate-400">· {formatVolume(buyVolume24h)} STRK</span></p></div>
             <div><p className="text-[10px] font-semibold text-slate-400">24H SELLS</p><p className="mt-1 text-sm font-bold text-red-600">{sells24h.toLocaleString()} <span className="font-normal text-slate-400">· {formatVolume(sellVolume24h)} STRK</span></p></div>
             <div><p className="text-[10px] font-semibold text-slate-400">TOTAL TRADES</p><p className="mt-1 text-sm font-bold text-[#F4F0E6]">{tradeCount.toLocaleString()}</p></div>
             <div><p className="text-[10px] font-semibold text-slate-400">QUOTE ASSET</p><p className="mt-1 text-sm font-bold text-[#F4F0E6]">STRK</p></div>
-          </div>
+          </div>}
           <div className="border-t border-white/10 px-5 py-3 text-[11px] text-slate-400">
-            OHLC and volume are calculated from actual Factory buy/sell executions. 24H stats use the latest 24 hours of indexed block timestamps.
+            {isKuboPool ? "OHLC candles and current price are read from KuboFun’s verified 1% pool only." : "Market chart data is supplied by DEX Screener."}
           </div>
         </>
       ) : dexPairLoading ? (

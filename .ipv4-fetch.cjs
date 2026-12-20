@@ -1,3 +1,4 @@
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { Agent, setGlobalDispatcher } = require("undici");
 
 setGlobalDispatcher(
@@ -6,4 +7,4 @@ setGlobalDispatcher(
   })
 );
 
-console.log("[StarkLaunch preview] IPv4 fetch enabled");
+console.log("[Kubo preview] IPv4 fetch enabled");

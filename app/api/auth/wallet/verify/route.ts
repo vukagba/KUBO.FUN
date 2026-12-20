@@ -1,4 +1,4 @@
-﻿import { randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { RpcProvider, type TypedData } from "starknet";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
     // Existing signed-in email users can link their wallet to that same account.
     if (challenge.user_id) {
       if (existingIdentity && existingIdentity.user_id !== challenge.user_id) {
-        return NextResponse.json({ error: "This wallet is already linked to another StarkSwap account. Sign in to that account first." }, { status: 409 });
+        return NextResponse.json({ error: "This wallet is already linked to another KuboFun account. Sign in to that account first." }, { status: 409 });
       }
       if (!existingIdentity) {
         const { error } = await admin.from("wallet_auth_identities").insert({
@@ -120,7 +120,7 @@ export async function POST(request: NextRequest) {
     let userId = existingIdentity?.user_id as string | undefined;
     if (!userId) {
       // Wallet-only accounts use a random internal email. No email is requested or sent.
-      const internalEmail = "wallet-" + randomUUID() + "@wallet.starkswap.invalid";
+      const internalEmail = "wallet-" + randomUUID() + "@wallet.kubofun.invalid";
       const { data: created, error: createError } = await admin.auth.admin.createUser({
         email: internalEmail,
         email_confirm: true,

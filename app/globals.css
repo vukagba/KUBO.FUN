@@ -167,8 +167,8 @@ input::placeholder, textarea::placeholder { color: #777f9c; }
   border-color: rgba(201, 164, 87, .55);
 }
 
-.cosmic-home .stark-primary-cta,
-.stark-primary-cta {
+.cosmic-home .kubo-primary-cta,
+.kubo-primary-cta {
   border: 1px solid rgba(226, 196, 125, .55) !important;
   background: linear-gradient(115deg, #c7a45a, #8e6b2e) !important;
   color: #fff !important;
@@ -176,8 +176,8 @@ input::placeholder, textarea::placeholder { color: #777f9c; }
   box-shadow: 0 8px 24px rgba(142, 107, 46, .22);
 }
 
-.cosmic-home .stark-primary-cta:hover,
-.stark-primary-cta:hover:not(:disabled) {
+.cosmic-home .kubo-primary-cta:hover,
+.kubo-primary-cta:hover:not(:disabled) {
   filter: brightness(1.12);
   box-shadow: 0 10px 30px rgba(166, 126, 49, .3);
 }
@@ -246,7 +246,7 @@ input::placeholder, textarea::placeholder { color: #777f9c; }
 }
 
 
-/* StarkSwap unified black-and-gold finish */
+/* Kubo unified black-and-gold finish */
 :root {
   --background: #080807;
   --foreground: #f5f0e5;
@@ -279,13 +279,13 @@ body {
   background-color: rgba(166,126,49,.22) !important;
 }
 [class*="ring-violet-"], [class*="ring-purple-"] { --tw-ring-color: #c7a45a !important; }
-.stark-primary-cta {
+.kubo-primary-cta {
   border: 1px solid rgba(226,196,125,.65) !important;
   background: linear-gradient(115deg,#c7a45a,#8e6b2e) !important;
   color: #100e09 !important;
   box-shadow: 0 8px 26px rgba(166,126,49,.20) !important;
 }
-.stark-primary-cta:hover:not(:disabled) {
+.kubo-primary-cta:hover:not(:disabled) {
   filter: brightness(1.12);
   box-shadow: 0 10px 30px rgba(166,126,49,.28) !important;
 }
@@ -306,7 +306,7 @@ body {
 /* Trending cards continuous ticker */
 .ticker-track {
   width: max-content;
-  animation: starkswap-ticker 55s linear infinite;
+  animation: kubo-ticker 55s linear infinite;
   will-change: transform;
 }
 
@@ -314,7 +314,7 @@ body {
   animation-play-state: paused;
 }
 
-@keyframes starkswap-ticker {
+@keyframes kubo-ticker {
   from {
     transform: translateX(0);
   }
@@ -330,7 +330,7 @@ body {
 }
 
  
-/* StarkSwap redesign preview: lighter cosmic midnight theme */
+/* Kubo application theme: lighter cosmic midnight theme */
 :root {
   --background: #182333;
   --foreground: #F3F0E8;
@@ -371,7 +371,7 @@ body::before {
 }
 
 
-/* STARKLAUNCH FINAL NAVY AND GOLD THEME */
+/* KUBOFUN FINAL NAVY AND GOLD THEME */
 :root {
   color-scheme: dark;
   --background: #101A2A;
@@ -484,14 +484,14 @@ textarea::placeholder {
 }
 
 /* Keep primary actions gold, not green or purple. */
-.stark-primary-cta {
+.kubo-primary-cta {
   border: 1px solid rgba(239, 211, 145, .72) !important;
   background: linear-gradient(115deg, #E0C27A, #B58A3B) !important;
   color: #101A2A !important;
   box-shadow: 0 8px 26px rgba(181, 138, 59, .18) !important;
 }
 
-.stark-primary-cta:hover:not(:disabled) {
+.kubo-primary-cta:hover:not(:disabled) {
   filter: brightness(1.08);
 }
 
@@ -499,4 +499,510 @@ textarea::placeholder {
   .ticker-track {
     animation: none !important;
   }
+}
+
+/* KuboFun homepage ticker animation */
+.kubofun-trending-track {
+  width: max-content;
+  animation: kubofun-trending-scroll 42s linear infinite;
+}
+
+.kubofun-trending-viewport:hover .kubofun-trending-track,
+.kubofun-trending-viewport:focus-within .kubofun-trending-track {
+  animation-play-state: paused;
+}
+
+.kubofun-trending-static {
+  animation: none !important;
+}
+
+@keyframes kubofun-trending-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kubofun-trending-track { animation: none !important; }
+}
+
+
+/* KuboFun ecosystem card — light theme */
+html.light .kubofun-ecosystem-card {
+  background: linear-gradient(135deg, #FFFFFF 0%, #F7F8FA 58%, #EEF1F5 100%) !important;
+  border-color: rgba(24, 35, 51, .14) !important;
+  color: #182333 !important;
+  box-shadow: 0 24px 70px rgba(16, 26, 42, .08) !important;
+}
+
+html.light .kubofun-ecosystem-glow {
+  background-color: rgba(181, 138, 59, .12) !important;
+}
+
+html.light .kubofun-ecosystem-eyebrow,
+html.light .kubofun-ecosystem-mark {
+  color: #9A7028 !important;
+}
+
+html.light .kubofun-ecosystem-mark {
+  background-color: rgba(181, 138, 59, .12) !important;
+  border-color: rgba(181, 138, 59, .32) !important;
+}
+
+html.light .kubofun-ecosystem-wordmark {
+  color: #182333 !important;
+}
+
+html.light .kubofun-ecosystem-fun {
+  color: #B58A3B !important;
+}
+
+html.light .kubofun-ecosystem-tagline,
+html.light .kubofun-ecosystem-field-label {
+  color: #687487 !important;
+}
+
+html.light .kubofun-ecosystem-field-value {
+  color: #182333 !important;
+}
+
+html.light .kubofun-ecosystem-divider {
+  background-color: rgba(24, 35, 51, .12) !important;
+}
+
+
+/* KuboFun light theme. Dark remains the default; the user's choice is persisted. */
+html[data-theme="light"],
+html.light {
+  color-scheme: light;
+  --background: #F5F3EE;
+  --foreground: #202631;
+  --surface: #FFFFFF;
+  --border: rgba(112, 92, 54, .20);
+  --muted: #687386;
+  --accent: #A9823B;
+}
+html[data-theme="light"],
+html[data-theme="light"] body,
+html.light,
+html.light body {
+  background: #F5F3EE !important;
+  color: #202631 !important;
+}
+html[data-theme="light"] body {
+  background:
+    radial-gradient(ellipse at 78% 2%, rgba(214, 182, 108, .16), transparent 38%),
+    linear-gradient(145deg, #FAF9F6 0%, #F1EFE9 58%, #F8F6F0 100%) !important;
+}
+html[data-theme="light"] body::before,
+html.light body::before { opacity: .10; }
+html[data-theme="light"] #global-sidebar,
+html.light #global-sidebar {
+  background: rgba(255, 255, 255, .96) !important;
+  border-right-color: rgba(112, 92, 54, .18) !important;
+}
+html[data-theme="light"] #global-sidebar nav a,
+html.light #global-sidebar nav a { color: #596273 !important; }
+html[data-theme="light"] #global-sidebar nav a[aria-current="page"],
+html.light #global-sidebar nav a[aria-current="page"] {
+  color: #6F5425 !important;
+  background: rgba(181, 138, 59, .13) !important;
+}
+html[data-theme="light"] header,
+html.light header {
+  background: rgba(255, 255, 255, .92) !important;
+  border-bottom-color: rgba(112, 92, 54, .18) !important;
+}
+html[data-theme="light"] footer,
+html.light footer {
+  border-top-color: rgba(112, 92, 54, .16) !important;
+  color: #687386 !important;
+}
+html[data-theme="light"] .cosmic-home,
+html.light .cosmic-home {
+  color: #202631 !important;
+  background:
+    radial-gradient(ellipse at 78% 4%, rgba(214, 182, 108, .12), transparent 36%),
+    transparent !important;
+}
+html[data-theme="light"] .cosmic-home h1,
+html[data-theme="light"] .cosmic-home h2,
+html[data-theme="light"] .cosmic-home h3,
+html.light .cosmic-home h1,
+html.light .cosmic-home h2,
+html.light .cosmic-home h3 { color: #202631 !important; }
+html[data-theme="light"] .cosmic-home p,
+html.light .cosmic-home p { color: #687386 !important; }
+html[data-theme="light"] .cosmic-home [class*="bg-[#"],
+html.light .cosmic-home [class*="bg-[#"] { background-color: #FFFFFF !important; }
+html[data-theme="light"] .cosmic-home [class*="text-white"],
+html[data-theme="light"] .cosmic-home [class*="text-slate-"],
+html.light .cosmic-home [class*="text-white"],
+html.light .cosmic-home [class*="text-slate-"] { color: #394354 !important; }
+html[data-theme="light"] .cosmic-home [class*="border-"],
+html.light .cosmic-home [class*="border-"] { border-color: rgba(112, 92, 54, .18) !important; }
+html[data-theme="light"] .cosmic-action,
+html.light .cosmic-action {
+  background: #FFFFFF !important;
+  border-color: rgba(112, 92, 54, .18) !important;
+  color: #202631 !important;
+  box-shadow: 0 8px 24px rgba(33, 39, 49, .06) !important;
+}
+html[data-theme="light"] .cosmic-action-title,
+html.light .cosmic-action-title { color: #202631 !important; }
+html[data-theme="light"] .cosmic-action-subtitle,
+html.light .cosmic-action-subtitle { color: #687386 !important; }
+html[data-theme="light"] input,
+html[data-theme="light"] select,
+html[data-theme="light"] textarea,
+html.light input,
+html.light select,
+html.light textarea {
+  color: #202631 !important;
+  background-color: #FFFFFF !important;
+  border-color: rgba(112, 92, 54, .24) !important;
+  color-scheme: light;
+}
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder,
+html.light input::placeholder,
+html.light textarea::placeholder { color: #8992A0 !important; }
+html[data-theme="light"] [role="dialog"],
+html.light [role="dialog"] {
+  background: #FFFFFF !important;
+  color: #202631 !important;
+  border-color: rgba(181, 138, 59, .35) !important;
+}
+html[data-theme="light"] [role="dialog"] p,
+html.light [role="dialog"] p { color: #687386 !important; }
+html[data-theme="light"] [role="dialog"] input,
+html.light [role="dialog"] input {
+  background: #F8F7F3 !important;
+  color: #202631 !important;
+}
+html[data-theme="light"] .trending-ticker-shell,
+html.light .trending-ticker-shell { color: #171A20 !important; }
+html[data-theme="light"] .trending-ticker-shell a,
+html.light .trending-ticker-shell a { color: #171A20 !important; }
+
+
+/* KUBOFUN TRADE PAGE THEME */
+html[data-theme="light"] .kubofun-trade-page,
+html.light .kubofun-trade-page,
+html[data-theme="light"] .kubofun-trade-surface,
+html.light .kubofun-trade-surface {
+  background-color: #F5F3EE !important;
+  color: #202631 !important;
+}
+
+html[data-theme="light"] .kubofun-trade-page [class~="bg-[#17263A]"],
+html.light .kubofun-trade-page [class~="bg-[#17263A]"],
+html[data-theme="light"] .kubofun-trade-surface [class~="bg-[#202E40]"],
+html.light .kubofun-trade-surface [class~="bg-[#202E40]"],
+html[data-theme="light"] .kubofun-trade-surface [class~="bg-[#182333]"],
+html.light .kubofun-trade-surface [class~="bg-[#182333]"] {
+  background-color: #FFFFFF !important;
+}
+
+html[data-theme="light"] .kubofun-trade-page [class~="text-[#F4F0E6]"],
+html.light .kubofun-trade-page [class~="text-[#F4F0E6]"],
+html[data-theme="light"] .kubofun-trade-surface [class~="text-white"],
+html.light .kubofun-trade-surface [class~="text-white"],
+html[data-theme="light"] .kubofun-trade-surface [class~="text-[#F3F0E8]"],
+html.light .kubofun-trade-surface [class~="text-[#F3F0E8]"] {
+  color: #202631 !important;
+}
+
+html[data-theme="light"] .kubofun-trade-page [class*="text-slate-"],
+html.light .kubofun-trade-page [class*="text-slate-"],
+html[data-theme="light"] .kubofun-trade-surface [class*="text-slate-"],
+html.light .kubofun-trade-surface [class*="text-slate-"] {
+  color: #687386 !important;
+}
+
+html[data-theme="light"] .kubofun-trade-page [class*="border-white/"],
+html.light .kubofun-trade-page [class*="border-white/"],
+html[data-theme="light"] .kubofun-trade-surface [class*="border-white/"],
+html.light .kubofun-trade-surface [class*="border-white/"] {
+  border-color: rgba(112, 92, 54, .2) !important;
+}
+
+html[data-theme="light"] .kubofun-trade-page input,
+html[data-theme="light"] .kubofun-trade-page select,
+html[data-theme="light"] .kubofun-trade-surface input,
+html[data-theme="light"] .kubofun-trade-surface select,
+html.light .kubofun-trade-page input,
+html.light .kubofun-trade-page select,
+html.light .kubofun-trade-surface input,
+html.light .kubofun-trade-surface select {
+  color: #202631 !important;
+  background-color: #FFFFFF !important;
+  border-color: rgba(112, 92, 54, .25) !important;
+  color-scheme: light;
+}
+
+/* KuboFun sidebar: consistent dark and light theme styling */
+#global-sidebar .kubofun-sidebar-link {
+  color: #94A3B8;
+  border-color: transparent;
+  background: transparent;
+}
+
+#global-sidebar .kubofun-sidebar-link:hover {
+  color: #F4F0E6;
+  background: rgba(214, 182, 108, .09);
+}
+
+#global-sidebar .kubofun-sidebar-link svg {
+  color: inherit;
+  stroke: currentColor;
+}
+
+#global-sidebar .kubofun-sidebar-link-active {
+  color: #F4F0E6;
+  border-color: rgba(199, 164, 90, .30);
+  background: rgba(199, 164, 90, .15);
+}
+
+html[data-theme="light"] #global-sidebar .kubofun-sidebar-link,
+html.light #global-sidebar .kubofun-sidebar-link {
+  color: #596273 !important;
+  border-color: transparent;
+  background: transparent;
+}
+
+html[data-theme="light"] #global-sidebar .kubofun-sidebar-link:hover,
+html.light #global-sidebar .kubofun-sidebar-link:hover {
+  color: #6F5425 !important;
+  background: rgba(181, 138, 59, .10) !important;
+}
+
+html[data-theme="light"] #global-sidebar .kubofun-sidebar-link-active,
+html.light #global-sidebar .kubofun-sidebar-link-active {
+  color: #6F5425 !important;
+  border-color: rgba(181, 138, 59, .28) !important;
+  background: rgba(181, 138, 59, .13) !important;
+}
+
+html[data-theme="light"] #global-sidebar .kubofun-sidebar-link svg,
+html.light #global-sidebar .kubofun-sidebar-link svg {
+  color: inherit !important;
+  stroke: currentColor;
+}
+
+/* Explicit theme colours for the three requested sidebar destinations */
+#global-sidebar nav a[href="/creator"],
+#global-sidebar nav a[href="/metrics"],
+#global-sidebar nav a[href="/#create-token"] {
+  color: #94A3B8 !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+
+#global-sidebar nav a[href="/creator"] svg,
+#global-sidebar nav a[href="/metrics"] svg,
+#global-sidebar nav a[href="/#create-token"] svg {
+  color: inherit !important;
+  stroke: currentColor !important;
+}
+
+#global-sidebar nav a[href="/creator"]:hover,
+#global-sidebar nav a[href="/metrics"]:hover,
+#global-sidebar nav a[href="/#create-token"]:hover {
+  color: #F4F0E6 !important;
+  background-color: rgba(214, 182, 108, .09) !important;
+}
+
+html[data-theme="light"] #global-sidebar nav a[href="/creator"],
+html[data-theme="light"] #global-sidebar nav a[href="/metrics"],
+html[data-theme="light"] #global-sidebar nav a[href="/#create-token"],
+html.light #global-sidebar nav a[href="/creator"],
+html.light #global-sidebar nav a[href="/metrics"],
+html.light #global-sidebar nav a[href="/#create-token"] {
+  color: #596273 !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+
+html[data-theme="light"] #global-sidebar nav a[href="/creator"] svg,
+html[data-theme="light"] #global-sidebar nav a[href="/metrics"] svg,
+html[data-theme="light"] #global-sidebar nav a[href="/#create-token"] svg,
+html.light #global-sidebar nav a[href="/creator"] svg,
+html.light #global-sidebar nav a[href="/metrics"] svg,
+html.light #global-sidebar nav a[href="/#create-token"] svg {
+  color: inherit !important;
+  stroke: currentColor !important;
+}
+
+html[data-theme="light"] #global-sidebar nav a[href="/creator"]:hover,
+html[data-theme="light"] #global-sidebar nav a[href="/metrics"]:hover,
+html[data-theme="light"] #global-sidebar nav a[href="/#create-token"]:hover,
+html.light #global-sidebar nav a[href="/creator"]:hover,
+html.light #global-sidebar nav a[href="/metrics"]:hover,
+html.light #global-sidebar nav a[href="/#create-token"]:hover {
+  color: #6F5425 !important;
+  background-color: rgba(181, 138, 59, .10) !important;
+}
+
+
+/* KUBOFUN DASHBOARD, CREATE MODAL AND CREATOR FEE THEME FIX */
+html[data-theme="light"] .kubofun-theme-page {
+  background: #f5f3ee !important;
+  color: #202938 !important;
+}
+
+html[data-theme="light"] .kubofun-theme-page [class*="bg-[#101A2A]"],
+html[data-theme="light"] .kubofun-theme-page [class*="bg-[#17263A]"],
+html[data-theme="light"] .kubofun-theme-page [class*="bg-[#142238]"],
+html[data-theme="light"] .kubofun-theme-page [class*="bg-white/5"] {
+  background-color: #ffffff !important;
+}
+
+html[data-theme="light"] .kubofun-theme-page [class*="text-[#F4F0E6]"],
+html[data-theme="light"] .kubofun-theme-page [class*="text-slate-100"],
+html[data-theme="light"] .kubofun-theme-page [class*="text-slate-200"],
+html[data-theme="light"] .kubofun-theme-page [class*="text-slate-300"],
+html[data-theme="light"] .kubofun-theme-page [class*="text-slate-400"] {
+  color: #465164 !important;
+}
+
+html[data-theme="light"] .kubofun-theme-page [class*="border-white/"] {
+  border-color: #dce1e8 !important;
+}
+
+html[data-theme="light"] .kubofun-theme-page input,
+html[data-theme="light"] .kubofun-theme-page select,
+html[data-theme="light"] .kubofun-theme-page textarea {
+  color: #202938 !important;
+  border-color: #d5dbe4 !important;
+  background-color: #ffffff !important;
+}
+
+html[data-theme="light"] .kubofun-create-modal {
+  color: #202938 !important;
+  background: #ffffff !important;
+  border-color: #d8b66c !important;
+}
+
+html[data-theme="light"] .kubofun-create-modal [class*="text-[#F4F0E6]"],
+html[data-theme="light"] .kubofun-create-modal [class*="text-slate-100"],
+html[data-theme="light"] .kubofun-create-modal [class*="text-slate-200"],
+html[data-theme="light"] .kubofun-create-modal [class*="text-slate-300"],
+html[data-theme="light"] .kubofun-create-modal [class*="text-slate-400"] {
+  color: #465164 !important;
+}
+
+html[data-theme="light"] .kubofun-create-modal [class*="bg-white/5"],
+html[data-theme="light"] .kubofun-create-modal [class*="bg-[#17263A]"],
+html[data-theme="light"] .kubofun-create-modal [class*="bg-[#101A2A]"] {
+  background-color: #f3f5f8 !important;
+}
+
+html[data-theme="light"] .kubofun-create-modal [class*="border-white/"] {
+  border-color: #dce1e8 !important;
+}
+
+html[data-theme="light"] .kubofun-create-modal input,
+html[data-theme="light"] .kubofun-create-modal select,
+html[data-theme="light"] .kubofun-create-modal textarea {
+  color: #202938 !important;
+  background-color: #ffffff !important;
+  border-color: #d5dbe4 !important;
+}
+
+html[data-theme="light"] .kubofun-creator-fee-panel {
+  color: #202938 !important;
+  background: #ffffff !important;
+  border-color: #dce1e8 !important;
+}
+
+html[data-theme="light"] .kubofun-creator-fee-panel [class*="text-[#F4F0E6]"],
+html[data-theme="light"] .kubofun-creator-fee-panel [class*="text-slate-300"],
+html[data-theme="light"] .kubofun-creator-fee-panel [class*="text-slate-400"],
+html[data-theme="light"] .kubofun-creator-fee-panel [class*="text-slate-500"] {
+  color: #465164 !important;
+}
+
+html[data-theme="light"] .kubofun-creator-fee-panel [class*="border-white/"] {
+  border-color: #dce1e8 !important;
+}
+
+html[data-theme="light"] .kubofun-creator-fee-panel input {
+  color: #202938 !important;
+  background-color: #f3f5f8 !important;
+}
+
+
+
+/* KuboFun Explore pages: light theme */
+html[data-theme="light"] .kubofun-explore-page {
+  background: #f7f8fa !important;
+  color: #182230 !important;
+}
+html[data-theme="light"] .kubofun-explore-page [class~="bg-[#202E40]"],
+html[data-theme="light"] .kubofun-explore-page [class~="bg-[#182333]"],
+html[data-theme="light"] .kubofun-explore-page [class~="bg-[#26364B]"] {
+  background-color: #ffffff !important;
+}
+html[data-theme="light"] .kubofun-explore-page [class~="text-[#F3F0E8]"],
+html[data-theme="light"] .kubofun-explore-page [class~="text-slate-100"],
+html[data-theme="light"] .kubofun-explore-page [class~="text-slate-200"] {
+  color: #182230 !important;
+}
+html[data-theme="light"] .kubofun-explore-page [class~="text-slate-300"],
+html[data-theme="light"] .kubofun-explore-page [class~="text-slate-400"],
+html[data-theme="light"] .kubofun-explore-page [class~="text-slate-500"] {
+  color: #667085 !important;
+}
+html[data-theme="light"] .kubofun-explore-page [class~="border-white/10"],
+html[data-theme="light"] .kubofun-explore-page [class~="border-white/15"] {
+  border-color: #e1e5eb !important;
+}
+html[data-theme="light"] .kubofun-explore-page input,
+html[data-theme="light"] .kubofun-explore-page select {
+  background-color: #ffffff !important;
+  color: #182230 !important;
+  border-color: #d5dbe4 !important;
+}
+html[data-theme="light"] .kubofun-explore-page input::placeholder {
+  color: #8792a2 !important;
+}
+html[data-theme="light"] .kubofun-explore-page thead {
+  background-color: #eef1f5 !important;
+  color: #475467 !important;
+}
+html[data-theme="light"] .kubofun-explore-page tbody tr {
+  border-color: #e1e5eb !important;
+}
+html[data-theme="light"] .kubofun-explore-page tbody tr:hover {
+  background-color: #f0f3f7 !important;
+}
+html[data-theme="light"] .kubofun-explore-page [class~="divide-[#F0F0F0]"] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e1e5eb !important;
+}
+
+
+
+/* Explore page header and All Markets / Discover / Newly Launched tabs */
+html[data-theme="light"] .kubofun-explore-shell {
+  background: #f7f8fa !important;
+  color: #182230 !important;
+}
+html[data-theme="light"] .kubofun-explore-shell .text-slate-400 {
+  color: #667085 !important;
+}
+html[data-theme="light"] .kubofun-explore-shell .border-white\/10 {
+  border-color: #e1e5eb !important;
+}
+html[data-theme="light"] .kubofun-explore-shell [class*="bg-[#17263A]"] {
+  background-color: #ffffff !important;
+}
+html[data-theme="light"] .kubofun-explore-shell button {
+  color: #475467;
+}
+html[data-theme="light"] .kubofun-explore-shell button[class*="bg-[#D8B66C]"] {
+  background-color: #D8B66C !important;
+  color: #101A2A !important;
+}
+html[data-theme="light"] .kubofun-explore-shell button:hover:not([class*="bg-[#D8B66C]"]) {
+  color: #182230;
 }

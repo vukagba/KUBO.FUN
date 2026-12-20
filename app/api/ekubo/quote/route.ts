@@ -3,7 +3,6 @@ import { connection } from "next/server";
 const CHAIN_ID = "23448594291968334";
 const ADDRESS_PATTERN = /^0x[0-9a-fA-F]{1,64}$/;
 const AMOUNT_PATTERN = /^[1-9][0-9]*$/;
-const PLATFORM_FEE_BPS = 25n;
 
 export async function GET(request: Request) {
   await connection();
@@ -36,11 +35,10 @@ export async function GET(request: Request) {
 
   try {
     const grossAmount = BigInt(amount);
-    const feeAmount = grossAmount * PLATFORM_FEE_BPS / 10_000n;
-    const amountToSwap = grossAmount - feeAmount;
-    if (feeAmount <= 0n || amountToSwap <= 0n) {
+    const amountToSwap = grossAmount;
+    if (amountToSwap <= 0n) {
       return Response.json(
-        { success: false, error: "Swap amount is too small to cover the 0.25% STARKSWAP fee." },
+        { success: false, error: "Swap amount must be positive." },
         { status: 400 },
       );
     }
@@ -80,10 +78,10 @@ export async function GET(request: Request) {
       tokenIn,
       tokenOut,
       amountIn: grossAmount.toString(),
-      platformFeeBps: PLATFORM_FEE_BPS.toString(),
-      platformFeeAmount: feeAmount.toString(),
+      platformFeeBps: "0",
+      platformFeeAmount: "0",
       amountToSwap: amountToSwap.toString(),
-      feeToken: tokenIn,
+      feeToken: null,
       quote: body,
     });
   } catch (error) {

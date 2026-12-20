@@ -2,12 +2,15 @@
 "use client";
 
 import LaunchTradeHistory from "@/app/components/LaunchTradeHistory";
+import CreatorFeeSettings from "@/app/components/CreatorFeeSettings";
+import HolderRewardsManager from "@/app/components/HolderRewardsManager";
+import HolderRewardsClaim from "@/app/components/HolderRewardsClaim";
 
 import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link";
 import TokenChart from "@/app/components/TokenChart";
 import BubbleMap from "@/app/components/BubbleMap";
-import BondingCurveTrade from "@/app/components/BondingCurveTrade";
 import ExternalTokenTrade from "@/app/components/ExternalTokenTrade";
 
 type Token = {
@@ -83,14 +86,6 @@ function formatUsd(value?: number | null) {
 }
 
 
-function formatStrk(value?: number | null) {
-  if (value == null || !Number.isFinite(value)) return "Unavailable";
-
-  return new Intl.NumberFormat("en-US", {
-    maximumSignificantDigits: 10,
-    minimumSignificantDigits: 1,
-  }).format(value);
-}
 
 function shortAddress(address: string) {
   return `${address.slice(0, 12)}...${address.slice(-8)}`;
@@ -133,11 +128,9 @@ function TokenDetailsContent() {
   const [token, setToken] = useState<Token | null>(null);
   const [marketQuote, setMarketQuote] = useState<MarketQuote | null>(null);
   const [dexData, setDexData] = useState<DexScreenerData | null>(null);
-  const [ownLaunch, setOwnLaunch] = useState<{ sale: string; creator: string; totalSupply: string; blockNumber: number } | null>(null);
-  const [launchpadData, setLaunchpadData] = useState<any>(null);
+  const [ownLaunch, setOwnLaunch] = useState<{ creator: string; totalSupply: string; blockNumber: number; positionId: string; quoteSymbol: "STRK" | "USDC" } | null>(null);
   const [native24hChange, setNative24hChange] = useState<number | null>(null);
-  const [native24hVolumeStrk, setNative24hVolumeStrk] = useState<number | null>(null);
-  const [strkUsdPrice, setStrkUsdPrice] = useState<number | null>(null);
+  const [kuboVolume24hUsd, setKuboVolume24hUsd] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copyMessage, setCopyMessage] = useState("");
@@ -151,7 +144,7 @@ function TokenDetailsContent() {
     if (!supabaseUrl || !publishableKey) return;
 
     try {
-      const storageKey = "starklaunch_visitor_id";
+      const storageKey = "kubo_visitor_id";
       let visitorId = window.localStorage.getItem(storageKey);
       if (!visitorId) {
         visitorId =
@@ -184,75 +177,52 @@ function TokenDetailsContent() {
     }
   }, [address]);
 
-  useEffect(() => {
-    if (!address) return;
 
-    let cancelled = false;
-
-    async function loadLaunchpadData() {
-      try {
-        const response = await fetch(
-          `/api/launchpad/token?address=${encodeURIComponent(address)}`,
-          { cache: "no-store" }
-        );
-        const result = await response.json().catch(() => null);
-
-        if (!cancelled && response.ok && result?.success) {
-          setLaunchpadData(result);
-        }
-      } catch (err) {
-        console.warn("Launchpad data request failed:", err);
-      }
-    }
-
-    void loadLaunchpadData();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [address]);
 
   // Factory launches use first-party trade history for their 24-hour movement.
   // The chart API only reports a percentage when a real trade exists at or before
   // the 24-hour baseline; newly launched tokens are not assigned a fabricated change.
   useEffect(() => {
-    if (!ownLaunch?.sale || ownLaunch.blockNumber == null) {
+    if (!ownLaunch?.quoteSymbol) {
       setNative24hChange(null);
+      setKuboVolume24hUsd(null);
       return;
     }
 
     let cancelled = false;
     const query = new URLSearchParams({
-      sale: ownLaunch.sale,
-      startBlock: String(ownLaunch.blockNumber),
-      decimals: String(token?.decimals ?? 18),
+      token: address,
+      quoteAsset: ownLaunch.quoteSymbol,
       interval: "300",
     });
 
-    fetch(`/api/chart?${query.toString()}`, { cache: "no-store" })
+    fetch(`/api/kubo/pool?${query.toString()}`, { cache: "no-store" })
       .then((response) => response.json())
       .then((result) => {
         if (cancelled) return;
-        const value = result?.priceChange24h;
+        const change = result?.priceChange24h;
         setNative24hChange(
-          value != null && Number.isFinite(Number(value))
-            ? Number(value)
+          change != null && Number.isFinite(Number(change))
+            ? Number(change)
             : null
         );
-        setNative24hVolumeStrk(
+        setKuboVolume24hUsd(
           result?.volume24h != null && Number.isFinite(Number(result.volume24h))
             ? Number(result.volume24h)
             : 0
         );
       })
       .catch(() => {
-        if (!cancelled) setNative24hChange(null);
+        if (!cancelled) {
+          setNative24hChange(null);
+          setKuboVolume24hUsd(null);
+        }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [ownLaunch?.sale, ownLaunch?.blockNumber, token?.decimals]);
+  }, [address, ownLaunch?.quoteSymbol]);
 
   useEffect(() => {
     if (!address) {
@@ -345,12 +315,19 @@ function TokenDetailsContent() {
             scanToken.decimals != null
           );
 
-        const oracleStrkUsd = Number(launchesData?.strk_usd_price);
-        setStrkUsdPrice(Number.isFinite(oracleStrkUsd) && oracleStrkUsd > 0 ? oracleStrkUsd : null);
 
         const ownLaunchMatch = (launchesData?.launches || []).find(
           (item: any) => item?.token && normalizeAddress(item.token) === normalizeAddress(address)
         );
+
+        let kuboPoolData: any = null;
+        if (ownLaunchMatch?.quoteSymbol) {
+          const poolResponse = await fetch(
+            `/api/kubo/pool?token=${encodeURIComponent(address)}&quoteAsset=${encodeURIComponent(ownLaunchMatch.quoteSymbol)}&interval=300`,
+            { cache: "no-store", signal: AbortSignal.timeout(15000) },
+          );
+          kuboPoolData = await poolResponse.json().catch(() => null);
+        }
 
         const dex =
           dexResponse.ok &&
@@ -431,14 +408,21 @@ function TokenDetailsContent() {
           };
         }
 
-        // Factory-launched tokens use the same first-party bonding-curve valuation
-        // as /api/launches and Portfolio. External DEX prices must not replace it.
+        // KuboFun launches are valued only from their direct Ekubo pool. External DEX
+        // prices are reserved for tokens that were not launched through KuboFun.
+        const indexedKuboPrice =
+          kuboPoolData?.success &&
+          Number.isFinite(Number(kuboPoolData.currentPrice)) &&
+          Number(kuboPoolData.currentPrice) > 0
+            ? Number(kuboPoolData.currentPrice)
+            : null;
         const factoryPrice =
-          ownLaunchMatch?.usd_price != null &&
+          indexedKuboPrice ??
+          (ownLaunchMatch?.usd_price != null &&
           Number.isFinite(Number(ownLaunchMatch.usd_price)) &&
           Number(ownLaunchMatch.usd_price) > 0
             ? Number(ownLaunchMatch.usd_price)
-            : null;
+            : null);
 
         // External tokens use DEX, indexed Ekubo, then quote estimates.
         const quotePrice =
@@ -448,7 +432,9 @@ function TokenDetailsContent() {
             ? fetchedMarketQuote.estimatedUsdPrice
             : null;
 
-        const usdPrice = factoryPrice ?? dexPrice ?? ekuboPrice ?? quotePrice;
+        const usdPrice = ownLaunchMatch
+          ? factoryPrice
+          : dexPrice ?? ekuboPrice ?? quotePrice;
 
         const liquidityTokenAmount =
           liquidityToken?.liquidityToken != null &&
@@ -496,7 +482,7 @@ function TokenDetailsContent() {
           total_supply:
             ekuboToken?.total_supply ??
             starkscanSupply ??
-            (ownLaunchMatch ? Number(BigInt(ownLaunchMatch.totalSupply)) / Math.pow(10, decimals ?? 18) : null),
+            (ownLaunchMatch ? Number(BigInt(ownLaunchMatch.tokenSupply ?? ownLaunchMatch.totalSupply)) / Math.pow(10, decimals ?? 18) : null),
 
           usd_price: usdPrice,
 
@@ -504,10 +490,11 @@ function TokenDetailsContent() {
 
           liquidityToken: liquidityTokenAmount,
 
-          liquidityUsd:
-            (ownLaunchMatch?.liquidityUsd != null && Number.isFinite(Number(ownLaunchMatch.liquidityUsd))
-              ? Number(ownLaunchMatch.liquidityUsd)
-              : null) ?? reportedLiquidityUsd ?? calculatedLiquidityUsd,
+          liquidityUsd: ownLaunchMatch
+            ? (kuboPoolData?.success && kuboPoolData.liquidityUsd != null && Number.isFinite(Number(kuboPoolData.liquidityUsd))
+              ? Number(kuboPoolData.liquidityUsd)
+              : null)
+            : reportedLiquidityUsd ?? calculatedLiquidityUsd,
         };
 
         if (cancelled) return;
@@ -518,10 +505,11 @@ function TokenDetailsContent() {
           symbol: finalToken.symbol === "UNKNOWN" && ownLaunchMatch ? (ownLaunchMatch.symbol || "UNKNOWN") : finalToken.symbol,
         });
         setOwnLaunch(ownLaunchMatch ? {
-          sale: ownLaunchMatch.sale,
           creator: ownLaunchMatch.creator,
-          totalSupply: ownLaunchMatch.totalSupply,
+          totalSupply: ownLaunchMatch.tokenSupply ?? ownLaunchMatch.totalSupply,
           blockNumber: Number(ownLaunchMatch.blockNumber),
+          positionId: String(ownLaunchMatch.positionId),
+          quoteSymbol: ownLaunchMatch.quoteSymbol === "STRK" ? "STRK" : "USDC",
         } : null);
         setMarketQuote(fetchedMarketQuote);
         setDexData(dex);
@@ -581,19 +569,14 @@ function TokenDetailsContent() {
     marketQuote?.estimatedUsdPrice != null &&
     token?.usd_price === marketQuote.estimatedUsdPrice;
 
-  const factoryVolumeUsd =
-    ownLaunch && native24hVolumeStrk != null && strkUsdPrice != null
-      ? native24hVolumeStrk * strkUsdPrice
-      : null;
+  const factoryVolumeUsd = ownLaunch ? kuboVolume24hUsd : null;
   const displayedVolume = ownLaunch
     ? factoryVolumeUsd
     : dexVolume ?? volume;
   const displayedVolumeText = ownLaunch
-    ? native24hVolumeStrk == null
+    ? factoryVolumeUsd == null
       ? "Unavailable"
-      : strkUsdPrice != null
-        ? compactUsd(factoryVolumeUsd)
-        : `${formatStrk(native24hVolumeStrk)} STRK`
+      : compactUsd(factoryVolumeUsd)
     : compactUsd(displayedVolume);
 
   const priceChange = ownLaunch
@@ -602,44 +585,26 @@ function TokenDetailsContent() {
       ? Number(dexData.priceChange24h)
       : null;
 
-  const nativePriceStrk =
-    launchpadData?.curve?.priceSTRK != null &&
-    Number.isFinite(Number(launchpadData.curve.priceSTRK)) &&
-    Number(launchpadData.curve.priceSTRK) > 0
-      ? Number(launchpadData.curve.priceSTRK)
-      : null;
-
-  const nativeMarketCapStrk =
-    launchpadData?.curve?.marketCapSTRK != null &&
-    Number.isFinite(Number(launchpadData.curve.marketCapSTRK)) &&
-    Number(launchpadData.curve.marketCapSTRK) > 0
-      ? Number(launchpadData.curve.marketCapSTRK)
-      : null;
-
   const nativeFdvUsd =
-    launchpadData?.curve?.fdvUSD != null &&
-    Number.isFinite(Number(launchpadData.curve.fdvUSD)) &&
-    Number(launchpadData.curve.fdvUSD) > 0
-      ? Number(launchpadData.curve.fdvUSD)
-      : null;
+    token?.usd_price != null && token.total_supply != null
+      ? Number(token.usd_price) * Number(token.total_supply)
+      : dexData?.fdv ?? dexData?.marketCap ?? null;
 
   const displayedTokenPrice =
     token != null && token.usd_price != null && Number.isFinite(Number(token.usd_price)) && Number(token.usd_price) > 0
       ? formatUsd(Number(token.usd_price))
-      : nativePriceStrk != null
-        ? `${formatStrk(nativePriceStrk)} STRK`
-        : "Unavailable";
+      : "Unavailable";
 
   return (
     <main className="min-h-screen bg-[#101A2A] text-[#F4F0E6]">
       <header className="border-b border-white/10 bg-[#101A2A]">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-          <a
+          <Link
             href="/"
             className="ml-auto rounded-lg border border-white/10 px-4 py-2 text-sm text-[#F4F0E6] hover:bg-[#101A2A]"
           >
             ← Back to tokens
-          </a>
+          </Link>
         </div>
       </header>
 
@@ -654,7 +619,7 @@ function TokenDetailsContent() {
           <div className="rounded-2xl border border-red-200 bg-red-50 p-8">
             <h2 className="text-xl font-bold text-red-700">Token details unavailable</h2>
             <p className="mt-3 text-sm text-[#F4F0E6]">{error}</p>
-            <a href="/" className="mt-6 inline-block text-sm text-[#F4F0E6]">Return to markets</a>
+            <Link href="/" className="mt-6 inline-block text-sm text-[#F4F0E6]">Return to markets</Link>
           </div>
         )}
 
@@ -662,8 +627,8 @@ function TokenDetailsContent() {
           <>
             <section className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#D8B65C] bg-[#142238] p-5">
               <div className="flex min-w-0 items-center gap-4">
-                {(launchpadData?.metadata?.logoUrl || launchpadData?.metadata?.logo_url || token.logo_url) ? (
-                  <img src={launchpadData?.metadata?.logoUrl || launchpadData?.metadata?.logo_url || token.logo_url || ""} alt={token.symbol} className="h-14 w-14 rounded-full bg-[#101A2A] object-cover" />
+                {token.logo_url ? (
+                  <img src={token.logo_url || ""} alt={token.symbol} className="h-14 w-14 rounded-full bg-[#101A2A] object-cover" />
                 ) : (
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#101A2A] text-2xl font-bold text-[#F4F0E6]">
                     {token.symbol.slice(0, 1) || "?"}
@@ -675,21 +640,21 @@ function TokenDetailsContent() {
                     <span className="rounded-md bg-[#101A2A] px-2 py-1 text-xs font-semibold text-[#F4F0E6]">{token.symbol}</span>
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#F4F0E6]">
-                    <span>{token.symbol} / STRK</span>
+                    <span>{token.symbol} / {ownLaunch?.quoteSymbol ?? "STRK"}</span>
                     <span className="font-mono">{shortAddress(address)}</span>
                     <button onClick={copyAddress} className="text-[#F4F0E6] hover:text-[#c58a08]">Copy</button>
                     {copyMessage && <span className="text-[#F4F0E6]">{copyMessage}</span>}
                   </div>
                 </div>
               </div>
-              <a href="/" className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#F4F0E6] hover:bg-[#101A2A]">← Markets</a>
+              <Link href="/" className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#F4F0E6] hover:bg-[#101A2A]">← Markets</Link>
             </section>
 
             <section className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
               <div className="rounded-xl border border-[#D8B65C] bg-[#142238] p-4">
                 <p className="text-xs text-[#F4F0E6]">Market cap</p>
                 <p className="mt-2 text-xl font-bold">{ownLaunch && nativeFdvUsd != null ? compactUsd(nativeFdvUsd) : dexData?.marketCap != null || dexData?.fdv != null ? compactUsd(dexData.marketCap ?? dexData.fdv) : "Unavailable"}</p>
-                <p className="mt-1 text-[11px] text-[#F4F0E6]">{ownLaunch && nativeFdvUsd != null ? "StarkLaunch Launchpad on-chain FDV (USD)" : dexData?.marketCap != null ? "DEX Screener" : dexData?.fdv != null ? "Reported FDV" : "USD conversion unavailable"}</p>
+                <p className="mt-1 text-[11px] text-[#F4F0E6]">{ownLaunch && nativeFdvUsd != null ? "KuboFun direct-Ekubo FDV (USD)" : dexData?.marketCap != null ? "DEX Screener" : dexData?.fdv != null ? "Reported FDV" : "USD conversion unavailable"}</p>
               </div>
               <div className="rounded-xl border border-[#D8B65C] bg-[#142238] p-4">
                 <p className="text-xs text-[#F4F0E6]">24h change</p>
@@ -706,7 +671,7 @@ function TokenDetailsContent() {
               <div className="rounded-xl border border-[#D8B65C] bg-[#142238] p-4">
                 <p className="text-xs text-[#F4F0E6]">Price</p>
                 <p className="mt-2 text-xl font-bold text-[#F4F0E6]">{displayedTokenPrice}</p>
-                <p className="mt-1 text-[11px] text-[#F4F0E6]">{token?.usd_price != null ? (dexPriceAvailable ? "DEX Screener" : usingEstimatedPrice ? "Ekubo quote estimate" : "USD indexed price") : nativePriceStrk != null ? "Live StarkLaunch Launchpad bonding curve" : "Price feed unavailable"}</p>
+                <p className="mt-1 text-[11px] text-[#F4F0E6]">{token?.usd_price != null ? (ownLaunch ? "KuboFun Ekubo pool" : dexPriceAvailable ? "DEX Screener" : usingEstimatedPrice ? "Ekubo quote estimate" : "USD indexed price") : ownLaunch ? "KuboFun pool price unavailable" : "Price feed unavailable"}</p>
               </div>
             </section>
 
@@ -715,10 +680,33 @@ function TokenDetailsContent() {
                 <TokenChart
                   key={normalizeAddress(address)}
                   tokenAddress={address}
-                  saleAddress={ownLaunch?.sale ?? null}
-                  launchBlock={ownLaunch?.blockNumber ?? null}
-                  tokenDecimals={token.decimals ?? 18}
+                  quoteAsset={ownLaunch?.quoteSymbol ?? null}
                 />
+                {ownLaunch && (
+                  <CreatorFeeSettings
+                    creator={ownLaunch.creator}
+                    positionId={ownLaunch.positionId}
+                    launchTokenAddress={address}
+                    quoteSymbol={ownLaunch.quoteSymbol}
+                  />
+                )}
+                {ownLaunch && token && (
+                  <HolderRewardsManager
+                    creator={ownLaunch.creator}
+                    positionId={ownLaunch.positionId}
+                    launchTokenAddress={address}
+                    launchTokenSymbol={token.symbol}
+                    quoteSymbol={ownLaunch.quoteSymbol}
+                  />
+                )}
+                {ownLaunch && token && (
+                  <HolderRewardsClaim
+                    positionId={ownLaunch.positionId}
+                    launchTokenAddress={address}
+                    launchTokenSymbol={token.symbol}
+                    quoteSymbol={ownLaunch.quoteSymbol}
+                  />
+                )}
 
                 <section className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-[#101A2A]">
                   <div className="flex flex-wrap gap-1 border-b border-white/10 p-3">
@@ -740,12 +728,17 @@ function TokenDetailsContent() {
 
                   {activeTab === "trades" && (
                     <div className="p-6">
-                      <LaunchTradeHistory
-                        saleAddress={ownLaunch?.sale ?? null}
-                        tokenSymbol={token.symbol}
-                        tokenDecimals={token.decimals ?? 18}
-                        launchBlock={ownLaunch?.blockNumber ?? null}
-                      />
+                      {ownLaunch ? (
+                        <LaunchTradeHistory
+                          tokenAddress={address}
+                          tokenSymbol={token.symbol}
+                          quoteAsset={ownLaunch.quoteSymbol}
+                        />
+                      ) : (
+                        <p className="py-8 text-center text-sm text-slate-400">
+                          This trade-history view indexes KuboFun factory launches. External-token trades are not indexed here.
+                        </p>
+                      )}
                     </div>
                   )}
 
@@ -760,16 +753,22 @@ function TokenDetailsContent() {
                   )}
 
                   {activeTab === "your-trades" && (
-                    <div className="p-8 text-center">
-                      <h2 className="font-bold">Your trades</h2>
-                      <p className="mt-2 text-sm text-[#F4F0E6]">Connect a wallet and complete a swap to see your token trading history here. Wallet-based trade history is not connected yet.</p>
+                    <div className="p-6">
+                      {ownLaunch ? (
+                        <LaunchTradeHistory tokenAddress={address} tokenSymbol={token.symbol} quoteAsset={ownLaunch.quoteSymbol} view="wallet" />
+                      ) : (
+                        <p className="py-8 text-center text-sm text-slate-400">Wallet trade history is available for KuboFun launches.</p>
+                      )}
                     </div>
                   )}
 
                   {activeTab === "top-traders" && (
-                    <div className="p-8 text-center">
-                      <h2 className="font-bold">Top traders</h2>
-                      <p className="mt-2 text-sm text-[#F4F0E6]">Top trader rankings will appear here once indexed swap data is available.</p>
+                    <div className="p-6">
+                      {ownLaunch ? (
+                        <LaunchTradeHistory tokenAddress={address} tokenSymbol={token.symbol} quoteAsset={ownLaunch.quoteSymbol} view="top-traders" />
+                      ) : (
+                        <p className="py-8 text-center text-sm text-slate-400">Top trader rankings are available for KuboFun launches.</p>
+                      )}
                     </div>
                   )}
                 </section>
@@ -779,7 +778,7 @@ function TokenDetailsContent() {
                 <div className="border-b border-white/10 p-5">
                   <p className="text-xs font-semibold uppercase tracking-widest text-[#F4F0E6]">Trade token</p>
                   <h2 className="mt-1 text-xl font-bold">Buy / Sell {token.symbol}</h2>
-                  <p className="mt-2 text-xs leading-5 text-[#F4F0E6]">Trading is routed through the token's available Starknet pool.</p>
+                  <p className="mt-2 text-xs leading-5 text-[#F4F0E6]">Trading is routed through the token&apos;s available Starknet pool.</p>
                 </div>
                 <div className="space-y-4 p-5">
                   <div className="flex items-center justify-between">
@@ -793,25 +792,16 @@ function TokenDetailsContent() {
                     </div>
                     <div className="rounded-lg bg-[#101A2A] p-3">
                       <p className="text-[10px] uppercase text-[#F4F0E6]">Liquidity</p>
-                      <p className="mt-1 text-sm font-bold">{compactUsd(ownLaunch ? token.liquidityUsd ?? dexLiquidity : dexLiquidity ?? token.liquidityUsd)}</p>
+                      <p className="mt-1 text-sm font-bold">{compactUsd(ownLaunch ? token.liquidityUsd : dexLiquidity ?? token.liquidityUsd)}</p>
                     </div>
                   </div>
-                  {ownLaunch ? (
-                    <BondingCurveTrade
-                      saleAddress={ownLaunch.sale}
-                      tokenAddress={address}
-                      tokenSymbol={token.symbol}
-                      tokenDecimals={token.decimals ?? 18}
-                      launchBlock={ownLaunch.blockNumber}
-                    />
-                  ) : (
-                    <ExternalTokenTrade
-                      tokenAddress={address}
-                      tokenSymbol={token.symbol}
-                      tokenName={token.name}
-                      tokenDecimals={token.decimals ?? 18}
-                    />
-                  )}
+                  <ExternalTokenTrade
+                    tokenAddress={address}
+                    tokenSymbol={token.symbol}
+                    tokenName={token.name}
+                    tokenDecimals={token.decimals ?? 18}
+                    quoteSymbol={ownLaunch?.quoteSymbol ?? "STRK"}
+                  />
                 </div>
               </aside>
             </div>
@@ -847,8 +837,8 @@ function TokenDetailsContent() {
 
       <footer className="mt-16 border-t border-white/10 bg-[#101A2A] px-5 py-8">
         <div className="mx-auto max-w-6xl">
-          <p className="font-black">
-            STARK<span className="text-[#C99A2E]">SWAP</span>
+          <p className="font-black tracking-tight">
+            KUBO<span className="text-[#C99A2E]">FUN</span>
           </p>
           <p className="mt-2 text-xs text-[#F4F0E6]">
             Built for the Starknet ecosystem.

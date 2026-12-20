@@ -1,4 +1,4 @@
-﻿import { randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
           { name: "chainId", type: "shortstring" },
           { name: "revision", type: "shortstring" },
         ],
-        StarkSwapLogin: [
+        KuboFunLogin: [
           { name: "statement", type: "string" },
           { name: "domain", type: "string" },
           { name: "address", type: "felt" },
@@ -55,10 +55,10 @@ export async function POST(request: NextRequest) {
           { name: "expirationTime", type: "timestamp" },
         ],
       },
-      primaryType: "StarkSwapLogin",
-      domain: { name: "StarkSwap", version: "1", chainId: STARKNET_MAINNET, revision: 1 },
+      primaryType: "KuboFunLogin",
+      domain: { name: "KuboFun", version: "1", chainId: STARKNET_MAINNET, revision: 1 },
       message: {
-        statement: "Sign in to StarkSwap. This request does not make a transaction or spend funds.",
+        statement: "Sign in to KuboFun. This request does not make a transaction or spend funds.",
         domain,
         address,
         nonce,

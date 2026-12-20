@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import WalletSignIn from "@/app/components/WalletSignIn";
@@ -145,7 +146,7 @@ export default function AuthControl({ variant = "standalone" }: AuthControlProps
       <section
         role="dialog"
         aria-modal="true"
-        aria-labelledby="starklaunch-signin-title"
+        aria-labelledby="kubo-signin-title"
         className="relative my-auto w-full max-w-md rounded-2xl border border-[#D6B66C]/30 bg-[#101A2A] p-6 text-[#F4F0E6] shadow-2xl shadow-black/60 sm:p-8"
       >
         <button
@@ -158,8 +159,8 @@ export default function AuthControl({ variant = "standalone" }: AuthControlProps
         </button>
 
         <div className="mb-6 pr-8">
-          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#D6B66C]">StarkLaunch account</p>
-          <h2 id="starklaunch-signin-title" className="mt-2 text-2xl font-bold tracking-tight">Welcome back</h2>
+          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#D6B66C]">KuboFun account</p>
+          <h2 id="kubo-signin-title" className="mt-2 text-2xl font-bold tracking-tight">Welcome back</h2>
           <p className="mt-2 text-sm leading-6 text-slate-400">
             Sign in with your Starknet wallet or receive a secure link by email.
           </p>
@@ -211,6 +212,11 @@ export default function AuthControl({ variant = "standalone" }: AuthControlProps
     </div>
   ) : null;
 
+  const signInModalPortal =
+    signInModal && typeof document !== "undefined"
+      ? createPortal(signInModal, document.body)
+      : null;
+
   if (variant === "dropdown") {
     if (!user) {
       return (
@@ -228,7 +234,7 @@ export default function AuthControl({ variant = "standalone" }: AuthControlProps
               Sign in or create account
             </button>
           </div>
-          {signInModal}
+          {signInModalPortal}
         </>
       );
     }
@@ -256,11 +262,11 @@ export default function AuthControl({ variant = "standalone" }: AuthControlProps
         <button
           type="button"
           onClick={openSignIn}
-          className="stark-primary-cta inline-flex h-10 shrink-0 items-center justify-center rounded-xl px-4 text-xs transition-colors"
+          className="kubo-primary-cta inline-flex h-10 shrink-0 items-center justify-center rounded-xl px-4 text-xs transition-colors"
         >
           Sign in
         </button>
-        {signInModal}
+        {signInModalPortal}
       </>
     );
   }
