@@ -8,27 +8,89 @@ const Q128 = 2 ** 128;
 const STRK_DECIMALS = 18;
 const USDC_DECIMALS = 6;
 
-async function getJson(url: string, stage: string) {
-  const response = await fetch(url, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (!response.ok) throw new Error(`${stage} returned HTTP ${response.status}`);
-  return response.json();
-}
+type EkuboEvent = {
+  type: number;
+  core_address: string;
+  extension: string;
+  fee: string;
+  tick_spacing: number | string;
+  timestamp: string;
+  delta0: string;
+  delta1: string;
+};
 
 function normalizeAddress(value: string) {
   return `0x${BigInt(value).toString(16)}`;
 }
 
 function toTimestamp(value: string | number): number {
-  if (typeof value === "number") return Number.isFinite(value) && value > 0
-    ? Math.floor(value > 1e12 ? value / 1000 : value)
-    : 0;
+  if (typeof value === "number") {
+    return Number.isFinite(value) && value > 0
+      ? Math.floor(value > 1e12 ? value / 1000 : value)
+      : 0;
+  }
+
   const numeric = Number(value);
-  if (Number.isFinite(numeric) && numeric > 0) return Math.floor(numeric > 1e12 ? numeric / 1000 : numeric);
+  if (Number.isFinite(numeric) && numeric > 0) {
+    return Math.floor(numeric > 1e12 ? numeric / 1000 : numeric);
+  }
+
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? Math.floor(parsed / 1000) : 0;
+}
+
+async function getJson(url: string, stage: string): Promise<any> {
+  const response = await fetch(url, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+    headers: { accept: "application/json" },
+  });
+
+  const body = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(`${stage} returned HTTP ${response.status}.`);
+  }
+
+  if (!body || body.status >= 400 || body.error) {
+    throw new Error(
+      `${stage} failed: ${body?.error ?? "Invalid API response."}`,
+    );
+  }
+
+  return body;
+}
+
+function getUsdPrice(prices: Record<string, unknown>, address: string) {
+  const entry = Object.entries(prices ?? {}).find(([key]) => {
+    try {
+      return normalizeAddress(key) === normalizeAddress(address);
+    } catch {
+      return false;
+    }
+  });
+
+  const value = Number(entry?.[1]);
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+function isKuboPoolKey(
+  key: any,
+  tokenAddress: string,
+  quoteAddress: string,
+  extensionAddress: string,
+) {
+  try {
+    return (
+      normalizeAddress(key.token0) === normalizeAddress(tokenAddress) &&
+      normalizeAddress(key.token1) === normalizeAddress(quoteAddress) &&
+      BigInt(key.fee) === KUBO_POOL_FEE_1_PERCENT &&
+      Number(BigInt(key.tick_spacing)) === 1 &&
+      BigInt(key.extension) === BigInt(extensionAddress)
+    );
+  } catch {
+    return false;
+  }
 }
 
 export async function GET(request: Request) {
@@ -37,204 +99,391 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const tokenInput = searchParams.get("token") ?? "";
-    const quoteSymbol = searchParams.get("quoteAsset")?.toUpperCase() ?? "USDC";
+    const quoteSymbol = (
+      searchParams.get("quoteAsset") ?? "USDC"
+    ).toUpperCase();
     const intervalInput = Number(searchParams.get("interval") ?? "300");
 
-    if (!/^0x[0-9a-fA-F]{1,64}$/.test(tokenInput) || BigInt(tokenInput) === 0n) {
-      return Response.json({ success: false, error: "A valid non-zero token address is required." }, { status: 400 });
+    if (
+      !/^0x[0-9a-fA-F]{1,64}$/.test(tokenInput) ||
+      BigInt(tokenInput) === 0n
+    ) {
+      return Response.json(
+        {
+          success: false,
+          error: "A valid non-zero token address is required.",
+        },
+        { status: 400 },
+      );
     }
-    if (!Number.isSafeInteger(intervalInput) || intervalInput < 60 || intervalInput > 86_400) {
-      return Response.json({ success: false, error: "Chart interval must be between 60 and 86,400 seconds." }, { status: 400 });
+
+    if (
+      !Number.isSafeInteger(intervalInput) ||
+      intervalInput < 60 ||
+      intervalInput > 86_400
+    ) {
+      return Response.json(
+        {
+          success: false,
+          error: "Chart interval must be between 60 and 86,400 seconds.",
+        },
+        { status: 400 },
+      );
     }
-    const tokenAddress = normalizeAddress(tokenInput);
-    const interval = intervalInput;
+
     if (quoteSymbol !== "STRK" && quoteSymbol !== "USDC") {
-      return Response.json({ success: false, error: "Unsupported KuboFun quote asset." }, { status: 400 });
+      return Response.json(
+        { success: false, error: "Unsupported KuboFun quote asset." },
+        { status: 400 },
+      );
     }
 
     const network = KUBO_CHAIN_CONFIG.mainnet;
+    const tokenAddress = normalizeAddress(tokenInput);
+    const quoteAddress = normalizeAddress(
+      quoteSymbol === "STRK" ? network.strk : network.usdc,
+    );
+    const quoteDecimals =
+      quoteSymbol === "STRK" ? STRK_DECIMALS : USDC_DECIMALS;
+
     const factoryAddress =
       process.env.KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
       process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
       "";
-    if (!factoryAddress) throw new Error("KuboFun factory address is not configured.");
+
+    if (!factoryAddress) {
+      throw new Error("KuboFun factory address is not configured.");
+    }
+
     const provider = new RpcProvider({ nodeUrl: network.rpcUrl });
+
     const [extensionResult, decimalsResult] = await Promise.all([
-      provider.callContract({
-        contractAddress: factoryAddress,
-        entrypoint: "get_twap_extension",
-        calldata: [],
-      }, "latest"),
-      provider.callContract({
-        contractAddress: tokenAddress,
-        entrypoint: "decimals",
-        calldata: [],
-      }, "latest"),
+      provider.callContract(
+        {
+          contractAddress: factoryAddress,
+          entrypoint: "get_twap_extension",
+          calldata: [],
+        },
+        "latest",
+      ),
+      provider.callContract(
+        {
+          contractAddress: tokenAddress,
+          entrypoint: "decimals",
+          calldata: [],
+        },
+        "latest",
+      ),
     ]);
-    const twapExtensionAddress = normalizeAddress(extensionResult[0] ?? "0x0");
-    if (BigInt(twapExtensionAddress) === 0n) {
-      throw new Error("KuboFun factory did not return a deployed TWAP extension.");
-    }
-    const quoteAddress = quoteSymbol === "STRK" ? network.strk : network.usdc;
-    const quoteDecimals = quoteSymbol === "STRK" ? STRK_DECIMALS : USDC_DECIMALS;
-    const tokenDecimals = Number(BigInt(decimalsResult[0] ?? "0"));
-    if (!Number.isInteger(tokenDecimals) || tokenDecimals < 0 || tokenDecimals > 36) {
-      throw new Error("On-chain KuboFun token decimals are invalid or unavailable.");
-    }
 
-    const expectedFee = KUBO_POOL_FEE_1_PERCENT.toString();
-    let pool: any = null;
-    let after: string | null = null;
-    for (let page = 0; page < 5 && !pool; page++) {
-      const pageUrl = new URL(
-        `https://prod-api.ekubo.org/poolKeys/${CHAIN_ID}/${network.ekuboCore}`,
+    const extensionAddress = normalizeAddress(
+      extensionResult[0] ?? "0x0",
+    );
+
+    if (BigInt(extensionAddress) === 0n) {
+      throw new Error(
+        "KuboFun factory did not return a deployed TWAP extension.",
       );
-      pageUrl.searchParams.set("tokenA", tokenAddress);
-      pageUrl.searchParams.set("tokenB", quoteAddress);
-      pageUrl.searchParams.set("extension", twapExtensionAddress);
-      pageUrl.searchParams.set("limit", "200");
-      if (after) pageUrl.searchParams.set("after", after);
-      const poolKeys = await getJson(pageUrl.toString(), "Ekubo pool-key lookup");
-      pool = (poolKeys.pools ?? []).find((candidate: any) => {
-        const key = candidate.pool_key;
-        return (
-          normalizeAddress(key.token0) === normalizeAddress(tokenAddress) &&
-          normalizeAddress(key.token1) === normalizeAddress(quoteAddress) &&
-          BigInt(key.fee) === BigInt(expectedFee) &&
-          Number(key.tick_spacing) === 1 &&
-          BigInt(key.extension) === BigInt(twapExtensionAddress)
-        );
-      }) ?? null;
-      after = poolKeys.next_cursor ?? null;
-      if (!pool && !poolKeys.has_more) break;
     }
 
-    if (!pool?.pool_id || !pool.state?.sqrt_ratio) {
+    const tokenDecimals = Number(BigInt(decimalsResult[0] ?? "0"));
+
+    if (
+      !Number.isInteger(tokenDecimals) ||
+      tokenDecimals < 0 ||
+      tokenDecimals > 36
+    ) {
+      throw new Error(
+        "On-chain KuboFun token decimals are invalid or unavailable.",
+      );
+    }
+
+    // Find the actual pool state through Ekubo's pair positions endpoint.
+    // Position IDs are NFT IDs, not pool IDs, and are never used as pool IDs.
+    const positionsUrl = new URL(
+      `https://prod-api.ekubo.org/pair/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/positions`,
+    );
+    positionsUrl.searchParams.set("coreAddress", network.ekuboCore);
+
+    const positionsResponse = await getJson(
+      positionsUrl.toString(),
+      "Ekubo KuboFun pool lookup",
+    );
+
+    const matchingPositions = (Array.isArray(positionsResponse.data)
+      ? positionsResponse.data
+      : []
+    ).filter((position: any) => {
+      const state = position.pool_state;
+      return (
+        isKuboPoolKey(
+          position.pool_key,
+          tokenAddress,
+          quoteAddress,
+          extensionAddress,
+        ) &&
+        state?.sqrt_ratio &&
+        BigInt(state.sqrt_ratio) > 0n &&
+        BigInt(position.liquidity ?? state.liquidity ?? "0") > 0n
+      );
+    });
+
+    if (matchingPositions.length === 0) {
       return Response.json(
-        { success: false, error: "The KuboFun 1% token0-only Ekubo pool is not indexed yet." },
+        {
+          success: false,
+          error:
+            "The KuboFun 1% Ekubo pool has not been indexed for this token and quote asset.",
+        },
         { status: 404 },
       );
     }
 
-    let quoteUsdPrice = 1;
-    if (quoteSymbol === "STRK") {
-      const prices = await getJson(
-        `https://prod-api.ekubo.org/tokens/prices?chainId=${CHAIN_ID}`,
-        "STRK USD price",
+    const pool = matchingPositions[0];
+    const sqrtRatio =
+      Number(BigInt(pool.pool_state.sqrt_ratio)) / Q128;
+
+    // Get the current USD price of the quote asset from Ekubo's live price feed.
+    const prices = await getJson(
+      `https://prod-api.ekubo.org/tokens/prices?chainId=${CHAIN_ID}`,
+      "Ekubo token USD prices",
+    );
+
+    const quoteUsdPrice = getUsdPrice(prices, quoteAddress);
+
+    if (!quoteUsdPrice) {
+      throw new Error(
+        `${quoteSymbol}/USD price is unavailable from Ekubo market data.`,
       );
-      const strkEntry = Object.entries(prices).find(
-        ([key]) => normalizeAddress(key) === normalizeAddress(network.strk),
-      );
-      quoteUsdPrice = strkEntry && Number(strkEntry[1]) > 0 ? Number(strkEntry[1]) : 0;
-      if (!quoteUsdPrice) throw new Error("STRK/USD price is unavailable from Ekubo market data.");
+    }
+
+    const priceScale =
+      10 ** (tokenDecimals - quoteDecimals) * quoteUsdPrice;
+
+    const currentPrice =
+      sqrtRatio * sqrtRatio * priceScale;
+
+    if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
+      throw new Error("Ekubo returned an invalid current token price.");
     }
 
     const end = Math.floor(Date.now() / 1000);
-    const start = end - Math.max(interval * 180, 86_400);
-    // Use the pool-level endpoint, not pair OHLC: pair OHLC aggregates every
-    // pool for the token pair and could mix unrelated liquidity into KuboFun's chart.
-    const history = await getJson(
-      `https://prod-api.ekubo.org/pools/${CHAIN_ID}/${network.ekuboCore}/${BigInt(pool.pool_id).toString()}/price/history?interval=${interval}&start=${start}&end=${end}`,
-      "KuboFun pool OHLC history",
+
+    // Ekubo currently rejects 5-minute candles over a 24-hour range.
+    // Its finest accepted interval for this range is 15 minutes.
+    const effectiveInterval = Math.max(intervalInput, 900);
+    const historyRange = Math.max(
+      effectiveInterval * 96,
+      86_400,
     );
+    const start = end - historyRange;
 
-    const priceScale = 10 ** (tokenDecimals - quoteDecimals) * quoteUsdPrice;
-    const sqrtRatio = Number(BigInt(pool.state.sqrt_ratio)) / Q128;
-    const currentPrice = sqrtRatio * sqrtRatio * priceScale;
+    const ohlcUrl = new URL(
+      `https://prod-api.ekubo.org/price/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/ohlc`,
+    );
+    ohlcUrl.searchParams.set("interval", String(effectiveInterval));
+    ohlcUrl.searchParams.set("start", String(start));
+    ohlcUrl.searchParams.set("end", String(end));
 
-    // Read TVL for this exact KuboFun pool. Pair-wide liquidity can include
-    // unrelated pools for the same token pair, so it is not a valid fallback.
-    let liquidityUsd: number | null = null;
+    // Historical candles are pair-level OHLC. Current price and pool
+    // verification above are from the exact KuboFun factory pool.
+    let candles: Array<{
+      time: number;
+      open: number;
+      high: number;
+      low: number;
+      close: number;
+      volume: number;
+      trades: number;
+      buyVolume: number;
+      sellVolume: number;
+      buys: number;
+      sells: number;
+    }> = [];
+
+    let historyError: string | null = null;
+
     try {
-      const tvlUrl = new URL(
-        `https://prod-api.ekubo.org/pair/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/tvl`,
+      const history = await getJson(
+        ohlcUrl.toString(),
+        "Ekubo pair OHLC history",
       );
-      tvlUrl.searchParams.set("coreAddress", network.ekuboCore);
-      tvlUrl.searchParams.set("poolId", BigInt(pool.pool_id).toString());
-      const tvl = await getJson(tvlUrl.toString(), "KuboFun pool TVL");
-      const balances = Array.isArray(tvl.tvlByToken) ? tvl.tvlByToken : [];
-      const tokenBalanceRaw = BigInt(
-        balances.find((entry: any) => normalizeAddress(entry.token) === normalizeAddress(tokenAddress))?.balance ?? "0",
-      );
-      const quoteBalanceRaw = BigInt(
-        balances.find((entry: any) => normalizeAddress(entry.token) === normalizeAddress(quoteAddress))?.balance ?? "0",
-      );
-      const tokenBalance = Number(tokenBalanceRaw) / 10 ** tokenDecimals;
-      const quoteBalance = Number(quoteBalanceRaw) / 10 ** quoteDecimals;
-      const totalUsd = tokenBalance * currentPrice + quoteBalance * quoteUsdPrice;
-      if (Number.isFinite(totalUsd) && totalUsd >= 0) liquidityUsd = totalUsd;
-    } catch {
-      // Keep the chart and price available if TVL indexing is temporarily behind.
-      // The UI will show liquidity as unavailable rather than use pair-wide data.
-      liquidityUsd = null;
+
+      candles = (Array.isArray(history.data) ? history.data : [])
+        .map((item: any) => {
+          const time = toTimestamp(item.start);
+          const quoteVolumeRaw = BigInt(
+            item.volume_quote ?? "0",
+          );
+          const quoteVolume =
+            Number(quoteVolumeRaw) / 10 ** quoteDecimals;
+
+          return {
+            time,
+            open: Number(item.open) * priceScale,
+            high: Number(item.high) * priceScale,
+            low: Number(item.low) * priceScale,
+            close: Number(item.close) * priceScale,
+            volume: quoteVolume * quoteUsdPrice,
+            trades: Number(item.swap_count ?? 0),
+            buyVolume: 0,
+            sellVolume: 0,
+            buys: 0,
+            sells: 0,
+          };
+        })
+        .filter(
+          (item: any) =>
+            item.time > 0 &&
+            [item.open, item.high, item.low, item.close].every(
+              (value: number) =>
+                Number.isFinite(value) && value > 0,
+            ),
+        )
+        .sort((a: any, b: any) => a.time - b.time);
+    } catch (error) {
+      historyError =
+        error instanceof Error
+          ? error.message
+          : "Ekubo candle history is temporarily unavailable.";
     }
 
-    const candles = (history.data ?? []).map((item: any) => {
-      const time = toTimestamp(item.start);
-      const quoteVolumeRaw = BigInt(item.volume1 ?? "0");
-      const quoteVolume = Number(quoteVolumeRaw) / 10 ** quoteDecimals;
-      return {
-        time,
-        open: Number(item.open) * priceScale,
-        high: Number(item.high) * priceScale,
-        low: Number(item.low) * priceScale,
-        close: Number(item.close) * priceScale,
-        volume: quoteVolume * quoteUsdPrice,
-        trades: Number(item.swap_count ?? 0),
-        buyVolume: 0,
-        sellVolume: 0,
-        buys: 0,
-        sells: 0,
-      };
-    }).filter((item: any) =>
-      item.time > 0 &&
-      [item.open, item.high, item.low, item.close].every((value: number) => Number.isFinite(value) && value > 0),
-    ).sort((left: { time: number }, right: { time: number }) => left.time - right.time);
+    // Use the same exact pool filters as the working KuboFun trade-history API.
+    // This keeps buy/sell statistics restricted to KuboFun's factory pool.
+    let buys24h = 0;
+    let sells24h = 0;
+    let buyVolume24h = 0;
+    let sellVolume24h = 0;
+    let exactPoolTradeCount24h = 0;
 
-    const baseline24h = end - 86_400;
-    const last24h = candles.filter((item: any) => item.time >= baseline24h);
-    const volume24h = last24h.reduce((sum: number, item: any) => sum + item.volume, 0);
-    const tradeCount = candles.reduce((sum: number, item: any) => sum + item.trades, 0);
-    const baselineCandle = [...candles].reverse().find((item: any) => item.time <= baseline24h);
-    const latestCandle = candles[candles.length - 1];
-    // Use the last actual pool candle at or before the 24h boundary. If it is
-    // older than one interval, report no 24h change rather than invent a baseline.
-    const has24hBaseline = Boolean(
-      baselineCandle &&
-      baselineCandle.time >= baseline24h - interval &&
-      latestCandle &&
-      baselineCandle.close > 0
+    try {
+      const eventsUrl = new URL(
+        `https://prod-api.ekubo.org/tokens/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/events`,
+      );
+
+      const eventResponse = await getJson(
+        eventsUrl.toString(),
+        "Ekubo KuboFun pool swap events",
+      );
+
+      const events: EkuboEvent[] = Array.isArray(eventResponse.data)
+        ? eventResponse.data
+        : [];
+
+      for (const event of events) {
+        if (event.type !== 0) continue;
+
+        try {
+          const isExactPool =
+            normalizeAddress(event.core_address) ===
+              normalizeAddress(network.ekuboCore) &&
+            BigInt(event.extension) === BigInt(extensionAddress) &&
+            BigInt(event.fee) === KUBO_POOL_FEE_1_PERCENT &&
+            Number(BigInt(event.tick_spacing)) === 1;
+
+          if (!isExactPool) continue;
+
+          const timestamp = toTimestamp(event.timestamp);
+          if (timestamp < end - 86_400 || timestamp > end) continue;
+
+          const deltaToken = BigInt(event.delta0);
+          const deltaQuote = BigInt(event.delta1);
+
+          if (
+            deltaToken === 0n ||
+            deltaQuote === 0n ||
+            (deltaToken < 0n) === (deltaQuote < 0n)
+          ) {
+            continue;
+          }
+
+          const quoteAmountUsd =
+            (Number(
+              deltaQuote < 0n ? -deltaQuote : deltaQuote,
+            ) /
+              10 ** quoteDecimals) *
+            quoteUsdPrice;
+
+          exactPoolTradeCount24h++;
+
+          if (deltaToken < 0n) {
+            buys24h++;
+            buyVolume24h += quoteAmountUsd;
+          } else {
+            sells24h++;
+            sellVolume24h += quoteAmountUsd;
+          }
+        } catch {
+          // Ignore malformed or unrelated indexed events.
+        }
+      }
+    } catch {
+      // Price and OHLC data remain usable if the events endpoint is unavailable.
+    }
+
+    const volume24h = candles
+      .filter((candle) => candle.time >= end - 86_400)
+      .reduce((total, candle) => total + candle.volume, 0);
+
+    const baseline = candles.find(
+      (candle) => candle.time <= end - 86_400,
     );
-    const priceChange24h = has24hBaseline
-      ? ((latestCandle.close - baselineCandle.close) / baselineCandle.close) * 100
-      : null;
+
+    const priceChange24h =
+      baseline && baseline.close > 0
+        ? ((currentPrice / baseline.close) - 1) * 100
+        : null;
 
     return Response.json(
       {
         success: true,
-        source: "Ekubo pool OHLC (KuboFun pool only)",
+        source: "Ekubo verified KuboFun pool state and pair OHLC",
         network: "Starknet Mainnet",
-        token: normalizeAddress(tokenAddress),
+        token: tokenAddress,
         quoteAsset: quoteSymbol,
-        poolId: pool.pool_id,
-        twapExtension: twapExtensionAddress,
+        poolId: null,
+        positionId: pool.id ?? null,
+        twapExtension: extensionAddress,
         currentPrice,
-        liquidityUsd,
+        currentPriceQuote:
+          sqrtRatio *
+          sqrtRatio *
+          10 ** (tokenDecimals - quoteDecimals),
+        quoteUsdPrice,
+        priceCurrency: "USD",
+        liquidityUsd: null,
         volume24h,
         priceChange24h,
-        tradeCount,
-        buyVolume24h: null,
-        sellVolume24h: null,
-        buys24h: null,
-        sells24h: null,
+        tradeCount:
+          exactPoolTradeCount24h ||
+          candles
+            .filter((candle) => candle.time >= end - 86_400)
+            .reduce((total, candle) => total + candle.trades, 0),
+        buyVolume24h,
+        sellVolume24h,
+        buys24h,
+        sells24h,
         candles,
+        chartInterval: effectiveInterval,
+        historyError,
       },
-      { headers: { "Cache-Control": "no-store" } },
+      {
+        headers: { "Cache-Control": "no-store" },
+      },
     );
   } catch (error) {
     return Response.json(
-      { success: false, error: error instanceof Error ? error.message : "Could not load the KuboFun Ekubo pool." },
-      { status: 502, headers: { "Cache-Control": "no-store" } },
+      {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Could not load KuboFun pool price and chart data.",
+      },
+      {
+        status: 502,
+        headers: { "Cache-Control": "no-store" },
+      },
     );
   }
 }
