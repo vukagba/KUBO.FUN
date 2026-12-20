@@ -252,6 +252,7 @@ function TokenDetailsContent() {
           dexResponse,
           marketResponse,
           launchesResponse,
+          metadataResponse,
         ] = await Promise.all([
           fetch("/api/ekubo/tokens", { cache: "no-store", signal: AbortSignal.timeout(15000) }),
           fetch("/api/ekubo/trending", { cache: "no-store", signal: AbortSignal.timeout(15000) }),
@@ -269,6 +270,10 @@ function TokenDetailsContent() {
             { cache: "no-store", signal: AbortSignal.timeout(15000) }
           ),
           fetch("/api/launches", { cache: "no-store", signal: AbortSignal.timeout(15000) }),
+          fetch(
+            `/api/launchpad/metadata?tokenAddress=${encodeURIComponent(address)}`,
+            { cache: "no-store", signal: AbortSignal.timeout(15000) }
+          ).catch(() => null),
         ]);
 
         const [
@@ -279,6 +284,7 @@ function TokenDetailsContent() {
           dexResult,
           marketData,
           launchesData,
+          metadataData,
         ] = await Promise.all([
           tokensResponse.json().catch(() => null),
           trendingResponse.json().catch(() => null),
@@ -287,6 +293,9 @@ function TokenDetailsContent() {
           dexResponse.json().catch(() => null),
           marketResponse.json().catch(() => null),
           launchesResponse.json().catch(() => null),
+          metadataResponse
+            ? metadataResponse.json().catch(() => null)
+            : Promise.resolve(null),
         ]);
 
         const tokens = getTokenArray(tokensData);
@@ -323,6 +332,11 @@ function TokenDetailsContent() {
         const ownLaunchMatch = (launchesData?.launches || []).find(
           (item: any) => item?.token && normalizeAddress(item.token) === normalizeAddress(address)
         );
+
+        const savedProfile =
+          metadataData?.success && metadataData?.metadata
+            ? metadataData.metadata
+            : null;
 
         let kuboPoolData: any = null;
         if (ownLaunchMatch?.quoteSymbol) {
@@ -478,16 +492,17 @@ function TokenDetailsContent() {
           decimals,
 
           logo_url:
+            savedProfile?.logo_url ||
             ownLaunchMatch?.logo_url ||
             ekuboToken?.logo_url ||
             scanToken.logo_url ||
             scanToken.logoUrl ||
             null,
 
-          description: ownLaunchMatch?.description ?? null,
-          website_url: ownLaunchMatch?.website_url ?? null,
-          x_url: ownLaunchMatch?.x_url ?? null,
-          telegram_url: ownLaunchMatch?.telegram_url ?? null,
+          description: savedProfile?.description ?? ownLaunchMatch?.description ?? null,
+          website_url: savedProfile?.website_url ?? ownLaunchMatch?.website_url ?? null,
+          x_url: savedProfile?.x_url ?? ownLaunchMatch?.x_url ?? null,
+          telegram_url: savedProfile?.telegram_url ?? ownLaunchMatch?.telegram_url ?? null,
 
           total_supply:
             ekuboToken?.total_supply ??

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CallData, byteArray, uint256 } from "starknet";
+import { CallData, byteArray, uint256, walletV6, type TypedData } from "starknet";
 import type { Call } from "@starknet-io/types-js";
 import { useWallet } from "./WalletProvider";
 import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
@@ -77,7 +77,7 @@ function ImagePicker({
 }
 
 export default function CreateToken() {
-  const { wallet, wallets, connectWallet, refreshWallets } = useWallet();
+  const { wallet, wallets, account, connectWallet, refreshWallets } = useWallet();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [symbol, setSymbol] = useState("");
@@ -127,33 +127,65 @@ export default function CreateToken() {
     setLogo(createImage(file));
   }
 
-  async function uploadImage(image: ImageFile): Promise<string> {
-    const form = new FormData();
-    form.append("file", image.file);
-    form.append("folder", "logos");
-    const response = await fetch("/api/upload", { method: "POST", body: form });
-    const data = await response.json();
-    if (!response.ok || !data.url) {
-      throw new Error(data.error || "Could not upload token logo.");
+  async function saveLaunchMetadata(tokenAddress: string, transactionHash: string) {
+    if (!wallet || !account) {
+      throw new Error("Reconnect your Starknet wallet to sign the initial token profile.");
     }
-    return data.url;
-  }
 
-  async function saveLaunchMetadata(tokenAddress: string) {
-    const logoUrl = logo ? await uploadImage(logo) : null;
-    const response = await fetch("/api/launchpad/metadata", {
+    const activeChain = account.chains?.[0]?.toLowerCase();
+    if (activeChain !== "starknet:0x534e5f4d41494e") {
+      throw new Error("Switch your wallet to Starknet Mainnet before signing the token profile.");
+    }
+
+    const challengeResponse = await fetch("/api/launchpad/metadata/challenge", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        address: account.address,
+        chainId: "SN_MAIN",
         tokenAddress,
-        logoUrl,
-        description: description.trim(),
-        websiteUrl: websiteUrl.trim(),
-        xUrl: xUrl.trim(),
-        telegramUrl: telegramUrl.trim(),
+        transactionHash,
       }),
+      cache: "no-store",
     });
+
+    const challenge = await challengeResponse.json();
+
+    if (!challengeResponse.ok || !challenge.typedData || !challenge.nonce) {
+      throw new Error(
+        challenge.error || "Could not prepare the creator profile signature.",
+      );
+    }
+
+    const signature = await walletV6.signMessage(
+      wallet as unknown as Parameters<typeof walletV6.signMessage>[0],
+      challenge.typedData as TypedData,
+    );
+
+    const form = new FormData();
+    form.append("mode", "creator");
+    form.append("address", account.address);
+    form.append("tokenAddress", tokenAddress);
+    form.append("transactionHash", transactionHash);
+    form.append("nonce", challenge.nonce);
+    form.append("signature", JSON.stringify(signature));
+    form.append("description", description.trim());
+    form.append("websiteUrl", websiteUrl.trim());
+    form.append("xUrl", xUrl.trim());
+    form.append("telegramUrl", telegramUrl.trim());
+
+    if (logo) {
+      form.append("file", logo.file);
+    }
+
+    const response = await fetch("/api/launchpad/metadata", {
+      method: "POST",
+      body: form,
+      cache: "no-store",
+    });
+
     const data = await response.json();
+
     if (!response.ok || !data.success) {
       throw new Error(data.error || "Token profile details could not be saved.");
     }
@@ -253,7 +285,7 @@ export default function CreateToken() {
       if (logo || description.trim() || websiteUrl.trim() || xUrl.trim() || telegramUrl.trim()) {
         try {
           const tokenAddress = await findLaunchedToken(hash);
-          await saveLaunchMetadata(tokenAddress);
+          await saveLaunchMetadata(tokenAddress, hash);
         } catch (mediaError) {
           setError(
             mediaError instanceof Error
@@ -271,21 +303,15 @@ export default function CreateToken() {
 
   function openCreateToken() {
     setOpen(true);
-    window.history.replaceState(
-      null,
-      "",
-      `${window.location.pathname}${window.location.search}#create-token`,
-    );
+    if (window.location.hash !== "#create-token") {
+      window.location.hash = "create-token";
+    }
   }
 
   function closeCreateToken() {
     setOpen(false);
     if (window.location.hash === "#create-token") {
-      window.history.replaceState(
-        null,
-        "",
-        `${window.location.pathname}${window.location.search}`,
-      );
+      window.location.hash = "";
     }
   }
 
