@@ -22,11 +22,40 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const description = typeof body.description === "string" ? body.description.trim() : "";
+    const websiteUrl = typeof body.websiteUrl === "string" ? body.websiteUrl.trim() : "";
+    const xUrl = typeof body.xUrl === "string" ? body.xUrl.trim() : "";
+    const telegramUrl = typeof body.telegramUrl === "string" ? body.telegramUrl.trim() : "";
+
+    if (description.length > 500 || websiteUrl.length > 200 || xUrl.length > 200 || telegramUrl.length > 200) {
+      return NextResponse.json(
+        { success: false, error: "Token profile fields exceed the allowed length." },
+        { status: 400 }
+      );
+    }
+
+    for (const value of [websiteUrl, xUrl, telegramUrl]) {
+      if (!value) continue;
+      try {
+        const parsed = new URL(value);
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("Invalid protocol");
+      } catch {
+        return NextResponse.json(
+          { success: false, error: "Website and social links must be valid HTTP or HTTPS URLs." },
+          { status: 400 }
+        );
+      }
+    }
+
     const record = {
       token_address: tokenAddress,
       logo_url: body.logoUrl || null,
       banner_url: body.bannerUrl || null,
       gallery_urls: Array.isArray(body.galleryUrls) ? body.galleryUrls : [],
+      description: description || null,
+      website_url: websiteUrl || null,
+      x_url: xUrl || null,
+      telegram_url: telegramUrl || null,
     };
 
     const response = await fetch(
