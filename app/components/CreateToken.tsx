@@ -197,15 +197,43 @@ export default function CreateToken() {
       if (response.ok) {
         const data = await response.json();
         const launch = data.launches?.find(
-          (item: { transactionHash?: string; token: string }) =>
+          (item: { transactionHash?: string; token: string; quoteSymbol?: string }) =>
             item.transactionHash?.toLowerCase() === transactionHash.toLowerCase(),
         );
-        if (launch?.token) return launch.token;
+        if (launch?.token) {
+          const quoteAsset = launch.quoteSymbol === "STRK" ? "STRK" : "USDC";
+          const poolQuery = new URLSearchParams({
+            token: launch.token,
+            quoteAsset,
+            interval: "900",
+          });
+
+          // Trigger the first real pool-price read as soon as the factory
+          // event is confirmed. A delayed Ekubo index must not invalidate
+          // the successful token launch.
+          for (let priceAttempt = 0; priceAttempt < 3; priceAttempt++) {
+            try {
+              const poolResponse = await fetch(
+                `/api/kubo/pool?${poolQuery.toString()}`,
+                { cache: "no-store" },
+              );
+              if (poolResponse.ok) break;
+            } catch {
+              // The token remains launched; the chart will retry later.
+            }
+
+            if (priceAttempt < 2) {
+              await new Promise((resolve) => setTimeout(resolve, 3000));
+            }
+          }
+
+          return launch.token;
+        }
       }
       await new Promise((resolve) => setTimeout(resolve, 3000));
     }
     throw new Error(
-      "The launch was submitted, but its factory event is not indexed yet. The logo has not been saved.",
+      "The transaction was submitted, but its verified TokenLaunched event has not appeared in the factory index yet. Retry the factory index refresh before treating this token as indexed.",
     );
   }
 
@@ -282,17 +310,28 @@ export default function CreateToken() {
       const hash = await submitWalletTransaction(wallet, calls);
       setTxHash(hash);
 
-      if (logo || description.trim() || websiteUrl.trim() || xUrl.trim() || telegramUrl.trim()) {
-        try {
-          const tokenAddress = await findLaunchedToken(hash);
-          await saveLaunchMetadata(tokenAddress, hash);
-        } catch (mediaError) {
-          setError(
-            mediaError instanceof Error
-              ? `Launch submitted. Token profile saving needs attention: ${mediaError.message}`
-              : "Launch submitted, but token profile saving failed.",
-          );
+      // Every launch must be confirmed against the factory event feed.
+      // This polling also triggers the server-side persistent launch index.
+      try {
+        const tokenAddress = await findLaunchedToken(hash);
+
+        if (logo || description.trim() || websiteUrl.trim() || xUrl.trim() || telegramUrl.trim()) {
+          try {
+            await saveLaunchMetadata(tokenAddress, hash);
+          } catch (profileError) {
+            setError(
+              profileError instanceof Error
+                ? `Launch verified. Token profile saving needs attention: ${profileError.message}`
+                : "Launch verified, but token profile saving failed.",
+            );
+          }
         }
+      } catch (indexError) {
+        setError(
+          indexError instanceof Error
+            ? `Launch transaction submitted. Factory indexing needs attention: ${indexError.message}`
+            : "Launch transaction submitted, but factory indexing needs attention.",
+        );
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Token launch failed.");
@@ -366,6 +405,11 @@ export default function CreateToken() {
                     Your launch transaction was submitted to {NETWORK_LABEL}. Wait for confirmation before sharing your token.
                   </p>
                 </div>
+                {error && (
+                  <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-sm text-amber-200">
+                    {error}
+                  </p>
+                )}
                 <a
                   href={`${EXPLORER}/tx/${txHash}`}
                   target="_blank"

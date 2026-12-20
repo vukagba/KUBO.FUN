@@ -81,9 +81,14 @@ function isKuboPoolKey(
   extensionAddress: string,
 ) {
   try {
+    const token = BigInt(tokenAddress);
+    const quote = BigInt(quoteAddress);
+    const token0 = token < quote ? token : quote;
+    const token1 = token < quote ? quote : token;
+
     return (
-      normalizeAddress(key.token0) === normalizeAddress(tokenAddress) &&
-      normalizeAddress(key.token1) === normalizeAddress(quoteAddress) &&
+      BigInt(key.token0) === token0 &&
+      BigInt(key.token1) === token1 &&
       BigInt(key.fee) === KUBO_POOL_FEE_1_PERCENT &&
       Number(BigInt(key.tick_spacing)) === 1 &&
       BigInt(key.extension) === BigInt(extensionAddress)
@@ -260,11 +265,111 @@ export async function GET(request: Request) {
     const priceScale =
       10 ** (tokenDecimals - quoteDecimals) * quoteUsdPrice;
 
-    const currentPrice =
-      sqrtRatio * sqrtRatio * priceScale;
+    const tokenIsToken0 = BigInt(tokenAddress) < BigInt(quoteAddress);
+    const rawPoolPrice = sqrtRatio * sqrtRatio;
+    const currentPriceQuote =
+      (tokenIsToken0 ? rawPoolPrice : 1 / rawPoolPrice) *
+      10 ** (tokenDecimals - quoteDecimals);
+    const currentPrice = currentPriceQuote * quoteUsdPrice;
 
-    if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
+    if (
+      !Number.isFinite(currentPrice) ||
+      currentPrice <= 0 ||
+      !Number.isFinite(currentPriceQuote) ||
+      currentPriceQuote <= 0
+    ) {
       throw new Error("Ekubo returned an invalid current token price.");
+    }
+
+    // Persist only a price calculated from the verified factory pool state.
+    // The first observed price is written only while the initial field is null.
+    let priceIndexStatus: "saved" | "unavailable" | "error" = "unavailable";
+    let priceIndexError: string | null = null;
+
+    try {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const supabaseKey =
+        process.env.SUPABASE_SERVICE_ROLE_KEY ||
+        process.env.SUPABASE_SECRET_KEY;
+
+      if (supabaseUrl && supabaseKey) {
+        const headers = {
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+          "Content-Type": "application/json",
+          Prefer: "return=representation",
+        };
+
+        const currentUrl = new URL(
+          "/rest/v1/kubo_factory_launches",
+          supabaseUrl,
+        );
+        currentUrl.searchParams.set("token_address", `eq.${tokenAddress}`);
+
+        const currentResponse = await fetch(currentUrl.toString(), {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({
+            token_decimals: tokenDecimals,
+            price_status: "available",
+            current_price_quote: currentPriceQuote,
+            current_price_usd: currentPrice,
+            quote_usd_price: quoteUsdPrice,
+            price_updated_at: new Date().toISOString(),
+            last_index_error: null,
+            updated_at: new Date().toISOString(),
+          }),
+          cache: "no-store",
+          signal: AbortSignal.timeout(8000),
+        });
+
+        if (!currentResponse.ok) {
+          throw new Error(`Current price index returned HTTP ${currentResponse.status}.`);
+        }
+
+        const updatedLaunches = await currentResponse.json();
+        if (!Array.isArray(updatedLaunches) || updatedLaunches.length !== 1) {
+          throw new Error(
+            "No verified factory launch row was updated for this token price.",
+          );
+        }
+
+        const initialUrl = new URL(
+          "/rest/v1/kubo_factory_launches",
+          supabaseUrl,
+        );
+        initialUrl.searchParams.set("token_address", `eq.${tokenAddress}`);
+        initialUrl.searchParams.set("initial_price_usd", "is.null");
+
+        const initialResponse = await fetch(initialUrl.toString(), {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({
+            initial_price_quote: currentPriceQuote,
+            initial_price_usd: currentPrice,
+          }),
+          cache: "no-store",
+          signal: AbortSignal.timeout(8000),
+        });
+
+        if (!initialResponse.ok) {
+          throw new Error(`First observed price index returned HTTP ${initialResponse.status}.`);
+        }
+
+        const firstObservedRows = await initialResponse.json();
+        if (!Array.isArray(firstObservedRows) || firstObservedRows.length > 1) {
+          throw new Error("First observed price update returned an invalid response.");
+        }
+
+        priceIndexStatus = "saved";
+      }
+    } catch (indexError) {
+      priceIndexStatus = "error";
+      priceIndexError =
+        indexError instanceof Error
+          ? indexError.message
+          : "Factory pool price index write failed.";
+      console.error("Kubofun pool price indexing failed:", priceIndexError);
     }
 
     const end = Math.floor(Date.now() / 1000);
@@ -386,8 +491,13 @@ export async function GET(request: Request) {
           const timestamp = toTimestamp(event.timestamp);
           if (timestamp < end - 86_400 || timestamp > end) continue;
 
-          const deltaToken = BigInt(event.delta0);
-          const deltaQuote = BigInt(event.delta1);
+          const tokenIsToken0 = BigInt(tokenAddress) < BigInt(quoteAddress);
+          const deltaToken = BigInt(
+            tokenIsToken0 ? event.delta0 : event.delta1,
+          );
+          const deltaQuote = BigInt(
+            tokenIsToken0 ? event.delta1 : event.delta0,
+          );
 
           if (
             deltaToken === 0n ||
@@ -421,9 +531,16 @@ export async function GET(request: Request) {
       // Price and OHLC data remain usable if the events endpoint is unavailable.
     }
 
-    const volume24h = candles
+    // Candle OHLC/volume is pair-level and may include other pools.
+    // Factory volume and trade counts must use the exact-pool event filters above.
+    const pairVolume24h = candles
       .filter((candle) => candle.time >= end - 86_400)
       .reduce((total, candle) => total + candle.volume, 0);
+
+    const exactPoolVolume24h =
+      exactPoolTradeCount24h > 0
+        ? buyVolume24h + sellVolume24h
+        : null;
 
     const baseline = candles.find(
       (candle) => candle.time <= end - 86_400,
@@ -445,20 +562,19 @@ export async function GET(request: Request) {
         positionId: pool.id ?? null,
         twapExtension: extensionAddress,
         currentPrice,
-        currentPriceQuote:
-          sqrtRatio *
-          sqrtRatio *
-          10 ** (tokenDecimals - quoteDecimals),
+        currentPriceQuote,
         quoteUsdPrice,
+        indexing: {
+          status: priceIndexStatus,
+          error: priceIndexError,
+        },
         priceCurrency: "USD",
         liquidityUsd: null,
-        volume24h,
+        volume24h: exactPoolVolume24h,
+        pairVolume24h,
         priceChange24h,
-        tradeCount:
-          exactPoolTradeCount24h ||
-          candles
-            .filter((candle) => candle.time >= end - 86_400)
-            .reduce((total, candle) => total + candle.trades, 0),
+        priceChangeSource: "Ekubo pair-level OHLC",
+        tradeCount: exactPoolTradeCount24h,
         buyVolume24h,
         sellVolume24h,
         buys24h,

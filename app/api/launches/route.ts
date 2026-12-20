@@ -154,6 +154,75 @@ export async function GET() {
       .map((event) => decodeLaunch(event, strkTokenAddress))
       .sort((a, b) => b.blockNumber - a.blockNumber);
 
+    // Persist only launches decoded from verified factory TokenLaunched events.
+    // The upsert is idempotent and deliberately omits all market-price columns,
+    // so a routine launch refresh cannot reset a previously indexed price.
+    let launchIndexStatus: "saved" | "unavailable" | "error" = "unavailable";
+    let launchIndexError: string | null = null;
+
+    try {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const supabaseKey =
+        process.env.SUPABASE_SERVICE_ROLE_KEY ||
+        process.env.SUPABASE_SECRET_KEY;
+
+      if (supabaseUrl && supabaseKey && launches.length > 0) {
+        const rows = launches.map((launch) => ({
+          token_address: launch.token,
+          transaction_hash: launch.transactionHash,
+          block_number: launch.blockNumber,
+          creator_address: launch.creator,
+          token_name: launch.name,
+          token_symbol: launch.symbol,
+          quote_asset: launch.quoteAsset,
+          quote_symbol: launch.quoteSymbol,
+          position_id: launch.positionId,
+          initial_tick: Number(launch.initialTick),
+          token_supply_raw: launch.tokenSupply,
+          token_amount_in_pool_raw: launch.tokenAmountInPool,
+          launch_fee_strk: launch.launchFeeStrk,
+          event_payload: launch,
+        }));
+
+        const indexUrl = new URL(
+          "/rest/v1/kubo_factory_launches",
+          supabaseUrl,
+        );
+        indexUrl.searchParams.set("on_conflict", "token_address");
+
+        const indexResponse = await fetch(indexUrl.toString(), {
+          method: "POST",
+          headers: {
+            apikey: supabaseKey,
+            Authorization: `Bearer ${supabaseKey}`,
+            "Content-Type": "application/json",
+            Prefer: "resolution=merge-duplicates,return=minimal",
+          },
+          body: JSON.stringify(rows),
+          cache: "no-store",
+          signal: AbortSignal.timeout(10000),
+        });
+
+        if (!indexResponse.ok) {
+          const detail = await indexResponse.text().catch(() => "");
+          throw new Error(
+            `Factory launch index returned HTTP ${indexResponse.status}${detail ? `: ${detail.slice(0, 300)}` : ""}`,
+          );
+        }
+
+        launchIndexStatus = "saved";
+      } else if (launches.length === 0) {
+        launchIndexStatus = "saved";
+      }
+    } catch (indexError) {
+      launchIndexStatus = "error";
+      launchIndexError =
+        indexError instanceof Error
+          ? indexError.message
+          : "Factory launch index write failed.";
+      console.error("Kubofun factory launch indexing failed:", launchIndexError);
+    }
+
     // Profile metadata is optional. Factory events remain the source of truth:
     // a Supabase outage must never hide valid launches.
     try {
@@ -221,6 +290,10 @@ export async function GET() {
         network: "Starknet Mainnet",
         count: launches.length,
         launches,
+        indexing: {
+          status: launchIndexStatus,
+          error: launchIndexError,
+        },
         strk_usd_price: null,
       },
       { headers: { "Cache-Control": "no-store" } },

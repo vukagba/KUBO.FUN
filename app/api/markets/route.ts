@@ -14,6 +14,7 @@ type TokenRecord = {
   views24h: number;
   dexes: Set<string>;
   sources: Set<string>;
+  factoryLaunch: boolean;
 };
 
 type Resource = {
@@ -88,18 +89,115 @@ function ensureToken(
       views24h: 0,
       dexes: new Set<string>(),
       sources: new Set<string>(),
+      factoryLaunch: false,
     };
     map.set(key, token);
   } else {
     if ((token.name === "Unknown token" || !token.name) && details.name) token.name = details.name;
     if ((token.symbol === "UNKNOWN" || !token.symbol) && details.symbol) token.symbol = details.symbol;
     if ((!token.logo_url || !token.logo_url.trim()) && details.logo_url) token.logo_url = details.logo_url;
-    if ((!token.usd_price || token.usd_price <= 0) && details.usd_price && details.usd_price > 0) token.usd_price = details.usd_price;
-    if ((!token.fdv_usd || token.fdv_usd <= 0) && details.fdv_usd && details.fdv_usd > 0) token.fdv_usd = details.fdv_usd;
+    if ((!token.usd_price || token.usd_price <= 0) && details.usd_price && details.usd_price > 0 && !token.factoryLaunch && source !== "Kubofun factory") token.usd_price = details.usd_price;
+    if ((!token.fdv_usd || token.fdv_usd <= 0) && details.fdv_usd && details.fdv_usd > 0 && !token.factoryLaunch && source !== "Kubofun factory") token.fdv_usd = details.fdv_usd;
     if ((!token.total_supply || Number(token.total_supply) <= 0) && details.total_supply != null) token.total_supply = details.total_supply;
+  }
+  if (source === "Kubofun factory") {
+    token.factoryLaunch = true;
+    token.usd_price =
+      details.usd_price != null && details.usd_price > 0
+        ? details.usd_price
+        : null;
+    token.fdv_usd =
+      details.fdv_usd != null && details.fdv_usd > 0
+        ? details.fdv_usd
+        : null;
   }
   if (source) token.sources.add(source);
   return token;
+}
+
+async function loadKubofunFactoryIndex(map: Map<string, TokenRecord>) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SECRET_KEY;
+
+  if (!supabaseUrl || !supabaseKey) return 0;
+
+  let added = 0;
+  const pageSize = 1000;
+
+  for (let offset = 0; offset < 10000; offset += pageSize) {
+    const url = new URL("/rest/v1/kubo_factory_launches", supabaseUrl);
+    url.searchParams.set(
+      "select",
+      "token_address,token_name,token_symbol,token_decimals,token_supply_raw,current_price_usd,price_status",
+    );
+    url.searchParams.set("order", "block_number.desc");
+    url.searchParams.set("limit", String(pageSize));
+    url.searchParams.set("offset", String(offset));
+
+    const response = await fetch(url.toString(), {
+      headers: {
+        apikey: supabaseKey,
+        Authorization: `Bearer ${supabaseKey}`,
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Kubofun factory market index returned HTTP ${response.status}.`);
+    }
+
+    const rows = await response.json();
+    if (!Array.isArray(rows) || rows.length === 0) break;
+
+    for (const row of rows) {
+      const address = String(row.token_address || "");
+      if (!validAddress(address)) continue;
+
+      const decimals = Number(row.token_decimals);
+      const safeDecimals =
+        Number.isInteger(decimals) && decimals >= 0 && decimals <= 36
+          ? decimals
+          : 18;
+
+      const price = row.price_status === "available"
+        ? Number(row.current_price_usd)
+        : 0;
+
+      let supply: number | null = null;
+      try {
+        if (row.token_supply_raw != null) {
+          const rawSupply = BigInt(String(row.token_supply_raw));
+          const parsedSupply = Number(rawSupply) / 10 ** safeDecimals;
+          if (Number.isFinite(parsedSupply) && parsedSupply > 0) {
+            supply = parsedSupply;
+          }
+        }
+      } catch {
+        supply = null;
+      }
+
+      const token = ensureToken(map, address, {
+        name: String(row.token_name || "Unknown token"),
+        symbol: String(row.token_symbol || "UNKNOWN"),
+        decimals: safeDecimals,
+        total_supply: supply,
+        usd_price: Number.isFinite(price) && price > 0 ? price : null,
+        fdv_usd:
+          Number.isFinite(price) && price > 0 && supply != null
+            ? price * supply
+            : null,
+      }, "Kubofun factory");
+
+      if (token) added++;
+    }
+
+    if (rows.length < pageSize) break;
+  }
+
+  return added;
 }
 
 async function fetchJson(url: string, revalidate = 60) {
@@ -262,6 +360,9 @@ async function enrichWithDexScreener(map: Map<string, TokenRecord>) {
             fdv_usd: entry.fdv,
           }, "DEX Screener");
           if (!token) continue;
+          // Factory launches must not inherit price/activity from unrelated
+          // third-party pools. Their own pool index supplies those metrics.
+          if (token.factoryLaunch) continue;
           token.volume24hUsd = Math.max(token.volume24hUsd, volume);
           token.liquidityUsd = Math.max(token.liquidityUsd, liquidity);
           token.trades24h = Math.max(token.trades24h, trades);
@@ -279,15 +380,21 @@ export async function GET() {
     const map = new Map<string, TokenRecord>();
     const sourceStatus: Record<string, string | number> = {};
 
-    const [ekuboCount, launchyCount, dexDiscoveryCount] = await Promise.all([
+    const [ekuboCount, launchyCount, dexDiscoveryCount, kubofunFactoryCount] = await Promise.all([
       loadEkubo(map).catch(() => 0),
       loadLaunchy(map).catch(() => 0),
       loadDexScreenerDiscovery(map).catch(() => 0),
+      loadKubofunFactoryIndex(map).catch((error) => {
+        sourceStatus.kubofunFactoryIndexError =
+          error instanceof Error ? error.message : "Factory index unavailable.";
+        return 0;
+      }),
     ]);
 
     sourceStatus.ekuboTokens = ekuboCount;
     sourceStatus.launchyEntries = launchyCount;
     sourceStatus.dexScreenerDiscovered = dexDiscoveryCount;
+    sourceStatus.kubofunFactoryLaunches = kubofunFactoryCount;
 
     await enrichWithDexScreener(map);
 

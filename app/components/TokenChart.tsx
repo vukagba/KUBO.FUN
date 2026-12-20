@@ -44,6 +44,7 @@ type ChartResponse = {
   sellVolume24h?: number;
   buys24h?: number;
   sells24h?: number;
+  historyError?: string | null;
   error?: string;
 };
 
@@ -84,6 +85,7 @@ export default function TokenChart({
   const [sells24h, setSells24h] = useState(0);
   const [loading, setLoading] = useState(Boolean(quoteAsset));
   const [error, setError] = useState("");
+  const [historyError, setHistoryError] = useState("");
   const [dexPairAddress, setDexPairAddress] = useState("");
   const [dexPairLoading, setDexPairLoading] = useState(!quoteAsset);
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
@@ -122,7 +124,11 @@ export default function TokenChart({
         }
         if (cancelled) return;
 
-        setCandles(Array.isArray(result.candles) ? result.candles : []);
+        const nextCandles = Array.isArray(result.candles) ? result.candles : [];
+        const nextHistoryError = result.historyError || "";
+        // Keep the last good chart during a temporary OHLC provider failure.
+        if (!nextHistoryError || nextCandles.length > 0) setCandles(nextCandles);
+        setHistoryError(nextHistoryError);
         setCurrentPrice(
           result.currentPrice != null && Number.isFinite(result.currentPrice)
             ? result.currentPrice
@@ -354,6 +360,11 @@ export default function TokenChart({
             </span>
           </div>
 
+          {historyError && !error && (
+            <div className="border-b border-amber-500/20 bg-amber-500/5 px-5 py-3 text-xs text-amber-200">
+              Live pool price is available, but historical candles could not refresh: {historyError}
+            </div>
+          )}
           {loading ? (
             <div className="flex h-[440px] items-center justify-center text-sm text-slate-400">
               Loading Ekubo pool history...
@@ -384,7 +395,7 @@ export default function TokenChart({
             <div><p className="text-[10px] font-semibold text-slate-400">QUOTE ASSET</p><p className="mt-1 text-sm font-bold text-[#F4F0E6]">STRK</p></div>
           </div>}
           <div className="border-t border-white/10 px-5 py-3 text-[11px] text-slate-400">
-            {isKuboPool ? "OHLC candles and current price are read from KuboFun’s verified 1% pool only." : "Market chart data is supplied by DEX Screener."}
+            {isKuboPool ? "Current price and pool statistics use the verified KuboFun 1% pool. Historical OHLC candles come from Ekubo pair-level history and may include other pools for the same pair." : "Market chart data is supplied by DEX Screener."}
           </div>
         </>
       ) : dexPairLoading ? (

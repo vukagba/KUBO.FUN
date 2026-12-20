@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
+import { runKuboTradeIndexer } from "@/lib/kubo/trade-indexer";
 
 const CHAIN_ID = "23448594291968334";
 const MAX_TRADES = 30;
@@ -17,6 +18,8 @@ type EkuboPairEvent = {
   transaction_hash: string;
   delta0: string;
   delta1: string;
+  event_index?: number | string;
+  transaction_index?: number | string;
 };
 
 function normalizeAddress(value: string) {
@@ -137,6 +140,29 @@ export async function GET(request: Request) {
 
     const provider = new RpcProvider({ nodeUrl: network.rpcUrl });
 
+    // Advance the historical factory-pool index in bounded block batches.
+    const indexerFactoryAddress =
+      process.env.KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ||
+      process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS;
+
+    if (indexerFactoryAddress) {
+      try {
+        const indexingResult = await runKuboTradeIndexer(
+          provider,
+          indexerFactoryAddress,
+        );
+        console.info("Kubofun historical trade indexing:", indexingResult);
+      } catch (indexingError) {
+        console.error(
+          "Kubofun historical trade indexing failed:",
+          indexingError instanceof Error
+            ? indexingError.message
+            : indexingError,
+        );
+      }
+    }
+
+
     const [extensionResult, decimalsResult] = await Promise.all([
       provider.callContract({
         contractAddress: factoryAddress,
@@ -164,8 +190,9 @@ export async function GET(request: Request) {
 
     const quoteDecimals = quoteSymbol === "STRK" ? 18 : 6;
 
-    // Query in token/quote order. Ekubo's pair endpoint returns
-    // delta0 and delta1 in this requested pair order.
+    // Ekubo pool token ordering is canonical numeric address order.
+    // delta0 belongs to token0 and delta1 belongs to token1.
+    const tokenIsToken0 = BigInt(tokenAddress) < BigInt(quoteAddress);
     const eventsUrl = new URL(
       `https://prod-api.ekubo.org/tokens/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/events`,
     );
@@ -180,7 +207,16 @@ export async function GET(request: Request) {
       : [];
 
     const swaps = events
-      .filter((event) => {
+      .map((event) => ({
+        event,
+        eventIndex:
+          event.event_index !== undefined &&
+          Number.isSafeInteger(Number(event.event_index)) &&
+          Number(event.event_index) >= 0
+            ? Number(event.event_index)
+            : null,
+      }))
+      .filter(({ event }) => {
         if (event.type !== 0) return false;
 
         try {
@@ -195,9 +231,13 @@ export async function GET(request: Request) {
           return false;
         }
       })
-      .map((event) => {
-        const deltaToken = BigInt(event.delta0);
-        const deltaQuote = BigInt(event.delta1);
+      .map(({ event, eventIndex }) => {
+        const deltaToken = BigInt(
+          tokenIsToken0 ? event.delta0 : event.delta1,
+        );
+        const deltaQuote = BigInt(
+          tokenIsToken0 ? event.delta1 : event.delta0,
+        );
 
         if (
           deltaToken === 0n ||
@@ -216,6 +256,7 @@ export async function GET(request: Request) {
           : deltaQuote;
 
         return {
+          eventIndex,
           side: deltaToken < 0n ? "BUY" as const : "SELL" as const,
           tokenAmountRaw: tokenAmountRaw.toString(),
           quoteAmountRaw: quoteAmountRaw.toString(),
@@ -237,10 +278,126 @@ export async function GET(request: Request) {
       [...new Set(swaps.map((trade) => trade.transactionHash))],
     );
 
-    const trades = swaps.map((trade) => ({
+    let trades = swaps.map((trade) => ({
       ...trade,
       trader: traderByHash.get(trade.transactionHash) ?? null,
     }));
+
+    // Save only the already-verified exact-pool events. Repeated requests
+    // upsert by token, quote asset, transaction and event index.
+    let tradeIndexStatus: "saved" | "unavailable" | "error" = "unavailable";
+    let tradeIndexError: string | null = null;
+
+    try {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const supabaseKey =
+        process.env.SUPABASE_SERVICE_ROLE_KEY ||
+        process.env.SUPABASE_SECRET_KEY;
+
+      const persistableTrades = trades.filter(
+        (trade): trade is typeof trade & { eventIndex: number } =>
+          trade.eventIndex !== null,
+      );
+
+      if (supabaseUrl && supabaseKey && persistableTrades.length > 0) {
+        const rows = persistableTrades.map((trade) => ({
+          token_address: tokenAddress,
+          quote_asset: quoteAddress,
+          transaction_hash: trade.transactionHash,
+          event_index: trade.eventIndex,
+          event_timestamp: new Date(trade.timestamp * 1000).toISOString(),
+          trader_address: trade.trader,
+          executor_address: trade.executor,
+          side: trade.side,
+          token_amount_raw: trade.tokenAmountRaw,
+          quote_amount_raw: trade.quoteAmountRaw,
+          token_amount: trade.tokenAmount,
+          quote_amount: trade.quoteAmount,
+        }));
+
+        const indexUrl = new URL(
+          "/rest/v1/kubo_pool_trades",
+          supabaseUrl,
+        );
+        indexUrl.searchParams.set(
+          "on_conflict",
+          "token_address,quote_asset,transaction_hash,event_index",
+        );
+
+        const indexResponse = await fetch(indexUrl.toString(), {
+          method: "POST",
+          headers: {
+            apikey: supabaseKey,
+            Authorization: `Bearer ${supabaseKey}`,
+            "Content-Type": "application/json",
+            Prefer: "resolution=merge-duplicates,return=minimal",
+          },
+          body: JSON.stringify(rows),
+          cache: "no-store",
+          signal: AbortSignal.timeout(10000),
+        });
+
+        if (!indexResponse.ok) {
+          const detail = await indexResponse.text().catch(() => "");
+          throw new Error(
+            `Pool trade index returned HTTP ${indexResponse.status}${detail ? `: ${detail.slice(0, 300)}` : ""}`,
+          );
+        }
+
+        tradeIndexStatus = "saved";
+
+        // Read the durable, deduplicated trade history back for the response.
+        const historyUrl = new URL(
+          "/rest/v1/kubo_pool_trades",
+          supabaseUrl,
+        );
+        historyUrl.searchParams.set(
+          "select",
+          "event_index,event_timestamp,transaction_hash,trader_address,executor_address,side,token_amount_raw,quote_amount_raw,token_amount,quote_amount",
+        );
+        historyUrl.searchParams.set("token_address", `eq.${tokenAddress}`);
+        historyUrl.searchParams.set("quote_asset", `eq.${quoteAddress}`);
+        historyUrl.searchParams.set("order", "event_timestamp.desc");
+        historyUrl.searchParams.set("limit", "1000");
+
+        const historyResponse = await fetch(historyUrl.toString(), {
+          headers: {
+            apikey: supabaseKey,
+            Authorization: `Bearer ${supabaseKey}`,
+          },
+          cache: "no-store",
+          signal: AbortSignal.timeout(10000),
+        });
+
+        if (historyResponse.ok) {
+          const historyRows = await historyResponse.json();
+          if (Array.isArray(historyRows) && historyRows.length > 0) {
+            trades = historyRows.map((row: any) => ({
+              eventIndex: Number(row.event_index || 0),
+              side: row.side === "BUY" ? "BUY" as const : "SELL" as const,
+              tokenAmountRaw: String(row.token_amount_raw),
+              quoteAmountRaw: String(row.quote_amount_raw),
+              tokenAmount: String(row.token_amount),
+              quoteAmount: String(row.quote_amount),
+              timestamp: Math.floor(Date.parse(String(row.event_timestamp)) / 1000),
+              transactionHash: normalizeAddress(String(row.transaction_hash)),
+              executor: row.executor_address ? normalizeAddress(String(row.executor_address)) : "",
+              trader: row.trader_address ? normalizeAddress(String(row.trader_address)) : null,
+              poolFeeBps: 100,
+            }));
+          }
+        }
+      } else if (trades.length === 0) {
+        tradeIndexStatus = "saved";
+      }
+    } catch (indexError) {
+      tradeIndexStatus = "error";
+      tradeIndexError =
+        indexError instanceof Error
+          ? indexError.message
+          : "Pool trade index write failed.";
+      console.error("Kubofun pool trade indexing failed:", tradeIndexError);
+    }
 
     return Response.json({
       success: true,
@@ -249,6 +406,10 @@ export async function GET(request: Request) {
       token: tokenAddress,
       quoteAsset: quoteSymbol,
       count: trades.length,
+      indexing: {
+        status: tradeIndexStatus,
+        error: tradeIndexError,
+      },
       trades,
     }, {
       headers: { "Cache-Control": "no-store" },

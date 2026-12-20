@@ -126,7 +126,7 @@ export default function LaunchTradeHistory({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold">{title}</h2>
-          <p className="mt-1 text-xs text-slate-400">Pool-specific swaps · recent 24h · latest 30 events; trader attribution uses the Starknet transaction sender</p>
+          <p className="mt-1 text-xs text-slate-400">Verified Kubofun pool swaps · saved indexed history (up to 1,000 events); trader attribution uses the Starknet transaction sender</p>
         </div>
         <span className="text-xs text-slate-400">{view === "top-traders" ? rankedTraders.length : visibleTrades.length} {view === "top-traders" ? "traders" : "trades"}</span>
       </div>
