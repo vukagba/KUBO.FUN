@@ -237,7 +237,6 @@ export default function WalletConnect() {
                 Detected wallets — choose one
               </p>
               {wallets.map((detectedWallet, index) => {
-                const detectedAccount = detectedWallet.accounts?.[0];
                 const isSelected = wallet?.features["starknet:walletApi"].id ===
                   detectedWallet.features["starknet:walletApi"].id;
                 return (
@@ -253,7 +252,7 @@ export default function WalletConnect() {
                         {detectedWallet.name}
                       </span>
                       <span className="block truncate text-[10px] text-white/55">
-                        {detectedAccount?.address ? shortenAddress(detectedAccount.address) : "Unlock to connect"}
+                        {detectedWallet.features["starknet:walletApi"].id}
                       </span>
                     </span>
                     <span className="shrink-0 text-[10px] text-[#E4C47B]">
