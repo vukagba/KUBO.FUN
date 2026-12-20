@@ -81,6 +81,10 @@ export default function CreateToken() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [symbol, setSymbol] = useState("");
+  const [description, setDescription] = useState("");
+  const [websiteUrl, setWebsiteUrl] = useState("");
+  const [xUrl, setXUrl] = useState("");
+  const [telegramUrl, setTelegramUrl] = useState("");
   const [quoteAsset, setQuoteAsset] = useState<"STRK" | "USDC">("STRK");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -135,13 +139,19 @@ export default function CreateToken() {
     return data.url;
   }
 
-  async function saveLaunchImages(tokenAddress: string) {
-    if (!logo) return;
-    const logoUrl = await uploadImage(logo);
+  async function saveLaunchMetadata(tokenAddress: string) {
+    const logoUrl = logo ? await uploadImage(logo) : null;
     const response = await fetch("/api/launchpad/metadata", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tokenAddress, logoUrl }),
+      body: JSON.stringify({
+        tokenAddress,
+        logoUrl,
+        description,
+        websiteUrl,
+        xUrl,
+        telegramUrl,
+      }),
     });
     const data = await response.json();
     if (!response.ok || !data.success) {
@@ -240,17 +250,15 @@ export default function CreateToken() {
       const hash = await submitWalletTransaction(wallet, calls);
       setTxHash(hash);
 
-      if (logo) {
-        try {
-          const tokenAddress = await findLaunchedToken(hash);
-          await saveLaunchImages(tokenAddress);
-        } catch (mediaError) {
-          setError(
-            mediaError instanceof Error
-              ? `Launch submitted. Logo saving needs attention: ${mediaError.message}`
-              : "Launch submitted, but logo saving failed.",
-          );
-        }
+      try {
+        const tokenAddress = await findLaunchedToken(hash);
+        await saveLaunchMetadata(tokenAddress);
+      } catch (mediaError) {
+        setError(
+          mediaError instanceof Error
+            ? `Launch submitted. Token profile saving needs attention: ${mediaError.message}`
+            : "Launch submitted, but token profile saving failed.",
+        );
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Token launch failed.");
@@ -380,6 +388,55 @@ export default function CreateToken() {
                       className={inputClass}
                     />
                     <span className="mt-1 block text-xs text-slate-400">Up to 10 letters or numbers.</span>
+                  </label>
+
+                  <label className={labelClass}>
+                    Description
+                    <textarea
+                      value={description}
+                      onChange={(event) => setDescription(event.target.value)}
+                      maxLength={500}
+                      rows={3}
+                      placeholder="Describe your token"
+                      className={inputClass}
+                    />
+                    <span className="mt-1 block text-right text-[11px] text-slate-400">{description.length}/500</span>
+                  </label>
+
+                  <label className={labelClass}>
+                    Website URL
+                    <input
+                      type="url"
+                      value={websiteUrl}
+                      onChange={(event) => setWebsiteUrl(event.target.value)}
+                      maxLength={200}
+                      placeholder="https://example.com"
+                      className={inputClass}
+                    />
+                  </label>
+
+                  <label className={labelClass}>
+                    X URL
+                    <input
+                      type="url"
+                      value={xUrl}
+                      onChange={(event) => setXUrl(event.target.value)}
+                      maxLength={200}
+                      placeholder="https://x.com/yourproject"
+                      className={inputClass}
+                    />
+                  </label>
+
+                  <label className={labelClass}>
+                    Telegram URL
+                    <input
+                      type="url"
+                      value={telegramUrl}
+                      onChange={(event) => setTelegramUrl(event.target.value)}
+                      maxLength={200}
+                      placeholder="https://t.me/yourproject"
+                      className={inputClass}
+                    />
                   </label>
 
                   <ImagePicker
