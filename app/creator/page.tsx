@@ -53,7 +53,7 @@ export default function CreatorDashboardPage() {
         const response = await fetch("/api/launches", { cache: "no-store" });
         const data: unknown = await response.json();
         if (!response.ok || !data || typeof data !== "object" || !("success" in data) || data.success !== true || !("launches" in data) || !Array.isArray(data.launches)) {
-          throw new Error("Kubo Mainnet launch index is unavailable.");
+          throw new Error("KuboFun Mainnet launch index is unavailable.");
         }
         const mine = (data.launches as Launch[]).filter((launch) => sameAddress(launch.creator, account.address));
         if (active) setLaunches(mine);
@@ -68,18 +68,18 @@ export default function CreatorDashboardPage() {
   }, [account?.address]);
 
   return (
-    <main className="min-h-screen bg-[#101A2A] px-4 py-8 text-[#F4F0E6] sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-[#101A2A] px-4 py-8 text-[#F4F0E6] sm:px-6 lg:px-8 kubofun-theme-page">
       <div className="mx-auto max-w-6xl">
         <header className="border-b border-white/10 pb-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">Kubo · Creator dashboard</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">KuboFun · Creator dashboard</p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight">Your launches</h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400">Manage creator fee allocation and review tokens launched through Kubo’s direct Ekubo factory.</p>
+          <p className="mt-2 max-w-2xl text-sm text-slate-400">Manage creator fee allocation and review tokens launched through KuboFun’s direct Ekubo factory.</p>
         </header>
 
         {!account?.address ? (
           <section className="mt-8 rounded-2xl border border-white/10 bg-[#17263A] p-8 text-center">
             <h2 className="text-lg font-semibold">Connect your Starknet wallet</h2>
-            <p className="mt-2 text-sm text-slate-400">Connect the creator wallet used to launch your Kubo tokens.</p>
+            <p className="mt-2 text-sm text-slate-400">Connect the creator wallet used to launch your KuboFun tokens.</p>
           </section>
         ) : loading ? (
           <p className="mt-8 text-sm text-slate-400">Loading your Mainnet launches…</p>
@@ -87,8 +87,8 @@ export default function CreatorDashboardPage() {
           <p className="mt-8 rounded-xl border border-red-400/20 bg-red-400/5 p-4 text-sm text-red-200">{error}</p>
         ) : launches.length === 0 ? (
           <section className="mt-8 rounded-2xl border border-white/10 bg-[#17263A] p-8 text-center">
-            <h2 className="text-lg font-semibold">No Kubo launches found</h2>
-            <p className="mt-2 text-sm text-slate-400">Launches are matched against your connected wallet address and the configured Kubo Mainnet factory.</p>
+            <h2 className="text-lg font-semibold">No KuboFun launches found</h2>
+            <p className="mt-2 text-sm text-slate-400">Launches are matched against your connected wallet address and the configured KuboFun Mainnet factory.</p>
             <Link href="/#create-token" className="mt-4 inline-flex rounded-lg bg-[#D6B66C] px-4 py-2 text-sm font-semibold text-[#101A2A]">Create a token</Link>
           </section>
         ) : (

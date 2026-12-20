@@ -49,7 +49,7 @@ export async function GET(request: Request) {
     const tokenAddress = normalizeAddress(tokenInput);
     const interval = intervalInput;
     if (quoteSymbol !== "STRK" && quoteSymbol !== "USDC") {
-      return Response.json({ success: false, error: "Unsupported Kubo quote asset." }, { status: 400 });
+      return Response.json({ success: false, error: "Unsupported KuboFun quote asset." }, { status: 400 });
     }
 
     const network = KUBO_CHAIN_CONFIG.mainnet;
@@ -57,7 +57,7 @@ export async function GET(request: Request) {
       process.env.KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
       process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
       "";
-    if (!factoryAddress) throw new Error("Kubo factory address is not configured.");
+    if (!factoryAddress) throw new Error("KuboFun factory address is not configured.");
     const provider = new RpcProvider({ nodeUrl: network.rpcUrl });
     const [extensionResult, decimalsResult] = await Promise.all([
       provider.callContract({
@@ -73,13 +73,13 @@ export async function GET(request: Request) {
     ]);
     const twapExtensionAddress = normalizeAddress(extensionResult[0] ?? "0x0");
     if (BigInt(twapExtensionAddress) === 0n) {
-      throw new Error("Kubo factory did not return a deployed TWAP extension.");
+      throw new Error("KuboFun factory did not return a deployed TWAP extension.");
     }
     const quoteAddress = quoteSymbol === "STRK" ? network.strk : network.usdc;
     const quoteDecimals = quoteSymbol === "STRK" ? STRK_DECIMALS : USDC_DECIMALS;
     const tokenDecimals = Number(BigInt(decimalsResult[0] ?? "0"));
     if (!Number.isInteger(tokenDecimals) || tokenDecimals < 0 || tokenDecimals > 36) {
-      throw new Error("On-chain Kubo token decimals are invalid or unavailable.");
+      throw new Error("On-chain KuboFun token decimals are invalid or unavailable.");
     }
 
     const expectedFee = KUBO_POOL_FEE_1_PERCENT.toString();
@@ -111,7 +111,7 @@ export async function GET(request: Request) {
 
     if (!pool?.pool_id || !pool.state?.sqrt_ratio) {
       return Response.json(
-        { success: false, error: "The Kubo 1% token0-only Ekubo pool is not indexed yet." },
+        { success: false, error: "The KuboFun 1% token0-only Ekubo pool is not indexed yet." },
         { status: 404 },
       );
     }
@@ -132,17 +132,17 @@ export async function GET(request: Request) {
     const end = Math.floor(Date.now() / 1000);
     const start = end - Math.max(interval * 180, 86_400);
     // Use the pool-level endpoint, not pair OHLC: pair OHLC aggregates every
-    // pool for the token pair and could mix unrelated liquidity into Kubo's chart.
+    // pool for the token pair and could mix unrelated liquidity into KuboFun's chart.
     const history = await getJson(
       `https://prod-api.ekubo.org/pools/${CHAIN_ID}/${network.ekuboCore}/${BigInt(pool.pool_id).toString()}/price/history?interval=${interval}&start=${start}&end=${end}`,
-      "Kubo pool OHLC history",
+      "KuboFun pool OHLC history",
     );
 
     const priceScale = 10 ** (tokenDecimals - quoteDecimals) * quoteUsdPrice;
     const sqrtRatio = Number(BigInt(pool.state.sqrt_ratio)) / Q128;
     const currentPrice = sqrtRatio * sqrtRatio * priceScale;
 
-    // Read TVL for this exact Kubo pool. Pair-wide liquidity can include
+    // Read TVL for this exact KuboFun pool. Pair-wide liquidity can include
     // unrelated pools for the same token pair, so it is not a valid fallback.
     let liquidityUsd: number | null = null;
     try {
@@ -151,7 +151,7 @@ export async function GET(request: Request) {
       );
       tvlUrl.searchParams.set("coreAddress", network.ekuboCore);
       tvlUrl.searchParams.set("poolId", BigInt(pool.pool_id).toString());
-      const tvl = await getJson(tvlUrl.toString(), "Kubo pool TVL");
+      const tvl = await getJson(tvlUrl.toString(), "KuboFun pool TVL");
       const balances = Array.isArray(tvl.tvlByToken) ? tvl.tvlByToken : [];
       const tokenBalanceRaw = BigInt(
         balances.find((entry: any) => normalizeAddress(entry.token) === normalizeAddress(tokenAddress))?.balance ?? "0",
@@ -212,7 +212,7 @@ export async function GET(request: Request) {
     return Response.json(
       {
         success: true,
-        source: "Ekubo pool OHLC (Kubo pool only)",
+        source: "Ekubo pool OHLC (KuboFun pool only)",
         network: "Starknet Mainnet",
         token: normalizeAddress(tokenAddress),
         quoteAsset: quoteSymbol,
@@ -233,7 +233,7 @@ export async function GET(request: Request) {
     );
   } catch (error) {
     return Response.json(
-      { success: false, error: error instanceof Error ? error.message : "Could not load the Kubo Ekubo pool." },
+      { success: false, error: error instanceof Error ? error.message : "Could not load the KuboFun Ekubo pool." },
       { status: 502, headers: { "Cache-Control": "no-store" } },
     );
   }

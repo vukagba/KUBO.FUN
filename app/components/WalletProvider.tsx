@@ -55,7 +55,7 @@ const MAINNET_CHAIN = "starknet:0x534e5f4d41494e";
 function assertMainnetAccount(account: StarknetWalletAccount) {
   const activeChain = account.chains?.[0]?.toLowerCase();
   if (activeChain !== MAINNET_CHAIN) {
-    throw new Error("Kubo supports Starknet Mainnet only. Switch your wallet to Mainnet and reconnect.");
+    throw new Error("KuboFun supports Starknet Mainnet only. Switch your wallet to Mainnet and reconnect.");
   }
 }
 
@@ -81,7 +81,7 @@ function assertMainnetAccount(account: StarknetWalletAccount) {
       ({ accounts }) => {
         const nextAccount = accounts?.[0] ?? null;
         if (nextAccount && nextAccount.chains?.[0]?.toLowerCase() !== MAINNET_CHAIN) {
-          setError("Kubo supports Starknet Mainnet only. Switch your wallet to Mainnet.");
+          setError("KuboFun supports Starknet Mainnet only. Switch your wallet to Mainnet.");
           setAccount(null);
           setWallet(null);
           return;

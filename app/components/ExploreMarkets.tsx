@@ -161,9 +161,9 @@ export default function ExploreMarkets({
             liquidityUsd: Number(launch.liquidityUsd) > 0 ? Number(launch.liquidityUsd) : null,
             trades24h: existing?.trades24h ?? 0,
             dexes: existing?.dexes ?? [],
-            sources: Array.from(new Set([...(existing?.sources ?? []), "Kubo Factory"])),
+            sources: Array.from(new Set([...(existing?.sources ?? []), "KuboFun Factory"])),
             created_at: existing?.created_at ?? null,
-            source: "Kubo Factory",
+            source: "KuboFun Factory",
             isOurLaunch: true,
             positionId: launch.positionId,
             creator: launch.creator,
@@ -214,13 +214,13 @@ export default function ExploreMarkets({
   const paginatedTokens = filtered.slice((safeCurrentPage - 1) * TOKENS_PER_PAGE, safeCurrentPage * TOKENS_PER_PAGE);
 
   return (
-    <main className="min-h-screen bg-[#101A2A] px-4 py-8 text-[#F3F0E8] sm:px-6 lg:px-10">
+    <main className="min-h-screen bg-[#101A2A] px-4 py-8 text-[#F3F0E8] sm:px-6 lg:px-10 kubofun-explore-page">
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-col gap-5 border-b border-white/10 pb-7 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-slate-400">Starknet ecosystem</p>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Markets</h1>
-            <p className="mt-2 max-w-2xl text-sm text-slate-300">Explore Starknet tokens and Kubo launches with direct Ekubo liquidity.</p>
+            <p className="mt-2 max-w-2xl text-sm text-slate-300">Explore Starknet tokens and KuboFun launches with direct Ekubo liquidity.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link href="/discover" className="rounded-xl border border-white/15 bg-[#202E40] px-4 py-2.5 text-sm font-semibold text-slate-100 hover:bg-[#26364B]">Our launches</Link>
@@ -285,7 +285,7 @@ export default function ExploreMarkets({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <h2 className="truncate text-base font-bold text-[#F3F0E8] group-hover:text-[#E5C47D]">{token.name}</h2>
-                        {token.isOurLaunch && <span className="shrink-0 rounded-md border border-[#D6B66C] bg-[#D8B66C]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#765713]">Kubo</span>}
+                        {token.isOurLaunch && <span className="shrink-0 rounded-md border border-[#D6B66C] bg-[#D8B66C]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#765713]">KuboFun</span>}
                       </div>
                       <p className="mt-1 truncate text-xs font-medium text-slate-400">{token.symbol} · {shortAddress(token.address)}</p>
                       <p className="mt-1 truncate text-[10px] text-slate-500">{token.sources.join(" · ") || token.source || "Starknet"}</p>

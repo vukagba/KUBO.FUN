@@ -293,12 +293,12 @@ export default function CreateToken() {
 
       {open && (
         <div
-          className="fixed inset-0 z-[75] md:left-[48px] flex items-center justify-center overflow-y-auto bg-[#07111F]/90 p-3 backdrop-blur-sm sm:p-6"
+          className="kubofun-create-modal-backdrop fixed inset-0 z-[75] md:left-[48px] flex items-center justify-center overflow-y-auto bg-[#07111F]/90 p-3 backdrop-blur-sm sm:p-6"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !loading) closeCreateToken();
           }}
         >
-          <div className="my-auto flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#D8B66C]/40 bg-[#142238] shadow-[0_24px_90px_rgba(0,0,0,0.18)]">
+          <div className="kubofun-create-modal my-auto flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#D8B66C]/40 bg-[#142238] shadow-[0_24px_90px_rgba(0,0,0,0.18)]">
             <div className="flex items-center justify-between border-b border-white/15 px-5 py-5 sm:px-7">
               <div>
                 <p className="text-[10px] uppercase tracking-[0.22em] text-[#D8B66C]">
@@ -452,7 +452,7 @@ export default function CreateToken() {
                   </div>
 
                   <p className="text-xs leading-5 text-slate-400">
-                    Kubo and the creator deposit no STRK or USDC. The token-only concentrated position starts at the selected fixed quote-asset valuation; buyers bring the quote asset when they trade.
+                    KuboFun and the creator deposit no STRK or USDC. The token-only concentrated position starts at the selected fixed quote-asset valuation; buyers bring the quote asset when they trade.
                   </p>
                   <p className="text-xs leading-5 text-slate-400">
                     Creator first buy is not available yet.
@@ -483,7 +483,7 @@ export default function CreateToken() {
                       <span className="text-slate-100">50 STRK</span>
                     </div>
                     <div className="flex items-center justify-between px-4 py-3 text-sm">
-                      <span className="text-slate-400">Creator / Kubo / Ekubo</span>
+                      <span className="text-slate-400">Creator / KuboFun / Ekubo</span>
                       <span className="text-slate-100">40% / 40% / 20%</span>
                     </div>
                   </div>
@@ -511,7 +511,7 @@ export default function CreateToken() {
                 </button>
 
                 <p className="pb-1 text-center text-xs leading-5 text-slate-400">
-                  The 50 STRK creation fee is separate from liquidity. No quote-token deposit is required from you or Kubo.
+                  The 50 STRK creation fee is separate from liquidity. No quote-token deposit is required from you or KuboFun.
                 </p>
               </div>
             )}

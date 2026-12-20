@@ -408,8 +408,8 @@ function TokenDetailsContent() {
           };
         }
 
-        // Kubo launches are valued only from their direct Ekubo pool. External DEX
-        // prices are reserved for tokens that were not launched through Kubo.
+        // KuboFun launches are valued only from their direct Ekubo pool. External DEX
+        // prices are reserved for tokens that were not launched through KuboFun.
         const indexedKuboPrice =
           kuboPoolData?.success &&
           Number.isFinite(Number(kuboPoolData.currentPrice)) &&
@@ -654,7 +654,7 @@ function TokenDetailsContent() {
               <div className="rounded-xl border border-[#D8B65C] bg-[#142238] p-4">
                 <p className="text-xs text-[#F4F0E6]">Market cap</p>
                 <p className="mt-2 text-xl font-bold">{ownLaunch && nativeFdvUsd != null ? compactUsd(nativeFdvUsd) : dexData?.marketCap != null || dexData?.fdv != null ? compactUsd(dexData.marketCap ?? dexData.fdv) : "Unavailable"}</p>
-                <p className="mt-1 text-[11px] text-[#F4F0E6]">{ownLaunch && nativeFdvUsd != null ? "Kubo direct-Ekubo FDV (USD)" : dexData?.marketCap != null ? "DEX Screener" : dexData?.fdv != null ? "Reported FDV" : "USD conversion unavailable"}</p>
+                <p className="mt-1 text-[11px] text-[#F4F0E6]">{ownLaunch && nativeFdvUsd != null ? "KuboFun direct-Ekubo FDV (USD)" : dexData?.marketCap != null ? "DEX Screener" : dexData?.fdv != null ? "Reported FDV" : "USD conversion unavailable"}</p>
               </div>
               <div className="rounded-xl border border-[#D8B65C] bg-[#142238] p-4">
                 <p className="text-xs text-[#F4F0E6]">24h change</p>
@@ -671,7 +671,7 @@ function TokenDetailsContent() {
               <div className="rounded-xl border border-[#D8B65C] bg-[#142238] p-4">
                 <p className="text-xs text-[#F4F0E6]">Price</p>
                 <p className="mt-2 text-xl font-bold text-[#F4F0E6]">{displayedTokenPrice}</p>
-                <p className="mt-1 text-[11px] text-[#F4F0E6]">{token?.usd_price != null ? (ownLaunch ? "Kubo Ekubo pool" : dexPriceAvailable ? "DEX Screener" : usingEstimatedPrice ? "Ekubo quote estimate" : "USD indexed price") : ownLaunch ? "Kubo pool price unavailable" : "Price feed unavailable"}</p>
+                <p className="mt-1 text-[11px] text-[#F4F0E6]">{token?.usd_price != null ? (ownLaunch ? "KuboFun Ekubo pool" : dexPriceAvailable ? "DEX Screener" : usingEstimatedPrice ? "Ekubo quote estimate" : "USD indexed price") : ownLaunch ? "KuboFun pool price unavailable" : "Price feed unavailable"}</p>
               </div>
             </section>
 
@@ -736,7 +736,7 @@ function TokenDetailsContent() {
                         />
                       ) : (
                         <p className="py-8 text-center text-sm text-slate-400">
-                          This trade-history view indexes Kubo factory launches. External-token trades are not indexed here.
+                          This trade-history view indexes KuboFun factory launches. External-token trades are not indexed here.
                         </p>
                       )}
                     </div>
@@ -757,7 +757,7 @@ function TokenDetailsContent() {
                       {ownLaunch ? (
                         <LaunchTradeHistory tokenAddress={address} tokenSymbol={token.symbol} quoteAsset={ownLaunch.quoteSymbol} view="wallet" />
                       ) : (
-                        <p className="py-8 text-center text-sm text-slate-400">Wallet trade history is available for Kubo launches.</p>
+                        <p className="py-8 text-center text-sm text-slate-400">Wallet trade history is available for KuboFun launches.</p>
                       )}
                     </div>
                   )}
@@ -767,7 +767,7 @@ function TokenDetailsContent() {
                       {ownLaunch ? (
                         <LaunchTradeHistory tokenAddress={address} tokenSymbol={token.symbol} quoteAsset={ownLaunch.quoteSymbol} view="top-traders" />
                       ) : (
-                        <p className="py-8 text-center text-sm text-slate-400">Top trader rankings are available for Kubo launches.</p>
+                        <p className="py-8 text-center text-sm text-slate-400">Top trader rankings are available for KuboFun launches.</p>
                       )}
                     </div>
                   )}
@@ -838,7 +838,7 @@ function TokenDetailsContent() {
       <footer className="mt-16 border-t border-white/10 bg-[#101A2A] px-5 py-8">
         <div className="mx-auto max-w-6xl">
           <p className="font-black tracking-tight">
-            KUBO<span className="text-[#C99A2E]">.FUN</span>
+            KUBO<span className="text-[#C99A2E]">FUN</span>
           </p>
           <p className="mt-2 text-xs text-[#F4F0E6]">
             Built for the Starknet ecosystem.

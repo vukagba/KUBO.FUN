@@ -87,7 +87,7 @@ export default function WalletSignIn({ mode = "login", nextPath }: Props) {
       if (!verifyResponse.ok) throw new Error(result.error || "Wallet ownership could not be verified.");
 
       if (result.linked) {
-        setMessage("Wallet verified and linked to your StarkLaunch account. You can now use it to sign in.");
+        setMessage("Wallet verified and linked to your KuboFun account. You can now use it to sign in.");
         router.refresh();
         return;
       }

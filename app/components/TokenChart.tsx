@@ -304,7 +304,7 @@ export default function TokenChart({
         <div>
           <h2 className="text-xl font-bold text-[#F4F0E6]">Price chart</h2>
           <p className="mt-1 text-xs text-slate-400">
-            {isKuboPool ? `Live Kubo Ekubo pool history · ${quoteAsset} / USD` : "Trading chart powered by DEX Screener."}
+            {isKuboPool ? `Live KuboFun Ekubo pool history · ${quoteAsset} / USD` : "Trading chart powered by DEX Screener."}
           </p>
         </div>
         {isDirectToken && (
@@ -384,7 +384,7 @@ export default function TokenChart({
             <div><p className="text-[10px] font-semibold text-slate-400">QUOTE ASSET</p><p className="mt-1 text-sm font-bold text-[#F4F0E6]">STRK</p></div>
           </div>}
           <div className="border-t border-white/10 px-5 py-3 text-[11px] text-slate-400">
-            {isKuboPool ? "OHLC candles and current price are read from Kubo’s verified 1% pool only." : "Market chart data is supplied by DEX Screener."}
+            {isKuboPool ? "OHLC candles and current price are read from KuboFun’s verified 1% pool only." : "Market chart data is supplied by DEX Screener."}
           </div>
         </>
       ) : dexPairLoading ? (

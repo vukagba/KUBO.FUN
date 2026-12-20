@@ -17,7 +17,7 @@ function felt(value: string | undefined): bigint {
 function decodeByteArray(data: string[], start: number): { value: string; next: number } {
   const wordCount = Number(felt(data[start]));
   if (!Number.isSafeInteger(wordCount) || wordCount < 0 || wordCount > 4) {
-    throw new Error("Invalid ByteArray word count in Kubo launch event.");
+    throw new Error("Invalid ByteArray word count in KuboFun launch event.");
   }
 
   let cursor = start + 1;
@@ -27,7 +27,7 @@ function decodeByteArray(data: string[], start: number): { value: string; next: 
   const pendingLength = Number(felt(data[cursor++]));
 
   if (!Number.isSafeInteger(pendingLength) || pendingLength < 0 || pendingLength > 31) {
-    throw new Error("Invalid ByteArray pending length in Kubo launch event.");
+    throw new Error("Invalid ByteArray pending length in KuboFun launch event.");
   }
 
   const fullHex = fullWords
@@ -50,7 +50,7 @@ function normalizeAddress(value: string): string {
 
 function decodeLaunch(event: StarknetEvent, strkTokenAddress: string) {
   const token = event.keys[1];
-  if (!token) throw new Error("Kubo launch event is missing its token key.");
+  if (!token) throw new Error("KuboFun launch event is missing its token key.");
 
   let cursor = 0;
   const creator = event.data[cursor++];
@@ -171,7 +171,7 @@ export async function GET() {
       {
         success: false,
         source: "kubo-direct-ekubo-factory-events",
-        error: error instanceof Error ? error.message : "Unable to read Kubo factory events.",
+        error: error instanceof Error ? error.message : "Unable to read KuboFun factory events.",
       },
       { status: 502, headers: { "Cache-Control": "no-store" } },
     );

@@ -138,7 +138,7 @@ export default function CreatorFeeSettings({
       return;
     }
     if (!factoryAddress) {
-      setMessage("Kubo factory address is not configured.");
+      setMessage("KuboFun factory address is not configured.");
       return;
     }
     if (!valid) {
@@ -254,12 +254,12 @@ export default function CreatorFeeSettings({
   if (!isCreator) return null;
 
   return (
-    <section className="mt-5 rounded-2xl border border-white/10 bg-[#101A2A] p-5">
+    <section className="kubofun-creator-fee-panel mt-5 rounded-2xl border border-white/10 bg-[#101A2A] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold text-[#F4F0E6]">Creator fee allocation</h3>
           <p className="mt-1 text-xs leading-5 text-slate-400">
-            Ekubo takes its 20% protocol share first. Kubo treasury always receives 50% of the remaining LP fees.
+            Ekubo takes its 20% protocol share first. KuboFun treasury always receives 50% of the remaining LP fees.
             You control the other 50%.
           </p>
         </div>

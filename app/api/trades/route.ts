@@ -75,17 +75,17 @@ export async function GET(request: Request) {
     const quoteSymbol = (searchParams.get("quoteAsset") ?? "USDC").toUpperCase();
 
     if (!/^0x[0-9a-fA-F]{1,64}$/.test(tokenInput) || BigInt(tokenInput) === 0n) {
-      return Response.json({ success: false, error: "A valid Kubo token address is required." }, { status: 400 });
+      return Response.json({ success: false, error: "A valid KuboFun token address is required." }, { status: 400 });
     }
     if (quoteSymbol !== "STRK" && quoteSymbol !== "USDC") {
-      return Response.json({ success: false, error: "Unsupported Kubo quote asset." }, { status: 400 });
+      return Response.json({ success: false, error: "Unsupported KuboFun quote asset." }, { status: 400 });
     }
 
     const network = KUBO_CHAIN_CONFIG.mainnet;
     const tokenAddress = normalizeAddress(tokenInput);
     const quoteAddress = quoteSymbol === "STRK" ? network.strk : network.usdc;
     if (BigInt(tokenAddress) >= BigInt(quoteAddress)) {
-      return Response.json({ success: false, error: "The token is not ordered as token0 for its Kubo launch pool." }, { status: 409 });
+      return Response.json({ success: false, error: "The token is not ordered as token0 for its KuboFun launch pool." }, { status: 409 });
     }
 
     const factoryAddress =
@@ -93,7 +93,7 @@ export async function GET(request: Request) {
       process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
       "";
     if (!factoryAddress) {
-      return Response.json({ success: false, error: "Kubo factory address is not configured." }, { status: 503 });
+      return Response.json({ success: false, error: "KuboFun factory address is not configured." }, { status: 503 });
     }
 
     const provider = new RpcProvider({ nodeUrl: network.rpcUrl });
@@ -111,10 +111,10 @@ export async function GET(request: Request) {
     ]);
 
     const extensionAddress = normalizeAddress(extensionResult[0] ?? "0x0");
-    if (BigInt(extensionAddress) === 0n) throw new Error("Kubo factory returned no TWAP extension.");
+    if (BigInt(extensionAddress) === 0n) throw new Error("KuboFun factory returned no TWAP extension.");
     const tokenDecimals = Number(BigInt(decimalsResult[0] ?? "0"));
     if (!Number.isInteger(tokenDecimals) || tokenDecimals < 0 || tokenDecimals > 36) {
-      throw new Error("On-chain Kubo token decimals are invalid or unavailable.");
+      throw new Error("On-chain KuboFun token decimals are invalid or unavailable.");
     }
     const quoteDecimals = quoteSymbol === "STRK" ? 18 : 6;
 
@@ -129,7 +129,7 @@ export async function GET(request: Request) {
     for (let page = 0; page < 5 && !pool; page++) {
       const url = new URL(poolUrl);
       if (cursor) url.searchParams.set("after", cursor);
-      const poolResponse = await getJson(url.toString(), "Kubo Ekubo pool lookup");
+      const poolResponse = await getJson(url.toString(), "KuboFun Ekubo pool lookup");
       pool = (poolResponse.pools ?? []).find((candidate: any) => {
         const key = candidate.pool_key;
         return key &&
@@ -144,7 +144,7 @@ export async function GET(request: Request) {
     }
 
     if (!pool?.pool_id) {
-      return Response.json({ success: false, error: "The Kubo 1% pool is not indexed yet." }, { status: 404 });
+      return Response.json({ success: false, error: "The KuboFun 1% pool is not indexed yet." }, { status: 404 });
     }
 
     const eventsUrl = new URL(
@@ -204,7 +204,7 @@ export async function GET(request: Request) {
   } catch (error) {
     return Response.json({
       success: false,
-      error: error instanceof Error ? error.message : "Could not load Kubo trade history.",
+      error: error instanceof Error ? error.message : "Could not load KuboFun trade history.",
     }, { status: 502, headers: { "Cache-Control": "no-store" } });
   }
 }

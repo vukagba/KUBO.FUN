@@ -1,9 +1,10 @@
-﻿"use client";
+"use client";
 
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import WalletConnect from "./WalletConnect";
+import ThemeToggle from "./ThemeToggle";
 
 type SearchToken = {
   address: string;
@@ -32,10 +33,8 @@ function SidebarLink({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`group flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold transition ${
-        active
-          ? "border border-[#C7A45A]/30 bg-[#C7A45A]/15 text-white"
-          : "text-slate-400 hover:bg-[#17263A]/[0.06] hover:text-white"
+      className={`kubofun-sidebar-link group flex h-11 w-full items-center gap-3 rounded-xl border px-3 text-sm font-semibold transition ${
+        active ? "kubofun-sidebar-link-active" : ""
       }`}
     >
       <span className="flex h-5 w-5 shrink-0 items-center justify-center">
@@ -60,9 +59,9 @@ function GlobalSidebar() {
       id="global-sidebar"
       className="fixed left-0 top-0 z-[80] hidden h-screen w-[220px] flex-col border-r border-white/[0.08] bg-[#0D192A]/95 px-4 py-5 backdrop-blur-xl md:flex"
     >
-      <Link href="/" title="Kubo.fun home" className="mb-8 flex h-12 shrink-0 items-center gap-3 px-1">
+      <Link href="/" title="KuboFun home" className="mb-8 flex h-12 shrink-0 items-center gap-3 px-1">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#C7A45A]/35 bg-[#17263A] text-lg font-black tracking-tight text-[#E2C47D]">K</span>
-        <span className="whitespace-nowrap rounded-md bg-[#F5F0E5] px-2 py-1 text-lg font-extrabold tracking-tight text-[#111827]">KUBO</span>
+        <span className="whitespace-nowrap rounded-md bg-[#F5F0E5] px-2 py-1 text-lg font-extrabold tracking-tight text-[#111827]">KUBO<span className="text-[#B58A3B]">FUN</span></span>
       </Link>
 
       <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-600">
@@ -112,11 +111,6 @@ function GlobalSidebar() {
           </svg>
         </SidebarLink>
 
-        <SidebarLink href="/#create-token" label="Create Token" active={false}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </SidebarLink>
       </nav>
 
     </aside>
@@ -291,6 +285,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
       <div className="min-h-screen md:pl-[220px]">
         <header className="sticky top-0 z-[90] flex h-[68px] items-center justify-end gap-3 border-b border-[#A98743]/20 bg-[#101A2A]/90 px-4 backdrop-blur-xl sm:px-6">
           <GlobalSearch />
+          <ThemeToggle />
           <div className="relative z-[100] shrink-0">
             <WalletConnect />
           </div>
@@ -299,7 +294,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
         <main>{children}</main>
         <footer className="border-t border-white/[0.08] px-6 py-6">
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-            <span>© {new Date().getFullYear()} Kubo.fun</span>
+            <span>© {new Date().getFullYear()} kubofun.app</span>
 
           </div>
         </footer>
@@ -311,7 +306,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
 
 export default function AppShell({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#101A2A]" aria-label="Loading Kubo" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#101A2A]" aria-label="Loading KuboFun" />}>
       <AppShellContent>{children}</AppShellContent>
     </Suspense>
   );

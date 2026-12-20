@@ -119,7 +119,7 @@ export default function HolderRewardsManager({
     });
     setHolderRewardsEnabled(Number(allocation[1] ?? "0") > 0);
     const address = result[0] ?? "";
-    if (!address || BigInt(address) === 0n) throw new Error("Kubo rewards distributor is not configured.");
+    if (!address || BigInt(address) === 0n) throw new Error("KuboFun rewards distributor is not configured.");
     setDistributor(address);
 
     const [pendingData, epochData] = await Promise.all([

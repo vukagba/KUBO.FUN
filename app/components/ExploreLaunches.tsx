@@ -55,16 +55,16 @@ export default function ExploreLaunches() {
       const response = await fetch("/api/launches", { cache: "no-store" });
       const data = await response.json();
       if (!response.ok || !data?.success || !Array.isArray(data.launches)) {
-        throw new Error(data?.error || "Could not load Kubo factory launches.");
+        throw new Error(data?.error || "Could not load KuboFun factory launches.");
       }
       if (data.configured === false) {
         setLaunches([]);
-        setError("Kubo Mainnet factory is not configured yet. No legacy factory launches are shown.");
+        setError("KuboFun Mainnet factory is not configured yet. No legacy factory launches are shown.");
         return;
       }
       setLaunches(data.launches);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load Kubo launches.");
+      setError(err instanceof Error ? err.message : "Unable to load KuboFun launches.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -96,17 +96,17 @@ export default function ExploreLaunches() {
   const latestBlock = launches.reduce((latest, launch) => Math.max(latest, Number(launch.blockNumber) || 0), 0);
 
   return (
-    <main className="min-h-screen bg-[#101A2A] text-[#F3F0E8]">
+    <main className="min-h-screen bg-[#101A2A] text-[#F3F0E8] kubofun-explore-page">
       <div className="mx-auto max-w-[1500px] px-4 py-7 sm:px-6 lg:px-8 lg:py-10">
         <header className="flex flex-col justify-between gap-5 border-b border-white/10 pb-7 md:flex-row md:items-end">
           <div>
             <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-slate-300">
               <span className="h-2 w-2 rounded-full bg-[#D6B66C]" />
-              Kubo factory
+              KuboFun factory
             </div>
             <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Discover launches</h1>
             <p className="mt-2 max-w-2xl text-sm text-slate-300">
-              Every token shown here comes from Kubo’s direct Ekubo factory on Starknet Mainnet.
+              Every token shown here comes from KuboFun’s direct Ekubo factory on Starknet Mainnet.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -154,8 +154,8 @@ export default function ExploreLaunches() {
         <section className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-[#202E40]">
           <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5">
             <div>
-              <h2 className="text-sm font-semibold">Kubo launches</h2>
-              <p className="mt-0.5 text-xs text-slate-400">Kubo TokenLaunched events are the source of truth. Unindexed market metrics are not fabricated.</p>
+              <h2 className="text-sm font-semibold">KuboFun launches</h2>
+              <p className="mt-0.5 text-xs text-slate-400">KuboFun TokenLaunched events are the source of truth. Unindexed market metrics are not fabricated.</p>
             </div>
             <span className="text-xs tabular-nums text-slate-400">{loading ? "Loading…" : `${visibleLaunches.length} results`}</span>
           </div>
@@ -200,7 +200,7 @@ export default function ExploreLaunches() {
           </div>
         </section>
 
-        <p className="mt-3 text-[11px] leading-5 text-slate-400">Only tokens emitted by the configured Kubo Mainnet factory are listed. Price, FDV, volume and liquidity are intentionally omitted until a reliable Factory-token market index is connected.</p>
+        <p className="mt-3 text-[11px] leading-5 text-slate-400">Only tokens emitted by the configured KuboFun Mainnet factory are listed. Price, FDV, volume and liquidity are intentionally omitted until a reliable Factory-token market index is connected.</p>
       </div>
     </main>
   );

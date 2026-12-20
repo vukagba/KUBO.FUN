@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import WalletSignIn from "@/app/components/WalletSignIn";
@@ -158,7 +159,7 @@ export default function AuthControl({ variant = "standalone" }: AuthControlProps
         </button>
 
         <div className="mb-6 pr-8">
-          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#D6B66C]">Kubo account</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#D6B66C]">KuboFun account</p>
           <h2 id="kubo-signin-title" className="mt-2 text-2xl font-bold tracking-tight">Welcome back</h2>
           <p className="mt-2 text-sm leading-6 text-slate-400">
             Sign in with your Starknet wallet or receive a secure link by email.
@@ -211,6 +212,11 @@ export default function AuthControl({ variant = "standalone" }: AuthControlProps
     </div>
   ) : null;
 
+  const signInModalPortal =
+    signInModal && typeof document !== "undefined"
+      ? createPortal(signInModal, document.body)
+      : null;
+
   if (variant === "dropdown") {
     if (!user) {
       return (
@@ -228,7 +234,7 @@ export default function AuthControl({ variant = "standalone" }: AuthControlProps
               Sign in or create account
             </button>
           </div>
-          {signInModal}
+          {signInModalPortal}
         </>
       );
     }
@@ -260,7 +266,7 @@ export default function AuthControl({ variant = "standalone" }: AuthControlProps
         >
           Sign in
         </button>
-        {signInModal}
+        {signInModalPortal}
       </>
     );
   }

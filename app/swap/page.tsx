@@ -267,7 +267,7 @@ export default function SwapPage() {
         tokenOutAddress === ETH ? { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 } : null;
     })(), [tokens, tokenOutAddress, factoryLaunches]);
 
-  // Factory event data adds Kubo tokens to the selector; a fresh Ekubo quote is still required to trade them.
+  // Factory event data adds KuboFun tokens to the selector; a fresh Ekubo quote is still required to trade them.
   const tokenInLaunch = factoryLaunches.find(
     launch => launch.token.toLowerCase() === tokenInAddress.toLowerCase()
   ) ?? null;
@@ -287,7 +287,7 @@ export default function SwapPage() {
     catch { return 0n; }
   }, [amount, tokenIn]);
 
-  // Kubo launch fees are embedded in the pool fee; no second app surcharge.
+  // KuboFun launch fees are embedded in the pool fee; no second app surcharge.
   const routerInputAmount = inputAmount;
 
   const activeSlippage = slippageMode === "custom" ? customSlippage : slippageMode;
@@ -628,7 +628,7 @@ export default function SwapPage() {
 
   return (
     <>
-      <section className="border-b border-white/10 bg-[#101A2A] px-4 py-7 text-white sm:px-8">
+      <section className="kubofun-trade-surface border-b border-white/10 bg-[#101A2A] px-4 py-7 text-white sm:px-8">
         <div className="mx-auto max-w-[1120px]">
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#D6B66C]">
             Starknet trading
@@ -645,7 +645,7 @@ export default function SwapPage() {
         </div>
       </section>
 
-          <main className="min-h-screen bg-[#101A2A] px-4 py-8 text-[#F3F0E8] sm:px-8">
+          <main className="kubofun-trade-surface min-h-screen bg-[#101A2A] px-4 py-8 text-[#F3F0E8] sm:px-8">
       <div className="mx-auto max-w-[1120px]">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -796,7 +796,7 @@ export default function SwapPage() {
             </section>
             <section className="rounded-2xl border border-white/10 bg-[#202E40] p-5 text-xs leading-5 text-slate-300">
               <p className="font-semibold text-[#D6B66C]">Execution safety</p>
-              <p className="mt-2">Before enabling the Swap button, Kubo simulates account execution for the complete multicall on Starknet Mainnet: token transfer, Ekubo routed swap, on-chain minimum received check and unused-input refund. Your wallet separately performs its own signing and validation when you approve the transaction.</p>
+              <p className="mt-2">Before enabling the Swap button, KuboFun simulates account execution for the complete multicall on Starknet Mainnet: token transfer, Ekubo routed swap, on-chain minimum received check and unused-input refund. Your wallet separately performs its own signing and validation when you approve the transaction.</p>
             </section>
           </aside>
         </div>
