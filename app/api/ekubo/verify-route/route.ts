@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { RpcProvider, transaction } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
+import { getKuboLaunchQuote } from "@/lib/kubo/launch-quote";
 
 const CHAIN_ID = "23448594291968334";
 const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
@@ -149,11 +150,23 @@ export async function POST(request: Request) {
     const grossAmount = BigInt(amount);
     const amountToSwap = grossAmount;
     if (amountToSwap <= 0n) throw new Error("Swap amount must be positive.");
-    const quoterUrl = ["https://prod-api-quoter.ekubo.org", CHAIN_ID, amountToSwap.toString(), tokenIn, tokenOut].join("/");
-    const quoteResponse = await fetch(quoterUrl, { cache: "no-store", signal: AbortSignal.timeout(12000) });
-    const quote = await quoteResponse.json() as EkuboQuote & { quote_timestamp: number };
-    if (!quoteResponse.ok) {
-      return Response.json({ success: false, simulated: false, error: "Ekubo could not quote this pair." }, { status: 502 });
+    const kuboQuote = await getKuboLaunchQuote(
+      tokenIn,
+      tokenOut,
+      amountToSwap.toString(),
+    );
+
+    let quote: EkuboQuote & { quote_timestamp: number };
+
+    if (kuboQuote) {
+      quote = kuboQuote.quote as EkuboQuote & { quote_timestamp: number };
+    } else {
+      const quoterUrl = ["https://prod-api-quoter.ekubo.org", CHAIN_ID, amountToSwap.toString(), tokenIn, tokenOut].join("/");
+      const quoteResponse = await fetch(quoterUrl, { cache: "no-store", signal: AbortSignal.timeout(12000) });
+      if (!quoteResponse.ok) {
+        return Response.json({ success: false, simulated: false, error: "Ekubo could not quote this pair." }, { status: 502 });
+      }
+      quote = await quoteResponse.json() as EkuboQuote & { quote_timestamp: number };
     }
     const quoteAge = Math.floor(Date.now() / 1000) - Number(quote.quote_timestamp);
     if (!Number.isSafeInteger(Number(quote.quote_timestamp)) || quoteAge < -5 || quoteAge > 15) {
@@ -305,11 +318,18 @@ export async function GET(request: Request) {
       return Response.json({ success: false, error: "Valid distinct token addresses and a positive base-unit amount are required." }, { status: 400 });
     }
 
-    const quoterUrl = ["https://prod-api-quoter.ekubo.org", CHAIN_ID, amount, tokenIn, tokenOut].join("/");
-    const quoteResponse = await fetch(quoterUrl, { cache: "no-store", signal: AbortSignal.timeout(12000) });
-    const quote = await quoteResponse.json() as EkuboQuote;
-    if (!quoteResponse.ok) {
-      return Response.json({ success: false, error: "Ekubo could not quote this pair." }, { status: 502 });
+    const kuboQuote = await getKuboLaunchQuote(tokenIn, tokenOut, amount);
+    let quote: EkuboQuote;
+
+    if (kuboQuote) {
+      quote = kuboQuote.quote as EkuboQuote;
+    } else {
+      const quoterUrl = ["https://prod-api-quoter.ekubo.org", CHAIN_ID, amount, tokenIn, tokenOut].join("/");
+      const quoteResponse = await fetch(quoterUrl, { cache: "no-store", signal: AbortSignal.timeout(12000) });
+      if (!quoteResponse.ok) {
+        return Response.json({ success: false, error: "Ekubo could not quote this pair." }, { status: 502 });
+      }
+      quote = await quoteResponse.json() as EkuboQuote;
     }
 
     const encoded = encodeSwaps(quote, tokenIn, tokenOut, BigInt(amount));

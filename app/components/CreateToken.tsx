@@ -81,6 +81,10 @@ export default function CreateToken() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [symbol, setSymbol] = useState("");
+  const [description, setDescription] = useState("");
+  const [website, setWebsite] = useState("");
+  const [xUrl, setXUrl] = useState("");
+  const [telegramUrl, setTelegramUrl] = useState("");
   const [quoteAsset, setQuoteAsset] = useState<"STRK" | "USDC">("STRK");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -135,17 +139,23 @@ export default function CreateToken() {
     return data.url;
   }
 
-  async function saveLaunchImages(tokenAddress: string) {
-    if (!logo) return;
-    const logoUrl = await uploadImage(logo);
+  async function saveLaunchMetadata(tokenAddress: string) {
+    const logoUrl = logo ? await uploadImage(logo) : null;
     const response = await fetch("/api/launchpad/metadata", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tokenAddress, logoUrl }),
+      body: JSON.stringify({
+        tokenAddress,
+        logoUrl,
+        description: description.trim(),
+        websiteUrl: website.trim(),
+        xUrl: xUrl.trim(),
+        telegramUrl: telegramUrl.trim(),
+      }),
     });
     const data = await response.json();
     if (!response.ok || !data.success) {
-      throw new Error(data.error || "Logo uploaded, but token metadata could not be saved.");
+      throw new Error(data.error || "Token profile details could not be saved.");
     }
   }
 
@@ -240,15 +250,15 @@ export default function CreateToken() {
       const hash = await submitWalletTransaction(wallet, calls);
       setTxHash(hash);
 
-      if (logo) {
+      if (logo || description.trim() || website.trim() || xUrl.trim() || telegramUrl.trim()) {
         try {
           const tokenAddress = await findLaunchedToken(hash);
-          await saveLaunchImages(tokenAddress);
+          await saveLaunchMetadata(tokenAddress);
         } catch (mediaError) {
           setError(
             mediaError instanceof Error
-              ? `Launch submitted. Logo saving needs attention: ${mediaError.message}`
-              : "Launch submitted, but logo saving failed.",
+              ? `Launch submitted. Token profile saving needs attention: ${mediaError.message}`
+              : "Launch submitted, but token profile saving failed.",
           );
         }
       }
@@ -293,12 +303,12 @@ export default function CreateToken() {
 
       {open && (
         <div
-          className="kubofun-create-modal-backdrop fixed inset-0 z-[75] md:left-[48px] flex items-center justify-center overflow-y-auto bg-[#07111F]/90 p-3 backdrop-blur-sm sm:p-6"
+          className="kubofun-create-modal-backdrop fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#07111F]/90 p-3 backdrop-blur-sm sm:p-6"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !loading) closeCreateToken();
           }}
         >
-          <div className="kubofun-create-modal my-auto flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#D8B66C]/40 bg-[#142238] shadow-[0_24px_90px_rgba(0,0,0,0.18)]">
+          <div className="kubofun-create-modal my-auto flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#D8B66C]/40 bg-[#142238] shadow-[0_24px_90px_rgba(0,0,0,0.18)]">
             <div className="flex items-center justify-between border-b border-white/15 px-5 py-5 sm:px-7">
               <div>
                 <p className="text-[10px] uppercase tracking-[0.22em] text-[#D8B66C]">
@@ -392,11 +402,100 @@ export default function CreateToken() {
                   <p className="text-xs leading-5 text-slate-400">
                     The logo is saved to your token profile after the launch event is indexed.
                   </p>
+                  <label className={labelClass}>
+                    Description <span className="text-xs text-slate-400">(optional)</span>
+                    <textarea
+                      value={description}
+                      onChange={(event) => setDescription(event.target.value.slice(0, 500))}
+                      maxLength={500}
+                      rows={3}
+                      placeholder="What is this project about?"
+                      className={inputClass}
+                    />
+                    <span className="mt-1 block text-right text-[11px] text-slate-400">{description.length}/500</span>
+                  </label>
+                  <label className={labelClass}>
+                    Website <span className="text-xs text-slate-400">(optional)</span>
+                    <input value={website} onChange={(event) => setWebsite(event.target.value)} type="url" placeholder="https://yourproject.com" className={inputClass} />
+                  </label>
+                  <label className={labelClass}>
+                    X <span className="text-xs text-slate-400">(optional)</span>
+                    <input value={xUrl} onChange={(event) => setXUrl(event.target.value)} type="url" placeholder="https://x.com/yourproject" className={inputClass} />
+                  </label>
+                  <label className={labelClass}>
+                    Telegram <span className="text-xs text-slate-400">(optional)</span>
+                    <input value={telegramUrl} onChange={(event) => setTelegramUrl(event.target.value)} type="url" placeholder="https://t.me/yourcommunity" className={inputClass} />
+                  </label>
                 </section>
 
                 <section className="space-y-4">
                   <div className="flex items-center gap-3">
                     <span className="text-xs tracking-[0.18em] text-[#D8B66C]">02</span>
+                    <h3 className="text-base font-normal text-[#F4F0E6]">Fee split</h3>
+                    <div className="h-px flex-1 bg-white/10" />
+                  </div>
+
+                  <div className="rounded-2xl border border-[#D8B66C]/30 bg-[#0D1929] p-4 sm:p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-medium text-[#F4F0E6]">Fixed trading fee</p>
+                        <p className="mt-1 text-xs leading-5 text-slate-400">
+                          Every swap pays a 1% pool fee. This is fixed by the current KuboFun contract.
+                        </p>
+                      </div>
+                      <span className="rounded-full border border-[#D8B66C]/40 px-3 py-1 text-sm font-semibold text-[#E5C47D]">
+                        1%
+                      </span>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                        <p className="text-lg font-semibold text-[#F4F0E6]">20%</p>
+                        <p className="mt-1 text-[11px] text-slate-400">Ekubo</p>
+                      </div>
+                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                        <p className="text-lg font-semibold text-[#F4F0E6]">40%</p>
+                        <p className="mt-1 text-[11px] text-slate-400">KuboFun treasury</p>
+                      </div>
+                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                        <p className="text-lg font-semibold text-[#F4F0E6]">40%</p>
+                        <p className="mt-1 text-[11px] text-slate-400">Creator side</p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                      <p className="text-xs font-medium text-slate-200">Creator-side split</p>
+                      <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
+                        <div>
+                          <p className="text-base font-semibold text-[#F4F0E6]">100%</p>
+                          <p className="text-[11px] text-slate-400">Creator wallet</p>
+                        </div>
+                        <div>
+                          <p className="text-base font-semibold text-[#F4F0E6]">0%</p>
+                          <p className="text-[11px] text-slate-400">Holders</p>
+                        </div>
+                        <div>
+                          <p className="text-base font-semibold text-[#F4F0E6]">0%</p>
+                          <p className="text-[11px] text-slate-400">Burn / buyback</p>
+                        </div>
+                      </div>
+                      <p className="mt-3 text-xs leading-5 text-slate-400">
+                        These are the current default settings. After launch, the token creator can change this split from the token page. Holder rewards need the creator to assign holder amounts.
+                      </p>
+                    </div>
+
+                    <div className="mt-4 rounded-xl bg-[#D8B66C]/10 p-3">
+                      <p className="text-xs font-medium text-[#E5C47D]">Fee example</p>
+                      <p className="mt-1 text-xs leading-5 text-slate-300">
+                        On a 1,000 STRK trade, a 1% fee is 10 STRK: 2 STRK to Ekubo, 4 STRK to the KuboFun treasury and 4 STRK to the creator side. With the default split, the creator wallet receives all 4 STRK.
+                      </p>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="space-y-4">
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs tracking-[0.18em] text-[#D8B66C]">03</span>
                     <h3 className="text-base font-normal text-[#F4F0E6]">Launch settings</h3>
                     <div className="h-px flex-1 bg-white/10" />
                   </div>
@@ -461,7 +560,7 @@ export default function CreateToken() {
 
                 <section className="space-y-4">
                   <div className="flex items-center gap-3">
-                    <span className="text-xs tracking-[0.18em] text-[#D8B66C]">03</span>
+                    <span className="text-xs tracking-[0.18em] text-[#D8B66C]">04</span>
                     <h3 className="text-base font-normal text-[#F4F0E6]">Review launch</h3>
                     <div className="h-px flex-1 bg-white/10" />
                   </div>

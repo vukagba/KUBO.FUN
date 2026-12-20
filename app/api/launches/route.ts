@@ -154,6 +154,65 @@ export async function GET() {
       .map((event) => decodeLaunch(event, strkTokenAddress))
       .sort((a, b) => b.blockNumber - a.blockNumber);
 
+    // Profile metadata is optional. Factory events remain the source of truth:
+    // a Supabase outage must never hide valid launches.
+    try {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const supabaseKey =
+        process.env.SUPABASE_SERVICE_ROLE_KEY ||
+        process.env.SUPABASE_SECRET_KEY;
+
+      if (supabaseUrl && supabaseKey && launches.length > 0) {
+        const addresses = [...new Set(launches.map((launch) => launch.token))];
+        const metadataQuery = new URLSearchParams({
+          select: "token_address,logo_url,description,website_url,x_url,telegram_url",
+          token_address: `in.(${addresses.join(",")})`,
+        });
+
+        const metadataResponse = await fetch(
+          `${supabaseUrl}/rest/v1/token_metadata?${metadataQuery.toString()}`,
+          {
+            headers: {
+              apikey: supabaseKey,
+              Authorization: `Bearer ${supabaseKey}`,
+            },
+            cache: "no-store",
+            signal: AbortSignal.timeout(8000),
+          },
+        );
+
+        if (metadataResponse.ok) {
+          const rows = await metadataResponse.json();
+          const metadataByAddress = new Map(
+            (Array.isArray(rows) ? rows : []).map((row: any) => [
+              normalizeAddress(String(row.token_address)),
+              row,
+            ]),
+          );
+
+          for (const launch of launches) {
+            const metadata: any = metadataByAddress.get(normalizeAddress(launch.token));
+            if (metadata) {
+              Object.assign(launch, {
+                logo_url: metadata.logo_url ?? null,
+                description: metadata.description ?? null,
+                website_url: metadata.website_url ?? null,
+                x_url: metadata.x_url ?? null,
+                telegram_url: metadata.telegram_url ?? null,
+              });
+            }
+          }
+        } else {
+          console.warn("KuboFun profile metadata lookup failed:", metadataResponse.status);
+        }
+      }
+    } catch (metadataError) {
+      console.warn(
+        "KuboFun profile metadata is temporarily unavailable:",
+        metadataError instanceof Error ? metadataError.message : "Unknown metadata error",
+      );
+    }
+
     return Response.json(
       {
         success: true,

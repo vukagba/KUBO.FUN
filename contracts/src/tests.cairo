@@ -10,6 +10,7 @@ use ekubo::math::max_liquidity::max_liquidity_for_token0;
 use ekubo::math::delta::amount0_delta;
 use ekubo::math::swap::swap_result;
 use ekubo::math::ticks::max_sqrt_ratio;
+use ekubo::math::ticks::min_sqrt_ratio;
 use starknet::{ClassHash, ContractAddress};
 use core::traits::TryInto;
 
@@ -286,4 +287,39 @@ fn pedersen_hash_on_elements_matches_starknet_js_reference_vector() {
         state.finalize() == 0x148141e8f7db29d005a0187669a56f0790d7e8c2c5b2d780e4d8b9e436a5521,
         'PEDERSEN_HASH_VECTOR_MISMATCH',
     );
+}
+
+
+#[test]
+fn kubofun_sell_math_after_first_buy_returns_strk() {
+    let fee: u128 = 3_402_823_669_209_384_634_633_746_074_317_682_114;
+    let opening_sqrt: u256 =
+        2_406_159_691_680_045_115_450_337_724_776_250_528;
+    let liquidity: u128 = 7_071_066_059_228_444_773_902_915;
+
+    // First Buy: 1 STRK in, KUBOFUN out.
+    let buy = swap_result(
+        opening_sqrt,
+        liquidity,
+        max_sqrt_ratio(),
+        i129 { mag: 1_000_000_000_000_000_000, sign: false },
+        true,
+        fee,
+    );
+
+    assert(buy.calculated_amount > 0, 'BUY_RETURNED_NO_TOKEN');
+
+    // Then Sell: 1 KUBOFUN in, STRK out.
+    let sell = swap_result(
+        buy.sqrt_ratio_next,
+        liquidity,
+        min_sqrt_ratio(),
+        i129 { mag: 1_000_000_000_000_000_000, sign: false },
+        false,
+        fee,
+    );
+
+    assert(sell.consumed_amount.mag > 0, 'SELL_CONSUMED_NO_TOKEN');
+    assert(sell.calculated_amount > 0, 'SELL_RETURNED_NO_STRK');
+    assert(sell.sqrt_ratio_next < buy.sqrt_ratio_next, 'SELL_PRICE_DID_NOT_FALL');
 }

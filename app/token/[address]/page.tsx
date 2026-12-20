@@ -19,6 +19,10 @@ type Token = {
   address: string;
   decimals: number | null;
   logo_url?: string | null;
+  description?: string | null;
+  website_url?: string | null;
+  x_url?: string | null;
+  telegram_url?: string | null;
   total_supply?: number | string | null;
   usd_price?: number | null;
   volume24hRaw?: string;
@@ -474,10 +478,16 @@ function TokenDetailsContent() {
           decimals,
 
           logo_url:
+            ownLaunchMatch?.logo_url ||
             ekuboToken?.logo_url ||
             scanToken.logo_url ||
             scanToken.logoUrl ||
             null,
+
+          description: ownLaunchMatch?.description ?? null,
+          website_url: ownLaunchMatch?.website_url ?? null,
+          x_url: ownLaunchMatch?.x_url ?? null,
+          telegram_url: ownLaunchMatch?.telegram_url ?? null,
 
           total_supply:
             ekuboToken?.total_supply ??
@@ -645,6 +655,24 @@ function TokenDetailsContent() {
                     <button onClick={copyAddress} className="text-[#F4F0E6] hover:text-[#c58a08]">Copy</button>
                     {copyMessage && <span className="text-[#F4F0E6]">{copyMessage}</span>}
                   </div>
+                  {token.description && (
+                    <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">
+                      {token.description}
+                    </p>
+                  )}
+                  {(token.website_url || token.x_url || token.telegram_url) && (
+                    <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-semibold">
+                      {token.website_url && /^https?:\/\//i.test(token.website_url) && (
+                        <a href={token.website_url} target="_blank" rel="noopener noreferrer" aria-label="Website" title="Website" className="rounded-md border border-white/15 px-3 py-1.5 hover:border-[#D8B65C]">↗ Website</a>
+                      )}
+                      {token.x_url && /^https?:\/\//i.test(token.x_url) && (
+                        <a href={token.x_url} target="_blank" rel="noopener noreferrer" aria-label="X" title="X" className="rounded-md border border-white/15 px-3 py-1.5 hover:border-[#D8B65C]">𝕏</a>
+                      )}
+                      {token.telegram_url && /^https?:\/\//i.test(token.telegram_url) && (
+                        <a href={token.telegram_url} target="_blank" rel="noopener noreferrer" aria-label="Telegram" title="Telegram" className="rounded-md border border-white/15 px-3 py-1.5 hover:border-[#D8B65C]">Telegram ↗</a>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
               <Link href="/" className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#F4F0E6] hover:bg-[#101A2A]">← Markets</Link>
