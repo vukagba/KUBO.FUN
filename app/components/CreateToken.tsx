@@ -82,7 +82,7 @@ export default function CreateToken() {
   const [name, setName] = useState("");
   const [symbol, setSymbol] = useState("");
   const [description, setDescription] = useState("");
-  const [website, setWebsite] = useState("");
+  const [websiteUrl, setWebsiteUrl] = useState("");
   const [xUrl, setXUrl] = useState("");
   const [telegramUrl, setTelegramUrl] = useState("");
   const [quoteAsset, setQuoteAsset] = useState<"STRK" | "USDC">("STRK");
@@ -148,7 +148,7 @@ export default function CreateToken() {
         tokenAddress,
         logoUrl,
         description: description.trim(),
-        websiteUrl: website.trim(),
+        websiteUrl: websiteUrl.trim(),
         xUrl: xUrl.trim(),
         telegramUrl: telegramUrl.trim(),
       }),
@@ -250,7 +250,7 @@ export default function CreateToken() {
       const hash = await submitWalletTransaction(wallet, calls);
       setTxHash(hash);
 
-      if (logo || description.trim() || website.trim() || xUrl.trim() || telegramUrl.trim()) {
+      if (logo || description.trim() || websiteUrl.trim() || xUrl.trim() || telegramUrl.trim()) {
         try {
           const tokenAddress = await findLaunchedToken(hash);
           await saveLaunchMetadata(tokenAddress);
@@ -392,6 +392,55 @@ export default function CreateToken() {
                     <span className="mt-1 block text-xs text-slate-400">Up to 10 letters or numbers.</span>
                   </label>
 
+                  <label className={labelClass}>
+                    Description
+                    <textarea
+                      value={description}
+                      onChange={(event) => setDescription(event.target.value)}
+                      maxLength={500}
+                      rows={3}
+                      placeholder="Describe your token"
+                      className={inputClass}
+                    />
+                    <span className="mt-1 block text-right text-[11px] text-slate-400">{description.length}/500</span>
+                  </label>
+
+                  <label className={labelClass}>
+                    Website URL
+                    <input
+                      type="url"
+                      value={websiteUrl}
+                      onChange={(event) => setWebsiteUrl(event.target.value)}
+                      maxLength={200}
+                      placeholder="https://example.com"
+                      className={inputClass}
+                    />
+                  </label>
+
+                  <label className={labelClass}>
+                    X URL
+                    <input
+                      type="url"
+                      value={xUrl}
+                      onChange={(event) => setXUrl(event.target.value)}
+                      maxLength={200}
+                      placeholder="https://x.com/yourproject"
+                      className={inputClass}
+                    />
+                  </label>
+
+                  <label className={labelClass}>
+                    Telegram URL
+                    <input
+                      type="url"
+                      value={telegramUrl}
+                      onChange={(event) => setTelegramUrl(event.target.value)}
+                      maxLength={200}
+                      placeholder="https://t.me/yourproject"
+                      className={inputClass}
+                    />
+                  </label>
+
                   <ImagePicker
                     title="Token logo"
                     description="PNG, JPG or WebP · Up to 8 MB"
@@ -402,30 +451,6 @@ export default function CreateToken() {
                   <p className="text-xs leading-5 text-slate-400">
                     The logo is saved to your token profile after the launch event is indexed.
                   </p>
-                  <label className={labelClass}>
-                    Description <span className="text-xs text-slate-400">(optional)</span>
-                    <textarea
-                      value={description}
-                      onChange={(event) => setDescription(event.target.value.slice(0, 500))}
-                      maxLength={500}
-                      rows={3}
-                      placeholder="What is this project about?"
-                      className={inputClass}
-                    />
-                    <span className="mt-1 block text-right text-[11px] text-slate-400">{description.length}/500</span>
-                  </label>
-                  <label className={labelClass}>
-                    Website <span className="text-xs text-slate-400">(optional)</span>
-                    <input value={website} onChange={(event) => setWebsite(event.target.value)} type="url" placeholder="https://yourproject.com" className={inputClass} />
-                  </label>
-                  <label className={labelClass}>
-                    X <span className="text-xs text-slate-400">(optional)</span>
-                    <input value={xUrl} onChange={(event) => setXUrl(event.target.value)} type="url" placeholder="https://x.com/yourproject" className={inputClass} />
-                  </label>
-                  <label className={labelClass}>
-                    Telegram <span className="text-xs text-slate-400">(optional)</span>
-                    <input value={telegramUrl} onChange={(event) => setTelegramUrl(event.target.value)} type="url" placeholder="https://t.me/yourcommunity" className={inputClass} />
-                  </label>
                 </section>
 
                 <section className="space-y-4">
