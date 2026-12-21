@@ -34,6 +34,28 @@ type Metrics = {
   updatedAt: string;
 };
 
+type FeeMetrics = {
+  success: true;
+  period: string;
+  launchFees: {
+    totalStrk: number;
+    totalUsd: number | null;
+    coverage: number;
+    count: number;
+    byToken: Record<string, number | null>;
+    valuationSource: string;
+  };
+  collectedPoolFees: {
+    totalUsd: number | null;
+    tokenFeesUsd: number;
+    quoteFeesUsd: number;
+    count: number;
+    coverage: number;
+    missingPriceRecords: number;
+    valuationSource: string;
+  };
+};
+
 type Period = "24h" | "7d" | "30d" | "all";
 
 const PERIODS: { value: Period; label: string }[] = [
@@ -79,6 +101,7 @@ function Stat({
 export default function MetricsPage() {
   const [launches, setLaunches] = useState<Launch[]>([]);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [feeMetrics, setFeeMetrics] = useState<FeeMetrics | null>(null);
   const [period, setPeriod] = useState<Period>("24h");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -88,13 +111,15 @@ export default function MetricsPage() {
     setError("");
 
     try {
-      const [launchResponse, metricsResponse] = await Promise.all([
+      const [launchResponse, metricsResponse, feesResponse] = await Promise.all([
         fetch("/api/launches", { cache: "no-store" }),
         fetch(`/api/metrics?period=${selectedPeriod}`, { cache: "no-store" }),
+        fetch(`/api/metrics/fees?period=${selectedPeriod}`, { cache: "no-store" }).catch(() => null),
       ]);
 
       const launchData = await launchResponse.json();
       const metricsData = await metricsResponse.json();
+      const feesData = feesResponse?.ok ? await feesResponse.json().catch(() => null) : null;
 
       if (
         !launchResponse.ok ||
@@ -110,6 +135,7 @@ export default function MetricsPage() {
 
       setLaunches(launchData.launches as Launch[]);
       setMetrics(metricsData as Metrics);
+      setFeeMetrics(feesData?.success === true ? feesData as FeeMetrics : null);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -126,13 +152,6 @@ export default function MetricsPage() {
     const timer = window.setInterval(() => void load(period), 60_000);
     return () => window.clearInterval(timer);
   }, [load, period]);
-
-  const launchTotals = useMemo(() => ({
-    fees: launches.reduce(
-      (sum, launch) => sum + (Number(launch.launchFeeStrk) || 0),
-      0,
-    ),
-  }), [launches]);
 
   const quoteSeries = useMemo(() => {
     if (!metrics) return [];
@@ -193,8 +212,8 @@ export default function MetricsPage() {
           />
           <Stat
             label="Launch fees recorded"
-            value={loading && launches.length === 0 ? "—" : `${amount(launchTotals.fees, 4)} STRK`}
-            detail="Recorded creation fees; separate from swap fees"
+            value={feeMetrics ? money(feeMetrics.launchFees.totalUsd) : "—"}
+            detail={feeMetrics ? `${feeMetrics.launchFees.coverage} of ${feeMetrics.launchFees.count} launches priced in USD` : "Loading historical USD values"}
           />
           <Stat
             label={`${period.toUpperCase()} indexed trades`}
@@ -222,6 +241,24 @@ export default function MetricsPage() {
                 ? `${metrics.usdVolumeCoverage} of ${metrics.tradeCount} trades have reliable USD price coverage`
                 : "Waiting for historical quote USD prices"
             }
+          />
+        </section>
+
+        <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <Stat
+            label={`${period.toUpperCase()} estimated treasury trading fees`}
+            value={metrics?.usdVolume == null ? "Unavailable" : money(metrics.usdVolume * 0.004)}
+            detail="Estimated at 0.4% of fully USD-valued pool volume (40% of the 1% pool fee)."
+          />
+          <Stat
+            label="Confirmed collected pool fees"
+            value={feeMetrics ? money(feeMetrics.collectedPoolFees.totalUsd) : "—"}
+            detail={feeMetrics ? `${feeMetrics.collectedPoolFees.coverage} of ${feeMetrics.collectedPoolFees.count} confirmed collections fully valued` : "Loading confirmed collection records"}
+          />
+          <Stat
+            label="Launch fees · USD"
+            value={feeMetrics ? money(feeMetrics.launchFees.totalUsd) : "—"}
+            detail="Historical STRK/USD price at launch indexing time."
           />
         </section>
 
@@ -320,7 +357,7 @@ export default function MetricsPage() {
                   <tr>
                     <th className="px-4 py-2.5">Token</th>
                     <th className="px-4 py-2.5">Pair</th>
-                    <th className="px-4 py-2.5">Launch fee</th>
+                    <th className="px-4 py-2.5">Launch fee · USD</th>
                     <th className="px-4 py-2.5">Block</th>
                   </tr>
                 </thead>
@@ -337,7 +374,7 @@ export default function MetricsPage() {
                         {launch.quoteSymbol}
                       </td>
                       <td className="px-4 py-2.5 text-slate-300">
-                        {launch.launchFeeStrk} STRK
+                        {money(feeMetrics?.launchFees.byToken[launch.token.toLowerCase()] ?? null)}
                       </td>
                       <td className="px-4 py-2.5 text-slate-400">
                         {launch.blockNumber.toLocaleString()}
@@ -351,9 +388,9 @@ export default function MetricsPage() {
         </section>
 
         <p className="mt-4 text-[11px] leading-5 text-slate-500">
-          Launch fees are recorded creation fees, not a claim of verified treasury receipts.
-          KuboFun creator fees, treasury swap-fee receipts and Ekubo protocol fees remain separate
-          and are not counted as collected revenue here.
+          Trading-fee share is an estimate based on the published 1% pool-fee allocation: 40% creator, 40% Kubo treasury and 20% Ekubo protocol.
+          Confirmed collected pool fees are reported separately from the estimated treasury share to avoid double counting.
+          Token-denominated collected fees use the latest indexed token USD price; launch fees use the STRK/USD price near indexing time.
           {metrics?.updatedAt
             ? ` Last refreshed ${new Date(metrics.updatedAt).toLocaleString()}.`
             : ""}
