@@ -94,6 +94,16 @@ function formatUsd(value: number | null | undefined) {
   }).format(value);
 }
 
+function formatTokenPrice(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value) || value <= 0) return "Price unavailable";
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumSignificantDigits: 6,
+    minimumSignificantDigits: 2,
+  }).format(value);
+}
+
 function formatAmount(value: string) {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return value;
@@ -377,7 +387,7 @@ export default function HomepageRedesign() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5"><span className="block truncate text-sm font-bold text-[var(--foreground)] group-hover:text-[#B58A3B]">{market.name || market.symbol}</span>{market.token.toLowerCase() === "0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4" && <span title="Official Kubofun token — verified" aria-label="Official Kubofun token — verified" className="text-xs font-black text-[#D6B66C]">✓</span>}</span>
-                    <span className="mt-1 block text-sm font-semibold tabular-nums text-[var(--foreground)]">{formatUsd(market.stats.currentPriceUsd)}</span>
+                    <span className="mt-1 block text-sm font-semibold tabular-nums text-[var(--foreground)]">{formatTokenPrice(market.stats.currentPriceUsd)}</span>
                     <span className={"mt-1 inline-flex items-center gap-1 text-xs font-bold tabular-nums " + (market.stats.priceChange24h == null ? "text-[var(--muted)]" : market.stats.priceChange24h > 0 ? "text-emerald-500" : market.stats.priceChange24h < 0 ? "text-rose-500" : "text-[var(--muted)]")}>
                       {market.stats.priceChange24h == null ? "24h change unavailable" : (market.stats.priceChange24h > 0 ? "+" : "") + market.stats.priceChange24h.toFixed(2) + "% · 24h"}
                     </span>
