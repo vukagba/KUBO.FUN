@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useEffect, useMemo, useState } from "react";
 import { RpcProvider } from "starknet";
 import type { Call } from "@starknet-io/types-js";
@@ -23,6 +25,8 @@ const ROUTER = "0x0199741822c2dc722f6f605204f35e56dbc23bceed54818168c4c49e4fb873
 const STRK = KUBO_CHAIN_CONFIG.mainnet.strk;
 const USDC = KUBO_CHAIN_CONFIG.mainnet.usdc;
 const ETH = "0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7";
+const OFFICIAL_KUBO = "0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4";
+const OFFICIAL_KUBO_LOGO = "https://mfxywhpboodextevcpou.supabase.co/storage/v1/object/public/token-media/logos/d520fcbb1fbc1be42c748d3ede11b072.webp";
 const GAS_RESERVE = 10n ** 16n;
 const MAX_U128 = (1n << 128n) - 1n;
 const STARKNET_MAINNET_CHAIN_IDS = new Set([
@@ -223,7 +227,7 @@ export default function EkuboSwap({
     inline && initialTokenAddress ? initialQuoteAddress : STRK
   );
   const [tokenOutAddress, setTokenOutAddress] = useState<string>(
-    inline && initialTokenAddress ? normalizeAddress(initialTokenAddress) : ETH
+    inline && initialTokenAddress ? normalizeAddress(initialTokenAddress) : OFFICIAL_KUBO
   );
   const [amount, setAmount] = useState("1");
   const [quote, setQuote] = useState<EkuboQuote | null>(null);
@@ -280,16 +284,17 @@ export default function EkuboSwap({
     (() => {
       const launched = factoryLaunches.find(t => t.token.toLowerCase() === tokenInAddress.toLowerCase());
       if (launched) return { address: normalizeAddress(launched.token), name: launched.name, symbol: launched.symbol, decimals: launched.decimals, logo_url: launched.logoUrl ?? null };
-      return tokenInAddress === STRK ? { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 } :
-        tokenInAddress === USDC ? { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6 } :
+      return tokenInAddress === STRK ? { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18, logo_url: "/tokens/strk.png" } :
+        tokenInAddress === USDC ? { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6, logo_url: "/tokens/usdc.png" } :
         tokenInAddress === ETH ? { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 } : null;
     })(), [tokens, tokenInAddress, factoryLaunches]);
   const tokenOut = useMemo(() => tokens.find(t => t.address.toLowerCase() === tokenOutAddress.toLowerCase()) ??
     (() => {
       const launched = factoryLaunches.find(t => t.token.toLowerCase() === tokenOutAddress.toLowerCase());
       if (launched) return { address: normalizeAddress(launched.token), name: launched.name, symbol: launched.symbol, decimals: launched.decimals, logo_url: launched.logoUrl ?? null };
-      return tokenOutAddress === STRK ? { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 } :
-        tokenOutAddress === USDC ? { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6 } :
+      return tokenOutAddress === STRK ? { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18, logo_url: "/tokens/strk.png" } :
+        tokenOutAddress === USDC ? { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6, logo_url: "/tokens/usdc.png" } :
+        tokenOutAddress === OFFICIAL_KUBO ? { address: OFFICIAL_KUBO, name: "KUBOFUN", symbol: "KUBO", decimals: 18, logo_url: OFFICIAL_KUBO_LOGO } :
         tokenOutAddress === ETH ? { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 } : null;
     })(), [tokens, tokenOutAddress, factoryLaunches]);
 
@@ -577,8 +582,9 @@ export default function EkuboSwap({
 
   const selectClass = "w-full appearance-none rounded-lg border border-white/15 bg-[#182333] px-3 py-3 text-sm font-semibold text-[#F3F0E8] outline-none focus:border-[#D6B66C]";
   const pinnedTokens: Token[] = [
-    { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18 },
-    { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6 },
+    { address: STRK, name: "Starknet Token", symbol: "STRK", decimals: 18, logo_url: "/tokens/strk.png" },
+    { address: USDC, name: "USD Coin", symbol: "USDC", decimals: 6, logo_url: "/tokens/usdc.png" },
+    { address: OFFICIAL_KUBO, name: "KUBOFUN", symbol: "KUBO", decimals: 18, logo_url: OFFICIAL_KUBO_LOGO },
     { address: ETH, name: "Ether", symbol: "ETH", decimals: 18 },
   ];
   // Enrich existing Ekubo tokens with verified factory metadata.
@@ -674,6 +680,8 @@ export default function EkuboSwap({
       token.name.toLowerCase().includes(query) ||
       token.symbol.toLowerCase().includes(query) ||
       token.address.toLowerCase().includes(query)
+    ).sort((a, b) =>
+      Number(b.address.toLowerCase() === OFFICIAL_KUBO) - Number(a.address.toLowerCase() === OFFICIAL_KUBO)
     ).slice(0, 80);
 
     const rawAddress = tokenSearch.trim();
@@ -811,7 +819,10 @@ export default function EkuboSwap({
           </p>
           <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-semibold tracking-tight">Swap</h1>
+              <div className="flex items-center gap-3">
+                <Image src="/kubofun-logo-transparent.png" alt="KuboFun" width={44} height={44} className="h-11 w-11 shrink-0 object-contain" />
+                <h1 className="text-3xl font-semibold tracking-tight">Swap</h1>
+              </div>
               <p className="mt-2 text-sm text-slate-400">
                 Trade tokens through Ekubo pools with live split routing and on-chain execution checks.
               </p>

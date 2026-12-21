@@ -1006,3 +1006,93 @@ html[data-theme="light"] .kubofun-explore-shell button[class*="bg-[#D8B66C]"] {
 html[data-theme="light"] .kubofun-explore-shell button:hover:not([class*="bg-[#D8B66C]"]) {
   color: #182230;
 }
+
+
+
+/* Consistent light theme for pages that still use fixed dark Tailwind colours. */
+html[data-theme="light"] main,
+html.light main {
+  background-color: #F5F3EE;
+  color: #202631;
+}
+
+html[data-theme="light"] main[class*="bg-[#101A2A]"],
+html[data-theme="light"] main[class*="bg-[#07111F]"],
+html[data-theme="light"] main[class*="bg-[#17263A]"],
+html[data-theme="light"] main[class*="bg-[#142238]"],
+html.light main[class*="bg-[#101A2A]"],
+html.light main[class*="bg-[#07111F]"],
+html.light main[class*="bg-[#17263A]"],
+html.light main[class*="bg-[#142238]"] {
+  background: #F5F3EE !important;
+  color: #202631 !important;
+}
+
+html[data-theme="light"] main [class*="bg-[#101A2A]"],
+html[data-theme="light"] main [class*="bg-[#17263A]"],
+html[data-theme="light"] main [class*="bg-[#142238]"],
+html[data-theme="light"] main [class*="bg-[#202E40]"],
+html[data-theme="light"] main [class*="bg-[#182333]"],
+html[data-theme="light"] main [class*="bg-[#26364B]"],
+html.light main [class*="bg-[#101A2A]"],
+html.light main [class*="bg-[#17263A]"],
+html.light main [class*="bg-[#142238]"],
+html.light main [class*="bg-[#202E40]"],
+html.light main [class*="bg-[#182333]"],
+html.light main [class*="bg-[#26364B]"] {
+  background-color: #FFFFFF !important;
+}
+
+html[data-theme="light"] main [class*="text-[#F4F0E6]"],
+html[data-theme="light"] main [class*="text-[#F3F0E8]"],
+html.light main [class*="text-[#F4F0E6]"],
+html.light main [class*="text-[#F3F0E8]"] {
+  color: #202631 !important;
+}
+
+html[data-theme="light"] main [class*="text-slate-100"],
+html[data-theme="light"] main [class*="text-slate-200"],
+html[data-theme="light"] main [class*="text-slate-300"],
+html[data-theme="light"] main [class*="text-slate-400"],
+html.light main [class*="text-slate-100"],
+html.light main [class*="text-slate-200"],
+html.light main [class*="text-slate-300"],
+html.light main [class*="text-slate-400"] {
+  color: #687386 !important;
+}
+
+html[data-theme="light"] main [class*="border-white/"],
+html.light main [class*="border-white/"] {
+  border-color: rgba(112, 92, 54, .20) !important;
+}
+
+/* Wallet controls in the global header and dropdown. */
+html[data-theme="light"] .kubofun-wallet-trigger {
+  color: #202631 !important;
+  background: #FFFFFF !important;
+  border-color: rgba(112, 92, 54, .28) !important;
+}
+
+html[data-theme="light"] .kubofun-wallet-menu {
+  color: #202631 !important;
+  background: #FFFFFF !important;
+  border-color: rgba(112, 92, 54, .28) !important;
+}
+
+html[data-theme="light"] .kubofun-wallet-menu [class*="bg-[#11100D]"],
+html[data-theme="light"] .kubofun-wallet-menu [class*="bg-[#17263A]"] {
+  background-color: #F5F3EE !important;
+}
+
+html[data-theme="light"] .kubofun-wallet-menu [class*="text-white/"] {
+  color: #687386 !important;
+}
+
+html[data-theme="light"] .kubofun-wallet-menu [class*="border-white/"] {
+  border-color: rgba(112, 92, 54, .18) !important;
+}
+
+html[data-theme="light"] .kubofun-wallet-menu a {
+  color: #6F5425 !important;
+  border-color: rgba(112, 92, 54, .25) !important;
+}

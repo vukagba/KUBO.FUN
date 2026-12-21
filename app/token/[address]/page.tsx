@@ -663,6 +663,7 @@ function TokenDetailsContent() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="text-2xl font-black">{token.name}</h1>
+                    {normalizeAddress(address) === "0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4" && <span title="Official Kubofun token — verified" aria-label="Official Kubofun token — verified" className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#D6B66C] bg-[#D6B66C]/15 text-sm font-black text-[#E5C47D]">✓</span>}
                     <span className="rounded-md bg-[#101A2A] px-2 py-1 text-xs font-semibold text-[#F4F0E6]">{token.symbol}</span>
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#F4F0E6]">

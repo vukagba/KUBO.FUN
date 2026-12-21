@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 type Launch = {
   token: string;
@@ -8,100 +8,356 @@ type Launch = {
   symbol: string;
   quoteSymbol: "STRK" | "USDC";
   positionId: string;
-  tokenSupply: string;
-  tokenAmountInPool: string;
   launchFeeStrk: string;
   blockNumber: number;
 };
 
-type PoolStats = { volume24h?: number | null; tradeCount?: number | null };
+type ChartBucket = {
+  key: string;
+  label: string;
+  quoteVolumes: Record<string, number>;
+};
+
+type Metrics = {
+  success: true;
+  period: string;
+  tradeCount: number;
+  uniqueTraders: number;
+  traderAddressCoverage: number;
+  usdVolume: number | null;
+  usdVolumeCoverage: number;
+  quoteAmountCoverage: number;
+  quoteVolumes: Record<string, number>;
+  chart: ChartBucket[];
+  buyCount: number;
+  sellCount: number;
+  updatedAt: string;
+};
+
+type Period = "24h" | "7d" | "30d" | "all";
+
+const PERIODS: { value: Period; label: string }[] = [
+  { value: "24h", label: "24H" },
+  { value: "7d", label: "7D" },
+  { value: "30d", label: "30D" },
+  { value: "all", label: "All" },
+];
 
 function money(value: number | null) {
-  if (value == null || !Number.isFinite(value)) return "Unavailable";
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value);
+  if (value === null || !Number.isFinite(value)) return "Unavailable";
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 2,
+  }).format(value);
 }
 
-function Stat({ label, value, detail }: { label: string; value: string; detail: string }) {
-  return <div className="rounded-2xl border border-white/10 bg-[#17263A] p-5">
-    <p className="text-sm text-slate-400">{label}</p>
-    <p className="mt-3 text-2xl font-bold">{value}</p>
-    <p className="mt-2 text-xs text-slate-500">{detail}</p>
-  </div>;
+function amount(value: number, maximumFractionDigits = 2) {
+  return new Intl.NumberFormat("en-US", {
+    maximumFractionDigits,
+  }).format(value);
+}
+
+function Stat({
+  label,
+  value,
+  detail,
+}: {
+  label: string;
+  value: string;
+  detail: string;
+}) {
+  return (
+    <div className="rounded-xl border border-white/10 bg-[#17263A] p-4">
+      <p className="text-xs text-slate-400">{label}</p>
+      <p className="mt-2 break-words text-xl font-bold text-[#F4F0E6]">{value}</p>
+      <p className="mt-1 text-[11px] leading-4 text-slate-500">{detail}</p>
+    </div>
+  );
 }
 
 export default function MetricsPage() {
   const [launches, setLaunches] = useState<Launch[]>([]);
-  const [poolStats, setPoolStats] = useState<PoolStats[]>([]);
+  const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [period, setPeriod] = useState<Period>("24h");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      try {
-        const response = await fetch("/api/launches", { cache: "no-store" });
-        const data: unknown = await response.json();
-        if (!response.ok || !data || typeof data !== "object" || !("success" in data) || data.success !== true || !("launches" in data) || !Array.isArray(data.launches)) {
-          throw new Error("KuboFun Mainnet factory data is unavailable.");
-        }
-        const rows = data.launches as Launch[];
-        const stats = await Promise.all(rows.map(async (launch) => {
-          try {
-            const query = new URLSearchParams({ token: launch.token, quoteAsset: launch.quoteSymbol, interval: "300" });
-            const poolResponse = await fetch(`/api/kubo/pool?${query.toString()}`, { cache: "no-store" });
-            const poolData = await poolResponse.json();
-            return poolResponse.ok && poolData?.success ? { volume24h: Number(poolData.volume24h), tradeCount: Number(poolData.tradeCount) } : {};
-          } catch { return {}; }
-        }));
-        if (active) { setLaunches(rows); setPoolStats(stats); }
-      } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "KuboFun metrics could not be loaded.");
-      } finally {
-        if (active) setLoading(false);
+  const load = useCallback(async (selectedPeriod: Period) => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const [launchResponse, metricsResponse] = await Promise.all([
+        fetch("/api/launches", { cache: "no-store" }),
+        fetch(`/api/metrics?period=${selectedPeriod}`, { cache: "no-store" }),
+      ]);
+
+      const launchData = await launchResponse.json();
+      const metricsData = await metricsResponse.json();
+
+      if (
+        !launchResponse.ok ||
+        launchData?.success !== true ||
+        !Array.isArray(launchData.launches)
+      ) {
+        throw new Error("KuboFun Mainnet launch data could not be loaded.");
       }
+
+      if (!metricsResponse.ok || metricsData?.success !== true) {
+        throw new Error(metricsData?.error || "KuboFun trade metrics could not be loaded.");
+      }
+
+      setLaunches(launchData.launches as Launch[]);
+      setMetrics(metricsData as Metrics);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "KuboFun analytics could not be loaded.",
+      );
+    } finally {
+      setLoading(false);
     }
-    void load();
-    const timer = window.setInterval(() => { setLoading(true); void load(); }, 60_000);
-    return () => { active = false; window.clearInterval(timer); };
   }, []);
 
-  const totals = useMemo(() => ({
-    launchFees: launches.reduce((sum, launch) => sum + (Number(launch.launchFeeStrk) || 0), 0),
-    poolVolume: poolStats.reduce((sum, item) => sum + (Number.isFinite(item.volume24h) ? Number(item.volume24h) : 0), 0),
-    volumeCoverage: poolStats.filter((item) => item.volume24h != null && Number.isFinite(item.volume24h)).length,
-    poolTrades: poolStats.reduce((sum, item) => sum + (Number(item.tradeCount) || 0), 0),
-  }), [launches, poolStats]);
+  useEffect(() => {
+    void load(period);
+    const timer = window.setInterval(() => void load(period), 60_000);
+    return () => window.clearInterval(timer);
+  }, [load, period]);
+
+  const launchTotals = useMemo(() => ({
+    fees: launches.reduce(
+      (sum, launch) => sum + (Number(launch.launchFeeStrk) || 0),
+      0,
+    ),
+  }), [launches]);
+
+  const quoteSeries = useMemo(() => {
+    if (!metrics) return [];
+
+    const symbols = new Set<string>();
+    Object.keys(metrics.quoteVolumes).forEach((symbol) => symbols.add(symbol));
+    metrics.chart.forEach((bucket) => {
+      Object.keys(bucket.quoteVolumes).forEach((symbol) => symbols.add(symbol));
+    });
+
+    return [...symbols].sort();
+  }, [metrics]);
 
   return (
-    <main className="min-h-screen bg-[#101A2A] px-4 py-8 text-[#F4F0E6] sm:px-6 lg:px-8 kubofun-theme-page">
+    <main className="kubofun-theme-page min-h-screen bg-[#101A2A] px-4 py-7 text-[#F4F0E6] sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
-        <header className="border-b border-white/10 pb-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">KuboFun · Mainnet analytics</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight">Platform metrics</h1>
-          <p className="mt-2 text-sm text-slate-400">Metrics are sourced from KuboFun factory launch events and Ekubo pool data. Legacy bonding-curve activity is excluded.</p>
-        </header>
-        {error && <p className="mt-6 rounded-xl border border-red-400/20 bg-red-400/5 p-4 text-sm text-red-200">{error}</p>}
-        <section className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat label="KuboFun launches" value={loading ? "—" : launches.length.toLocaleString()} detail="Confirmed KuboFun Mainnet TokenLaunched events" />
-          <Stat label="Launch fees paid" value={loading ? "—" : `${totals.launchFees.toLocaleString(undefined, { maximumFractionDigits: 4 })} STRK`} detail="Separate 50 STRK creation fee per launch" />
-          <Stat label="24h Ekubo volume" value={loading || totals.volumeCoverage === 0 ? "Unavailable" : money(totals.poolVolume)} detail={`${totals.volumeCoverage} of ${launches.length} KuboFun pools returned volume data`} />
-          <Stat label="24h pool trades" value={loading || totals.volumeCoverage === 0 ? "—" : totals.poolTrades.toLocaleString()} detail="Ekubo indexed pair activity; not KuboFun fee revenue" />
-        </section>
-        <section className="mt-7 overflow-hidden rounded-2xl border border-white/10 bg-[#17263A]">
-          <div className="border-b border-white/10 p-5">
-            <h2 className="font-semibold">KuboFun launches</h2>
-            <p className="mt-1 text-xs text-slate-400">The launch fee is separate from pool swap fees.</p>
+        <header className="border-b border-white/10 pb-5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+            KuboFun · Mainnet analytics
+          </p>
+          <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h1 className="text-3xl font-bold tracking-tight">Platform metrics</h1>
+              <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-400">
+                Historical activity from KuboFun factory launches and the exact configured Ekubo pools.
+              </p>
+            </div>
+            <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#17263A] p-1">
+              {PERIODS.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => setPeriod(item.value)}
+                  className={`rounded-md px-3 py-2 text-xs font-semibold transition ${
+                    period === item.value
+                      ? "bg-[#D6B66D] text-[#101A2A]"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
-          {loading ? <p className="p-6 text-sm text-slate-400">Loading Mainnet metrics…</p> : launches.length === 0 ? <p className="p-6 text-sm text-slate-400">No launches indexed yet.</p> : (
+        </header>
+
+        {error && (
+          <p className="mt-5 rounded-lg border border-red-400/20 bg-red-400/5 p-3 text-sm text-red-200">
+            {error}
+          </p>
+        )}
+
+        <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <Stat
+            label="KuboFun launches"
+            value={loading && launches.length === 0 ? "—" : launches.length.toLocaleString()}
+            detail="Confirmed factory TokenLaunched events"
+          />
+          <Stat
+            label="Launch fees recorded"
+            value={loading && launches.length === 0 ? "—" : `${amount(launchTotals.fees, 4)} STRK`}
+            detail="Recorded creation fees; separate from swap fees"
+          />
+          <Stat
+            label={`${period.toUpperCase()} indexed trades`}
+            value={metrics ? metrics.tradeCount.toLocaleString() : "—"}
+            detail="Trades in the selected period"
+          />
+          <Stat
+            label="Unique traders"
+            value={
+              metrics && metrics.traderAddressCoverage === metrics.tradeCount
+                ? metrics.uniqueTraders.toLocaleString()
+                : "Unavailable"
+            }
+            detail={
+              metrics
+                ? `${metrics.traderAddressCoverage} of ${metrics.tradeCount} trades have trader addresses`
+                : "Waiting for indexed trader addresses"
+            }
+          />
+          <Stat
+            label={`${period.toUpperCase()} USD volume`}
+            value={metrics ? money(metrics.usdVolume) : "—"}
+            detail={
+              metrics
+                ? `${metrics.usdVolumeCoverage} of ${metrics.tradeCount} trades have stored USD values`
+                : "Waiting for historical USD values"
+            }
+          />
+        </section>
+
+        <section className="mt-5 rounded-xl border border-white/10 bg-[#17263A] p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold">Historical trading volume</h2>
+              <p className="mt-1 text-xs text-slate-400">
+                Actual quote-token amounts from indexed KuboFun pool trades.
+              </p>
+            </div>
+            <span className="text-[11px] text-slate-500">
+              {period === "24h" ? "Hourly" : period === "all" ? "Monthly" : "Daily"} view
+            </span>
+          </div>
+
+          {loading && !metrics ? (
+            <p className="py-12 text-center text-sm text-slate-400">Loading trade history…</p>
+          ) : !metrics || metrics.chart.length === 0 || quoteSeries.length === 0 ? (
+            <p className="py-12 text-center text-sm text-slate-400">
+              No quote-volume history is available for this period.
+            </p>
+          ) : (
+            <div className="mt-6 space-y-7">
+              {quoteSeries.map((symbol) => {
+                const values = metrics.chart.map(
+                  (bucket) => bucket.quoteVolumes[symbol] ?? 0,
+                );
+                const max = Math.max(...values, 0);
+
+                return (
+                  <div key={symbol}>
+                    <div className="mb-3 flex items-center justify-between">
+                      <p className="text-sm font-semibold">{symbol} volume</p>
+                      <p className="text-sm font-semibold tabular-nums">
+                        {amount(metrics.quoteVolumes[symbol] ?? 0, 4)} {symbol}
+                      </p>
+                    </div>
+                    <div className="flex h-36 items-end gap-[3px] border-b border-white/10 px-1">
+                      {metrics.chart.map((bucket, index) => {
+                        const value = values[index];
+                        const height = max > 0 ? Math.max((value / max) * 100, value > 0 ? 3 : 0) : 0;
+
+                        return (
+                          <div
+                            key={bucket.key}
+                            title={`${bucket.label}: ${amount(value, 6)} ${symbol}`}
+                            className="group relative flex h-full min-w-0 flex-1 items-end"
+                          >
+                            <div
+                              className="w-full rounded-t-sm bg-[#D6B66D] opacity-80 transition-opacity group-hover:opacity-100"
+                              style={{ height: `${height}%`, minHeight: value > 0 ? "3px" : "0px" }}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="mt-2 flex justify-between gap-2 text-[10px] text-slate-500">
+                      <span>{metrics.chart[0]?.label}</span>
+                      <span>{metrics.chart[Math.floor(metrics.chart.length / 2)]?.label}</span>
+                      <span>{metrics.chart[metrics.chart.length - 1]?.label}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <p className="mt-5 border-t border-white/10 pt-3 text-[11px] leading-5 text-slate-500">
+            STRK and USDC are displayed separately and are not combined. Quote-token volume is not USD volume.
+            Historical USD volume remains unavailable unless every trade in the selected period has a stored USD value.
+          </p>
+        </section>
+
+        <section className="mt-5 overflow-hidden rounded-xl border border-white/10 bg-[#17263A]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+            <div>
+              <h2 className="text-sm font-semibold">KuboFun launches</h2>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Confirmed factory launches and their recorded creation fees.
+              </p>
+            </div>
+            <p className="text-xs text-slate-400">
+              {launches.length} total
+            </p>
+          </div>
+
+          {loading && launches.length === 0 ? (
+            <p className="p-5 text-sm text-slate-400">Loading launches…</p>
+          ) : launches.length === 0 ? (
+            <p className="p-5 text-sm text-slate-400">No launches indexed.</p>
+          ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[650px] text-left text-sm">
-                <thead className="bg-[#101A2A] text-xs text-slate-400"><tr><th className="px-5 py-3">Token</th><th className="px-5 py-3">Quote</th><th className="px-5 py-3">Position</th><th className="px-5 py-3">Launch fee</th><th className="px-5 py-3">Block</th></tr></thead>
-                <tbody className="divide-y divide-white/10">{launches.map((launch) => <tr key={launch.token}><td className="px-5 py-3 font-semibold">{launch.name} <span className="text-xs text-slate-400">${launch.symbol}</span></td><td className="px-5 py-3">{launch.quoteSymbol}</td><td className="px-5 py-3">#{launch.positionId}</td><td className="px-5 py-3">{launch.launchFeeStrk} STRK</td><td className="px-5 py-3">{launch.blockNumber.toLocaleString()}</td></tr>)}</tbody>
+              <table className="w-full min-w-[520px] text-left text-xs">
+                <thead className="bg-[#101A2A] text-[10px] uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th className="px-4 py-2.5">Token</th>
+                    <th className="px-4 py-2.5">Pair</th>
+                    <th className="px-4 py-2.5">Launch fee</th>
+                    <th className="px-4 py-2.5">Block</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {launches.map((launch) => (
+                    <tr key={launch.token}>
+                      <td className="px-4 py-2.5 font-semibold">
+                        {launch.name}
+                        <span className="ml-2 text-[10px] font-normal text-slate-500">
+                          ${launch.symbol}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-slate-300">
+                        {launch.quoteSymbol}
+                      </td>
+                      <td className="px-4 py-2.5 text-slate-300">
+                        {launch.launchFeeStrk} STRK
+                      </td>
+                      <td className="px-4 py-2.5 text-slate-400">
+                        {launch.blockNumber.toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
               </table>
             </div>
           )}
         </section>
-        <p className="mt-5 text-xs leading-5 text-slate-500">Creator fee distributions, KuboFun treasury swap-fee receipts, and Ekubo protocol fees are not presented as collected revenue here: those require verified collection-event indexing. Legacy sale-contract and bonding-curve metrics are excluded.</p>
+
+        <p className="mt-4 text-[11px] leading-5 text-slate-500">
+          Launch fees are recorded creation fees, not a claim of verified treasury receipts.
+          KuboFun creator fees, treasury swap-fee receipts and Ekubo protocol fees remain separate
+          and are not counted as collected revenue here.
+          {metrics?.updatedAt
+            ? ` Last refreshed ${new Date(metrics.updatedAt).toLocaleString()}.`
+            : ""}
+        </p>
       </div>
     </main>
   );

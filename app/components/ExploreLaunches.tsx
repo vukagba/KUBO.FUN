@@ -87,9 +87,11 @@ export default function ExploreLaunches() {
         String(value || "").toLowerCase().includes(query),
       ),
     );
-    return [...filtered].sort((a, b) =>
-      tab === "newest" ? Number(b.blockNumber) - Number(a.blockNumber) : Number(b.blockNumber) - Number(a.blockNumber),
-    );
+    return [...filtered].sort((a, b) => {
+      const officialOrder = Number(b.token.toLowerCase() === "0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4") - Number(a.token.toLowerCase() === "0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4");
+      if (officialOrder !== 0) return officialOrder;
+      return Number(b.blockNumber) - Number(a.blockNumber);
+    });
   }, [launches, search, tab]);
 
   const creatorCount = useMemo(
@@ -190,7 +192,7 @@ export default function ExploreLaunches() {
                           className="h-9 w-9 border border-white/10 bg-[#26364B]"
                         />
                         <span className="min-w-0">
-                          <span className="block max-w-[220px] truncate text-sm font-semibold text-[#F3F0E8]">{launch.name}</span>
+                          <span className="flex items-center gap-1.5"><span className="block max-w-[220px] truncate text-sm font-semibold text-[#F3F0E8]">{launch.name}</span>{launch.token.toLowerCase() === "0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4" && <span title="Official Kubofun token — verified" aria-label="Official Kubofun token — verified" className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#D6B66C] bg-[#D6B66C]/15 text-xs font-black text-[#E5C47D]">✓</span>}</span>
                           <span className="mt-0.5 block text-[11px] font-medium text-slate-400">{launch.symbol} · {shortAddress(launch.token)}</span>
                           {launch.description && (
                             <span className="mt-1 block max-w-[420px] truncate text-[11px] text-slate-400">{launch.description}</span>

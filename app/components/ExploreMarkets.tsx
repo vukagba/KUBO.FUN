@@ -206,6 +206,7 @@ export default function ExploreMarkets({
       if (sort === "fdv") return (b.fdv_usd || 0) - (a.fdv_usd || 0);
       return (b.volume24hUsd * 3 + (b.liquidityUsd ?? 0) + b.trades24h * 10) - (a.volume24hUsd * 3 + (a.liquidityUsd ?? 0) + a.trades24h * 10);
     });
+    rows.sort((a, b) => Number(b.address.toLowerCase() === "0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4") - Number(a.address.toLowerCase() === "0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4"));
     return rows;
   }, [tokens, query, view, sort]);
 
@@ -286,6 +287,7 @@ export default function ExploreMarkets({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <h2 className="truncate text-base font-bold text-[#F3F0E8] group-hover:text-[#E5C47D]">{token.name}</h2>
+                        {token.address.toLowerCase() === "0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4" && <span title="Official Kubofun token — verified" aria-label="Official Kubofun token — verified" className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#D6B66C] bg-[#D6B66C]/15 text-xs font-black text-[#E5C47D]">✓</span>}
                         {token.isOurLaunch && <span className="shrink-0 rounded-md border border-[#D6B66C] bg-[#D8B66C]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#765713]">KuboFun</span>}
                       </div>
                       <p className="mt-1 truncate text-xs font-medium text-slate-400">{token.symbol} · {shortAddress(token.address)}</p>

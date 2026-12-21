@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import CreateToken from "./CreateToken";
 import TokenLogo from "./TokenLogo";
 
@@ -287,7 +288,11 @@ export default function HomepageRedesign() {
       const stats = poolStats[launch.token.toLowerCase()];
       if (stats && stats.tradeCount > 0) ranked.push({ ...launch, stats });
     }
-    return ranked.sort((left, right) => right.stats.tradeCount - left.stats.tradeCount || right.stats.volume24h - left.stats.volume24h);
+    return ranked.sort((left, right) => {
+      const officialOrder = Number(right.token.toLowerCase() === "0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4") - Number(left.token.toLowerCase() === "0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4");
+      if (officialOrder !== 0) return officialOrder;
+      return right.stats.tradeCount - left.stats.tradeCount || right.stats.volume24h - left.stats.volume24h;
+    });
   }, [launches, poolStats]);
 
   const statsComplete = launches.length === 0 || statsCoverage === launches.length;
@@ -335,12 +340,12 @@ export default function HomepageRedesign() {
                   tabIndex={index >= rankedMarkets.length ? -1 : 0}
                   className="group flex w-[270px] shrink-0 items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 transition hover:border-[#B58A3B]/60 hover:shadow-lg sm:w-[300px]"
                 >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#B58A3B]/35 bg-[#B58A3B]/10 text-sm font-black text-[#B58A3B]">#{(index % rankedMarkets.length) + 1}</span>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#B58A3B]/35 bg-[#B58A3B]/10 text-[10px] font-black text-[#B58A3B]">{market.token.toLowerCase() === "0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4" ? "OFFICIAL" : `#${(index % rankedMarkets.length) + 1}`}</span>
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface)] text-sm font-bold text-[var(--foreground)]">
                     <TokenLogo src={market.logoUrl || market.logo_url} symbol={market.symbol} className="h-full w-full" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-[var(--foreground)] group-hover:text-[#B58A3B]">{market.name || market.symbol}</span>
+                    <span className="flex items-center gap-1.5"><span className="block truncate text-sm font-bold text-[var(--foreground)] group-hover:text-[#B58A3B]">{market.name || market.symbol}</span>{market.token.toLowerCase() === "0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4" && <span title="Official Kubofun token — verified" aria-label="Official Kubofun token — verified" className="text-xs font-black text-[#D6B66C]">✓</span>}</span>
                     <span className="mt-0.5 block truncate text-[11px] text-[var(--muted)]">{market.symbol} · {formatCount(market.stats.tradeCount)} trades</span>
                     <span className="mt-1 block text-[10px] font-medium text-[var(--muted)]">24h volume {formatUsd(market.stats.volume24h)}</span>
                   </span>
@@ -379,12 +384,15 @@ export default function HomepageRedesign() {
           <div className="kubofun-ecosystem-glow absolute -right-12 -top-16 h-48 w-48 rounded-full bg-[#D8B66C]/10 blur-3xl" />
           <div className="relative">
             <p className="kubofun-ecosystem-eyebrow text-[10px] font-bold uppercase tracking-[0.22em] text-[#D8B66C]">The KuboFun ecosystem</p>
-            <div className="mt-8 flex items-center gap-3">
-              <div className="kubofun-ecosystem-mark flex h-14 w-14 items-center justify-center rounded-2xl border border-[#D8B66C]/35 bg-[#D8B66C]/10 text-xl font-black text-[#E2C47D]">K</div>
-              <div>
-                <p className="kubofun-ecosystem-wordmark text-2xl font-black tracking-tight">KUBO<span className="kubofun-ecosystem-fun text-[#E2C47D]">FUN</span></p>
-                <p className="kubofun-ecosystem-tagline mt-0.5 text-xs text-slate-300">Launch · Discover · Trade</p>
-              </div>
+            <div className="mt-8 flex flex-col items-start gap-2">
+              <Image
+                src="/kubofun-logo-transparent.png"
+                alt="Official KuboFun logo"
+                width={64}
+                height={64}
+                className="h-16 w-16 object-contain"
+              />
+              <p className="kubofun-ecosystem-tagline text-xs text-slate-300">Launch · Discover · Trade</p>
             </div>
             <div className="kubofun-ecosystem-divider my-7 h-px bg-white/10" />
             <div className="grid grid-cols-2 gap-4">

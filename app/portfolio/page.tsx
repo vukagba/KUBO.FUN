@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RpcProvider } from "starknet";
 import { useWallet } from "../components/WalletProvider";
@@ -89,7 +91,6 @@ export default function PortfolioPage() {
       ]);
 
       const byAddress = new Map<string, PortfolioToken>();
-      const factoryLaunchAddresses = new Set<string>();
       const addToken = (raw: any) => {
         const rawAddress = String(raw?.address || raw?.token || "");
         if (!/^0x[0-9a-f]{1,64}$/i.test(rawAddress)) return;
@@ -105,34 +106,32 @@ export default function PortfolioPage() {
           symbol: raw?.symbol || previous?.symbol || "UNKNOWN",
           decimals,
           logo_url: raw?.logo_url || raw?.logoUrl || previous?.logo_url || null,
-          usd_price: Number(raw?.usd_price ?? raw?.priceUsd ?? previous?.usd_price) > 0
-            ? Number(raw?.usd_price ?? raw?.priceUsd ?? previous?.usd_price)
-            : previous?.usd_price ?? null,
+          usd_price: (() => {
+            const incoming = Number(raw?.usd_price ?? raw?.priceUsd);
+            if (Number.isFinite(incoming) && incoming > 0) return incoming;
+            const existing = Number(previous?.usd_price);
+            return Number.isFinite(existing) && existing > 0 ? existing : null;
+          })(),
         });
       };
 
       if (ekuboResult.status === "fulfilled") ekuboResult.value.forEach((token: any) => addToken(token));
-      if (marketsResult.status === "fulfilled") marketsResult.value.forEach((token: any) => addToken(token));
+      if (marketsResult.status === "fulfilled") {
+        marketsResult.value.forEach((token: any) => {
+          addToken({
+            ...token,
+            address: token.address || token.token,
+            usd_price: token.usd_price ?? token.current_price_usd ?? token.priceUsd ?? null,
+          });
+        });
+      }
       if (launchesResult.status === "fulfilled") launchesResult.value.forEach((token: any) => {
-        const address = String(token.token || token.address || "").toLowerCase();
-        let factoryAddress = address;
-        if (address) {
-          try {
-            factoryAddress = `0x${BigInt(address).toString(16)}`.toLowerCase();
-            factoryLaunchAddresses.add(factoryAddress);
-          } catch {}
-        }
         addToken({
           ...token,
-          address: token.token,
+          address: token.token || token.address,
           logo_url: token.logo_url || token.logoUrl || null,
           usd_price: token.usd_price ?? null,
         });
-        const indexed = byAddress.get(factoryAddress);
-        if (indexed) {
-          const factoryUsd = Number(token.usd_price);
-          indexed.usd_price = Number.isFinite(factoryUsd) && factoryUsd > 0 ? factoryUsd : null;
-        }
       });
 
       if (byAddress.size === 0) {
@@ -154,7 +153,7 @@ export default function PortfolioPage() {
         const priceResponse = await fetch("/api/portfolio/prices", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ addresses: universe.filter((token) => !factoryLaunchAddresses.has(token.address.toLowerCase())).map((token) => token.address) }),
+          body: JSON.stringify({ addresses: universe.map((token) => token.address) }),
           cache: "no-store",
         });
         if (priceResponse.ok) {
@@ -162,7 +161,10 @@ export default function PortfolioPage() {
           const prices = priceData?.prices && typeof priceData.prices === "object" ? priceData.prices : {};
           for (const token of universe) {
             const price = Number(prices[token.address.toLowerCase()]);
-            if (Number.isFinite(price) && price > 0) token.usd_price = price;
+            const existingPrice = Number(token.usd_price);
+            if ((!Number.isFinite(existingPrice) || existingPrice <= 0) && Number.isFinite(price) && price > 0) {
+              token.usd_price = price;
+            }
           }
         }
       } catch (priceError) {
@@ -180,8 +182,8 @@ export default function PortfolioPage() {
         return raw > 0n ? { ...token, balance: raw } : null;
       });
       setHoldings(balances.filter((item): item is PortfolioToken & { balance: bigint } => item !== null).sort((a, b) => {
-        const av = a.usd_price == null || a.balance == null ? -1 : Number(formatUnits(a.balance, a.decimals, 12)) * a.usd_price;
-        const bv = b.usd_price == null || b.balance == null ? -1 : Number(formatUnits(b.balance, b.decimals, 12)) * b.usd_price;
+        const av = a.usd_price == null || a.balance == null ? -1 : Number(formatUnits(a.balance, a.decimals, 12).replace(/,/g, '')) * a.usd_price;
+        const bv = b.usd_price == null || b.balance == null ? -1 : Number(formatUnits(b.balance, b.decimals, 12).replace(/,/g, '')) * b.usd_price;
         return bv - av;
       }));
       setLastUpdated(new Date());
@@ -202,18 +204,22 @@ export default function PortfolioPage() {
   ), [holdings, query]);
 
   const totalUsd = holdings.reduce((sum, token) => {
-    if (token.balance == null || token.usd_price == null) return sum;
-    return sum + Number(formatUnits(token.balance, token.decimals, 12)) * token.usd_price;
+    const price = Number(token.usd_price);
+    if (token.balance == null || !Number.isFinite(price) || price <= 0) return sum;
+    return sum + Number(formatUnits(token.balance, token.decimals, 12).replace(/,/g, '')) * price;
   }, 0);
   const pricedCount = holdings.filter((token) => token.usd_price != null).length;
 
   return (
-    <main className="min-h-screen bg-[#101A2A] px-4 py-8 text-[#F4F0E6] sm:px-6 lg:px-10">
+    <main className="kubofun-theme-page min-h-screen bg-[#101A2A] px-4 py-8 text-[#F4F0E6] sm:px-6 lg:px-10">
       <div className="mx-auto max-w-6xl">
         <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Your wallet</p>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Portfolio</h1>
+            <div className="flex items-center gap-3">
+              <Image src="/kubofun-logo-transparent.png" alt="KuboFun" width={44} height={44} className="h-11 w-11 shrink-0 object-contain" />
+              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Portfolio</h1>
+            </div>
             <p className="mt-2 text-sm text-slate-400">Your Starknet wallet balances across Ekubo, market-discovered tokens and KuboFun launches.</p>
           </div>
           {account?.address ? (
@@ -262,7 +268,7 @@ export default function PortfolioPage() {
                 : visibleHoldings.length === 0 ? <div className="p-10 text-center text-sm text-slate-400">{holdings.length ? "No assets match your search." : "No balances found among the available Starknet token indexes."}</div>
                 : <div className="divide-y divide-gray-100">
                   {visibleHoldings.map((token) => {
-                    const amount = token.balance == null ? 0 : Number(formatUnits(token.balance, token.decimals, 12));
+                    const amount = token.balance == null ? 0 : Number(formatUnits(token.balance, token.decimals, 12).replace(/,/g, ''));
                     const value = token.usd_price == null ? null : amount * token.usd_price;
                     return <div key={token.address} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1.5fr)_1fr_1fr_auto]">
                       <div className="flex min-w-0 items-center gap-3">

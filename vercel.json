@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "kubofun-position-fee-collection": {
+      "path": "/api/cron/collect-position-fees",
+      "schedule": "*/30 * * * *",
+      "requestMethod": "GET"
+    }
+  }
+}
