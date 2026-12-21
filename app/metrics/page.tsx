@@ -244,7 +244,7 @@ export default function MetricsPage() {
           />
         </section>
 
-        <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <Stat
             label="Total estimated Kubo fees"
             value={metrics?.usdVolume == null || feeMetrics?.launchFees.totalUsd == null ? "Unavailable" : money(metrics.usdVolume * 0.004 + feeMetrics.launchFees.totalUsd)}
@@ -254,11 +254,6 @@ export default function MetricsPage() {
             label={`${period.toUpperCase()} estimated treasury trading fees`}
             value={metrics?.usdVolume == null ? "Unavailable" : money(metrics.usdVolume * 0.004)}
             detail="Estimated at 0.4% of fully USD-valued pool volume (40% of the 1% pool fee)."
-          />
-          <Stat
-            label="Launch fees · USD"
-            value={feeMetrics ? money(feeMetrics.launchFees.totalUsd) : "—"}
-            detail={feeMetrics ? `${feeMetrics.launchFees.coverage} of ${feeMetrics.launchFees.count} launch fees priced` : "Loading historical USD values"}
           />
           <Stat
             label="Confirmed collected pool fees"
