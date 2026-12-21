@@ -164,6 +164,113 @@ async function getReceiptEventIndex(
   return index;
 }
 
+type PendingTrade = {
+  id: number;
+  transaction_hash: string;
+  event_timestamp: string;
+  quote_asset: string;
+  quote_amount: string | number | null;
+  token_amount: string | number | null;
+  trader_address: string | null;
+  quote_usd_price: string | number | null;
+  price_usd: string | number | null;
+  volume_usd: string | number | null;
+};
+
+async function backfillMissingTradeValues(
+  provider: RpcProvider,
+  base: string,
+  supabaseKey: string,
+) {
+  const url = new URL(base + "/kubo_pool_trades");
+  url.searchParams.set(
+    "select",
+    "id,transaction_hash,event_timestamp,quote_asset,quote_amount,token_amount,trader_address,quote_usd_price,price_usd,volume_usd",
+  );
+  url.searchParams.set("or", "(trader_address.is.null,volume_usd.is.null)");
+  url.searchParams.set("order", "event_timestamp.asc");
+  url.searchParams.set("limit", "30");
+
+  const pending = await rest(url.toString(), supabaseKey) as PendingTrade[];
+  if (!Array.isArray(pending) || pending.length === 0) {
+    return { selected: 0, updated: 0 };
+  }
+
+  const timestamps = pending
+    .map((row) => Date.parse(row.event_timestamp))
+    .filter((value) => Number.isFinite(value) && value > 0);
+  const hasStrk = pending.some(
+    (row) => normalize(row.quote_asset) === normalize(network.strk),
+  );
+  const strkPrices = hasStrk && timestamps.length > 0
+    ? await getStrkUsdPriceHistory(Math.min(...timestamps), Math.max(...timestamps))
+    : [];
+
+  const senderByHash = new Map<string, string | null>();
+  for (const row of pending) {
+    if (row.trader_address || !row.transaction_hash) continue;
+    const transactionHash = normalize(row.transaction_hash);
+    if (senderByHash.has(transactionHash)) continue;
+    let sender: string | null = null;
+    try {
+      const transaction = await withRpcRetry(() =>
+        provider.getTransaction(transactionHash),
+      ) as { sender_address?: string };
+      sender = transaction.sender_address
+        ? normalize(transaction.sender_address)
+        : null;
+    } catch {
+      sender = null;
+    }
+    senderByHash.set(transactionHash, sender);
+    await wait(200);
+  }
+
+  const updates = pending.flatMap((row) => {
+    const quoteUsdPrice = row.quote_usd_price != null
+      ? Number(row.quote_usd_price)
+      : getQuoteUsdPrice(
+          row.quote_asset,
+          Date.parse(row.event_timestamp),
+          strkPrices,
+        );
+    const values = calculateUsdTradeValues(
+      row.quote_amount,
+      row.token_amount,
+      Number.isFinite(quoteUsdPrice) ? quoteUsdPrice : null,
+    );
+    const patch: Record<string, unknown> = {};
+    const sender = senderByHash.get(normalize(row.transaction_hash));
+
+    if (!row.trader_address && sender) patch.trader_address = sender;
+    if (row.quote_usd_price == null && quoteUsdPrice !== null && Number.isFinite(quoteUsdPrice)) {
+      patch.quote_usd_price = quoteUsdPrice;
+    }
+    if (row.price_usd == null && values.priceUsd !== null) patch.price_usd = values.priceUsd;
+    if (row.volume_usd == null && values.volumeUsd !== null) patch.volume_usd = values.volumeUsd;
+
+    return Object.keys(patch).length > 0 ? [{ id: row.id, patch }] : [];
+  });
+
+  let updated = 0;
+  for (let index = 0; index < updates.length; index += 5) {
+    const batch = updates.slice(index, index + 5);
+    const results = await Promise.all(batch.map(async (item) => {
+      const patchUrl = new URL(base + "/kubo_pool_trades");
+      patchUrl.searchParams.set("id", "eq." + item.id);
+      await rest(patchUrl.toString(), supabaseKey, {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify(item.patch),
+      });
+      return 1;
+    }));
+    updated += results.length;
+  }
+
+  return { selected: pending.length, updated };
+}
+
 export async function runKuboTradeIndexer(
   provider: RpcProvider,
   factoryAddress: string,
@@ -229,6 +336,15 @@ export async function runKuboTradeIndexer(
     };
   }
 
+  const backfill = await backfillMissingTradeValues(provider, base, supabaseKey)
+    .catch((error) => {
+      console.warn(
+        "Kubofun trade enrichment backfill failed:",
+        error instanceof Error ? error.message : error,
+      );
+      return { selected: 0, updated: 0, error: "Backfill temporarily unavailable." };
+    });
+
   const stateUrl = new URL(`${base}/kubo_indexer_state`);
   stateUrl.searchParams.set("factory_address", `eq.${factory}`);
   stateUrl.searchParams.set("select", "last_scanned_block,last_error");
@@ -257,6 +373,7 @@ export async function runKuboTradeIndexer(
       scanned: 0,
       indexed: 0,
       lastScannedBlock: latestBlock,
+      backfill,
     };
   }
 
@@ -472,6 +589,7 @@ export async function runKuboTradeIndexer(
     status: "saved",
     scanned: toBlock - fromBlock + 1,
     indexed: rows.length,
+    backfill,
     fromBlock,
     toBlock,
   };
