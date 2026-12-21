@@ -332,8 +332,8 @@ export async function GET(request: NextRequest) {
       .filter((timestamp) => Number.isFinite(timestamp) && timestamp > 0);
     const strkPrices = strkTimestamps.length > 0
       ? await getStrkUsdPriceHistory(
-          Math.min(...strkTimestamps),
-          Math.max(...strkTimestamps),
+          strkTimestamps.reduce((min, value) => Math.min(min, value), Number.POSITIVE_INFINITY),
+          strkTimestamps.reduce((max, value) => Math.max(max, value), 0),
         )
       : [];
 
