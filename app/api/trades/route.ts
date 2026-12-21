@@ -267,6 +267,9 @@ export async function GET(request: Request) {
     let trades = swaps.map((trade) => ({
       ...trade,
       trader: traderByHash.get(trade.transactionHash) ?? null,
+      quoteUsdPrice: null as number | null,
+      priceUsd: null as number | null,
+      volumeUsd: null as number | null,
     }));
 
     const tradeTimestamps = trades
