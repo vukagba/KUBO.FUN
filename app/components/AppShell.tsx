@@ -310,7 +310,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
                 <a href="https://github.com/vukagba/KUBO.FUN#readme" target="_blank" rel="noreferrer" className="hover:text-white">Documentation</a><a href="https://github.com/vukagba/KUBO.FUN" target="_blank" rel="noreferrer" className="hover:text-white">GitHub repository</a><a href="https://www.starknet.io/" target="_blank" rel="noreferrer" className="hover:text-white">About Starknet</a>
               </div>
             </div>
-            <div><h2 className="text-xs font-bold uppercase tracking-[0.16em] text-[#D6B66C]">Community</h2>
+            <div><h2 className="text-xs font-bold uppercase tracking-[0.16em] text-[#D6B66C]">Socials &amp; Community</h2>
               <div className="mt-4 flex flex-col gap-3 text-xs text-slate-400">
                 <a href="https://github.com/vukagba/KUBO.FUN" target="_blank" rel="noreferrer" className="hover:text-white">Kubofun on GitHub</a><a href="https://x.com/Starknet" target="_blank" rel="noreferrer" className="hover:text-white">Starknet on X</a><a href="https://discord.gg/starknet" target="_blank" rel="noreferrer" className="hover:text-white">Starknet Discord</a><a href="https://t.me/starknetcommunity" target="_blank" rel="noreferrer" className="hover:text-white">Starknet Telegram</a>
                 <span className="text-[10px] leading-4 text-slate-600">Kubofun’s own social links will be added when officially published.</span>
