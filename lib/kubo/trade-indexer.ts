@@ -1,6 +1,7 @@
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
+import { calculateUsdTradeValues, getQuoteUsdPrice, getStrkUsdPriceHistory } from "@/lib/kubo/quote-usd";
 
 const network = KUBO_CHAIN_CONFIG.mainnet;
 const SWAPPED_SELECTOR =
@@ -14,6 +15,7 @@ type Launch = {
   token_address: string;
   quote_asset: string;
   token_decimals: number | null;
+  quote_usd_price: string | number | null;
 };
 
 type RpcEvent = {
@@ -23,6 +25,23 @@ type RpcEvent = {
   transaction_hash: string;
   block_number: number;
 };
+
+function wait(milliseconds: number) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function withRpcRetry<T>(operation: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const limited = /-32007|-32011|too many requests|request too fast|cu limit exceeded|method requested busy/i.test(message);
+      if (!limited || attempt >= 4) throw error;
+      await wait(350 * (2 ** attempt));
+    }
+  }
+}
 
 function normalize(value: string) {
   return `0x${BigInt(value).toString(16)}`;
@@ -107,11 +126,11 @@ async function getDecimals(
     return existing;
   }
 
-  const result = await provider.callContract({
+  const result = await withRpcRetry(() => provider.callContract({
     contractAddress: launch.token_address,
     entrypoint: "decimals",
     calldata: [],
-  }, "latest");
+  }, "latest"));
 
   const decimals = Number(BigInt(result[0] ?? "0"));
 
@@ -125,10 +144,15 @@ async function getDecimals(
 async function getReceiptEventIndex(
   provider: RpcProvider,
   event: RpcEvent,
+  cache: Map<string, Promise<any>>,
 ): Promise<number> {
-  const receipt: any = await provider.getTransactionReceipt(
-    event.transaction_hash,
-  );
+  const transactionHash = normalize(event.transaction_hash);
+  let receiptPromise = cache.get(transactionHash);
+  if (!receiptPromise) {
+    receiptPromise = withRpcRetry(() => provider.getTransactionReceipt(transactionHash));
+    cache.set(transactionHash, receiptPromise);
+  }
+  const receipt: any = await receiptPromise;
 
   const receiptEvents = receipt.events ?? [];
 
@@ -143,6 +167,113 @@ async function getReceiptEventIndex(
   }
 
   return index;
+}
+
+type PendingTrade = {
+  id: number;
+  transaction_hash: string;
+  event_timestamp: string;
+  quote_asset: string;
+  quote_amount: string | number | null;
+  token_amount: string | number | null;
+  trader_address: string | null;
+  quote_usd_price: string | number | null;
+  price_usd: string | number | null;
+  volume_usd: string | number | null;
+};
+
+async function backfillMissingTradeValues(
+  provider: RpcProvider,
+  base: string,
+  supabaseKey: string,
+) {
+  const url = new URL(base + "/kubo_pool_trades");
+  url.searchParams.set(
+    "select",
+    "id,transaction_hash,event_timestamp,quote_asset,quote_amount,token_amount,trader_address,quote_usd_price,price_usd,volume_usd",
+  );
+  url.searchParams.set("or", "(trader_address.is.null,volume_usd.is.null)");
+  url.searchParams.set("order", "event_timestamp.asc");
+  url.searchParams.set("limit", "30");
+
+  const pending = await rest(url.toString(), supabaseKey) as PendingTrade[];
+  if (!Array.isArray(pending) || pending.length === 0) {
+    return { selected: 0, updated: 0 };
+  }
+
+  const timestamps = pending
+    .map((row) => Date.parse(row.event_timestamp))
+    .filter((value) => Number.isFinite(value) && value > 0);
+  const hasStrk = pending.some(
+    (row) => normalize(row.quote_asset) === normalize(network.strk),
+  );
+  const strkPrices = hasStrk && timestamps.length > 0
+    ? await getStrkUsdPriceHistory(Math.min(...timestamps), Math.max(...timestamps))
+    : [];
+
+  const senderByHash = new Map<string, string | null>();
+  for (const row of pending) {
+    if (row.trader_address || !row.transaction_hash) continue;
+    const transactionHash = normalize(row.transaction_hash);
+    if (senderByHash.has(transactionHash)) continue;
+    let sender: string | null = null;
+    try {
+      const transaction = await withRpcRetry(() =>
+        provider.getTransaction(transactionHash),
+      ) as { sender_address?: string };
+      sender = transaction.sender_address
+        ? normalize(transaction.sender_address)
+        : null;
+    } catch {
+      sender = null;
+    }
+    senderByHash.set(transactionHash, sender);
+    await wait(200);
+  }
+
+  const updates = pending.flatMap((row) => {
+    const quoteUsdPrice = row.quote_usd_price != null
+      ? Number(row.quote_usd_price)
+      : getQuoteUsdPrice(
+          row.quote_asset,
+          Date.parse(row.event_timestamp),
+          strkPrices,
+        );
+    const values = calculateUsdTradeValues(
+      row.quote_amount,
+      row.token_amount,
+      Number.isFinite(quoteUsdPrice) ? quoteUsdPrice : null,
+    );
+    const patch: Record<string, unknown> = {};
+    const sender = senderByHash.get(normalize(row.transaction_hash));
+
+    if (!row.trader_address && sender) patch.trader_address = sender;
+    if (row.quote_usd_price == null && quoteUsdPrice !== null && Number.isFinite(quoteUsdPrice)) {
+      patch.quote_usd_price = quoteUsdPrice;
+    }
+    if (row.price_usd == null && values.priceUsd !== null) patch.price_usd = values.priceUsd;
+    if (row.volume_usd == null && values.volumeUsd !== null) patch.volume_usd = values.volumeUsd;
+
+    return Object.keys(patch).length > 0 ? [{ id: row.id, patch }] : [];
+  });
+
+  let updated = 0;
+  for (let index = 0; index < updates.length; index += 5) {
+    const batch = updates.slice(index, index + 5);
+    const results = await Promise.all(batch.map(async (item) => {
+      const patchUrl = new URL(base + "/kubo_pool_trades");
+      patchUrl.searchParams.set("id", "eq." + item.id);
+      await rest(patchUrl.toString(), supabaseKey, {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify(item.patch),
+      });
+      return 1;
+    }));
+    updated += results.length;
+  }
+
+  return { selected: pending.length, updated };
 }
 
 export async function runKuboTradeIndexer(
@@ -160,11 +291,11 @@ export async function runKuboTradeIndexer(
 
   const factory = normalize(factoryAddress);
 
-  const extensionResult = await provider.callContract({
+  const extensionResult = await withRpcRetry(() => provider.callContract({
     contractAddress: factory,
     entrypoint: "get_twap_extension",
     calldata: [],
-  }, "latest");
+  }, "latest"));
 
   const factoryExtension = normalize(extensionResult[0] ?? "0x0");
 
@@ -175,7 +306,7 @@ export async function runKuboTradeIndexer(
   const base = `${supabaseUrl}/rest/v1`;
 
   const launches: Launch[] = await rest(
-    `${base}/kubo_factory_launches?select=token_address,quote_asset,token_decimals&limit=10000`,
+    `${base}/kubo_factory_launches?select=token_address,quote_asset,token_decimals,quote_usd_price&limit=10000`,
     supabaseKey,
   );
 
@@ -210,6 +341,15 @@ export async function runKuboTradeIndexer(
     };
   }
 
+  const backfill = await backfillMissingTradeValues(provider, base, supabaseKey)
+    .catch((error) => {
+      console.warn(
+        "Kubofun trade enrichment backfill failed:",
+        error instanceof Error ? error.message : error,
+      );
+      return { selected: 0, updated: 0, error: "Backfill temporarily unavailable." };
+    });
+
   const stateUrl = new URL(`${base}/kubo_indexer_state`);
   stateUrl.searchParams.set("factory_address", `eq.${factory}`);
   stateUrl.searchParams.set("select", "last_scanned_block,last_error");
@@ -230,7 +370,7 @@ export async function runKuboTradeIndexer(
     ? configuredStart
     : Number(lastScanned) + 1;
 
-  const latestBlock = await provider.getBlockNumber();
+  const latestBlock = await withRpcRetry(() => provider.getBlockNumber());
 
   if (fromBlock > latestBlock) {
     return {
@@ -238,6 +378,7 @@ export async function runKuboTradeIndexer(
       scanned: 0,
       indexed: 0,
       lastScannedBlock: latestBlock,
+      backfill,
     };
   }
 
@@ -250,9 +391,12 @@ export async function runKuboTradeIndexer(
   const rows: Record<string, unknown>[] = [];
   let continuationToken: string | undefined;
   let pages = 0;
+  const blockCache = new Map<number, Promise<any>>();
+  const receiptCache = new Map<string, Promise<any>>();
+  const transactionCache = new Map<string, Promise<string | null>>();
 
   do {
-    const page: any = await provider.getEvents({
+    const page: any = await withRpcRetry(() => provider.getEvents({
       address: network.ekuboCore,
       from_block: { block_number: fromBlock },
       to_block: { block_number: toBlock },
@@ -261,7 +405,7 @@ export async function runKuboTradeIndexer(
       ...(continuationToken
         ? { continuation_token: continuationToken }
         : {}),
-    });
+    }));
 
     pages += 1;
 
@@ -344,14 +488,17 @@ export async function runKuboTradeIndexer(
         const quoteDecimals =
           quote === normalize(network.strk) ? 18 : 6;
 
-        const eventIndex = await getReceiptEventIndex(provider, event);
+        const eventIndex = await getReceiptEventIndex(provider, event, receiptCache);
 
         const tokenRaw = deltaToken < 0n ? -deltaToken : deltaToken;
         const quoteRaw = deltaQuote < 0n ? -deltaQuote : deltaQuote;
 
-        const block: any = await provider.getBlock(
-          event.block_number,
-        );
+        let blockPromise = blockCache.get(event.block_number);
+        if (!blockPromise) {
+          blockPromise = withRpcRetry(() => provider.getBlock(event.block_number));
+          blockCache.set(event.block_number, blockPromise);
+        }
+        const block: any = await blockPromise;
 
         const timestamp = Number(block.timestamp);
 
@@ -361,6 +508,16 @@ export async function runKuboTradeIndexer(
           );
         }
 
+        let senderPromise = transactionCache.get(transactionHash);
+        if (!senderPromise) {
+          senderPromise = withRpcRetry(async () => {
+            const transaction = await provider.getTransaction(transactionHash) as { sender_address?: string };
+            return transaction.sender_address ? normalize(transaction.sender_address) : null;
+          }).catch(() => null);
+          transactionCache.set(transactionHash, senderPromise);
+        }
+        const traderAddress = await senderPromise;
+
         rows.push({
           token_address: token,
           quote_asset: quote,
@@ -368,7 +525,7 @@ export async function runKuboTradeIndexer(
           event_index: eventIndex,
           block_number: event.block_number,
           event_timestamp: new Date(timestamp * 1000).toISOString(),
-          trader_address: null,
+          trader_address: traderAddress,
           executor_address: normalize(data[0]),
           side: deltaToken < 0n ? "BUY" : "SELL",
           token_amount_raw: tokenRaw.toString(),
@@ -381,6 +538,21 @@ export async function runKuboTradeIndexer(
 
     continuationToken = page.continuation_token ?? undefined;
   } while (continuationToken);
+
+  // Value trades using historical STRK/USD prices. USDC is valued at its $1 face value.
+  const strkRows = rows.filter((row) => normalize(String(row.quote_asset)) === normalize(network.strk));
+  const timestamps = strkRows.map((row) => Date.parse(String(row.event_timestamp))).filter((value) => Number.isFinite(value) && value > 0);
+  const strkPrices = timestamps.length > 0
+    ? await getStrkUsdPriceHistory(Math.min(...timestamps), Math.max(...timestamps))
+    : [];
+
+  for (const row of rows) {
+    const quoteUsdPrice = getQuoteUsdPrice(String(row.quote_asset), Date.parse(String(row.event_timestamp)), strkPrices);
+    const values = calculateUsdTradeValues(String(row.quote_amount), String(row.token_amount), quoteUsdPrice);
+    row.quote_usd_price = quoteUsdPrice;
+    row.price_usd = values.priceUsd;
+    row.volume_usd = values.volumeUsd;
+  }
 
   // Persist all matching events before moving the durable cursor.
   for (let index = 0; index < rows.length; index += 100) {
@@ -423,6 +595,7 @@ export async function runKuboTradeIndexer(
     status: "saved",
     scanned: toBlock - fromBlock + 1,
     indexed: rows.length,
+    backfill,
     fromBlock,
     toBlock,
   };
