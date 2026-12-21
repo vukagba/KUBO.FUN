@@ -111,7 +111,7 @@ export async function GET(request: NextRequest) {
       const timestamp = Date.parse(launch.indexed_at);
       const price = getPriceAtTimestamp(strkPrices, timestamp);
       const usd = price == null ? null : feeStrk * price;
-      launchFeesByToken[normalizeAddress(launch.token_address)] = usd;
+      launchFeesByToken[launch.token_address.toLowerCase()] = usd;
       if (usd != null && Number.isFinite(usd)) {
         launchFeeUsd += usd;
         launchFeeCoverage++;
