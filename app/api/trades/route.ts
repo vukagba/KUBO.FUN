@@ -2,10 +2,15 @@ import { connection } from "next/server";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
-import { runKuboTradeIndexer } from "@/lib/kubo/trade-indexer";
+import {
+  calculateUsdTradeValues,
+  getQuoteUsdPrice,
+  getStrkUsdPriceHistory,
+} from "@/lib/kubo/quote-usd";
 
 const CHAIN_ID = "23448594291968334";
 const MAX_TRADES = 30;
+export const maxDuration = 60;
 
 type EkuboPairEvent = {
   type: number;
@@ -65,34 +70,35 @@ async function getJson(url: string, stage: string) {
 
 async function getTraderAddresses(provider: RpcProvider, hashes: string[]) {
   const result = new Map<string, string | null>();
+  let cursor = 0;
 
-  for (let index = 0; index < hashes.length; index += 5) {
-    const batch = hashes.slice(index, index + 5);
+  const worker = async () => {
+    while (cursor < hashes.length) {
+      const transactionHash = hashes[cursor++];
+      let trader: string | null = null;
 
-    const resolved = await Promise.all(
-      batch.map(async (transactionHash) => {
+      for (let attempt = 0; attempt < 4; attempt++) {
         try {
           const transaction = await provider.getTransaction(
             transactionHash,
           ) as { sender_address?: string };
-
-          return [
-            transactionHash,
-            transaction.sender_address
-              ? normalizeAddress(transaction.sender_address)
-              : null,
-          ] as const;
-        } catch {
-          return [transactionHash, null] as const;
+          trader = transaction.sender_address
+            ? normalizeAddress(transaction.sender_address)
+            : null;
+          break;
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          const rateLimited = /-32007|-32011|too many requests|request too fast|cu limit exceeded/i.test(message);
+          if (!rateLimited || attempt === 3) break;
+          await new Promise((resolve) => setTimeout(resolve, 300 * (2 ** attempt)));
         }
-      }),
-    );
+      }
 
-    for (const [hash, trader] of resolved) {
-      result.set(hash, trader);
+      result.set(transactionHash, trader);
     }
-  }
+  };
 
+  await Promise.all([worker(), worker()]);
   return result;
 }
 
@@ -140,34 +146,9 @@ export async function GET(request: Request) {
 
     const provider = new RpcProvider({ nodeUrl: network.rpcUrl });
 
-    // My Trades reads existing indexed history and recent Ekubo events.
-    // It must not trigger a full historical scan once per launched token.
-    const shouldAdvanceIndexer = searchParams.get("index") !== "0";
-
-    if (shouldAdvanceIndexer) {
-      const indexerFactoryAddress =
-        process.env.KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ||
-        process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS;
-
-      if (indexerFactoryAddress) {
-        try {
-          const indexingResult = await runKuboTradeIndexer(
-            provider,
-            indexerFactoryAddress,
-          );
-          console.info("Kubofun historical trade indexing:", indexingResult);
-        } catch (indexingError) {
-          console.error(
-            "Kubofun historical trade indexing failed:",
-            indexingError instanceof Error
-              ? indexingError.message
-              : indexingError,
-          );
-        }
-      }
-    }
-
-
+    // Historical indexing runs on a protected scheduled job, never on a
+    // user-facing request. This endpoint only reads and saves the requested
+    // token's latest verified Ekubo pair events.
     const [extensionResult, decimalsResult] = await Promise.all([
       provider.callContract({
         contractAddress: factoryAddress,
@@ -288,6 +269,36 @@ export async function GET(request: Request) {
       trader: traderByHash.get(trade.transactionHash) ?? null,
     }));
 
+    const tradeTimestamps = trades
+      .map((trade) => trade.timestamp * 1000)
+      .filter((timestamp) => Number.isFinite(timestamp) && timestamp > 0);
+    const strkPrices = quoteSymbol === "STRK" && tradeTimestamps.length > 0
+      ? await getStrkUsdPriceHistory(
+          Math.min(...tradeTimestamps),
+          Math.max(...tradeTimestamps),
+        )
+      : [];
+
+    trades = trades.map((trade) => {
+      const quoteUsdPrice = getQuoteUsdPrice(
+        quoteAddress,
+        trade.timestamp * 1000,
+        strkPrices,
+      );
+      const usdValues = calculateUsdTradeValues(
+        trade.quoteAmount,
+        trade.tokenAmount,
+        quoteUsdPrice,
+      );
+
+      return {
+        ...trade,
+        quoteUsdPrice,
+        priceUsd: usdValues.priceUsd,
+        volumeUsd: usdValues.volumeUsd,
+      };
+    });
+
     // Save only the already-verified exact-pool events. Repeated requests
     // upsert by token, quote asset, transaction and event index.
     let tradeIndexStatus: "saved" | "unavailable" | "error" = "unavailable";
@@ -319,6 +330,9 @@ export async function GET(request: Request) {
           quote_amount_raw: trade.quoteAmountRaw,
           token_amount: trade.tokenAmount,
           quote_amount: trade.quoteAmount,
+          quote_usd_price: trade.quoteUsdPrice,
+          price_usd: trade.priceUsd,
+          volume_usd: trade.volumeUsd,
         }));
 
         const indexUrl = new URL(
@@ -361,7 +375,7 @@ export async function GET(request: Request) {
         );
         historyUrl.searchParams.set(
           "select",
-          "event_index,event_timestamp,transaction_hash,trader_address,executor_address,side,token_amount_raw,quote_amount_raw,token_amount,quote_amount",
+          "event_index,event_timestamp,transaction_hash,trader_address,executor_address,side,token_amount_raw,quote_amount_raw,token_amount,quote_amount,quote_usd_price,price_usd,volume_usd",
         );
         historyUrl.searchParams.set("token_address", `eq.${tokenAddress}`);
         historyUrl.searchParams.set("quote_asset", `eq.${quoteAddress}`);
@@ -387,6 +401,9 @@ export async function GET(request: Request) {
               quoteAmountRaw: String(row.quote_amount_raw),
               tokenAmount: String(row.token_amount),
               quoteAmount: String(row.quote_amount),
+              quoteUsdPrice: row.quote_usd_price == null ? null : Number(row.quote_usd_price),
+              priceUsd: row.price_usd == null ? null : Number(row.price_usd),
+              volumeUsd: row.volume_usd == null ? null : Number(row.volume_usd),
               timestamp: Math.floor(Date.parse(String(row.event_timestamp)) / 1000),
               transactionHash: normalizeAddress(String(row.transaction_hash)),
               executor: row.executor_address ? normalizeAddress(String(row.executor_address)) : "",
