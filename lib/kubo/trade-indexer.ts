@@ -144,10 +144,15 @@ async function getDecimals(
 async function getReceiptEventIndex(
   provider: RpcProvider,
   event: RpcEvent,
+  cache: Map<string, Promise<any>>,
 ): Promise<number> {
-  const receipt: any = await provider.getTransactionReceipt(
-    event.transaction_hash,
-  );
+  const transactionHash = normalize(event.transaction_hash);
+  let receiptPromise = cache.get(transactionHash);
+  if (!receiptPromise) {
+    receiptPromise = withRpcRetry(() => provider.getTransactionReceipt(transactionHash));
+    cache.set(transactionHash, receiptPromise);
+  }
+  const receipt: any = await receiptPromise;
 
   const receiptEvents = receipt.events ?? [];
 
@@ -387,6 +392,7 @@ export async function runKuboTradeIndexer(
   let continuationToken: string | undefined;
   let pages = 0;
   const blockCache = new Map<number, Promise<any>>();
+  const receiptCache = new Map<string, Promise<any>>();
   const transactionCache = new Map<string, Promise<string | null>>();
 
   do {
@@ -482,7 +488,7 @@ export async function runKuboTradeIndexer(
         const quoteDecimals =
           quote === normalize(network.strk) ? 18 : 6;
 
-        const eventIndex = await getReceiptEventIndex(provider, event);
+        const eventIndex = await getReceiptEventIndex(provider, event, receiptCache);
 
         const tokenRaw = deltaToken < 0n ? -deltaToken : deltaToken;
         const quoteRaw = deltaQuote < 0n ? -deltaQuote : deltaQuote;
