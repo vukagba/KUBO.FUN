@@ -214,19 +214,6 @@ export async function POST(request: NextRequest) {
         creatorAddress: address,
       });
 
-      const { data: consumed, error: consumeError } = await admin
-        .from("wallet_auth_challenges")
-        .update({ consumed_at: new Date().toISOString() })
-        .eq("nonce", nonce)
-        .is("consumed_at", null)
-        .gt("expires_at", new Date().toISOString())
-        .select("nonce")
-        .maybeSingle();
-
-      if (consumeError || !consumed) {
-        return jsonError("The creator challenge has already been used or expired.", 409);
-      }
-
       const { data: existing, error: existingError } = await admin
         .from("token_metadata")
         .select("token_address")
@@ -242,33 +229,45 @@ export async function POST(request: NextRequest) {
         return jsonError("This token profile has already been submitted. Creators cannot edit profiles after launch.", 409);
       }
 
-      let uploadedPath: string | null = null;
+      // Upload first, then create the profile and consume the challenge
+      // together inside one database transaction.
+      const uploaded = await uploadLogo(admin, logoFile);
 
-      try {
-        const uploaded = await uploadLogo(admin, logoFile);
-        uploadedPath = uploaded?.path ?? null;
-
-        const { error: insertError } = await admin
-          .from("token_metadata")
-          .insert({
-            token_address: launch.tokenAddress,
-            logo_url: uploaded?.url ?? null,
+      const { data: savedProfile, error: saveError } = await admin.rpc(
+        "create_creator_token_profile",
+        {
+          p_nonce: nonce,
+          p_address_normalized: address,
+          p_token_address: launch.tokenAddress,
+          p_transaction_hash: transactionHash,
+          p_profile: {
             ...profile,
-          });
+            logo_url: uploaded?.url ?? null,
+          },
+        },
+      );
 
-        if (insertError) {
-          if (insertError.code === "23505") {
-            await removeUploadedLogo(admin, uploadedPath);
-            return jsonError("This token profile has already been submitted.", 409);
-          }
-          throw insertError;
+      if (saveError || !savedProfile) {
+        console.error(
+          "Atomic creator profile save failed:",
+          saveError?.message ?? "No profile returned",
+          uploaded?.path ? `Uploaded logo retained at ${uploaded.path}` : "",
+        );
+
+        if (saveError?.code === "23505") {
+          return jsonError(
+            "This token profile has already been submitted. Creators cannot edit profiles after launch.",
+            409,
+          );
         }
-      } catch (error) {
-        await removeUploadedLogo(admin, uploadedPath);
-        throw error;
+
+        return jsonError(
+          "The profile could not be saved. Your creator challenge remains available if the database transaction rolled back. Retry the profile submission.",
+          503,
+        );
       }
 
-      return NextResponse.json({ success: true });
+      return NextResponse.json({ success: true, metadata: savedProfile });
     }
 
     if (mode === "owner_update") {

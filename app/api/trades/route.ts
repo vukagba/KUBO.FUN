@@ -140,25 +140,30 @@ export async function GET(request: Request) {
 
     const provider = new RpcProvider({ nodeUrl: network.rpcUrl });
 
-    // Advance the historical factory-pool index in bounded block batches.
-    const indexerFactoryAddress =
-      process.env.KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ||
-      process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS;
+    // My Trades reads existing indexed history and recent Ekubo events.
+    // It must not trigger a full historical scan once per launched token.
+    const shouldAdvanceIndexer = searchParams.get("index") !== "0";
 
-    if (indexerFactoryAddress) {
-      try {
-        const indexingResult = await runKuboTradeIndexer(
-          provider,
-          indexerFactoryAddress,
-        );
-        console.info("Kubofun historical trade indexing:", indexingResult);
-      } catch (indexingError) {
-        console.error(
-          "Kubofun historical trade indexing failed:",
-          indexingError instanceof Error
-            ? indexingError.message
-            : indexingError,
-        );
+    if (shouldAdvanceIndexer) {
+      const indexerFactoryAddress =
+        process.env.KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ||
+        process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS;
+
+      if (indexerFactoryAddress) {
+        try {
+          const indexingResult = await runKuboTradeIndexer(
+            provider,
+            indexerFactoryAddress,
+          );
+          console.info("Kubofun historical trade indexing:", indexingResult);
+        } catch (indexingError) {
+          console.error(
+            "Kubofun historical trade indexing failed:",
+            indexingError instanceof Error
+              ? indexingError.message
+              : indexingError,
+          );
+        }
       }
     }
 
@@ -299,7 +304,8 @@ export async function GET(request: Request) {
           trade.eventIndex !== null,
       );
 
-      if (supabaseUrl && supabaseKey && persistableTrades.length > 0) {
+      if (supabaseUrl && supabaseKey) {
+        if (persistableTrades.length > 0) {
         const rows = persistableTrades.map((trade) => ({
           token_address: tokenAddress,
           quote_asset: quoteAddress,
@@ -345,6 +351,8 @@ export async function GET(request: Request) {
         }
 
         tradeIndexStatus = "saved";
+
+        }
 
         // Read the durable, deduplicated trade history back for the response.
         const historyUrl = new URL(

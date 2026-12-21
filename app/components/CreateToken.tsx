@@ -76,7 +76,7 @@ function ImagePicker({
   );
 }
 
-export default function CreateToken() {
+export default function CreateToken({ pageMode = false }: { pageMode?: boolean }) {
   const { wallet, wallets, account, connectWallet, refreshWallets } = useWallet();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -89,16 +89,27 @@ export default function CreateToken() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [txHash, setTxHash] = useState("");
+  const [launchedTokenAddress, setLaunchedTokenAddress] = useState("");
+  const [profileSaved, setProfileSaved] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [recoveryTokenAddress, setRecoveryTokenAddress] = useState("0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4");
+  const [recoveryTransactionHash, setRecoveryTransactionHash] = useState("0x8960f273a62ce457308f1382cc455e25993d6e07287f76dcaa5550b68330fe");
   const [logo, setLogo] = useState<ImageFile | null>(null);
   const [imageError, setImageError] = useState("");
   const previewUrls = useRef<string[]>([]);
 
   useEffect(() => {
+    if (pageMode) {
+      setOpen(true);
+      return;
+    }
+
     const syncCreateToken = () => setOpen(window.location.hash === "#create-token");
     syncCreateToken();
     window.addEventListener("hashchange", syncCreateToken);
     return () => window.removeEventListener("hashchange", syncCreateToken);
-  }, []);
+  }, [pageMode]);
 
   useEffect(() => {
     return () => {
@@ -135,6 +146,34 @@ export default function CreateToken() {
     const activeChain = account.chains?.[0]?.toLowerCase();
     if (activeChain !== "starknet:0x534e5f4d41494e") {
       throw new Error("Switch your wallet to Starknet Mainnet before signing the token profile.");
+    }
+
+    const existingResponse = await fetch(
+      `/api/launchpad/metadata?tokenAddress=${encodeURIComponent(tokenAddress)}`,
+      { cache: "no-store" },
+    );
+    const existingData = await existingResponse.json();
+
+    if (!existingResponse.ok || !existingData.success) {
+      throw new Error("Could not check whether the token profile was already saved.");
+    }
+
+    if (existingData.metadata) {
+      const metadata = existingData.metadata as Record<string, unknown>;
+      const matches =
+        metadata.description === (description.trim() || null) &&
+        metadata.website_url === (websiteUrl.trim() || null) &&
+        metadata.x_url === (xUrl.trim() || null) &&
+        metadata.telegram_url === (telegramUrl.trim() || null) &&
+        (logo
+          ? typeof metadata.logo_url === "string" && metadata.logo_url.length > 0
+          : metadata.logo_url == null);
+
+      if (matches) return;
+
+      throw new Error(
+        "A token profile already exists with different details. Creator profiles cannot be edited after launch.",
+      );
     }
 
     const challengeResponse = await fetch("/api/launchpad/metadata/challenge", {
@@ -189,6 +228,42 @@ export default function CreateToken() {
     if (!response.ok || !data.success) {
       throw new Error(data.error || "Token profile details could not be saved.");
     }
+
+    const verificationResponse = await fetch(
+      `/api/launchpad/metadata?tokenAddress=${encodeURIComponent(tokenAddress)}`,
+      { cache: "no-store" },
+    );
+    const verification = await verificationResponse.json();
+
+    if (!verificationResponse.ok || !verification.success) {
+      throw new Error(
+        "The profile submission was accepted, but its saved data could not yet be verified. Retry to check it.",
+      );
+    }
+
+    const metadata = verification.metadata as Record<string, unknown> | null;
+    const expected = {
+      description: description.trim() || null,
+      website_url: websiteUrl.trim() || null,
+      x_url: xUrl.trim() || null,
+      telegram_url: telegramUrl.trim() || null,
+    };
+
+    const matches =
+      metadata !== null &&
+      metadata.description === expected.description &&
+      metadata.website_url === expected.website_url &&
+      metadata.x_url === expected.x_url &&
+      metadata.telegram_url === expected.telegram_url &&
+      (logo
+        ? typeof metadata.logo_url === "string" && metadata.logo_url.length > 0
+        : metadata.logo_url == null);
+
+    if (!matches) {
+      throw new Error(
+        "The saved profile does not match the submitted details. No creator profile overwrite was attempted.",
+      );
+    }
   }
 
   async function findLaunchedToken(transactionHash: string): Promise<string> {
@@ -240,6 +315,9 @@ export default function CreateToken() {
   async function launchToken() {
     setError("");
     setTxHash("");
+    setLaunchedTokenAddress("");
+    setProfileSaved(false);
+    setProfileSaving(false);
 
     if (!DIRECT_EKUBO_READY || !FACTORY) {
       setError("The direct-Ekubo factory has not passed compilation, security review and Mainnet readiness checks. No transaction was sent.");
@@ -314,16 +392,21 @@ export default function CreateToken() {
       // This polling also triggers the server-side persistent launch index.
       try {
         const tokenAddress = await findLaunchedToken(hash);
+        setLaunchedTokenAddress(tokenAddress);
 
         if (logo || description.trim() || websiteUrl.trim() || xUrl.trim() || telegramUrl.trim()) {
+          setProfileSaving(true);
           try {
             await saveLaunchMetadata(tokenAddress, hash);
+            setProfileSaved(true);
           } catch (profileError) {
             setError(
               profileError instanceof Error
                 ? `Launch verified. Token profile saving needs attention: ${profileError.message}`
                 : "Launch verified, but token profile saving failed.",
             );
+          } finally {
+            setProfileSaving(false);
           }
         }
       } catch (indexError) {
@@ -340,6 +423,71 @@ export default function CreateToken() {
     }
   }
 
+  async function recoverExistingTokenProfile() {
+    if (profileSaving) return;
+    setError("");
+
+    if (!/^0x[0-9a-fA-F]{1,64}$/.test(recoveryTokenAddress.trim())) {
+      setError("Enter the existing token contract address.");
+      return;
+    }
+    if (!/^0x[0-9a-fA-F]{1,64}$/.test(recoveryTransactionHash.trim())) {
+      setError("Enter the original launch transaction hash.");
+      return;
+    }
+    if (!(logo || description.trim() || websiteUrl.trim() || xUrl.trim() || telegramUrl.trim())) {
+      setError("Add at least one profile detail or a token logo before saving.");
+      return;
+    }
+
+    if (!wallet || !account) {
+      if (wallets.length === 0) {
+        refreshWallets();
+        setError("No Starknet wallet detected. Install and unlock your wallet, then try again.");
+        return;
+      }
+      try {
+        await connectWallet(wallets[0]);
+        setError("Wallet connected. Click Save profile again to sign the request.");
+      } catch (connectError) {
+        setError(connectError instanceof Error ? connectError.message : "Could not connect your Starknet wallet.");
+      }
+      return;
+    }
+
+    setProfileSaving(true);
+    try {
+      await saveLaunchMetadata(recoveryTokenAddress.trim(), recoveryTransactionHash.trim());
+      setProfileSaved(true);
+      setError("");
+    } catch (recoveryError) {
+      setError(recoveryError instanceof Error ? recoveryError.message : "The existing token profile could not be saved.");
+    } finally {
+      setProfileSaving(false);
+    }
+  }
+
+  async function retrySaveLaunchMetadata() {
+    if (!launchedTokenAddress || !txHash || profileSaving) return;
+
+    setProfileSaving(true);
+    setError("");
+
+    try {
+      await saveLaunchMetadata(launchedTokenAddress, txHash);
+      setProfileSaved(true);
+      setError("");
+    } catch (retryError) {
+      setError(
+        retryError instanceof Error
+          ? `Launch is confirmed, but profile saving still needs attention: ${retryError.message}`
+          : "The profile could not be saved. You can retry without launching another token.",
+      );
+    } finally {
+      setProfileSaving(false);
+    }
+  }
+
   function openCreateToken() {
     setOpen(true);
     if (window.location.hash !== "#create-token") {
@@ -348,6 +496,10 @@ export default function CreateToken() {
   }
 
   function closeCreateToken() {
+    if (pageMode) {
+      window.location.assign("/");
+      return;
+    }
     setOpen(false);
     if (window.location.hash === "#create-token") {
       window.location.hash = "";
@@ -356,24 +508,30 @@ export default function CreateToken() {
 
   return (
     <>
-      <button
-        id="open-create-token-modal"
-        type="button"
-        onClick={openCreateToken}
-        className="kubo-primary-cta rounded-xl px-6 py-3 text-sm transition"
-      >
-        <span className="mr-2 text-[#F4F0E6]">+</span>
-        Create a token
-      </button>
+      {!pageMode && (
+        <button
+          id="open-create-token-modal"
+          type="button"
+          onClick={openCreateToken}
+          className="kubo-primary-cta rounded-xl px-6 py-3 text-sm transition"
+        >
+          <span className="mr-2 text-[#F4F0E6]">+</span>
+          Create a token
+        </button>
+      )}
 
       {open && (
         <div
-          className="kubofun-create-modal-backdrop fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#07111F]/90 p-3 backdrop-blur-sm sm:p-6"
+          className={pageMode
+            ? "kubofun-create-modal-backdrop relative z-10 flex min-h-screen w-full items-start justify-center bg-[#07111F] px-4 py-8 sm:px-6 lg:py-12"
+            : "kubofun-create-modal-backdrop fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#07111F]/90 p-3 backdrop-blur-sm sm:p-6"}
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !loading) closeCreateToken();
           }}
         >
-          <div className="kubofun-create-modal my-auto flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#D8B66C]/40 bg-[#142238] shadow-[0_24px_90px_rgba(0,0,0,0.18)]">
+          <div className={pageMode
+            ? "kubofun-create-modal flex w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#D8B66C]/40 bg-[#142238] shadow-[0_24px_90px_rgba(0,0,0,0.18)]"
+            : "kubofun-create-modal my-auto flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#D8B66C]/40 bg-[#142238] shadow-[0_24px_90px_rgba(0,0,0,0.18)]"}>
             <div className="flex items-center justify-between border-b border-white/15 px-5 py-5 sm:px-7">
               <div>
                 <p className="text-[10px] uppercase tracking-[0.22em] text-[#D8B66C]">
@@ -394,7 +552,7 @@ export default function CreateToken() {
               </button>
             </div>
 
-            {txHash ? (
+            {txHash && !recoveryMode ? (
               <div className="space-y-5 overflow-y-auto p-6 sm:p-8">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#D8B66C]/40 bg-white/5 text-xl text-[#D8B66C]">
                   ✓
@@ -410,6 +568,25 @@ export default function CreateToken() {
                     {error}
                   </p>
                 )}
+                {profileSaved && (
+                  <p className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-200">
+                    Token profile saved and verified.
+                  </p>
+                )}
+
+                {launchedTokenAddress &&
+                  !profileSaved &&
+                  (logo || description.trim() || websiteUrl.trim() || xUrl.trim() || telegramUrl.trim()) && (
+                    <button
+                      type="button"
+                      onClick={retrySaveLaunchMetadata}
+                      disabled={profileSaving}
+                      className="w-full rounded-xl border border-[#D8B66C] bg-white/5 py-3 text-sm text-[#E5C47D] transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {profileSaving ? "Saving and verifying profile…" : "Retry profile save"}
+                    </button>
+                  )}
+
                 <a
                   href={`${EXPLORER}/tx/${txHash}`}
                   target="_blank"
@@ -429,8 +606,75 @@ export default function CreateToken() {
                   Close
                 </button>
               </div>
+            ) : recoveryMode ? (
+              <div className="space-y-5 overflow-y-auto px-5 py-6 sm:px-7">
+                <div>
+                  <h3 className="text-lg font-normal text-[#F4F0E6]">Recover an existing token profile</h3>
+                  <p className="mt-2 text-sm leading-6 text-slate-400">
+                    Save the missing profile for a token that is already launched. The original Mainnet launch will be checked. Your creator wallet will only sign a message. This does not launch a token or spend funds.
+                  </p>
+                </div>
+
+                {profileSaved ? (
+                  <p className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-200">
+                    Token profile saved and verified.
+                  </p>
+                ) : (
+                  <>
+                    <label className={labelClass}>
+                      Existing token address
+                      <input value={recoveryTokenAddress} onChange={(event) => setRecoveryTokenAddress(event.target.value)} className={inputClass} spellCheck={false} />
+                    </label>
+                    <label className={labelClass}>
+                      Original launch transaction hash
+                      <input value={recoveryTransactionHash} onChange={(event) => setRecoveryTransactionHash(event.target.value)} className={inputClass} spellCheck={false} />
+                    </label>
+                    <label className={labelClass}>
+                      Description
+                      <textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} rows={3} placeholder="Describe your token" className={inputClass} />
+                    </label>
+                    <label className={labelClass}>
+                      Website URL
+                      <input type="url" value={websiteUrl} onChange={(event) => setWebsiteUrl(event.target.value)} maxLength={200} placeholder="https://example.com" className={inputClass} />
+                    </label>
+                    <label className={labelClass}>
+                      X URL
+                      <input type="url" value={xUrl} onChange={(event) => setXUrl(event.target.value)} maxLength={200} placeholder="https://x.com/yourproject" className={inputClass} />
+                    </label>
+                    <label className={labelClass}>
+                      Telegram URL
+                      <input type="url" value={telegramUrl} onChange={(event) => setTelegramUrl(event.target.value)} maxLength={200} placeholder="https://t.me/yourproject" className={inputClass} />
+                    </label>
+                    <ImagePicker
+                      title="Token logo"
+                      description="PNG, JPG or WebP · Up to 8 MB"
+                      image={logo}
+                      onChange={chooseImage}
+                    />
+                    {imageError && <p className="text-sm text-red-600">{imageError}</p>}
+                    <p className="text-xs leading-5 text-slate-400">
+                      This only saves the first profile. It cannot overwrite an existing profile.
+                    </p>
+                  </>
+                )}
+
+                {error && <p className="break-words rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+
+                {!profileSaved && (
+                  <button type="button" onClick={recoverExistingTokenProfile} disabled={profileSaving} className="kubo-primary-cta w-full rounded-xl py-4 text-sm transition disabled:cursor-not-allowed disabled:opacity-50">
+                    {profileSaving ? "Verifying launch and saving profile…" : "Save existing token profile"}
+                  </button>
+                )}
+
+                <button type="button" onClick={() => { setRecoveryMode(false); setProfileSaved(false); setError(""); }} className="w-full rounded-xl border border-white/15 py-3 text-sm text-slate-300 hover:border-[#D8B66C]">
+                  Back to token launch
+                </button>
+              </div>
             ) : (
               <div className="space-y-7 overflow-y-auto px-5 py-6 sm:px-7">
+                <button type="button" onClick={() => { setRecoveryMode(true); setError(""); }} className="w-full rounded-xl border border-[#D8B66C]/50 bg-white/5 px-4 py-3 text-left text-sm text-[#E5C47D] transition hover:bg-white/10">
+                  Already launched a token? <span className="font-medium">Recover its missing profile →</span>
+                </button>
                 <section className="space-y-4">
                   <div className="flex items-center gap-3">
                     <span className="text-xs tracking-[0.18em] text-[#D8B66C]">01</span>
@@ -526,93 +770,68 @@ export default function CreateToken() {
                 <section className="space-y-4">
                   <div className="flex items-center gap-3">
                     <span className="text-xs tracking-[0.18em] text-[#D8B66C]">02</span>
-                    <h3 className="text-base font-normal text-[#F4F0E6]">Fee split</h3>
-                    <div className="h-px flex-1 bg-white/10" />
-                  </div>
-
-                  <div className="rounded-2xl border border-[#D8B66C]/30 bg-[#0D1929] p-4 sm:p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="text-sm font-medium text-[#F4F0E6]">Fixed trading fee</p>
-                        <p className="mt-1 text-xs leading-5 text-slate-400">
-                          Every swap pays a 1% pool fee. This is fixed by the current KuboFun contract.
-                        </p>
-                      </div>
-                      <span className="rounded-full border border-[#D8B66C]/40 px-3 py-1 text-sm font-semibold text-[#E5C47D]">
-                        1%
-                      </span>
-                    </div>
-
-                    <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                        <p className="text-lg font-semibold text-[#F4F0E6]">20%</p>
-                        <p className="mt-1 text-[11px] text-slate-400">Ekubo</p>
-                      </div>
-                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                        <p className="text-lg font-semibold text-[#F4F0E6]">40%</p>
-                        <p className="mt-1 text-[11px] text-slate-400">KuboFun treasury</p>
-                      </div>
-                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                        <p className="text-lg font-semibold text-[#F4F0E6]">40%</p>
-                        <p className="mt-1 text-[11px] text-slate-400">Creator side</p>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                      <p className="text-xs font-medium text-slate-200">Creator-side split</p>
-                      <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
-                        <div>
-                          <p className="text-base font-semibold text-[#F4F0E6]">100%</p>
-                          <p className="text-[11px] text-slate-400">Creator wallet</p>
-                        </div>
-                        <div>
-                          <p className="text-base font-semibold text-[#F4F0E6]">0%</p>
-                          <p className="text-[11px] text-slate-400">Holders</p>
-                        </div>
-                        <div>
-                          <p className="text-base font-semibold text-[#F4F0E6]">0%</p>
-                          <p className="text-[11px] text-slate-400">Burn / buyback</p>
-                        </div>
-                      </div>
-                      <p className="mt-3 text-xs leading-5 text-slate-400">
-                        These are the current default settings. After launch, the token creator can change this split from the token page. Holder rewards need the creator to assign holder amounts.
-                      </p>
-                    </div>
-
-                    <div className="mt-4 rounded-xl bg-[#D8B66C]/10 p-3">
-                      <p className="text-xs font-medium text-[#E5C47D]">Fee example</p>
-                      <p className="mt-1 text-xs leading-5 text-slate-300">
-                        On a 1,000 STRK trade, a 1% fee is 10 STRK: 2 STRK to Ekubo, 4 STRK to the KuboFun treasury and 4 STRK to the creator side. With the default split, the creator wallet receives all 4 STRK.
-                      </p>
-                    </div>
-                  </div>
-                </section>
-
-                <section className="space-y-4">
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs tracking-[0.18em] text-[#D8B66C]">03</span>
                     <h3 className="text-base font-normal text-[#F4F0E6]">Launch settings</h3>
                     <div className="h-px flex-1 bg-white/10" />
                   </div>
 
-                  <div>
-                    <label className={labelClass}>
-                      Quote asset
-                      <select
-                        value={quoteAsset}
-                        onChange={(event) => setQuoteAsset(event.target.value as "STRK" | "USDC")}
-                        className={inputClass}
+                  <div className="space-y-3">
+                    <p className={labelClass}>Choose your launch pair</p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <button
+                        type="button"
+                        onClick={() => setQuoteAsset("STRK")}
+                        disabled={!isKuboQuoteAssetEnabled("STRK")}
+                        aria-pressed={quoteAsset === "STRK"}
+                        className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition ${
+                          quoteAsset === "STRK"
+                            ? "border-[#D8B66C] bg-[#D8B66C]/10 ring-1 ring-[#D8B66C]/40"
+                            : "border-white/15 bg-white/[0.03] hover:border-white/30"
+                        } disabled:cursor-not-allowed disabled:opacity-40`}
                       >
-                        <option value="USDC" disabled={!isKuboQuoteAssetEnabled("USDC")}>Native USDC</option>
-                        <option value="STRK" disabled={!isKuboQuoteAssetEnabled("STRK")}>STRK</option>
-                      </select>
-                    </label>
-                    <p className="mt-2 text-xs text-slate-400">
-                      STRK and native USDC launches use fixed quote-denominated opening values. The optional USD oracle never gates launches. SOL remains disabled until its Starknet token and Ekubo route are verified.
-                    </p>
-                    <p className="mt-2 text-xs leading-5 text-slate-300">
-                      STRK launch valuation: 50,000 STRK. USDC launch valuation: 2,300 USDC, using the 19 Dec 2026 reference rate of $0.046 per STRK.
-                    </p>
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-1">
+                          <img src="/tokens/strk.png" alt="STRK logo" className="h-full w-full rounded-full object-contain" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-medium text-[#F4F0E6]">STRK</span>
+                          <span className="mt-1 block text-xs text-slate-400">Starknet</span>
+                        </span>
+                        {quoteAsset === "STRK" && <span className="ml-auto text-[#E5C47D]">✓</span>}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setQuoteAsset("USDC")}
+                        disabled={!isKuboQuoteAssetEnabled("USDC")}
+                        aria-pressed={quoteAsset === "USDC"}
+                        className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition ${
+                          quoteAsset === "USDC"
+                            ? "border-[#D8B66C] bg-[#D8B66C]/10 ring-1 ring-[#D8B66C]/40"
+                            : "border-white/15 bg-white/[0.03] hover:border-white/30"
+                        } disabled:cursor-not-allowed disabled:opacity-40`}
+                      >
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-1">
+                          <img src="/tokens/usdc.png" alt="USDC logo" className="h-full w-full rounded-full object-contain" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-medium text-[#F4F0E6]">USDC</span>
+                          <span className="mt-1 block text-xs text-slate-400">Native USDC</span>
+                        </span>
+                        {quoteAsset === "USDC" && <span className="ml-auto text-[#E5C47D]">✓</span>}
+                      </button>
+
+                      <div
+                        aria-disabled="true"
+                        className="flex cursor-not-allowed items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] p-4 opacity-50"
+                      >
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-1">
+                          <img src="/tokens/sol.png" alt="Solana logo" className="h-full w-full rounded-full object-contain" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-medium text-[#F4F0E6]">SOL</span>
+                          <span className="mt-1 block text-xs text-slate-400">Coming soon</span>
+                        </span>
+                      </div>
+                    </div>
                   </div>
 
                   <div className="rounded-2xl border border-white/15 bg-white/5 p-4">
@@ -638,10 +857,6 @@ export default function CreateToken() {
                         <p className="text-xs text-slate-400">Initial token allocation</p>
                         <p className="mt-1 text-[#F4F0E6]">100% target · 95% minimum</p>
                       </div>
-                      <div>
-                        <p className="text-xs text-slate-400">Ekubo pool fee</p>
-                        <p className="mt-1 text-[#F4F0E6]">1% · 40/40/20</p>
-                      </div>
                     </div>
                   </div>
 
@@ -655,7 +870,7 @@ export default function CreateToken() {
 
                 <section className="space-y-4">
                   <div className="flex items-center gap-3">
-                    <span className="text-xs tracking-[0.18em] text-[#D8B66C]">04</span>
+                    <span className="text-xs tracking-[0.18em] text-[#D8B66C]">03</span>
                     <h3 className="text-base font-normal text-[#F4F0E6]">Review launch</h3>
                     <div className="h-px flex-1 bg-white/10" />
                   </div>
@@ -675,10 +890,6 @@ export default function CreateToken() {
                     <div className="flex items-center justify-between border-b border-white/15 px-4 py-3 text-sm">
                       <span className="text-slate-400">Launch fee</span>
                       <span className="text-slate-100">50 STRK</span>
-                    </div>
-                    <div className="flex items-center justify-between px-4 py-3 text-sm">
-                      <span className="text-slate-400">Creator / KuboFun / Ekubo</span>
-                      <span className="text-slate-100">40% / 40% / 20%</span>
                     </div>
                   </div>
                 </section>
