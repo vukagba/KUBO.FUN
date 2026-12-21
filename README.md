@@ -17,13 +17,23 @@ Kubo is a Starknet Mainnet token-launch and trading application built around dir
 
 The 1% Ekubo pool swap fee is allocated 40% to the creator, 40% to the Kubo treasury, and 20% to the Ekubo protocol. Creator allocation controls how the creator's 40% share is divided among creator wallet, holder rewards, and burn/buyback. The 50 STRK launch fee is separate.
 
-## Development and safety
+## Development, deployment and security status
 
 This repository is independent Kubo application and contract work. It must use Starknet Mainnet configuration only; do not introduce Sepolia or other testnet configuration.
 
-Local compilation, static checks, and off-chain tests are permitted without submitting transactions. Contract deployment, production deployment, and any transaction that moves funds require explicit approval.
+**The Kubo factory is deployed on Starknet Mainnet, has completed an independent security audit, and is in active use.** The factory must not be described as undeployed or awaiting its initial audit.
 
-A successful frontend build does not mean the Kubo factory is deployed or configured. Set the verified Mainnet factory address and deployment start block only after the contract deployment has been separately approved and verified. Until then, launch discovery must remain empty rather than reading another project's factory or launch history.
+The previously reviewed operational items are recorded as resolved:
+
+1. Swap transaction checks run silently in the background after the user clicks Swap. There is no separate simulation button or simulation workflow in the user interface.
+2. Gas estimation review is resolved.
+3. Shared Ekubo router balance handling review is resolved.
+4. Deployment documentation and production configuration reconciliation is resolved.
+5. The independent contract security audit is completed.
+
+These five items are not open audit findings or outstanding work. Reopen an item only if new evidence identifies a new problem.
+
+Local compilation, static checks, and off-chain tests do not submit transactions. Contract deployment, production deployment, and any transaction that moves funds require explicit approval.
 
 ## Stack
 
