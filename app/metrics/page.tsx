@@ -211,7 +211,7 @@ export default function MetricsPage() {
             detail="Confirmed factory TokenLaunched events"
           />
           <Stat
-            label="Launch fees recorded"
+            label="Launch fees · USD"
             value={feeMetrics ? money(feeMetrics.launchFees.totalUsd) : "—"}
             detail={feeMetrics ? `${feeMetrics.launchFees.coverage} of ${feeMetrics.launchFees.count} launches priced in USD` : "Loading historical USD values"}
           />
@@ -244,21 +244,26 @@ export default function MetricsPage() {
           />
         </section>
 
-        <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Stat
+            label="Total estimated Kubo fees"
+            value={metrics?.usdVolume == null || feeMetrics?.launchFees.totalUsd == null ? "Unavailable" : money(metrics.usdVolume * 0.004 + feeMetrics.launchFees.totalUsd)}
+            detail="Estimated treasury trading share plus USD-valued launch fees; excludes creator and protocol allocations."
+          />
           <Stat
             label={`${period.toUpperCase()} estimated treasury trading fees`}
             value={metrics?.usdVolume == null ? "Unavailable" : money(metrics.usdVolume * 0.004)}
             detail="Estimated at 0.4% of fully USD-valued pool volume (40% of the 1% pool fee)."
           />
           <Stat
-            label="Confirmed collected pool fees"
-            value={feeMetrics ? money(feeMetrics.collectedPoolFees.totalUsd) : "—"}
-            detail={feeMetrics ? `${feeMetrics.collectedPoolFees.coverage} of ${feeMetrics.collectedPoolFees.count} confirmed collections fully valued` : "Loading confirmed collection records"}
-          />
-          <Stat
             label="Launch fees · USD"
             value={feeMetrics ? money(feeMetrics.launchFees.totalUsd) : "—"}
-            detail="Historical STRK/USD price at launch indexing time."
+            detail={feeMetrics ? `${feeMetrics.launchFees.coverage} of ${feeMetrics.launchFees.count} launch fees priced` : "Loading historical USD values"}
+          />
+          <Stat
+            label="Confirmed collected pool fees"
+            value={feeMetrics ? money(feeMetrics.collectedPoolFees.totalUsd) : "—"}
+            detail={feeMetrics ? `${feeMetrics.collectedPoolFees.coverage}/${feeMetrics.collectedPoolFees.count} priced · Token ${money(feeMetrics.collectedPoolFees.tokenFeesUsd)} · Quote ${money(feeMetrics.collectedPoolFees.quoteFeesUsd)}` : "Loading confirmed collection records"}
           />
         </section>
 
