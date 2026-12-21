@@ -26,8 +26,7 @@ type ChartBucket = {
 
 const PAGE_SIZE = 1000;
 const MAX_ROWS = 200_000;
-const STRK_ADDRESS =
-  "0x4718f5a0fc34cc1af16c1dee98ffb20c31f5cd61d6ab07201858f4287c938d";
+const STRK_ADDRESS = KUBO_CHAIN_CONFIG.mainnet.strk;
 
 export const maxDuration = 60;
 
