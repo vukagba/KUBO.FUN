@@ -1,7 +1,15 @@
 import { connection, NextRequest } from "next/server";
+import { RpcProvider } from "starknet";
+import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
+import {
+  calculateUsdTradeValues,
+  getQuoteUsdPrice,
+  getStrkUsdPriceHistory,
+} from "@/lib/kubo/quote-usd";
 
 type TradeRow = {
   quote_asset: string;
+  transaction_hash: string;
   event_timestamp: string;
   quote_amount: string | number | null;
   volume_usd: string | number | null;
@@ -18,7 +26,85 @@ type ChartBucket = {
 const PAGE_SIZE = 1000;
 const MAX_ROWS = 200_000;
 const STRK_ADDRESS =
-  "0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
+  "0x4718f5a0fc34cc1af16c1dee98ffb20c31f5cd61d6ab07201858f4287c938d";
+
+export const maxDuration = 60;
+
+const traderCache = new Map<string, { value: string | null; expiresAt: number }>();
+
+function wait(milliseconds: number) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function resolveTraderAddresses(
+  rows: TradeRow[],
+): Promise<Map<string, string | null>> {
+  const hashes = [...new Set(
+    rows
+      .filter((row) => !row.trader_address && row.transaction_hash)
+      .map((row) => row.transaction_hash),
+  )];
+  const resolved = new Map<string, string | null>();
+  const missing: string[] = [];
+  const now = Date.now();
+
+  for (const transactionHash of hashes) {
+    const cached = traderCache.get(transactionHash);
+    if (cached && cached.expiresAt > now) {
+      resolved.set(transactionHash, cached.value);
+    } else {
+      missing.push(transactionHash);
+    }
+  }
+
+  if (missing.length === 0) return resolved;
+
+  const provider = new RpcProvider({
+    nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl,
+  });
+  let cursor = 0;
+
+  const worker = async () => {
+    while (cursor < missing.length) {
+      const index = cursor++;
+      const transactionHash = missing[index];
+      let trader: string | null = null;
+
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          const transaction = await provider.getTransaction(
+            transactionHash,
+          ) as { sender_address?: string };
+          trader = transaction.sender_address
+            ? normalizeAddress(transaction.sender_address)
+            : null;
+          break;
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          const rateLimited = /-32007|-32011|too many requests|request too fast|cu limit exceeded/i.test(message);
+          if (!rateLimited || attempt === 3) break;
+          await wait(300 * (2 ** attempt));
+        }
+      }
+
+      resolved.set(transactionHash, trader);
+      traderCache.set(transactionHash, {
+        value: trader,
+        expiresAt: Date.now() + (trader ? 60 * 60 * 1000 : 60 * 1000),
+      });
+    }
+  };
+
+  await Promise.all([worker(), worker()]);
+
+  if (traderCache.size > 2000) {
+    for (const [key, value] of traderCache) {
+      if (value.expiresAt <= Date.now()) traderCache.delete(key);
+    }
+  }
+
+  return resolved;
+}
 
 function numeric(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
@@ -163,7 +249,7 @@ export async function GET(request: NextRequest) {
 
     url.searchParams.set(
       "select",
-      "quote_asset,event_timestamp,quote_amount,volume_usd,trader_address,side",
+      "quote_asset,transaction_hash,event_timestamp,quote_amount,volume_usd,trader_address,side",
     );
     url.searchParams.set("order", "event_timestamp.asc");
 
@@ -237,6 +323,22 @@ export async function GET(request: NextRequest) {
     let sellCount = 0;
     let quoteAmountCoverage = 0;
 
+    const transactionTraders = await resolveTraderAddresses(rows);
+    const strkRows = rows.filter(
+      (row) => normalizeAddress(row.quote_asset) === normalizeAddress(STRK_ADDRESS),
+    );
+    const strkTimestamps = strkRows
+      .map((row) => Date.parse(row.event_timestamp))
+      .filter((timestamp) => Number.isFinite(timestamp) && timestamp > 0);
+    const strkPrices = strkTimestamps.length > 0
+      ? await getStrkUsdPriceHistory(
+          Math.min(...strkTimestamps),
+          Math.max(...strkTimestamps),
+        )
+      : [];
+
+    let traderAddressCoverage = 0;
+
     for (const row of rows) {
       const amount = numeric(row.quote_amount);
       if (amount !== null) {
@@ -245,14 +347,27 @@ export async function GET(request: NextRequest) {
         quoteAmountCoverage++;
       }
 
-      const usd = numeric(row.volume_usd);
+      const storedUsd = numeric(row.volume_usd);
+      const quoteUsdPrice = getQuoteUsdPrice(
+        row.quote_asset,
+        Date.parse(row.event_timestamp),
+        strkPrices,
+      );
+      const derivedUsd = calculateUsdTradeValues(
+        row.quote_amount,
+        null,
+        quoteUsdPrice,
+      ).volumeUsd;
+      const usd = storedUsd ?? derivedUsd;
       if (usd !== null) {
         usdVolume += usd;
         usdVolumeCoverage++;
       }
 
-      if (row.trader_address) {
-        knownTraders.add(normalizeAddress(row.trader_address));
+      const trader = row.trader_address || transactionTraders.get(row.transaction_hash) || null;
+      if (trader) {
+        knownTraders.add(normalizeAddress(trader));
+        traderAddressCoverage++;
       }
 
       if (row.side?.toUpperCase() === "BUY") buyCount++;
@@ -316,12 +431,15 @@ export async function GET(request: NextRequest) {
         period,
         tradeCount: rows.length,
         uniqueTraders: knownTraders.size,
-        traderAddressCoverage: rows.filter((row) => Boolean(row.trader_address)).length,
+        traderAddressCoverage,
         usdVolume:
           rows.length > 0 && usdVolumeCoverage === rows.length
             ? usdVolume
             : null,
         usdVolumeCoverage,
+        usdVolumeSource: usdVolumeCoverage === rows.length && rows.length > 0
+          ? "Stored trade values, historical STRK/USD market prices, and USDC at $1"
+          : "Historical quote USD prices are incomplete",
         quoteAmountCoverage,
         quoteVolumes: displayedQuoteVolumes,
         chart,
