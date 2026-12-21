@@ -91,7 +91,7 @@ export async function GET(request: Request) {
       `(lease_expires_at.is.null,lease_expires_at.lt.${new Date().toISOString()})`,
     );
 
-    const leaseUntil = new Date(Date.now() + 55_000).toISOString();
+    const leaseUntil = new Date(Date.now() + 10 * 60 * 1000).toISOString();
     const lockResponse = await patchState(lockUrl, key, {
       lease_owner: owner,
       lease_expires_at: leaseUntil,
