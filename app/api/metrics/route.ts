@@ -13,6 +13,7 @@ type TradeRow = {
   event_timestamp: string;
   quote_amount: string | number | null;
   volume_usd: string | number | null;
+  quote_usd_price: string | number | null;
   trader_address: string | null;
   side: string | null;
 };
@@ -53,7 +54,7 @@ async function resolveTraderAddresses(
     if (cached && cached.expiresAt > now) {
       resolved.set(transactionHash, cached.value);
     } else {
-      missing.push(transactionHash);
+      if (missing.length < 100) missing.push(transactionHash);
     }
   }
 
@@ -249,7 +250,7 @@ export async function GET(request: NextRequest) {
 
     url.searchParams.set(
       "select",
-      "quote_asset,transaction_hash,event_timestamp,quote_amount,volume_usd,trader_address,side",
+      "quote_asset,transaction_hash,event_timestamp,quote_amount,volume_usd,quote_usd_price,trader_address,side",
     );
     url.searchParams.set("order", "event_timestamp.asc");
 
@@ -348,7 +349,7 @@ export async function GET(request: NextRequest) {
       }
 
       const storedUsd = numeric(row.volume_usd);
-      const quoteUsdPrice = getQuoteUsdPrice(
+      const quoteUsdPrice = numeric(row.quote_usd_price) ?? getQuoteUsdPrice(
         row.quote_asset,
         Date.parse(row.event_timestamp),
         strkPrices,
