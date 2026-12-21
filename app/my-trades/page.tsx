@@ -561,6 +561,22 @@ export default function MyTradesPage() {
           <p className="mt-10 text-sm text-rose-300">{error}</p>
         ) : (
           <>
+            <section className="relative mt-10 overflow-hidden rounded-[28px] border border-[#D6B66C]/20 bg-gradient-to-br from-[#263A53] via-[#17263A] to-[#101A2A] p-6 shadow-[0_22px_65px_rgba(0,0,0,0.22)] sm:p-8">
+              <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full bg-[#D6B66C]/10 blur-3xl" />
+              <div className="relative grid gap-7 lg:grid-cols-[1fr_auto] lg:items-end">
+                <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#D6B66C]">YOUR KUBOFUN JOURNEY</p>
+                  <h2 className="mt-3 max-w-2xl text-2xl font-bold tracking-tight text-white sm:text-3xl">Every trade tells a story.</h2>
+                  <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">Your on-chain activity, market moves and trading milestones — all in one place.</p>
+                  <div className="mt-6 flex flex-wrap gap-3"><Link href="/markets" className="rounded-xl bg-[#D6B66C] px-4 py-2.5 text-xs font-bold text-[#101A2A] transition hover:bg-[#E8CB88]">Discover markets ↗</Link><Link href="/swap" className="rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.12]">Make a swap</Link></div>
+                </div>
+                <div className="grid grid-cols-2 gap-4 sm:min-w-[260px]">
+                  <div className="rounded-2xl border border-white/10 bg-black/10 p-4"><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">All-time trades</p><p className="mt-2 text-2xl font-bold tabular-nums text-white">{numberFormat(analytics.totalTrades)}</p><p className="mt-1 text-[10px] text-slate-500">{numberFormat(analytics.buys)} buys · {numberFormat(analytics.sells)} sells</p></div>
+                  <div className="rounded-2xl border border-white/10 bg-black/10 p-4"><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">30D volume</p><p className="mt-2 text-2xl font-bold tabular-nums text-white">{compactMoney(analytics.pricedTrades > 0 ? analytics.walletVolume : null)}</p><p className="mt-1 text-[10px] text-slate-500">Verified USD-priced activity</p></div>
+                  <div className="col-span-2 rounded-2xl border border-white/10 bg-black/10 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Latest trade</p>{trades[0] ? <p className="mt-2 text-sm font-semibold text-white">{trades[0].side} ${trades[0].symbol} <span className="font-normal text-slate-400">· {formatDate(trades[0].timestamp)}</span></p> : <p className="mt-2 text-sm font-semibold text-slate-300">Your first trade is waiting</p>}</div>
+                    <span className={"rounded-full px-3 py-1 text-[10px] font-bold " + (trades[0]?.side === "BUY" ? "bg-emerald-400/10 text-emerald-300" : trades[0]?.side === "SELL" ? "bg-rose-400/10 text-rose-300" : "bg-white/10 text-slate-300")}>{trades[0] ? trades[0].side : "READY"}</span></div></div>
+                </div>
+              </div>
+            </section>
             <section className="mt-12 grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-5 lg:gap-x-10">
               <Stat
                 label="Trades"

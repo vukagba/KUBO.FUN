@@ -290,11 +290,37 @@ function AppShellContent({ children }: { children: ReactNode }) {
         </header>
 
         <main>{children}</main>
-        <footer className="border-t border-white/[0.08] px-6 py-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-            <span>© {new Date().getFullYear()} kubofun.app</span>
-
+        <footer className="border-t border-[#D6B66C]/15 bg-[#0B1524] px-6 py-10 text-[#F4F0E6] sm:px-8">
+          <div className="mx-auto grid max-w-7xl gap-9 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1fr]">
+            <div className="max-w-xs">
+              <Link href="/" className="inline-flex items-center gap-3">
+                <Image src="/kubofun-logo-transparent.png" alt="Official KuboFun logo" width={42} height={42} className="h-10 w-10 object-contain" />
+                <span className="rounded-md bg-[#F5F0E5] px-2 py-1 text-base font-extrabold tracking-tight text-[#111827]">KUBO<span className="text-[#B58A3B]">FUN</span></span>
+              </Link>
+              <p className="mt-4 text-xs leading-6 text-slate-400">Launch tokens, discover markets and trade on Starknet Mainnet.</p>
+              <p className="mt-4 text-[10px] leading-5 text-slate-600">Powered by Starknet and Ekubo. Digital assets are volatile and transactions may be irreversible.</p>
+            </div>
+            <div><h2 className="text-xs font-bold uppercase tracking-[0.16em] text-[#D6B66C]">Platform</h2>
+              <div className="mt-4 flex flex-col gap-3 text-xs text-slate-400">
+                <Link href="/" className="hover:text-white">Launch token</Link><Link href="/markets" className="hover:text-white">Explore markets</Link><Link href="/swap" className="hover:text-white">Swap</Link><Link href="/my-trades" className="hover:text-white">My Trades</Link><Link href="/creator" className="hover:text-white">Creator dashboard</Link><Link href="/metrics" className="hover:text-white">Platform metrics</Link>
+              </div>
+            </div>
+            <div><h2 className="text-xs font-bold uppercase tracking-[0.16em] text-[#D6B66C]">Learn</h2>
+              <div className="mt-4 flex flex-col gap-3 text-xs text-slate-400">
+                <a href="https://github.com/vukagba/KUBO.FUN#readme" target="_blank" rel="noreferrer" className="hover:text-white">Documentation</a><a href="https://github.com/vukagba/KUBO.FUN" target="_blank" rel="noreferrer" className="hover:text-white">GitHub repository</a><a href="https://www.starknet.io/" target="_blank" rel="noreferrer" className="hover:text-white">About Starknet</a>
+              </div>
+            </div>
+            <div><h2 className="text-xs font-bold uppercase tracking-[0.16em] text-[#D6B66C]">Socials &amp; Community</h2>
+              <div className="mt-4 flex flex-col gap-3 text-xs text-slate-400">
+                <a href="https://github.com/vukagba/KUBO.FUN" target="_blank" rel="noreferrer" className="hover:text-white">Kubofun on GitHub</a><a href="https://x.com/Starknet" target="_blank" rel="noreferrer" className="hover:text-white">Starknet on X</a><a href="https://discord.gg/starknet" target="_blank" rel="noreferrer" className="hover:text-white">Starknet Discord</a><a href="https://t.me/starknetcommunity" target="_blank" rel="noreferrer" className="hover:text-white">Starknet Telegram</a>
+                <span className="text-[10px] leading-4 text-slate-600">Kubofun’s own social links will be added when officially published.</span>
+              </div>
+            </div>
+            <div><h2 className="text-xs font-bold uppercase tracking-[0.16em] text-[#D6B66C]">Legal</h2>
+              <div className="mt-4 flex flex-col gap-3 text-xs text-slate-400"><Link href="/terms" className="hover:text-white">Terms of Use</Link><Link href="/privacy" className="hover:text-white">Privacy Policy</Link><Link href="/disclaimer" className="hover:text-white">Risk Disclaimer</Link></div>
+            </div>
           </div>
+          <div className="mx-auto mt-10 flex max-w-7xl flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-5 text-[10px] text-slate-600"><span>© {new Date().getFullYear()} KuboFun. All rights reserved.</span><span>Starknet Mainnet · Non-custodial interface</span></div>
         </footer>
 
       </div>

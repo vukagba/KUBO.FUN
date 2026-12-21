@@ -30,7 +30,8 @@ type PoolStats = {
   tradeCount: number;
   volume24h: number;
   liquidityUsd: number | null;
-  currentPrice: number | null;
+  currentPriceUsd: number | null;
+  priceChange24h: number | null;
 };
 
 type RecentTrade = {
@@ -90,6 +91,16 @@ function formatUsd(value: number | null | undefined) {
     currency: "USD",
     notation: value >= 10_000 ? "compact" : "standard",
     maximumFractionDigits: value >= 1 ? 2 : 6,
+  }).format(value);
+}
+
+function formatTokenPrice(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value) || value <= 0) return "Price unavailable";
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumSignificantDigits: 6,
+    minimumSignificantDigits: 2,
   }).format(value);
 }
 
@@ -194,7 +205,8 @@ export default function HomepageRedesign() {
               tradeCount: Math.max(0, Number(data.tradeCount)),
               volume24h: Number.isFinite(Number(data.volume24h)) ? Math.max(0, Number(data.volume24h)) : 0,
               liquidityUsd: data.liquidityUsd == null ? null : Number(data.liquidityUsd),
-              currentPrice: data.currentPrice == null ? null : Number(data.currentPrice),
+              currentPriceUsd: data.currentPrice == null ? null : Number(data.currentPrice),
+              priceChange24h: data.priceChange24h == null || !Number.isFinite(Number(data.priceChange24h)) ? null : Number(data.priceChange24h),
             }] as const;
           } catch {
             return [launch.token.toLowerCase(), null] as const;
@@ -282,6 +294,35 @@ export default function HomepageRedesign() {
     };
   }, []);
 
+  // Refresh live prices and 24-hour changes without reloading the rest of the homepage.
+  useEffect(() => {
+    if (launches.length === 0) return;
+    let active = true;
+    const refreshPrices = async () => {
+      const results = await mapWithConcurrency(launches, 2, async (launch) => {
+        try {
+          const query = new URLSearchParams({ token: launch.token, quoteAsset: launch.quoteSymbol || "USDC", interval: "900" });
+          const response = await fetch("/api/kubo/pool?" + query.toString(), { cache: "no-store" });
+          const data = await response.json();
+          if (!response.ok || !data.success) return null;
+          return { address: launch.token.toLowerCase(), currentPriceUsd: data.currentPrice == null ? null : Number(data.currentPrice), priceChange24h: data.priceChange24h == null || !Number.isFinite(Number(data.priceChange24h)) ? null : Number(data.priceChange24h) };
+        } catch { return null; }
+      });
+      if (!active) return;
+      setPoolStats((current) => {
+        const next = { ...current };
+        for (const result of results) {
+          if (!result) continue;
+          const previous = next[result.address];
+          if (!previous) continue;
+          next[result.address] = { ...previous, currentPriceUsd: result.currentPriceUsd, priceChange24h: result.priceChange24h };
+        }
+        return next;
+      });
+    };
+    const timer = window.setInterval(() => void refreshPrices(), 60_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [launches]);
   const rankedMarkets = useMemo(() => {
     const ranked: Array<FactoryLaunch & { stats: PoolStats }> = [];
     for (const launch of launches) {
@@ -346,8 +387,10 @@ export default function HomepageRedesign() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5"><span className="block truncate text-sm font-bold text-[var(--foreground)] group-hover:text-[#B58A3B]">{market.name || market.symbol}</span>{market.token.toLowerCase() === "0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4" && <span title="Official Kubofun token — verified" aria-label="Official Kubofun token — verified" className="text-xs font-black text-[#D6B66C]">✓</span>}</span>
-                    <span className="mt-0.5 block truncate text-[11px] text-[var(--muted)]">{market.symbol} · {formatCount(market.stats.tradeCount)} trades</span>
-                    <span className="mt-1 block text-[10px] font-medium text-[var(--muted)]">24h volume {formatUsd(market.stats.volume24h)}</span>
+                    <span className="mt-1 block text-sm font-semibold tabular-nums text-[var(--foreground)]">{formatTokenPrice(market.stats.currentPriceUsd)}</span>
+                    <span className={"mt-1 inline-flex items-center gap-1 text-xs font-bold tabular-nums " + (market.stats.priceChange24h == null ? "text-[var(--muted)]" : market.stats.priceChange24h > 0 ? "text-emerald-500" : market.stats.priceChange24h < 0 ? "text-rose-500" : "text-[var(--muted)]")}>
+                      {market.stats.priceChange24h == null ? "24h change unavailable" : (market.stats.priceChange24h > 0 ? "+" : "") + market.stats.priceChange24h.toFixed(2) + "% · 24h"}
+                    </span>
                   </span>
                   <span className="text-sm text-[#B58A3B]" aria-hidden="true">↗</span>
                 </Link>
@@ -548,21 +591,6 @@ export default function HomepageRedesign() {
         </div>
       </section>
 
-      <section className="border-t border-[var(--border)] bg-[var(--surface)] px-5 py-8">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-lg font-black tracking-tight text-[var(--foreground)]">KUBO<span className="text-[#B58A3B]">FUN</span></p>
-            <p className="mt-1 text-xs text-[var(--muted)]">A home for token creators and traders on Starknet.</p>
-          </div>
-          <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-[var(--muted)]">
-            <Link href="/markets" className="hover:text-[#B58A3B]">Markets</Link>
-            <Link href="/swap" className="hover:text-[#B58A3B]">Swap</Link>
-            <Link href="/creator" className="hover:text-[#B58A3B]">Creator</Link>
-            <Link href="/metrics" className="hover:text-[#B58A3B]">Metrics</Link>
-          </div>
-          <p className="w-full text-[10px] text-[var(--muted)] sm:w-auto">© {new Date().getFullYear()} KuboFun · Starknet Mainnet</p>
-        </div>
-      </section>
     </div>
   );
 }
