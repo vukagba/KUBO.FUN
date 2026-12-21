@@ -2,6 +2,7 @@
 "use client";
 
 import LaunchTradeHistory from "@/app/components/LaunchTradeHistory";
+import TokenLogo from "@/app/components/TokenLogo";
 import CreatorFeeSettings from "@/app/components/CreatorFeeSettings";
 import HolderRewardsManager from "@/app/components/HolderRewardsManager";
 import HolderRewardsClaim from "@/app/components/HolderRewardsClaim";
@@ -652,13 +653,13 @@ function TokenDetailsContent() {
           <>
             <section className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#D8B65C] bg-[#142238] p-5">
               <div className="flex min-w-0 items-center gap-4">
-                {token.logo_url ? (
-                  <img src={token.logo_url || ""} alt={token.symbol} className="h-14 w-14 rounded-full bg-[#101A2A] object-cover" />
-                ) : (
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#101A2A] text-2xl font-bold text-[#F4F0E6]">
-                    {token.symbol.slice(0, 1) || "?"}
-                  </div>
-                )}
+                <TokenLogo
+                  src={token.logo_url}
+                  symbol={token.symbol}
+                  alt={`${token.symbol} logo`}
+                  className="h-14 w-14 bg-[#101A2A]"
+                  imageClassName="h-full w-full object-cover"
+                />
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="text-2xl font-black">{token.name}</h1>

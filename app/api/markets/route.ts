@@ -124,6 +124,7 @@ async function loadKubofunFactoryIndex(map: Map<string, TokenRecord>) {
   if (!supabaseUrl || !supabaseKey) return 0;
 
   let added = 0;
+  const factoryAddresses = new Set<string>();
   const pageSize = 1000;
 
   for (let offset = 0; offset < 10000; offset += pageSize) {
@@ -155,6 +156,7 @@ async function loadKubofunFactoryIndex(map: Map<string, TokenRecord>) {
     for (const row of rows) {
       const address = String(row.token_address || "");
       if (!validAddress(address)) continue;
+      factoryAddresses.add(address);
 
       const decimals = Number(row.token_decimals);
       const safeDecimals =
@@ -195,6 +197,45 @@ async function loadKubofunFactoryIndex(map: Map<string, TokenRecord>) {
     }
 
     if (rows.length < pageSize) break;
+  }
+
+  // Fetch saved token logos. This lookup must never break market data.
+  const addresses = Array.from(factoryAddresses);
+
+  for (let i = 0; i < addresses.length; i += 100) {
+    const batch = addresses.slice(i, i + 100);
+
+    try {
+      const metadataUrl = new URL("/rest/v1/token_metadata", supabaseUrl);
+      metadataUrl.searchParams.set("select", "token_address,logo_url");
+      metadataUrl.searchParams.set("token_address", `in.(${batch.join(",")})`);
+
+      const metadataResponse = await fetch(metadataUrl.toString(), {
+        headers: {
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(10000),
+      });
+
+      if (!metadataResponse.ok) continue;
+
+      const metadataRows = await metadataResponse.json();
+      if (!Array.isArray(metadataRows)) continue;
+
+      for (const row of metadataRows) {
+        const address = String(row.token_address || "");
+        const logoUrl = typeof row.logo_url === "string" ? row.logo_url.trim() : "";
+
+        if (!validAddress(address) || !logoUrl) continue;
+
+        const token = map.get(normalizeAddress(address));
+        if (token && !token.logo_url) token.logo_url = logoUrl;
+      }
+    } catch {
+      // Missing metadata must not interrupt market data.
+    }
   }
 
   return added;

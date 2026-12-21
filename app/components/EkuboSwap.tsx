@@ -5,6 +5,7 @@ import { RpcProvider } from "starknet";
 import type { Call } from "@starknet-io/types-js";
 import { useWallet } from "./WalletProvider";
 import WalletConnect from "./WalletConnect";
+import TokenLogo from "./TokenLogo";
 import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 
@@ -212,6 +213,7 @@ export default function EkuboSwap({
     decimals: number;
     blockNumber: number;
     logoUrl?: string | null;
+    logo_url?: string | null;
   };
 
   const [factoryLaunches, setFactoryLaunches] = useState<FactoryLaunch[]>([]);
@@ -258,7 +260,7 @@ export default function EkuboSwap({
             symbol: launch.symbol as string,
             decimals: 18,
             blockNumber: Number.isSafeInteger(launch.blockNumber) ? launch.blockNumber as number : 0,
-            logoUrl: typeof launch.logoUrl === "string" ? launch.logoUrl : null,
+            logoUrl: typeof (launch.logo_url || launch.logoUrl) === "string" ? (launch.logo_url || launch.logoUrl) as string : null,
           }));
         if (active) setFactoryLaunches(launches);
       } catch {
@@ -586,6 +588,7 @@ export default function EkuboSwap({
     name: launch.name,
     symbol: launch.symbol,
     decimals: launch.decimals,
+    logo_url: launch.logoUrl || null,
   }));
   const availableTokens = [...tokens, ...factoryTokens];
   const uniqueTokens = availableTokens.filter((token, index, all) =>
@@ -691,8 +694,17 @@ export default function EkuboSwap({
           aria-label={side === "in" ? "Choose token to sell" : "Choose token to buy"}
           aria-expanded={selectorOpen === side}
         >
-          <span className="truncate">
-            {selectedToken ? `${selectedToken.name} (${selectedToken.symbol})` : selectedAddress}
+          <span className="flex min-w-0 items-center gap-2">
+            {selectedToken && (
+              <TokenLogo
+                src={selectedToken.logo_url}
+                symbol={selectedToken.symbol}
+                className="h-7 w-7 border border-white/10"
+              />
+            )}
+            <span className="truncate">
+              {selectedToken ? `${selectedToken.name} (${selectedToken.symbol})` : selectedAddress}
+            </span>
           </span>
           <span className="shrink-0 text-[#D6B66C]">⌄</span>
         </button>
@@ -758,12 +770,19 @@ export default function EkuboSwap({
                   }}
                   className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left text-sm hover:bg-[#26364B]"
                 >
-                  <span className="min-w-0">
+                  <span className="flex min-w-0 items-center gap-3">
+                    <TokenLogo
+                      src={token.logo_url}
+                      symbol={token.symbol}
+                      className="h-9 w-9 border border-white/10"
+                    />
+                    <span className="min-w-0">
                     <span className="block truncate font-semibold text-[#F3F0E8]">
                       {token.name} <span className="text-[#D6B66C]">{token.symbol}</span>
                     </span>
                     <span className="block truncate font-mono text-[10px] text-slate-400">
                       {token.address}
+                    </span>
                     </span>
                   </span>
                   {selectedAddress.toLowerCase() === token.address.toLowerCase() && (
@@ -840,11 +859,11 @@ export default function EkuboSwap({
                 )}
               </div>
               <div className="mt-3 flex items-center gap-2 rounded-lg border border-white/10 bg-[#182333] px-3 py-2">
-                {tokenInLogo ? (
-                  <img src={tokenInLogo} alt="" className="h-8 w-8 rounded-full border border-white/10 object-cover" />
-                ) : (
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C49A35]/40 bg-[#26364B] text-xs font-bold text-[#D6B66C]">{tokenInSymbol.slice(0, 1)}</span>
-                )}
+                <TokenLogo
+                  src={tokenInLogo}
+                  symbol={tokenInSymbol}
+                  className="h-8 w-8 border border-white/10"
+                />
                 <span className="min-w-0">
                   <span className="block truncate text-xs font-semibold text-[#F3F0E8]">{tokenInName}</span>
                   <span className="block text-[10px] text-[#D6B66C]">{tokenInSymbol}</span>
@@ -889,11 +908,11 @@ export default function EkuboSwap({
                 )}
               </div>
               <div className="mt-3 flex items-center gap-2 rounded-lg border border-white/10 bg-[#182333] px-3 py-2">
-                {tokenOutLogo ? (
-                  <img src={tokenOutLogo} alt="" className="h-8 w-8 rounded-full border border-white/10 object-cover" />
-                ) : (
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C49A35]/40 bg-[#26364B] text-xs font-bold text-[#D6B66C]">{tokenOutSymbol.slice(0, 1)}</span>
-                )}
+                <TokenLogo
+                  src={tokenOutLogo}
+                  symbol={tokenOutSymbol}
+                  className="h-8 w-8 border border-white/10"
+                />
                 <span className="min-w-0">
                   <span className="block truncate text-xs font-semibold text-[#F3F0E8]">{tokenOutName}</span>
                   <span className="block text-[10px] text-[#D6B66C]">{tokenOutSymbol}</span>

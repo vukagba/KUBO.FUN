@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import WalletConnect from "./WalletConnect";
 import ThemeToggle from "./ThemeToggle";
+import TokenLogo from "./TokenLogo";
 
 type SearchToken = {
   address: string;
@@ -147,11 +148,13 @@ function GlobalSearch() {
         const address = String(item?.address || item?.token || "");
         if (!address) continue;
 
-        byAddress.set(address.toLowerCase(), {
+        const key = address.toLowerCase();
+        const previous = byAddress.get(key);
+        byAddress.set(key, {
           address,
-          name: item.name || "Unknown token",
-          symbol: item.symbol || "UNKNOWN",
-          logo_url: item.logo_url || item.logoUrl || null,
+          name: item.name || previous?.name || "Unknown token",
+          symbol: item.symbol || previous?.symbol || "UNKNOWN",
+          logo_url: item.logo_url || item.logoUrl || previous?.logo_url || null,
         });
       }
 
@@ -235,17 +238,11 @@ function GlobalSearch() {
                       onClick={() => setSearchOpen(false)}
                       className="flex items-center gap-3 rounded-xl px-2 py-2.5 transition hover:bg-[#17263A]/[0.06]"
                     >
-                      {(token.logo_url || token.logoUrl) ? (
-                        <img
-                          src={(token.logo_url || token.logoUrl) as string}
-                          alt=""
-                          className="h-8 w-8 rounded-full object-cover"
-                        />
-                      ) : (
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#C7A45A]/15 text-xs font-bold text-[#E2C47D]">
-                          {(token.symbol || "?").slice(0, 1)}
-                        </span>
-                      )}
+                      <TokenLogo
+                        src={token.logo_url || token.logoUrl}
+                        symbol={token.symbol}
+                        className="h-8 w-8 bg-[#C7A45A]/15"
+                      />
 
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold text-white">

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { RpcProvider } from "starknet";
 import { useWallet } from "../components/WalletProvider";
 import WalletConnect from "../components/WalletConnect";
+import TokenLogo from "../components/TokenLogo";
 
 const RPC_URL = "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
 const STRK = "0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
@@ -124,7 +125,7 @@ export default function PortfolioPage() {
         addToken({
           ...token,
           address: token.token,
-          logo_url: token.logoUrl,
+          logo_url: token.logo_url || token.logoUrl || null,
           usd_price: token.usd_price ?? null,
         });
         const indexed = byAddress.get(factoryAddress);
@@ -265,7 +266,7 @@ export default function PortfolioPage() {
                     const value = token.usd_price == null ? null : amount * token.usd_price;
                     return <div key={token.address} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1.5fr)_1fr_1fr_auto]">
                       <div className="flex min-w-0 items-center gap-3">
-                        {token.logo_url ? <img src={token.logo_url} alt="" className="h-10 w-10 rounded-full bg-[#22344A] object-cover" /> : <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#22344A] text-sm font-semibold">{token.symbol.slice(0, 1)}</div>}
+                        <TokenLogo src={token.logo_url} symbol={token.symbol} className="h-10 w-10 bg-[#22344A]" />
                         <div className="min-w-0">
                           <a href={`/token/${encodeURIComponent(token.address)}`} className="block truncate text-sm font-semibold hover:underline">{token.name}</a>
                           <p className="truncate text-xs text-slate-400">{token.symbol} · {shortAddress(token.address)}</p>

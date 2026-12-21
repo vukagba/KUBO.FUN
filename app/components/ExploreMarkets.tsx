@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import TokenLogo from "./TokenLogo";
 
 type MarketToken = {
   address: string;
@@ -151,7 +152,7 @@ export default function ExploreMarkets({
             name: launch.name || existing?.name || "Unknown token",
             symbol: launch.symbol || existing?.symbol || "UNKNOWN",
             decimals: Number(launch.decimals ?? existing?.decimals ?? 18),
-            logo_url: launch.logoUrl || existing?.logo_url || null,
+            logo_url: launch.logo_url || launch.logoUrl || existing?.logo_url || null,
             fdv_usd: Number(launch.fdv_usd) > 0 ? Number(launch.fdv_usd) : null,
             usd_price: Number(launch.usd_price) > 0 ? Number(launch.usd_price) : null,
             price_strk: Number(launch.price_strk) > 0 ? Number(launch.price_strk) : null,
@@ -281,7 +282,7 @@ export default function ExploreMarkets({
               {paginatedTokens.map((token) => (
                 <Link key={token.address} href={`/token/${encodeURIComponent(token.address)}`} className="group min-w-0 rounded-xl border border-white/10 bg-[#202E40] p-4 shadow-[0_2px_10px_rgba(21,23,26,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-[#D6B66C] hover:shadow-[0_10px_28px_rgba(21,23,26,0.09)]">
                   <div className="flex items-start gap-3">
-                    {token.logo_url ? <img src={token.logo_url} alt="" className="h-10 w-10 shrink-0 rounded-full border border-white/15 bg-[#202E40] object-cover" /> : <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#26364B] text-sm font-bold text-[#D6B66C]">{token.symbol.slice(0, 1)}</div>}
+                    <TokenLogo src={token.logo_url} symbol={token.symbol} className="h-10 w-10 border border-white/15 bg-[#202E40]" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <h2 className="truncate text-base font-bold text-[#F3F0E8] group-hover:text-[#E5C47D]">{token.name}</h2>

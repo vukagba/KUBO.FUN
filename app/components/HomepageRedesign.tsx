@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import CreateToken from "./CreateToken";
+import TokenLogo from "./TokenLogo";
 
 type FactoryLaunch = {
   token: string;
@@ -15,6 +15,7 @@ type FactoryLaunch = {
   transactionHash: string;
   blockNumber: number;
   logoUrl?: string | null;
+  logo_url?: string | null;
 };
 
 type LaunchResponse = {
@@ -336,7 +337,7 @@ export default function HomepageRedesign() {
                 >
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#B58A3B]/35 bg-[#B58A3B]/10 text-sm font-black text-[#B58A3B]">#{(index % rankedMarkets.length) + 1}</span>
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface)] text-sm font-bold text-[var(--foreground)]">
-                    {market.logoUrl && /^https?:\/\//i.test(market.logoUrl) ? <Image src={market.logoUrl} alt="" width={40} height={40} unoptimized className="h-full w-full object-cover" /> : market.symbol.slice(0, 1)}
+                    <TokenLogo src={market.logoUrl || market.logo_url} symbol={market.symbol} className="h-full w-full" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-[var(--foreground)] group-hover:text-[#B58A3B]">{market.name || market.symbol}</span>
@@ -453,7 +454,7 @@ export default function HomepageRedesign() {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {launches.slice(0, 8).map((launch, index) => (
               <Link key={launch.token} href={tokenHref(launch.token)} className="group flex min-w-0 items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 transition hover:-translate-y-0.5 hover:border-[#B58A3B]/60 hover:shadow-lg">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#B58A3B]/25 bg-[#B58A3B]/10 text-sm font-black text-[#B58A3B]">{launch.symbol.slice(0, 1) || "K"}</span>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#B58A3B]/25 bg-[#B58A3B]/10 text-sm font-black text-[#B58A3B]"><TokenLogo src={launch.logo_url || launch.logoUrl} symbol={launch.symbol || "K"} className="h-full w-full" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold text-[var(--foreground)] group-hover:text-[#B58A3B]">{launch.name || "Unknown token"}</span>
                   <span className="mt-1 block truncate text-xs text-[var(--muted)]">{launch.symbol || "UNKNOWN"} · {launch.quoteSymbol || "USDC"} pair</span>
