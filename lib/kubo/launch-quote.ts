@@ -80,57 +80,83 @@ function decodeLaunch(event: StarknetEvent) {
   };
 }
 
-async function getFactoryLaunches(provider: RpcProvider) {
-  const factoryAddress =
-    process.env.KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
-    process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
-    "";
+let cachedFactoryExtension: { factory: string; extension: string; expiresAt: number } | null = null;
 
-  if (!factoryAddress) throw new Error("KuboFun factory address is not configured.");
+function wait(milliseconds: number) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
 
-  const startBlockValue = process.env.KUBO_FACTORY_START_BLOCK;
-  if (!startBlockValue) {
-    throw new Error("KUBO_FACTORY_START_BLOCK is not configured.");
-  }
-
-  const fromBlock = Number(startBlockValue);
-  if (!Number.isSafeInteger(fromBlock) || fromBlock < 0) {
-    throw new Error("KUBO_FACTORY_START_BLOCK is invalid.");
-  }
-
-  const selector = hash.getSelectorFromName("TokenLaunched");
-  const events: StarknetEvent[] = [];
-  const seen = new Set<string>();
-  let continuationToken: string | undefined;
-
-  for (let page = 0; page < 1000; page++) {
-    const result = await provider.getEvents({
-      address: factoryAddress,
-      from_block: { block_number: fromBlock },
-      to_block: "latest",
-      keys: [[selector]],
-      chunk_size: 100,
-      ...(continuationToken ? { continuation_token: continuationToken } : {}),
-    });
-
-    events.push(...(result.events as StarknetEvent[]));
-    const next = result.continuation_token ?? undefined;
-
-    if (!next) {
-      continuationToken = undefined;
-      break;
+async function withRpcRetry<T>(operation: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const limited = /-32007|-32011|too many requests|request too fast|cu limit exceeded|method requested busy/i.test(message);
+      if (!limited || attempt >= 4) throw error;
+      await wait(300 * (2 ** attempt));
     }
-    if (seen.has(next)) throw new Error("Factory event pagination cursor repeated.");
+  }
+}
 
-    seen.add(next);
-    continuationToken = next;
+async function getFactoryLaunches(tokenIn: string, tokenOut: string) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!supabaseUrl || !supabaseKey) {
+    throw new Error("Supabase server credentials are not configured for KuboFun launch lookup.");
   }
 
-  if (continuationToken) {
-    throw new Error("Factory event history exceeded the safe pagination limit.");
+  const url = new URL("/rest/v1/kubo_factory_launches", supabaseUrl);
+  url.searchParams.set("select", "token_address,quote_asset");
+  url.searchParams.set("token_address", "in.(" + tokenIn + "," + tokenOut + ")");
+  url.searchParams.set("limit", "2");
+
+  const response = await fetch(url, {
+    headers: {
+      apikey: supabaseKey,
+      Authorization: "Bearer " + supabaseKey,
+      Accept: "application/json",
+    },
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
+
+  if (!response.ok) {
+    throw new Error("KuboFun indexed launch lookup failed (HTTP " + response.status + ").");
   }
 
-  return events.map(decodeLaunch);
+  const rows = await response.json();
+  if (!Array.isArray(rows)) {
+    throw new Error("KuboFun indexed launch lookup returned an invalid response.");
+  }
+
+  return rows.flatMap((row: any) => {
+    if (!row?.token_address || !row?.quote_asset) return [];
+    return [{
+      token: normalizeAddress(String(row.token_address)),
+      quoteAsset: normalizeAddress(String(row.quote_asset)),
+    }];
+  });
+}
+
+async function getFactoryExtension(provider: RpcProvider, factoryAddress: string) {
+  const factory = normalizeAddress(factoryAddress);
+  if (cachedFactoryExtension && cachedFactoryExtension.factory === factory && cachedFactoryExtension.expiresAt > Date.now()) {
+    return cachedFactoryExtension.extension;
+  }
+
+  const result = await withRpcRetry(() => provider.callContract({
+    contractAddress: factory,
+    entrypoint: "get_twap_extension",
+    calldata: [],
+  }, "latest"));
+  const extension = normalizeAddress(result[0] ?? "0x0");
+  cachedFactoryExtension = {
+    factory,
+    extension,
+    expiresAt: Date.now() + 60_000,
+  };
+  return extension;
 }
 
 async function getExactPool(
@@ -215,7 +241,7 @@ export async function getKuboLaunchQuote(
   }
 
   const provider = new RpcProvider({ nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl });
-  const launches = await getFactoryLaunches(provider);
+  const launches = await getFactoryLaunches(tokenIn, tokenOut);
 
   const inputLaunch = launches.find((launch) => launch.token === tokenIn);
   const outputLaunch = launches.find((launch) => launch.token === tokenOut);
@@ -253,13 +279,7 @@ export async function getKuboLaunchQuote(
     process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
     "";
 
-  const extensionResult = await provider.callContract({
-    contractAddress: factoryAddress,
-    entrypoint: "get_twap_extension",
-    calldata: [],
-  }, "latest");
-
-  const extension = normalizeAddress(extensionResult[0] ?? "0x0");
+  const extension = await getFactoryExtension(provider, factoryAddress);
   if (BigInt(extension) === 0n) {
     throw new Error("KuboFun factory has no configured TWAP extension.");
   }
@@ -287,7 +307,7 @@ export async function getKuboLaunchQuote(
     throw new Error("Verified KuboFun pool token ordering is invalid.");
   }
 
-  const quoteBlock = await provider.getBlockNumber();
+  const quoteBlock = await withRpcRetry(() => provider.getBlockNumber());
   const route = [{
     pool_key: {
       token0: normalizeAddress(poolKey.token0),
@@ -315,11 +335,11 @@ export async function getKuboLaunchQuote(
     "0", // positive exact-input amount
   ];
 
-  const routerResult = await provider.callContract({
+  const routerResult = await withRpcRetry(() => provider.callContract({
     contractAddress: ROUTER,
     entrypoint: "quote_multi_multihop_swap",
     calldata,
-  }, quoteBlock);
+  }, quoteBlock));
 
   const cursor = { value: 0 };
   const splitCount = Number(BigInt(routerResult[cursor.value++] ?? "0"));
