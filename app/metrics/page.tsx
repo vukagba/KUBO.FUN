@@ -210,7 +210,7 @@ export default function MetricsPage() {
             }
             detail={
               metrics
-                ? `${metrics.traderAddressCoverage} of ${metrics.tradeCount} trades have trader addresses`
+                ? `${metrics.traderAddressCoverage} of ${metrics.tradeCount} trades have resolved trader addresses`
                 : "Waiting for indexed trader addresses"
             }
           />
@@ -219,8 +219,8 @@ export default function MetricsPage() {
             value={metrics ? money(metrics.usdVolume) : "—"}
             detail={
               metrics
-                ? `${metrics.usdVolumeCoverage} of ${metrics.tradeCount} trades have stored USD values`
-                : "Waiting for historical USD values"
+                ? `${metrics.usdVolumeCoverage} of ${metrics.tradeCount} trades have reliable USD price coverage`
+                : "Waiting for historical quote USD prices"
             }
           />
         </section>
@@ -292,7 +292,7 @@ export default function MetricsPage() {
 
           <p className="mt-5 border-t border-white/10 pt-3 text-[11px] leading-5 text-slate-500">
             STRK and USDC are displayed separately and are not combined. Quote-token volume is not USD volume.
-            Historical USD volume remains unavailable unless every trade in the selected period has a stored USD value.
+            USD volume uses historical STRK/USD market prices and values USDC quotes at $1. Incomplete price coverage is not presented as a full-period total.
           </p>
         </section>
 
