@@ -747,17 +747,13 @@ async function deliverPendingAlerts() {
       const tokenAddress = escapeHtml(alert.token_address);
       const buyUsd = formatUsd(alert.buy_amount_usd);
       const price = formatUsd(alert.token_price_usd);
-      const priceLabel = alert.payload?.token_price_source === "buy_execution"
-        ? "Buy price"
-        : "Token price";
+      const priceLabel = "Token price";
       const liquidity = formatUsd(alert.liquidity_usd);
       const marketCapValue = alert.market_cap_usd ?? alert.payload?.market_cap_usd;
       const marketCap = marketCapValue !== null && marketCapValue !== undefined && marketCapValue !== ""
         ? formatUsd(marketCapValue)
         : "Not available";
-      const marketCapLabel = alert.payload?.token_price_source === "buy_execution"
-        ? "Implied market cap"
-        : "Market cap";
+      const marketCapLabel = "Market cap";
 
       const holderBalance = alert.payload?.holder_balance !== null &&
         alert.payload?.holder_balance !== undefined &&
