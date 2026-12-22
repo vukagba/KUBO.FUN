@@ -169,7 +169,7 @@ function createBuckets(
 
   if (period === "24h") {
     const currentHour = Math.floor(now / 3_600_000) * 3_600_000;
-    for (let i = 23; i >= 0; i--) {
+    for (let i = 24; i >= 0; i--) {
       keys.push(new Date(currentHour - i * 3_600_000).toISOString());
     }
   } else if (period === "all") {
