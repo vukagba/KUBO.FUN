@@ -38,6 +38,18 @@ describe("BuyBot buyer attribution", () => {
     })).toBe(BUYER);
   });
 
+  it("identifies the wallet that receives tokens and forwards them to the router sender", () => {
+    expect(identifyBuyerFromReceipt({
+      receipt: receipt([
+        transfer(LOCKER, BUYER, AMOUNT),
+        transfer(BUYER, ROUTER, AMOUNT),
+      ]),
+      tokenAddress: TOKEN,
+      tokenRaw: AMOUNT,
+      transactionSender: ROUTER,
+    })).toBe(BUYER);
+  });
+
   it("prefers the transaction sender when it is one of multiple final recipients", () => {
     expect(identifyBuyerFromReceipt({
       receipt: receipt([
