@@ -94,6 +94,25 @@ const lease = createLeaseManager({
   owner: LEASE_OWNER,
 });
 
+function decodeShortString(value) {
+  try {
+    let hex = BigInt(value).toString(16);
+    if (hex.length % 2) hex = `0${hex}`;
+    return Buffer.from(hex, "hex").toString("utf8").replace(/\0/g, "").trim();
+  } catch {
+    return "";
+  }
+}
+
+async function readTokenString(address, entrypoint) {
+  const result = await provider.callContract({
+    contractAddress: address,
+    entrypoint,
+    calldata: [],
+  });
+  return decodeShortString(result?.[0]);
+}
+
 async function getTargets() {
   const [groups, tokens, launches] = await Promise.all([
     db("buybot_groups?select=id,telegram_chat_id,min_buy_usd&enabled=eq.true"),
@@ -121,7 +140,7 @@ async function getTargets() {
     );
   }
 
-  return groupLinkedTokens
+  const eligible = groupLinkedTokens
     .map((t) => {
       const address = normalize(t.token_address);
       const launch = launchMap.get(address);
@@ -134,6 +153,20 @@ async function getTargets() {
       };
     })
     .filter((t) => t.address && t.launch);
+
+  return Promise.all(eligible.map(async (target) => {
+    const [chainName, chainSymbol] = await Promise.all([
+      readTokenString(target.address, "name").catch(() => ""),
+      readTokenString(target.address, "symbol").catch(() => ""),
+    ]);
+    const name = chainName || target.token_name;
+    const symbol = chainSymbol || target.token_symbol;
+    return {
+      ...target,
+      token_name: name && !/^starknet token$/i.test(name) ? name : (chainName || target.token_name),
+      token_symbol: symbol && !/^token$/i.test(symbol) ? symbol : (chainSymbol || target.token_symbol),
+    };
+  }));
 }
 
 async function getPrices(addresses) {
@@ -638,10 +671,18 @@ async function scan() {
 
       const soldDecimals = await getAssetDecimals(soldAddress);
       const { eventIndex, receipt } = await getEventIndex(event);
+      let transactionSender = null;
+      try {
+        const transaction = await provider.getTransaction(event.transaction_hash);
+        transactionSender = transaction?.sender_address || null;
+      } catch {
+        // Receipt transfer-path analysis remains the conservative fallback.
+      }
       const buyerAddress = identifyBuyerFromReceipt({
         receipt,
         tokenAddress: boughtAddress,
         tokenRaw: boughtRaw,
+        transactionSender,
       });
 
       for (const target of matchingTargets) {
@@ -679,7 +720,6 @@ async function scan() {
           continue;
         }
 
-        const tokenPrice = prices.get(boughtAddress)?.price ?? null;
         const holderSnapshot = buyerAddress
           ? await getHolderSnapshot(
               boughtAddress,
@@ -689,10 +729,34 @@ async function scan() {
             )
           : null;
 
-        let marketCapUsd = null;
-        const supplyForMarketCap =
-          holderSnapshot?.supplyRaw || target.launch?.token_supply_raw;
+        // If DexScreener has not indexed a new Kubofun token yet, use the
+        // verified execution price of this BUY (USD spent / tokens received).
+        const receivedAmount = Number(formatRawUnits(boughtRaw, decimals));
+        const executionPrice = receivedAmount > 0
+          ? usd.amount / receivedAmount
+          : null;
+        const tokenPrice =
+          prices.get(boughtAddress)?.price ??
+          (Number.isFinite(executionPrice) && executionPrice > 0
+            ? executionPrice
+            : null);
 
+        let supplyForMarketCap =
+          holderSnapshot?.supplyRaw || target.launch?.token_supply_raw || null;
+        if (!supplyForMarketCap) {
+          try {
+            supplyForMarketCap = (await readU256(
+              boughtAddress,
+              "total_supply",
+              [],
+              event.block_number
+            )).toString();
+          } catch {
+            supplyForMarketCap = null;
+          }
+        }
+
+        let marketCapUsd = null;
         if (tokenPrice && supplyForMarketCap) {
           try {
             marketCapUsd = calculateUsd(
@@ -721,7 +785,8 @@ async function scan() {
           quote_token_address: soldAddress,
           quote_amount: soldRaw.toString(),
           buy_amount_usd: usd.formatted,
-          token_price_usd: prices.get(boughtAddress)?.price?.toString() ?? null,
+          token_price_usd: tokenPrice?.toString() ?? null,
+          market_cap_usd: marketCapUsd,
           liquidity_usd: prices.get(boughtAddress)?.liquidity?.toFixed(8) ?? null,
           is_new_holder: holderSnapshot?.isNewHolder ?? false,
           payload: {
