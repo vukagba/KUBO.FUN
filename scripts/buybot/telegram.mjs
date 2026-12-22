@@ -747,10 +747,17 @@ async function deliverPendingAlerts() {
       const tokenAddress = escapeHtml(alert.token_address);
       const buyUsd = formatUsd(alert.buy_amount_usd);
       const price = formatUsd(alert.token_price_usd);
+      const priceLabel = alert.payload?.token_price_source === "buy_execution"
+        ? "Buy price"
+        : "Token price";
       const liquidity = formatUsd(alert.liquidity_usd);
-      const marketCap = alert.payload?.market_cap_usd
-        ? formatUsd(alert.payload.market_cap_usd)
+      const marketCapValue = alert.market_cap_usd ?? alert.payload?.market_cap_usd;
+      const marketCap = marketCapValue !== null && marketCapValue !== undefined && marketCapValue !== ""
+        ? formatUsd(marketCapValue)
         : "Not available";
+      const marketCapLabel = alert.payload?.token_price_source === "buy_execution"
+        ? "Implied market cap"
+        : "Market cap";
 
       const holderBalance = alert.payload?.holder_balance !== null &&
         alert.payload?.holder_balance !== undefined &&
@@ -785,8 +792,8 @@ async function deliverPendingAlerts() {
         `<b>${name} (${symbol})</b>\n` +
         `💵 Purchase: <b>${buyUsd}</b>\n` +
         `🪙 Received: <b>${escapeHtml(tokenAmount)} ${symbol}</b>\n` +
-        `📈 Token price: ${price}\n` +
-        `🏷 Market cap: ${marketCap}\n` +
+        `📈 ${priceLabel}: ${price}\n` +
+        `🏷 ${marketCapLabel}: ${marketCap}\n` +
         `💧 Liquidity: ${liquidity}\n\n` +
         `👤 Buyer wallet: ${buyer}\n` +
         `🆕 Holder status: ${holderStatus}\n` +
@@ -797,7 +804,7 @@ async function deliverPendingAlerts() {
         `<code>${tokenAddress}</code>`;
 
       const alertImage =
-        "https://raw.githubusercontent.com/vukagba/KUBO.FUN/feat/kubofun-full-page-launch/kubofun-telegram-640x360.png";
+        "https://raw.githubusercontent.com/vukagba/KUBO.FUN/5725bfb/kubofun-telegram-640x360.png";
 
       let sent;
       try {
