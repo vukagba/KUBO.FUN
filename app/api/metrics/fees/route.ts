@@ -125,7 +125,7 @@ export async function GET(request: NextRequest) {
     const usdcAddress = normalizeAddress(KUBO_CHAIN_CONFIG.mainnet.usdc);
 
     const priceTimes = [
-      ...periodLaunches.map((row) => Date.parse(row.indexed_at)),
+      ...launches.map((row) => Date.parse(row.indexed_at)),
       ...collections.map((row) => Date.parse(row.created_at)),
     ].filter((value) => Number.isFinite(value) && value > 0);
     const strkPrices = priceTimes.length
@@ -136,17 +136,25 @@ export async function GET(request: NextRequest) {
     let launchFeeUsd = 0;
     let launchFeeCoverage = 0;
     const launchFeesByToken: Record<string, number | null> = {};
+    const periodLaunchAddresses = new Set(
+      periodLaunches.map((row) => row.token_address.toLowerCase()),
+    );
 
-    for (const launch of periodLaunches) {
+    // Keep USD valuations for every row in the launches table, while the
+    // headline totals and coverage remain scoped to the selected period.
+    for (const launch of launches) {
       const feeStrk = numeric(launch.launch_fee_strk) ?? 0;
-      launchFeeStrk += feeStrk;
       const timestamp = Date.parse(launch.indexed_at);
       const price = getPriceAtTimestamp(strkPrices, timestamp);
       const usd = price == null ? null : feeStrk * price;
       launchFeesByToken[launch.token_address.toLowerCase()] = usd;
-      if (usd != null && Number.isFinite(usd)) {
-        launchFeeUsd += usd;
-        launchFeeCoverage++;
+
+      if (periodLaunchAddresses.has(launch.token_address.toLowerCase())) {
+        launchFeeStrk += feeStrk;
+        if (usd != null && Number.isFinite(usd)) {
+          launchFeeUsd += usd;
+          launchFeeCoverage++;
+        }
       }
     }
 
