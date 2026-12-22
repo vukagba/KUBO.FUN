@@ -739,11 +739,17 @@ async function scan() {
         const executionPrice = receivedAmount > 0
           ? usd.amount / receivedAmount
           : null;
+        const indexedTokenPrice = prices.get(boughtAddress)?.price ?? null;
         const tokenPrice =
-          prices.get(boughtAddress)?.price ??
+          indexedTokenPrice ??
           (Number.isFinite(executionPrice) && executionPrice > 0
             ? executionPrice
             : null);
+        const tokenPriceSource = indexedTokenPrice
+          ? "dexscreener"
+          : tokenPrice
+            ? "buy_execution"
+            : "unavailable";
 
         let supplyForMarketCap =
           holderSnapshot?.supplyRaw || target.launch?.token_supply_raw || null;
@@ -801,6 +807,7 @@ async function scan() {
             holder_percentage: holderSnapshot?.percentage ?? null,
             holder_status_note: holderSnapshot?.statusNote ?? "Holder status could not be verified.",
             market_cap_usd: marketCapUsd,
+            token_price_source: tokenPriceSource,
             quote_amount_note: "Quote amount is stored in raw token units.",
             quote_token_decimals: soldDecimals,
             quote_token_price_usd: quotePrice.price,
