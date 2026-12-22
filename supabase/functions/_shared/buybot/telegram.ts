@@ -71,7 +71,7 @@ function formatUsd(value) {
     : "N/A";
 }
 
-async function db(path, options = {}) {
+async function db(path: string, options: RequestInit = {}) {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     ...options,
     cache: "no-store",
@@ -100,7 +100,15 @@ const deliveryLease = createLeaseManager({
   renewMs: 20000,
 });
 
-async function telegram(method, payload = {}) {
+class TelegramRequestError extends Error {
+  retryable: boolean;
+  constructor(message: string, retryable: boolean) {
+    super(message);
+    this.retryable = retryable;
+  }
+}
+
+async function telegram(method: string, payload: Record<string, unknown> = {}) {
   let lastError;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
@@ -112,14 +120,15 @@ async function telegram(method, payload = {}) {
       });
       const data = await response.json();
       if (!response.ok || !data.ok) {
-        const error = new Error(`Telegram ${method} failed: ${data.description || response.status}`);
-        if (response.status < 500 && response.status !== 429) error.retryable = false;
-        throw error;
+        throw new TelegramRequestError(
+          `Telegram ${method} failed: ${data.description || response.status}`,
+          response.status === 429 || response.status >= 500
+        );
       }
       return data.result;
     } catch (error) {
       lastError = error;
-      if (error.retryable === false) throw error;
+      if (error instanceof TelegramRequestError && !error.retryable) throw error;
       if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 1500));
     }
   }
