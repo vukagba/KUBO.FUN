@@ -159,12 +159,16 @@ async function getTargets() {
       readTokenString(target.address, "name").catch(() => ""),
       readTokenString(target.address, "symbol").catch(() => ""),
     ]);
-    const name = chainName || target.token_name;
-    const symbol = chainSymbol || target.token_symbol;
+    const savedName = target.token_name && !/^starknet token$/i.test(target.token_name)
+      ? target.token_name
+      : null;
+    const savedSymbol = target.token_symbol && !/^token$/i.test(target.token_symbol)
+      ? target.token_symbol
+      : null;
     return {
       ...target,
-      token_name: name && !/^starknet token$/i.test(name) ? name : (chainName || target.token_name),
-      token_symbol: symbol && !/^token$/i.test(symbol) ? symbol : (chainSymbol || target.token_symbol),
+      token_name: chainName || savedName || "Unknown token",
+      token_symbol: chainSymbol || savedSymbol || "UNKNOWN",
     };
   }));
 }
