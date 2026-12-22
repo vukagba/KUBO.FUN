@@ -248,22 +248,40 @@ pub mod KuboTwapExtension {
             let entry = self.pool_state.entry((pool_key.token0, pool_key.token1));
             let count = entry.count.read();
             assert(count > 0, 'TWAP_POOL_NOT_INITIALIZED');
-            // Positions.get_pool_price uses a zero-amount Core swap to
-            // refresh extension-aware pool state. Do not let read-only price
-            // queries consume observation slots or advance the TWAP history.
+            // Read the current pool price before deciding whether this swap
+            // should create a TWAP observation.
+            let price = core.get_pool_price(pool_key);
+
+            // Zero-amount swaps are used by read-only price queries. They must
+            // keep the price limit at the current price and must not record an
+            // observation or advance TWAP history.
+            if params.amount.mag == 0 {
+                assert(
+                    params.sqrt_ratio_limit == price.sqrt_ratio,
+                    'TWAP_ZERO_SWAP_LIMIT_MISMATCH',
+                );
+                return;
+            }
+
+            // A nonzero-amount swap whose limit is already the current price
+            // cannot execute a trade. Ignore it so it cannot consume an
+            // observation slot or advance the TWAP history.
+            if params.sqrt_ratio_limit == price.sqrt_ratio {
+                return;
+            }
+
             let last_snapshot = entry.snapshots.read(observation_slot(count - 1, TWAP_OBSERVATION_CAPACITY));
             let now = get_block_timestamp();
             if should_record_swap(params.amount.mag, last_snapshot.block_timestamp, now) {
                 let elapsed = now - last_snapshot.block_timestamp;
-                // Only the first nonzero swap at a new timestamp records the
-                // prior tick. Same-timestamp swaps cannot rewrite elapsed history.
-                let tick = core.get_pool_price(pool_key).tick;
+                // Only the first price-moving swap at a new timestamp records
+                // the prior tick. Same-timestamp swaps cannot rewrite history.
                 entry.snapshots.write(
                     observation_slot(count, TWAP_OBSERVATION_CAPACITY),
                     Snapshot {
                         block_timestamp: now,
                         tick_cumulative: last_snapshot.tick_cumulative
-                            + tick
+                            + price.tick
                                 * i129 {
                                     mag: elapsed.into(),
                                     sign: false,
