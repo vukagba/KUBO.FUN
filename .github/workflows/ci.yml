@@ -97,8 +97,11 @@ jobs:
         with:
           deno-version: v2.x
 
+      - name: Install BuyBot Edge dependencies
+        run: deno install --config supabase/functions/deno.json
+
       - name: Typecheck hosted BuyBot functions
         run: |
-          deno check supabase/functions/buybot-scan/index.ts
-          deno check supabase/functions/buybot-telegram/index.ts
-          deno check supabase/functions/buybot-setup/index.ts
+          deno check --config supabase/functions/deno.json supabase/functions/buybot-scan/index.ts
+          deno check --config supabase/functions/deno.json supabase/functions/buybot-telegram/index.ts
+          deno check --config supabase/functions/deno.json supabase/functions/buybot-setup/index.ts
