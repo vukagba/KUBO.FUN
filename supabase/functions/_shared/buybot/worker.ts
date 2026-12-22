@@ -1,4 +1,4 @@
-import { RpcProvider } from "npm:starknet@10.8.0";
+import { RpcProvider } from "starknet";
 import { classifyEkuboSwap } from "./ekubo-event.ts";
 import { identifyBuyerFromReceipt } from "./buyer.ts";
 import { calculateUsd, minimumUsdScaled } from "./money.ts";
