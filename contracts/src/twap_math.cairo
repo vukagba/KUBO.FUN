@@ -65,3 +65,8 @@ pub fn oldest_observation_index(count: u64, capacity: u64) -> u64 {
 pub fn observation_slot(index: u64, capacity: u64) -> u64 {
     index % capacity
 }
+
+/// True only when a swap can move the pool price.
+pub fn is_price_moving_swap(amount: u128, sqrt_ratio_limit: u256, current_sqrt_ratio: u256) -> bool {
+    amount > 0 && sqrt_ratio_limit != current_sqrt_ratio
+}
