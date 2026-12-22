@@ -61,9 +61,16 @@ export function identifyBuyerFromReceipt({
 
   const sender = address(transactionSender);
 
-  // If the router is the transaction sender and receives the swapped token,
-  // look one hop upstream. A buyer first receives the output, then forwards
-  // it to that router. Require a unique upstream wallet to avoid guessing.
+  // The transaction sender is the wallet that initiated the swap. If it
+  // also receives the purchased token (including through a forwarding hop),
+  // prefer it over intermediate recipients in the transfer path.
+  const terminalRecipients = [...received]
+    .filter((wallet) => !sent.has(wallet) && (net.get(wallet) || 0n) > 0n);
+
+  if (sender && terminalRecipients.includes(sender)) return sender;
+
+  // If the sender is a router that does not itself receive the output,
+  // accept one unique upstream recipient only when the transfer path proves it.
   if (sender) {
     const upstreamBuyers = [...new Set(
       transfers
@@ -74,11 +81,5 @@ export function identifyBuyerFromReceipt({
     if (upstreamBuyers.length > 1) return null;
   }
 
-  // Direct-wallet swaps can have the transaction sender as the terminal
-  // recipient. Otherwise, accept only one unambiguous terminal recipient.
-  const terminalRecipients = [...received]
-    .filter((wallet) => !sent.has(wallet) && (net.get(wallet) || 0n) > 0n);
-
-  if (sender && terminalRecipients.includes(sender)) return sender;
   return terminalRecipients.length === 1 ? terminalRecipients[0] : null;
 }
