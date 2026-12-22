@@ -1,8 +1,8 @@
 import { RpcProvider } from "npm:starknet@10.8.0";
-import { classifyEkuboSwap } from "./ekubo-event.mjs";
-import { identifyBuyerFromReceipt } from "./buyer.mjs";
-import { calculateUsd, minimumUsdScaled } from "./money.mjs";
-import { createLeaseManager } from "./lease.mjs";
+import { classifyEkuboSwap } from "./ekubo-event.ts";
+import { identifyBuyerFromReceipt } from "./buyer.ts";
+import { calculateUsd, minimumUsdScaled } from "./money.ts";
+import { createLeaseManager } from "./lease.ts";
 
 const RPC_URL =
   Deno.env.get("STARKNET_RPC_URL") ||
@@ -97,7 +97,8 @@ function decodeShortString(value) {
   try {
     let hex = BigInt(value).toString(16);
     if (hex.length % 2) hex = `0${hex}`;
-    const bytes = new Uint8Array(hex.match(/.{2}/g)?.map((byte) => Number.parseInt(byte, 16)) || []);\n    return new TextDecoder().decode(bytes).replace(/\0/g, "").trim();
+    const bytes = new Uint8Array(hex.match(/.{2}/g)?.map((byte) => Number.parseInt(byte, 16)) || []);
+    return new TextDecoder().decode(bytes).replace(/\0/g, "").trim();
   } catch {
     return "";
   }
