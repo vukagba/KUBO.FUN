@@ -7,6 +7,7 @@ on:
       - feat/kubo-direct-ekubo-foundation
       - feat/kubo-zero-capital-4000-mcap
       - feat/kubo-independent-product-cleanup
+      - feat/buybot-supabase-edge-runtime
   push:
     branches:
       - main
@@ -80,3 +81,22 @@ jobs:
 
       - name: Build Cairo contracts
         run: scarb --release build
+
+  buybot-edge:
+    name: BuyBot Edge Function typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Typecheck hosted BuyBot functions
+        run: |
+          deno check supabase/functions/buybot-scan/index.ts
+          deno check supabase/functions/buybot-telegram/index.ts
+          deno check supabase/functions/buybot-setup/index.ts
