@@ -1,4 +1,5 @@
 import { RpcProvider } from "npm:starknet@10.8.0";
+import { createLeaseManager } from "./lease.ts";
 
 const BOT_TOKEN = Deno.env.get("BUYBOT_TELEGRAM_BOT_TOKEN");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "");
@@ -91,6 +92,15 @@ async function db(path, options = {}) {
 
   return body ? JSON.parse(body) : null;
 }
+
+const DELIVERY_ADAPTER = "starknet:telegram:delivery:v1";
+const deliveryLease = createLeaseManager({
+  db,
+  adapterId: DELIVERY_ADAPTER,
+  owner: crypto.randomUUID(),
+  ttlMs: 90000,
+  renewMs: 20000,
+});
 
 async function telegram(method, payload = {}) {
   let lastError;
@@ -650,7 +660,7 @@ async function getTokenDecimals(groupId, tokenAddress) {
   return Number(rows[0]?.token_decimals ?? 18);
 }
 
-async function deliverPendingAlerts() {
+async function deliverPendingAlertsUnlocked() {
   const retryTime = encodeURIComponent(new Date().toISOString());
 
   const alerts = await db(
@@ -658,6 +668,7 @@ async function deliverPendingAlerts() {
   );
 
   for (const alert of alerts) {
+    await deliveryLease.assertOwned();
     try {
       const groups = await db(
         `buybot_groups?select=telegram_chat_id,enabled,alert_name&id=eq.${alert.group_id}&limit=1`
@@ -785,6 +796,33 @@ async function deliverPendingAlerts() {
         }),
       });
     }
+  }
+}
+
+ 
+async function deliverPendingAlerts() {
+  await db("buybot_monitor_state?on_conflict=adapter_id", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({
+      adapter_id: DELIVERY_ADAPTER,
+      chain: "starknet",
+      last_scanned_block: 0,
+      updated_at: new Date().toISOString(),
+    }),
+  });
+
+  const acquired = await deliveryLease.acquire();
+  if (!acquired) {
+    console.log("Another BuyBot delivery invocation owns the delivery lease.");
+    return;
+  }
+
+  deliveryLease.startHeartbeat();
+  try {
+    await deliverPendingAlertsUnlocked();
+  } finally {
+    await deliveryLease.release();
   }
 }
 
