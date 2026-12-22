@@ -743,23 +743,11 @@ async function scan() {
             )
           : null;
 
-        // If DexScreener has not indexed a new Kubofun token yet, use the
-        // verified execution price of this BUY (USD spent / tokens received).
-        const receivedAmount = Number(formatRawUnits(boughtRaw, decimals));
-        const executionPrice = receivedAmount > 0
-          ? usd.amount / receivedAmount
-          : null;
+        // DexScreener is the sole source of truth for token pricing.
+        // If it has not indexed the token, price and market cap stay unavailable.
         const indexedTokenPrice = prices.get(boughtAddress)?.price ?? null;
-        const tokenPrice =
-          indexedTokenPrice ??
-          (Number.isFinite(executionPrice) && executionPrice > 0
-            ? executionPrice
-            : null);
-        const tokenPriceSource = indexedTokenPrice
-          ? "dexscreener"
-          : tokenPrice
-            ? "buy_execution"
-            : "unavailable";
+        const tokenPrice = indexedTokenPrice;
+        const tokenPriceSource = indexedTokenPrice ? "dexscreener" : "unavailable";
 
         // Prefer the exact string stored in the factory event payload.
         // The database numeric column may be returned as a JS number and lose
