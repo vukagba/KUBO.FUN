@@ -60,7 +60,7 @@ select cron.schedule(
 );
 ```
 
-This invokes one scan every minute. The existing checkpoint and lease prevent overlapping workers from advancing the same scan cursor. The scanner triggers Telegram delivery after a successful scan; failed deliveries remain in the database retry queue.
+This invokes one scan every minute. The existing checkpoint and lease prevent overlapping workers from advancing the same scan cursor. The scanner triggers Telegram delivery after a successful scan; failed deliveries remain in the database retry queue. Scanner and delivery workers use separate database leases so overlapping Edge Function invocations do not process the same checkpoint or alert batch concurrently.
 
 ## Register Telegram webhook
 
