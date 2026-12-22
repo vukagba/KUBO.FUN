@@ -796,12 +796,29 @@ async function deliverPendingAlerts() {
         `📄 <a href="${txUrl}">Transaction on Voyager</a>\n\n` +
         `<code>${tokenAddress}</code>`;
 
-      const sent = await telegram("sendMessage", {
-        chat_id: group.telegram_chat_id,
-        text: message,
-        parse_mode: "HTML",
-        disable_web_page_preview: true,
-      });
+      const alertImage =
+        "https://raw.githubusercontent.com/vukagba/KUBO.FUN/feat/kubofun-full-page-launch/kubofun-telegram-640x360.png";
+
+      let sent;
+      try {
+        sent = await telegram("sendPhoto", {
+          chat_id: group.telegram_chat_id,
+          photo: alertImage,
+          caption: message,
+          parse_mode: "HTML",
+        });
+      } catch (photoError) {
+        // Keep alerts flowing if Telegram cannot retrieve the hosted image.
+        console.warn(
+          `Branded BUY image unavailable; sending text fallback: ${photoError.message}`
+        );
+        sent = await telegram("sendMessage", {
+          chat_id: group.telegram_chat_id,
+          text: message,
+          parse_mode: "HTML",
+          disable_web_page_preview: true,
+        });
+      }
 
       if (!sent?.message_id) {
         throw new Error("Telegram did not return a message ID.");
