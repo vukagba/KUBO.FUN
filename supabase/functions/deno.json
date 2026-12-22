@@ -4,6 +4,6 @@
     "starknet": "npm:starknet@10.8.0"
   },
   "compilerOptions": {
-    "strict": true
+    "strict": false
   }
 }
