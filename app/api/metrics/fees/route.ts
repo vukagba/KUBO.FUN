@@ -51,7 +51,7 @@ function rawBigInt(value: string | number): bigint {
   const input = String(value).trim();
   if (/^[+-]?\d+$/.test(input)) return BigInt(input);
 
-  const match = input.match(/^([+-]?)(\d+)(?:\\.(\d*))?(?:[eE]([+-]?\d+))?$/);
+  const match = input.match(/^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/);
   if (!match) throw new Error("Fee amount is not a valid numeric value.");
 
   const sign = match[1] === "-" ? "-" : "";
