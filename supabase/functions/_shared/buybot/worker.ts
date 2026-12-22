@@ -121,8 +121,8 @@ async function getTargets() {
   ]);
 
   const groupMap = new Map(groups.map((g) => [g.id, g]));
-  const launchMap = new Map(
-    launches.map((launch) => [normalize(launch.token_address), launch])
+  const launchMap = new Map<string, any>(
+    launches.map((launch: any) => [normalize(launch.token_address), launch] as [string, any])
   );
 
   const groupLinkedTokens = tokens.filter((token) => groupMap.has(token.group_id));
