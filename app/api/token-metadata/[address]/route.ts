@@ -1,7 +1,5 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 
-export const runtime = "nodejs";
-
 type LaunchRecord = {
   token?: string;
   name?: string;
