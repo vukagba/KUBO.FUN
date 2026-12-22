@@ -260,7 +260,8 @@ function decodeShortString(value) {
   try {
     let hex = BigInt(value).toString(16);
     if (hex.length % 2) hex = `0${hex}`;
-    const bytes = new Uint8Array(hex.match(/.{2}/g)?.map((byte) => Number.parseInt(byte, 16)) || []);\n    return new TextDecoder().decode(bytes).replace(/\0/g, "").trim();
+    const bytes = new Uint8Array(hex.match(/.{2}/g)?.map((byte) => Number.parseInt(byte, 16)) || []);
+    return new TextDecoder().decode(bytes).replace(/\0/g, "").trim();
   } catch {
     return "";
   }
