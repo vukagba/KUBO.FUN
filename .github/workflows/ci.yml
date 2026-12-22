@@ -83,6 +83,7 @@ jobs:
       - name: Build Cairo contracts
         run: scarb --release build
 
+  # Typecheck the Deno-based hosted scanner and Telegram handlers.
   buybot-edge:
     name: BuyBot Edge Function typecheck
     runs-on: ubuntu-latest
