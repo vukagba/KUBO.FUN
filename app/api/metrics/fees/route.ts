@@ -49,9 +49,9 @@ function numeric(value: unknown): number | null {
  */
 function rawBigInt(value: string | number): bigint {
   const input = String(value).trim();
-  if (/^[+-]?\\d+$/.test(input)) return BigInt(input);
+  if (/^[+-]?\d+$/.test(input)) return BigInt(input);
 
-  const match = input.match(/^([+-]?)(\\d+)(?:\\.(\\d*))?(?:[eE]([+-]?\\d+))?$/);
+  const match = input.match(/^([+-]?)(\d+)(?:\\.(\d*))?(?:[eE]([+-]?\d+))?$/);
   if (!match) throw new Error("Fee amount is not a valid numeric value.");
 
   const sign = match[1] === "-" ? "-" : "";
@@ -61,7 +61,7 @@ function rawBigInt(value: string | number): bigint {
     throw new Error("Fee amount exponent is outside the supported range.");
   }
 
-  const digits = `${match[2]}${fraction}`.replace(/^0+(?=\\d)/, "");
+  const digits = `${match[2]}${fraction}`.replace(/^0+(?=\d)/, "");
   const scale = exponent - fraction.length;
   if (scale >= 0) return BigInt(`${sign}${digits}${"0".repeat(scale)}`);
   const cut = -scale;
