@@ -117,7 +117,7 @@ async function getTargets() {
   const [groups, tokens, launches] = await Promise.all([
     db("buybot_groups?select=id,telegram_chat_id,min_buy_usd&enabled=eq.true"),
     db("buybot_monitored_tokens?select=id,group_id,chain,dex,token_address,token_name,token_symbol,token_decimals,min_buy_usd&enabled=eq.true&chain=eq.starknet&dex=eq.ekubo"),
-    db("kubo_factory_launches?select=token_address,token_supply_raw,token_decimals&limit=10000"),
+    db("kubo_factory_launches?select=token_address,token_supply_raw,token_decimals,token_name,token_symbol,name,symbol,current_price_usd,current_price_quote,quote_usd_price,price_updated_at,event_payload&limit=10000"),
   ]);
 
   const groupMap = new Map(groups.map((g) => [g.id, g]));
@@ -165,10 +165,20 @@ async function getTargets() {
     const savedSymbol = target.token_symbol && !/^token$/i.test(target.token_symbol)
       ? target.token_symbol
       : null;
+    const launchName =
+      target.launch?.token_name ||
+      target.launch?.name ||
+      target.launch?.event_payload?.name ||
+      null;
+    const launchSymbol =
+      target.launch?.token_symbol ||
+      target.launch?.symbol ||
+      target.launch?.event_payload?.symbol ||
+      null;
     return {
       ...target,
-      token_name: chainName || savedName || "Unknown token",
-      token_symbol: chainSymbol || savedSymbol || "UNKNOWN",
+      token_name: chainName || savedName || launchName || "Unknown token",
+      token_symbol: chainSymbol || savedSymbol || launchSymbol || "UNKNOWN",
     };
   }));
 }
@@ -751,8 +761,16 @@ async function scan() {
             ? "buy_execution"
             : "unavailable";
 
+        // Prefer the exact string stored in the factory event payload.
+        // The database numeric column may be returned as a JS number and lose
+        // integer precision for large token supplies.
         let supplyForMarketCap =
-          holderSnapshot?.supplyRaw || target.launch?.token_supply_raw || null;
+          holderSnapshot?.supplyRaw ||
+          target.launch?.event_payload?.tokenSupply ||
+          (target.launch?.token_supply_raw !== null &&
+           target.launch?.token_supply_raw !== undefined
+            ? String(target.launch.token_supply_raw)
+            : null);
         if (!supplyForMarketCap) {
           try {
             supplyForMarketCap = (await readU256(
