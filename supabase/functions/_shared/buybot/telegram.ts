@@ -12,7 +12,6 @@ const RPC_URL =
   "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
 
 const ADAPTER_ID = "starknet:ekubo:swapped:v1";
-const POLL_SECONDS = 20;
 const DELIVERY_BATCH = 20;
 const MAX_ATTEMPTS = 5;
 
@@ -21,7 +20,6 @@ if (!BOT_TOKEN || !SUPABASE_URL || !SUPABASE_KEY) {
 }
 
 const provider = new RpcProvider({ nodeUrl: RPC_URL });
-let updateOffset = 0;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
