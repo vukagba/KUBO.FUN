@@ -1,7 +1,9 @@
 import { connection } from "next/server";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
-import { KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
+import { KUBO_LAUNCH_CONFIG, KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
+import { calculatePositionLiquidityUsd } from "@/lib/kubo/pool-math";
+import { getCachedTwapExtension } from "@/lib/kubo/twap-extension";
 
 const CHAIN_ID = "23448594291968334";
 const Q128 = 2 ** 128;
@@ -41,7 +43,7 @@ function toTimestamp(value: string | number): number {
 
 async function getJson(url: string, stage: string): Promise<any> {
   const response = await fetch(url, {
-    cache: "no-store",
+    next: { revalidate: 15 },
     signal: AbortSignal.timeout(20_000),
     headers: { accept: "application/json" },
   });
@@ -157,46 +159,13 @@ export async function GET(request: Request) {
 
     const provider = new RpcProvider({ nodeUrl: network.rpcUrl });
 
-    const [extensionResult, decimalsResult] = await Promise.all([
-      provider.callContract(
-        {
-          contractAddress: factoryAddress,
-          entrypoint: "get_twap_extension",
-          calldata: [],
-        },
-        "latest",
-      ),
-      provider.callContract(
-        {
-          contractAddress: tokenAddress,
-          entrypoint: "decimals",
-          calldata: [],
-        },
-        "latest",
-      ),
-    ]);
-
-    const extensionAddress = normalizeAddress(
-      extensionResult[0] ?? "0x0",
+    const extensionAddress = await getCachedTwapExtension(
+      provider,
+      factoryAddress,
     );
-
-    if (BigInt(extensionAddress) === 0n) {
-      throw new Error(
-        "KuboFun factory did not return a deployed TWAP extension.",
-      );
-    }
-
-    const tokenDecimals = Number(BigInt(decimalsResult[0] ?? "0"));
-
-    if (
-      !Number.isInteger(tokenDecimals) ||
-      tokenDecimals < 0 ||
-      tokenDecimals > 36
-    ) {
-      throw new Error(
-        "On-chain KuboFun token decimals are invalid or unavailable.",
-      );
-    }
+    // Every token created by the KuboFun factory uses the configured 18 decimals.
+    // Avoid a second RPC call for a value guaranteed by the factory implementation.
+    const tokenDecimals = KUBO_LAUNCH_CONFIG.tokenDecimals;
 
     // Find the actual pool state through Ekubo's pair positions endpoint.
     // Position IDs are NFT IDs, not pool IDs, and are never used as pool IDs.
@@ -266,6 +235,17 @@ export async function GET(request: Request) {
     if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
       throw new Error("Ekubo returned an invalid current token price.");
     }
+
+    const liquidityUsd = calculatePositionLiquidityUsd({
+      liquidityRaw: String(pool.liquidity ?? pool.pool_state.liquidity ?? "0"),
+      sqrtRatioRaw: String(pool.pool_state.sqrt_ratio),
+      lowerTick: Number(pool.bounds?.lower),
+      upperTick: Number(pool.bounds?.upper),
+      tokenDecimals,
+      quoteDecimals,
+      tokenUsdPrice: currentPrice,
+      quoteUsdPrice,
+    });
 
     const end = Math.floor(Date.now() / 1000);
 
@@ -451,7 +431,7 @@ export async function GET(request: Request) {
           10 ** (tokenDecimals - quoteDecimals),
         quoteUsdPrice,
         priceCurrency: "USD",
-        liquidityUsd: null,
+        liquidityUsd,
         volume24h,
         priceChange24h,
         tradeCount:

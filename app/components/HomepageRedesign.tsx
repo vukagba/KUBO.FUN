@@ -172,7 +172,7 @@ export default function HomepageRedesign() {
 
         // Pool stats provide verified 24h Ekubo swap counts and USD volume.
         // Limit concurrency so a larger launch list does not stampede the RPC/indexer.
-        const statsResults = await mapWithConcurrency(factoryLaunches, 3, async (launch) => {
+        const statsResults = await mapWithConcurrency(factoryLaunches, 2, async (launch) => {
           try {
             const query = new URLSearchParams({
               token: launch.token,
@@ -223,7 +223,7 @@ export default function HomepageRedesign() {
         const activityMarkets = activeMarkets.slice(0, 8);
         setRecentMarketsChecked(activityMarkets.length);
 
-        const tradeResults = await mapWithConcurrency(activityMarkets, 3, async (launch) => {
+        const tradeResults = await mapWithConcurrency(activityMarkets, 2, async (launch) => {
           try {
             const query = new URLSearchParams({
               token: launch.token,
@@ -378,9 +378,11 @@ export default function HomepageRedesign() {
           <div className="kubofun-ecosystem-glow absolute -right-12 -top-16 h-48 w-48 rounded-full bg-[#D8B66C]/10 blur-3xl" />
           <div className="relative">
             <p className="kubofun-ecosystem-eyebrow text-[10px] font-bold uppercase tracking-[0.22em] text-[#D8B66C]">The KuboFun ecosystem</p>
-            <div className="mt-8 flex items-center gap-3">
-              <div className="kubofun-ecosystem-mark flex h-14 w-14 items-center justify-center rounded-2xl border border-[#D8B66C]/35 bg-[#D8B66C]/10 text-xl font-black text-[#E2C47D]">K</div>
-              <div>
+            <div className="mt-8 flex items-center gap-4">
+              <div className="kubofun-ecosystem-mark relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#D8B66C]/35 bg-[#D8B66C]/10 p-2">
+                <Image src="/kubofun-logo.png" alt="KuboFun logo" width={80} height={80} unoptimized className="h-full w-full object-contain" />
+              </div>
+              <div className="min-w-0">
                 <p className="kubofun-ecosystem-wordmark text-2xl font-black tracking-tight">KUBO<span className="kubofun-ecosystem-fun text-[#E2C47D]">FUN</span></p>
                 <p className="kubofun-ecosystem-tagline mt-0.5 text-xs text-slate-300">Launch · Discover · Trade</p>
               </div>

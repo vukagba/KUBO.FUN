@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 type TokenRecord = {
   name: string;
   symbol: string;
@@ -258,6 +259,8 @@ async function enrichWithDexScreener(map: Map<string, TokenRecord>) {
 }
 
 export async function GET() {
+  await connection();
+
   try {
     const map = new Map<string, TokenRecord>();
     const sourceStatus: Record<string, string | number> = {};

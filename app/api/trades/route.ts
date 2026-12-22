@@ -1,10 +1,12 @@
 import { connection } from "next/server";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
-import { KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
+import { KUBO_LAUNCH_CONFIG, KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
+import { getCachedTwapExtension } from "@/lib/kubo/twap-extension";
 
 const CHAIN_ID = "23448594291968334";
 const MAX_TRADES = 30;
+const traderCache = new Map<string, { trader: string | null; expiresAt: number }>();
 
 type EkuboPairEvent = {
   type: number;
@@ -46,7 +48,7 @@ function parseTimestamp(value: string): number {
 
 async function getJson(url: string, stage: string) {
   const response = await fetch(url, {
-    cache: "no-store",
+    next: { revalidate: 10 },
     signal: AbortSignal.timeout(15000),
     headers: { accept: "application/json" },
   });
@@ -62,10 +64,23 @@ async function getJson(url: string, stage: string) {
 
 async function getTraderAddresses(provider: RpcProvider, hashes: string[]) {
   const result = new Map<string, string | null>();
+  const now = Date.now();
+  const uncached: string[] = [];
 
-  for (let index = 0; index < hashes.length; index += 5) {
-    const batch = hashes.slice(index, index + 5);
+  for (const hash of hashes) {
+    const cached = traderCache.get(hash);
+    if (cached && cached.expiresAt > now) {
+      result.set(hash, cached.trader);
+    } else {
+      uncached.push(hash);
+    }
+  }
 
+  // Keep transaction lookups deliberately small. Trade rows remain available
+  // even when a sender lookup is rate-limited; only the optional trader field
+  // is left blank for that event.
+  for (let index = 0; index < uncached.length; index += 2) {
+    const batch = uncached.slice(index, index + 2);
     const resolved = await Promise.all(
       batch.map(async (transactionHash) => {
         try {
@@ -87,6 +102,14 @@ async function getTraderAddresses(provider: RpcProvider, hashes: string[]) {
 
     for (const [hash, trader] of resolved) {
       result.set(hash, trader);
+      traderCache.set(hash, {
+        trader,
+        expiresAt: Date.now() + (trader ? 15 * 60_000 : 30_000),
+      });
+    }
+
+    if (index + 2 < uncached.length) {
+      await new Promise((resolve) => setTimeout(resolve, 120));
     }
   }
 
@@ -137,31 +160,11 @@ export async function GET(request: Request) {
 
     const provider = new RpcProvider({ nodeUrl: network.rpcUrl });
 
-    const [extensionResult, decimalsResult] = await Promise.all([
-      provider.callContract({
-        contractAddress: factoryAddress,
-        entrypoint: "get_twap_extension",
-        calldata: [],
-      }, "latest"),
-      provider.callContract({
-        contractAddress: tokenAddress,
-        entrypoint: "decimals",
-        calldata: [],
-      }, "latest"),
-    ]);
-
-    const extensionAddress = normalizeAddress(extensionResult[0] ?? "0x0");
-
-    if (BigInt(extensionAddress) === 0n) {
-      throw new Error("KuboFun factory returned no TWAP extension.");
-    }
-
-    const tokenDecimals = Number(BigInt(decimalsResult[0] ?? "0"));
-
-    if (!Number.isInteger(tokenDecimals) || tokenDecimals < 0 || tokenDecimals > 36) {
-      throw new Error("On-chain KuboFun token decimals are invalid or unavailable.");
-    }
-
+    const extensionAddress = await getCachedTwapExtension(
+      provider,
+      factoryAddress,
+    );
+    const tokenDecimals = KUBO_LAUNCH_CONFIG.tokenDecimals;
     const quoteDecimals = quoteSymbol === "STRK" ? 18 : 6;
 
     // Query in token/quote order. Ekubo's pair endpoint returns
