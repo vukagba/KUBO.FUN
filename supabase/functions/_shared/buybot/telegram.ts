@@ -21,7 +21,6 @@ if (!BOT_TOKEN || !SUPABASE_URL || !SUPABASE_KEY) {
 
 const provider = new RpcProvider({ nodeUrl: RPC_URL });
 let updateOffset = 0;
-let botUserId = null;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
