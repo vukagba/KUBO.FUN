@@ -102,6 +102,7 @@ export default function MetricsPage() {
   const [launches, setLaunches] = useState<Launch[]>([]);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [feeMetrics, setFeeMetrics] = useState<FeeMetrics | null>(null);
+  const [feeError, setFeeError] = useState("");
   const [period, setPeriod] = useState<Period>("24h");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -119,7 +120,12 @@ export default function MetricsPage() {
 
       const launchData = await launchResponse.json();
       const metricsData = await metricsResponse.json();
-      const feesData = feesResponse?.ok ? await feesResponse.json().catch(() => null) : null;
+      const feesData = feesResponse ? await feesResponse.json().catch(() => null) : null;
+      const feeErrorMessage = !feesResponse
+        ? "Fee metrics endpoint did not respond."
+        : !feesResponse.ok || feesData?.success !== true
+          ? feesData?.error || `Fee metrics request failed (${feesResponse.status}).`
+          : "";
 
       if (
         !launchResponse.ok ||
@@ -136,6 +142,7 @@ export default function MetricsPage() {
       setLaunches(launchData.launches as Launch[]);
       setMetrics(metricsData as Metrics);
       setFeeMetrics(feesData?.success === true ? feesData as FeeMetrics : null);
+      setFeeError(feeErrorMessage);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -212,8 +219,8 @@ export default function MetricsPage() {
           />
           <Stat
             label="Launch fees · USD"
-            value={feeMetrics ? money(feeMetrics.launchFees.totalUsd) : "—"}
-            detail={feeMetrics ? `${feeMetrics.launchFees.coverage} of ${feeMetrics.launchFees.count} launches priced in USD` : "Loading historical USD values"}
+            value={feeMetrics ? money(feeMetrics.launchFees.totalUsd) : feeError ? "Unavailable" : "—"}
+            detail={feeMetrics ? `${amount(feeMetrics.launchFees.totalStrk, 4)} STRK launch fees · ${feeMetrics.launchFees.coverage} of ${feeMetrics.launchFees.count} launches priced in USD` : feeError || "Loading historical USD values"}
           />
           <Stat
             label={`${period.toUpperCase()} indexed trades`}
@@ -257,8 +264,8 @@ export default function MetricsPage() {
           />
           <Stat
             label="Confirmed collected pool fees"
-            value={feeMetrics ? money(feeMetrics.collectedPoolFees.totalUsd) : "—"}
-            detail={feeMetrics ? `${feeMetrics.collectedPoolFees.coverage}/${feeMetrics.collectedPoolFees.count} priced · Token ${money(feeMetrics.collectedPoolFees.tokenFeesUsd)} · Quote ${money(feeMetrics.collectedPoolFees.quoteFeesUsd)}` : "Loading confirmed collection records"}
+            value={feeMetrics ? money(feeMetrics.collectedPoolFees.totalUsd) : feeError ? "Unavailable" : "—"}
+            detail={feeMetrics ? `${feeMetrics.collectedPoolFees.coverage}/${feeMetrics.collectedPoolFees.count} priced · Token ${money(feeMetrics.collectedPoolFees.tokenFeesUsd)} · Quote ${money(feeMetrics.collectedPoolFees.quoteFeesUsd)}` : feeError || "Loading confirmed collection records"}
           />
         </section>
 
@@ -357,6 +364,7 @@ export default function MetricsPage() {
                   <tr>
                     <th className="px-4 py-2.5">Token</th>
                     <th className="px-4 py-2.5">Pair</th>
+                    <th className="px-4 py-2.5">Launch fee · STRK</th>
                     <th className="px-4 py-2.5">Launch fee · USD</th>
                     <th className="px-4 py-2.5">Block</th>
                   </tr>
@@ -374,7 +382,12 @@ export default function MetricsPage() {
                         {launch.quoteSymbol}
                       </td>
                       <td className="px-4 py-2.5 text-slate-300">
-                        {money(feeMetrics?.launchFees.byToken[launch.token.toLowerCase()] ?? null)}
+                        {amount(Number(launch.launchFeeStrk), 4)} STRK
+                      </td>
+                      <td className="px-4 py-2.5 text-slate-300">
+                        {feeMetrics
+                          ? money(feeMetrics.launchFees.byToken[launch.token.toLowerCase()] ?? null)
+                          : feeError ? "Unavailable" : "—"}
                       </td>
                       <td className="px-4 py-2.5 text-slate-400">
                         {launch.blockNumber.toLocaleString()}
