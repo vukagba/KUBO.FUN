@@ -37,8 +37,40 @@ function normalizeAddress(value: string) {
 }
 
 function numeric(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * Postgres NUMERIC values can arrive from PostgREST as scientific-notation
+ * strings (or numbers). BigInt rejects exponent notation, so expand it to an
+ * integer string before conversion. Raw fee columns are integer base units.
+ */
+function rawBigInt(value: string | number): bigint {
+  const input = String(value).trim();
+  if (/^[+-]?\d+$/.test(input)) return BigInt(input);
+
+  const match = input.match(/^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/);
+  if (!match) throw new Error("Fee amount is not a valid numeric value.");
+
+  const sign = match[1] === "-" ? "-" : "";
+  const fraction = match[3] ?? "";
+  const exponent = Number(match[4] ?? "0");
+  if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 100) {
+    throw new Error("Fee amount exponent is outside the supported range.");
+  }
+
+  const digits = `${match[2]}${fraction}`.replace(/^0+(?=\d)/, "");
+  const scale = exponent - fraction.length;
+  if (scale >= 0) return BigInt(`${sign}${digits}${"0".repeat(scale)}`);
+  const cut = -scale;
+  const integerDigits = digits.slice(0, Math.max(0, digits.length - cut)) || "0";
+  const remainder = digits.slice(Math.max(0, digits.length - cut));
+  if (/[1-9]/.test(remainder)) {
+    throw new Error("Raw fee amount contains fractional base units.");
+  }
+  return BigInt(`${sign}${integerDigits}`);
 }
 
 function inPeriod(value: string, period: string, now: number) {
@@ -141,8 +173,8 @@ export async function GET(request: NextRequest) {
 
       const quoteAddress = normalizeAddress(launch.quote_asset);
       const tokenIsToken0 = BigInt(tokenAddress) < BigInt(quoteAddress);
-      const tokenRaw = BigInt(String(tokenIsToken0 ? row.token_fees : row.quote_fees));
-      const quoteRaw = BigInt(String(tokenIsToken0 ? row.quote_fees : row.token_fees));
+      const tokenRaw = rawBigInt(tokenIsToken0 ? row.token_fees : row.quote_fees);
+      const quoteRaw = rawBigInt(tokenIsToken0 ? row.quote_fees : row.token_fees);
       const tokenAmount = Number(tokenRaw) / 1e18;
       const quoteDecimals = quoteAddress === usdcAddress ? 6 : 18;
       const quoteAmount = Number(quoteRaw) / (10 ** quoteDecimals);
