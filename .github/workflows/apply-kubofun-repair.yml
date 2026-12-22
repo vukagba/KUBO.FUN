@@ -1,15 +1,13 @@
 name: Apply KuboFun repair patch
 on:
-  push:
-    branches:
-      - fix/kubofun-branding-reliability
-    paths:
-      - .github/workflows/apply-kubofun-repair.yml
+  pull_request:
+    types: [opened, reopened, synchronize]
+    branches: [main]
 permissions:
   contents: write
 jobs:
   apply-repair:
-    if: github.actor != 'github-actions[bot]'
+    if: github.actor != 'github-actions[bot]' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repair branch
