@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "buybot:worker": "node --env-file=.env.local scripts/buybot/worker.mjs",
+    "buybot:telegram": "node --env-file=.env.local scripts/buybot/telegram.mjs"
   },
   "dependencies": {
     "@starknet-io/get-starknet-discovery": "^6.1.4",
