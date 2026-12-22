@@ -86,6 +86,7 @@ jobs:
   # Typecheck the Deno-based hosted scanner and Telegram handlers.
   # Compile-check the Deno Edge runtime before deployment.
   # Keep the hosted scanner and webhook typechecked on each branch update.
+  # Verify both the Next app and hosted BuyBot runtime independently.
   buybot-edge:
     name: BuyBot Edge Function typecheck
     runs-on: ubuntu-latest
