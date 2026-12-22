@@ -22,10 +22,10 @@ function transferAmount(data) {
 }
 
 /**
- * Attribute a BUY to the final recipient in the token-transfer path.
- * Routers/intermediaries are excluded when they forward tokens in the same
- * receipt. If the transaction sender is a final recipient, prefer it; this
- * disambiguates fee transfers without guessing between unrelated recipients.
+ * Attribute a BUY from the token's transfer path.
+ * Some aggregators receive the swap output in an intermediate wallet and
+ * forward it to the router that submitted the transaction. In that pattern,
+ * the transaction sender is the router, not the buyer.
  */
 export function identifyBuyerFromReceipt({
   receipt,
@@ -37,6 +37,7 @@ export function identifyBuyerFromReceipt({
   const expected = BigInt(tokenRaw);
   if (!token || expected <= 0n || !Array.isArray(receipt?.events)) return null;
 
+  const transfers = [];
   const net = new Map();
   const sent = new Set();
   const received = new Set();
@@ -51,21 +52,33 @@ export function identifyBuyerFromReceipt({
     const amount = transferAmount(event.data);
     if (!from || !to || from === to || amount === null || amount === 0n) continue;
 
+    transfers.push({ from, to, amount });
     net.set(from, (net.get(from) || 0n) - amount);
     net.set(to, (net.get(to) || 0n) + amount);
     sent.add(from);
     received.add(to);
   }
 
-  // Final recipients have a positive net balance change and do not forward
-  // the received token again during this transaction.
+  const sender = address(transactionSender);
+
+  // If the router is the transaction sender and receives the swapped token,
+  // look one hop upstream. A buyer first receives the output, then forwards
+  // it to that router. Require a unique upstream wallet to avoid guessing.
+  if (sender) {
+    const upstreamBuyers = [...new Set(
+      transfers
+        .filter((transfer) => transfer.to === sender && received.has(transfer.from))
+        .map((transfer) => transfer.from)
+    )];
+    if (upstreamBuyers.length === 1) return upstreamBuyers[0];
+    if (upstreamBuyers.length > 1) return null;
+  }
+
+  // Direct-wallet swaps can have the transaction sender as the terminal
+  // recipient. Otherwise, accept only one unambiguous terminal recipient.
   const terminalRecipients = [...received]
     .filter((wallet) => !sent.has(wallet) && (net.get(wallet) || 0n) > 0n);
 
-  const sender = address(transactionSender);
   if (sender && terminalRecipients.includes(sender)) return sender;
-
-  // A unique terminal recipient is safe even when transfer fees mean its
-  // amount is smaller than the Ekubo pool's gross swap amount.
   return terminalRecipients.length === 1 ? terminalRecipients[0] : null;
 }
