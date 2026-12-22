@@ -92,12 +92,15 @@ export async function GET(
       { cache: "no-store", signal: AbortSignal.timeout(8_000) },
     );
 
-    if (!profileResponse.ok) {
-      throw new Error(`Token profile service returned HTTP ${profileResponse.status}.`);
+    // Profiles are optional. A temporary Supabase/profile outage must not
+    // prevent indexers from receiving the on-chain name and symbol.
+    let profile: ProfileRecord | null = null;
+    if (profileResponse.ok) {
+      const profilePayload = await profileResponse.json();
+      profile = (profilePayload?.metadata ?? null) as ProfileRecord | null;
+    } else {
+      console.warn("Optional KuboFun token profile lookup failed:", profileResponse.status);
     }
-
-    const profilePayload = await profileResponse.json();
-    const profile = (profilePayload?.metadata ?? null) as ProfileRecord | null;
 
     const image = optionalUrl(profile?.logo_url);
     const website = optionalUrl(profile?.website_url);
