@@ -117,7 +117,7 @@ async function getTargets() {
   const [groups, tokens, launches] = await Promise.all([
     db("buybot_groups?select=id,telegram_chat_id,min_buy_usd&enabled=eq.true"),
     db("buybot_monitored_tokens?select=id,group_id,chain,dex,token_address,token_name,token_symbol,token_decimals,min_buy_usd&enabled=eq.true&chain=eq.starknet&dex=eq.ekubo"),
-    db("kubo_factory_launches?select=token_address,token_supply_raw,token_decimals,token_name,token_symbol,name,symbol,current_price_usd,current_price_quote,quote_usd_price,price_updated_at,event_payload&limit=10000"),
+    db("kubo_factory_launches?select=token_address,token_supply_raw,token_decimals,token_name,token_symbol,current_price_usd,current_price_quote,quote_usd_price,price_updated_at,event_payload&limit=10000"),
   ]);
 
   const groupMap = new Map(groups.map((g) => [g.id, g]));
