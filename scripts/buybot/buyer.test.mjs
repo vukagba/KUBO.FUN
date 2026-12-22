@@ -38,7 +38,7 @@ describe("BuyBot buyer attribution", () => {
     })).toBe(BUYER);
   });
 
-  it("identifies the wallet that receives tokens and forwards them to the router sender", () => {
+  it("uses the confirmed transaction sender when it receives the forwarded purchase", () => {
     expect(identifyBuyerFromReceipt({
       receipt: receipt([
         transfer(LOCKER, BUYER, AMOUNT),
@@ -47,7 +47,7 @@ describe("BuyBot buyer attribution", () => {
       tokenAddress: TOKEN,
       tokenRaw: AMOUNT,
       transactionSender: ROUTER,
-    })).toBe(BUYER);
+    })).toBe(ROUTER);
   });
 
   it("prefers the transaction sender when it is one of multiple final recipients", () => {
