@@ -36,7 +36,7 @@ pub mod KuboTwapExtension {
     use ekubo::types::i129::i129;
     use ekubo::types::keys::PoolKey;
     use ekubo::types::snapshot::Snapshot;
-    use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, oldest_observation_index, observation_slot, should_record_swap};
+    use crate::twap_math::{average_tick, interpolate_tick_cumulative, is_price_moving_swap, lower_bound_step, oldest_observation_index, observation_slot, should_record_swap};
     use super::{
         IKuboTwapExtension, KUBO_POOL_FEE_1_PERCENT, BUYBACK_TWAP_PERIOD_SECONDS,
         TWAP_OBSERVATION_CAPACITY, is_authorized_pool_initializer,
@@ -266,7 +266,7 @@ pub mod KuboTwapExtension {
             // A nonzero-amount swap whose limit is already the current price
             // cannot execute a trade. Ignore it so it cannot consume an
             // observation slot or advance the TWAP history.
-            if params.sqrt_ratio_limit == price.sqrt_ratio {
+            if !is_price_moving_swap(params.amount.mag, params.sqrt_ratio_limit, price.sqrt_ratio) {
                 return;
             }
 

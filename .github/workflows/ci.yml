@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - main
+      - test/twap-noop-regression
       - feat/kubo-direct-ekubo-foundation
       - feat/kubo-zero-capital-4000-mcap
       - feat/kubo-independent-product-cleanup
@@ -80,3 +81,6 @@ jobs:
 
       - name: Build Cairo contracts
         run: scarb --release build
+
+      - name: Run Cairo contract tests
+        run: scarb test

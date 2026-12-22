@@ -1,7 +1,7 @@
 use core::hash::HashStateTrait;
 use core::pedersen::PedersenTrait;
 use ekubo::types::i129::i129;
-use crate::twap_math::{average_tick, interpolate_tick_cumulative, lower_bound_step, oldest_observation_index, observation_slot, should_record_observation, should_record_swap};
+use crate::twap_math::{average_tick, interpolate_tick_cumulative, is_price_moving_swap, lower_bound_step, oldest_observation_index, observation_slot, should_record_observation, should_record_swap};
 use crate::rewards_distributor::eligible_claim_epoch_end;
 use crate::twap_extension::is_authorized_pool_initializer;
 use crate::factory::{opening_sqrt_ratio, opening_tick, predict_deployed_address};
@@ -322,4 +322,13 @@ fn kubofun_sell_math_after_first_buy_returns_strk() {
     assert(sell.consumed_amount.mag > 0, 'SELL_CONSUMED_NO_TOKEN');
     assert(sell.calculated_amount > 0, 'SELL_RETURNED_NO_STRK');
     assert(sell.sqrt_ratio_next < buy.sqrt_ratio_next, 'SELL_PRICE_DID_NOT_FALL');
+}
+
+
+#[test]
+fn twap_noop_swap_never_creates_price_moving_observation() {
+    let current = 1_000_u256;
+    assert(!is_price_moving_swap(0, current, current), 'ZERO_AMOUNT_NOT_NOOP');
+    assert(!is_price_moving_swap(10, current, current), 'CURRENT_PRICE_LIMIT_NOT_NOOP');
+    assert(is_price_moving_swap(10, 1_001_u256, current), 'PRICE_MOVING_SWAP_IGNORED');
 }
