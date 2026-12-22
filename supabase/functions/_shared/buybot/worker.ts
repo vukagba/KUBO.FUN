@@ -63,7 +63,7 @@ function sameEvent(a, b) {
 
 
 
-async function db(path, options = {}) {
+async function db(path: string, options: RequestInit = {}) {
   const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
     ...options,
     cache: "no-store",
@@ -191,7 +191,7 @@ async function getPrices(addresses) {
     const batch = unique.slice(i, i + 30);
     const url =
       "https://api.dexscreener.com/tokens/v1/starknet/" +
-      batch.map(encodeURIComponent).join(",");
+      batch.map((address) => encodeURIComponent(String(address))).join(",");
 
     const response = await fetch(url, {
       headers: { Accept: "application/json" },
@@ -424,7 +424,7 @@ async function getHolderSnapshot(tokenAddress, buyerAddress, decimals, blockNumb
 async function getEventIndex(event) {
   const receipt = await provider.getTransactionReceipt(
     event.transaction_hash
-  );
+  ) as unknown as { events?: any[] };
 
   const matches = (receipt.events || [])
     .map((candidate, index) => ({
@@ -544,7 +544,7 @@ async function scan() {
   }
 
   const latestBlock = await provider.getBlockNumber();
-  const checkpoint = await getCheckpoint(latestBlock);
+  const checkpoint = await getCheckpoint();
 
   const replayFrom = Deno.env.get("BUYBOT_REPLAY_FROM_BLOCK")
     ? Number(Deno.env.get("BUYBOT_REPLAY_FROM_BLOCK"))
@@ -569,9 +569,9 @@ async function scan() {
     return;
   }
 
-  const fromBlock = replayMode ? replayFrom : checkpoint + 1;
-  const toBlock = replayMode
-    ? replayTo
+  const fromBlock: number = replayMode ? (replayFrom as number) : checkpoint + 1;
+  const toBlock: number = replayMode
+    ? (replayTo as number)
     : Math.min(latestBlock, fromBlock + BLOCK_WINDOW - 1);
 
   if (replayMode) {
@@ -646,8 +646,8 @@ async function scan() {
 
       const boughtAddress = classification.tokenAddress;
       const soldAddress = classification.spentAddress;
-      const boughtRaw = classification.tokenRaw;
-      const soldRaw = classification.spentRaw;
+      const boughtRaw = classification.tokenRaw as bigint;
+      const soldRaw = classification.spentRaw as bigint;
 
       const matchingTargets =
         targetsByAddress.get(boughtAddress) || [];
@@ -687,7 +687,7 @@ async function scan() {
       const { eventIndex, receipt } = await getEventIndex(event);
       let transactionSender = null;
       try {
-        const transaction = await provider.getTransaction(event.transaction_hash);
+        const transaction = await provider.getTransaction(event.transaction_hash) as unknown as { sender_address?: string };
         transactionSender = transaction?.sender_address || null;
       } catch {
         // Receipt transfer-path analysis remains the conservative fallback.
