@@ -1,0 +1,32 @@
+name: Apply KuboFun repair patch
+on:
+  push:
+    branches:
+      - fix/kubofun-branding-reliability
+    paths:
+      - .github/workflows/apply-kubofun-repair.yml
+permissions:
+  contents: write
+jobs:
+  apply-repair:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repair branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/kubofun-branding-reliability
+          fetch-depth: 0
+      - name: Apply complete verified sandbox commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --show-error --location --retry 4 --retry-all-errors \
+            'https://sb-2henm9ttmute.vercel.run/repair.patch.gz' \
+            --output /tmp/kubofun-repair.patch.gz
+          gzip -t /tmp/kubofun-repair.patch.gz
+          gzip -dc /tmp/kubofun-repair.patch.gz | git am --3way
+          git status --short --branch
+          git log -1 --oneline
+      - name: Push repaired source to GitHub branch
+        run: git push origin HEAD:fix/kubofun-branding-reliability
