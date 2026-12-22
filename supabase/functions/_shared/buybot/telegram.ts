@@ -1,4 +1,4 @@
-import { RpcProvider } from "npm:starknet@10.8.0";
+import { RpcProvider } from "starknet";
 import { createLeaseManager } from "./lease.ts";
 
 const BOT_TOKEN = Deno.env.get("BUYBOT_TELEGRAM_BOT_TOKEN");
