@@ -5,6 +5,7 @@ type TokenRecord = {
   decimals: number;
   logo_url: string | null;
   fdv_usd: number | null;
+  market_cap_usd: number | null;
   usd_price: number | null;
   price_strk?: number | null;
   total_supply: number | string | null;
@@ -40,6 +41,7 @@ type DexPair = {
   liquidity?: { usd?: number };
   priceChange?: { h1?: number; h24?: number };
   fdv?: number;
+  marketCap?: number;
   info?: { imageUrl?: string };
 };
 
@@ -54,6 +56,7 @@ type LaunchyToken = {
   marketCap?: number;
   priceUsd?: number;
   marketCapUsd?: number;
+  marketCap?: number;
   volume24hUsd?: number;
   tradeCount24h?: number;
   trendScore?: number;
@@ -95,6 +98,7 @@ function ensureToken(
       decimals: Number.isInteger(details.decimals) ? Number(details.decimals) : 18,
       logo_url: details.logo_url || null,
       fdv_usd: details.fdv_usd ?? null,
+      market_cap_usd: details.market_cap_usd ?? null,
       usd_price: details.usd_price ?? null,
       price_strk: details.price_strk ?? null,
       total_supply: details.total_supply ?? null,
@@ -119,6 +123,7 @@ function ensureToken(
     if ((!token.usd_price || token.usd_price <= 0) && details.usd_price && details.usd_price > 0) token.usd_price = details.usd_price;
     if ((!token.price_strk || token.price_strk <= 0) && details.price_strk && details.price_strk > 0) token.price_strk = details.price_strk;
     if ((!token.fdv_usd || token.fdv_usd <= 0) && details.fdv_usd && details.fdv_usd > 0) token.fdv_usd = details.fdv_usd;
+    if ((!token.market_cap_usd || token.market_cap_usd <= 0) && details.market_cap_usd && details.market_cap_usd > 0) token.market_cap_usd = details.market_cap_usd;
     if ((!token.total_supply || Number(token.total_supply) <= 0) && details.total_supply != null) token.total_supply = details.total_supply;
     token.volume24hUsd = Math.max(token.volume24hUsd, Number(details.volume24hUsd) || 0);
     token.liquidityUsd = Math.max(token.liquidityUsd, Number(details.liquidityUsd) || 0);
@@ -220,7 +225,8 @@ async function loadLaunchy(map: Map<string, TokenRecord>) {
         symbol: item.symbol,
         decimals: Number(item.decimals ?? 18),
         logo_url: item.logoImageUrl || item.imageUrl || null,
-        fdv_usd: Number(item.marketCapUsd || item.fdv || item.marketCap) > 0 ? Number(item.marketCapUsd || item.fdv || item.marketCap) : null,
+        fdv_usd: Number(item.fdv) > 0 ? Number(item.fdv) : null,
+        market_cap_usd: Number(item.marketCapUsd || item.marketCap) > 0 ? Number(item.marketCapUsd || item.marketCap) : null,
         usd_price: Number(item.priceUsd) > 0 ? Number(item.priceUsd) : null,
         price_strk: Array.isArray(item.priceHistory) && Number(item.priceHistory[item.priceHistory.length - 1]?.[1]) > 0 ? Number(item.priceHistory[item.priceHistory.length - 1][1]) : null,
         total_supply: item.totalSupplyFormatted || null,
@@ -288,8 +294,8 @@ async function enrichWithDexScreener(map: Map<string, TokenRecord>) {
         const liquidity = Math.max(0, Number(pair.liquidity?.usd || 0) || 0);
         const trades = Math.max(0, Number(pair.txns?.h24?.buys || 0) + Number(pair.txns?.h24?.sells || 0));
         const entries = [
-          { data: pair.baseToken, price: Number(pair.priceUsd), image: pair.info?.imageUrl, fdv: Number(pair.fdv) > 0 ? Number(pair.fdv) : null },
-          { data: pair.quoteToken, price: 0, image: undefined, fdv: null },
+          { data: pair.baseToken, price: Number(pair.priceUsd), image: pair.info?.imageUrl, fdv: Number(pair.fdv) > 0 ? Number(pair.fdv) : null, marketCap: Number(pair.marketCap) > 0 ? Number(pair.marketCap) : null },
+          { data: pair.quoteToken, price: 0, image: undefined, fdv: null, marketCap: null },
         ];
         for (const entry of entries) {
           const address = String(entry.data?.address || "");
@@ -300,6 +306,7 @@ async function enrichWithDexScreener(map: Map<string, TokenRecord>) {
             logo_url: entry.image || null,
             usd_price: entry.price > 0 ? entry.price : null,
             fdv_usd: entry.fdv,
+            market_cap_usd: entry.marketCap,
           }, "DEX Screener");
           if (!token) continue;
           token.volume24hUsd = Math.max(token.volume24hUsd, volume);
