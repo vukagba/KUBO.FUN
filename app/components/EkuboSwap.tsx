@@ -508,11 +508,12 @@ export default function EkuboSwap({
     if (inputAmount > (balances[tokenIn.address.toLowerCase()] ?? 0n)) {
       setMessage(`Insufficient ${tokenIn.symbol} balance.`); return;
     }
-    const requiredStrk = GAS_RESERVE + (tokenIn.address.toLowerCase() === STRK.toLowerCase() ? inputAmount : 0n);
-    if ((balances[STRK.toLowerCase()] ?? 0n) < requiredStrk) {
-      setMessage(tokenIn.address.toLowerCase() === STRK.toLowerCase()
-        ? "Your STRK balance must cover the swap amount plus 0.01 STRK reserved for gas."
-        : "Keep at least 0.01 STRK in your wallet for network fees.");
+    // Only enforce the STRK reserve when STRK itself is the swap input.
+    // For other tokens, let the connected wallet validate the actual network fee;
+    // a fixed 0.01 STRK threshold can incorrectly block otherwise affordable swaps.
+    if (tokenIn.address.toLowerCase() === STRK.toLowerCase() &&
+        (balances[STRK.toLowerCase()] ?? 0n) < inputAmount + GAS_RESERVE) {
+      setMessage("Your STRK balance must cover the swap amount plus a small amount for network fees.");
       return;
     }
     if (inputAmount > MAX_U128) { setMessage("This trade is larger than the router's supported input size."); return; }
