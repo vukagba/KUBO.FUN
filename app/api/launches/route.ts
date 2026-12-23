@@ -195,6 +195,7 @@ export async function GET() {
             if (metadata) {
               Object.assign(launch, {
                 logo_url: metadata.logo_url ?? null,
+                logoUrl: metadata.logo_url ?? null,
                 description: metadata.description ?? null,
                 website_url: metadata.website_url ?? null,
                 x_url: metadata.x_url ?? null,
