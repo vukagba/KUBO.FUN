@@ -17,6 +17,7 @@ type MarketToken = {
   volume24hUsd: number;
   liquidityUsd: number | null;
   trades24h: number;
+  buyers24h: number;
   dexes: string[];
   sources: string[];
   created_at?: string | null;
@@ -123,6 +124,7 @@ export default function ExploreMarkets({
             volume24hUsd: Number(item.volume24hUsd) || 0,
             liquidityUsd: Number(item.liquidityUsd) || 0,
             trades24h: Number(item.trades24h) || 0,
+            buyers24h: Number(item.buyers24h) || 0,
             change1h: item.change1h ?? null,
             change24h: item.change24h ?? null,
             dexes: Array.isArray(item.dexes) ? item.dexes : [],
@@ -148,6 +150,7 @@ export default function ExploreMarkets({
             volume24hUsd: existing?.volume24hUsd ?? 0,
             liquidityUsd: existing?.liquidityUsd ?? 0,
             trades24h: existing?.trades24h ?? 0,
+            buyers24h: existing?.buyers24h ?? 0,
             dexes: existing?.dexes ?? [],
             sources: Array.from(new Set([...(existing?.sources ?? []), "Launchy"])),
             created_at: item.created_at || existing?.created_at || null,
@@ -176,6 +179,7 @@ export default function ExploreMarkets({
             volume24hUsd: existing?.volume24hUsd ?? 0,
             liquidityUsd: Number(launch.liquidityUsd) > 0 ? Number(launch.liquidityUsd) : null,
             trades24h: existing?.trades24h ?? 0,
+            buyers24h: existing?.buyers24h ?? 0,
             dexes: existing?.dexes ?? [],
             sources: Array.from(new Set([...(existing?.sources ?? []), "KuboFun Factory"])),
             created_at: existing?.created_at ?? null,
@@ -224,7 +228,7 @@ export default function ExploreMarkets({
     let rows = tokens.filter((token) => {
       if (view === "new" && !token.isOurLaunch && !token.sources.includes("Launchy")) return false;
       if (view === "kubofun" && !token.isOurLaunch) return false;
-      if (view === "trending" && !isKubo(token.address) && token.volume24hUsd <= 0 && token.trades24h <= 0) return false;
+      if (view === "trending" && !isKubo(token.address) && token.volume24hUsd <= 0 && token.trades24h <= 0 && token.buyers24h <= 0) return false;
       if (needle && ![token.name, token.symbol, token.address, ...token.sources].some((value) => value?.toLowerCase().includes(needle))) return false;
       return true;
     });
@@ -232,6 +236,10 @@ export default function ExploreMarkets({
       const pinned = Number(isKubo(b.address)) - Number(isKubo(a.address));
       if (pinned !== 0) return pinned;
       if (view === "new") return (b.blockNumber || 0) - (a.blockNumber || 0);
+      if (view === "trending") {
+        const score = (token: MarketToken) => Math.log1p(token.volume24hUsd) * 3 + Math.log1p(token.buyers24h) * 2 + Math.log1p(token.trades24h) * 0.75;
+        return score(b) - score(a) || b.volume24hUsd - a.volume24hUsd || b.buyers24h - a.buyers24h || Date.parse(b.created_at || "") - Date.parse(a.created_at || "");
+      }
       if (sort === "volume") return b.volume24hUsd - a.volume24hUsd;
       if (sort === "liquidity") return (b.liquidityUsd ?? 0) - (a.liquidityUsd ?? 0);
       if (sort === "fdv") return (b.fdv_usd || 0) - (a.fdv_usd || 0);
@@ -308,41 +316,39 @@ export default function ExploreMarkets({
           <div className="mt-4 rounded-2xl border border-white/10 bg-[#202E40] px-5 py-16 text-center text-sm text-slate-400">No tokens match this search.</div>
         ) : (
           <>
-            <div className="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-[#202E40]">
-              <table className="w-full min-w-[820px] border-collapse text-sm tabular-nums">
-                <thead className="text-[10px] uppercase tracking-wider text-slate-400">
-                  <tr>{["#", "Pair", "Price", "Vol 24h", "1H", "24H", "Liq", ""].map((head, i) => <th key={i} className={`px-4 py-3 font-bold ${i > 1 ? "text-right" : "text-left"}`}>{head}</th>)}</tr>
-                </thead>
-                <tbody>
-                  {paginatedTokens.map((token, index) => {
-                    const href = `/token/${encodeURIComponent(token.address)}`;
-                    const pinned = isKubo(token.address);
-                    return (
-                      <tr key={token.address} onClick={() => window.location.assign(href)} className={`cursor-pointer border-t border-white/10 hover:bg-[#D8B66C]/10 ${pinned ? "bg-[#D8B66C]/10" : ""}`}>
-                        <td className="px-4 py-3 text-slate-400">{pinned ? "📌" : (safeCurrentPage - 1) * TOKENS_PER_PAGE + index + 1}</td>
-                        <td className="px-4 py-3">
-                          <Link href={href} onClick={(event) => event.stopPropagation()} className="flex items-center gap-3">
-                            {token.logo_url ? <img src={token.logo_url} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 font-bold">{token.symbol.slice(0, 1)}</span>}
-                            <span>
-                              <span className="block font-bold">{token.symbol}{pinned && <span className="ml-2 text-[10px] font-bold uppercase text-[#B58A3B]">Official · Pinned</span>}</span>
-                              <span className="block max-w-[220px] truncate text-xs text-slate-400">{token.name}</span>
-                            </span>
-                          </Link>
-                        </td>
-                        <td className="px-4 py-3 text-right">{tokenPrice(token.usd_price, token.price_strk)}</td>
-                        <td className="px-4 py-3 text-right">{money(token.volume24hUsd)}</td>
-                        <td className="px-4 py-3 text-right"><Change value={token.change1h} /></td>
-                        <td className="px-4 py-3 text-right"><Change value={token.change24h} /></td>
-                        <td className="px-4 py-3 text-right">{money(token.liquidityUsd)}</td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right" onClick={(event) => event.stopPropagation()}>
-                          <button type="button" title={token.address} onClick={() => { void navigator.clipboard.writeText(token.address).then(() => setCopied(token.address)); }} className="mr-2 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs">{copied === token.address ? "Copied" : "Copy CA"}</button>
-                          <Link href={href} className="rounded-lg bg-[#D8B66C] px-3 py-1.5 text-xs font-bold text-[#101A2A]">Trade</Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {paginatedTokens.map((token, index) => {
+                const href = `/token/${encodeURIComponent(token.address)}`;
+                const pinned = isKubo(token.address);
+                const rank = (safeCurrentPage - 1) * TOKENS_PER_PAGE + index + 1;
+                return (
+                  <article key={token.address} className={`rounded-2xl border border-white/10 bg-[#202E40] p-4 transition hover:border-[#D6B66C]/50 hover:shadow-lg ${pinned ? "border-[#D6B66C]/50 bg-[#26364B]" : ""}`}>
+                    <div className="flex items-start justify-between gap-3">
+                      <Link href={href} className="flex min-w-0 items-center gap-3">
+                        {token.logo_url ? <img src={token.logo_url} alt={`${token.name} logo`} className="h-12 w-12 shrink-0 rounded-full border border-white/10 bg-[#182333] object-cover" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#182333] text-lg font-bold">{token.symbol.slice(0, 1)}</span>}
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-bold text-[#F3F0E8]">{token.name}</span>
+                          <span className="mt-0.5 block truncate text-xs text-slate-400">{token.symbol} · {shortAddress(token.address)}</span>
+                        </span>
+                      </Link>
+                      <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-bold ${pinned ? "border-[#D6B66C]/50 bg-[#D6B66C]/15 text-[#E8CB82]" : "border-white/10 bg-[#182333] text-slate-400"}`}>{pinned ? "OFFICIAL · PINNED" : `#${rank}`}</span>
+                    </div>
+                    <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-white/5 bg-[#182333] p-3">
+                      <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Price</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-slate-100">{tokenPrice(token.usd_price, token.price_strk)}</p></div>
+                      <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">24h volume</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{money(token.volume24hUsd)}</p></div>
+                      <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">24h buys</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{token.buyers24h.toLocaleString()}</p></div>
+                      <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Liquidity</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{money(token.liquidityUsd)}</p></div>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      <div className="flex gap-3 text-xs font-semibold tabular-nums"><span>1H <Change value={token.change1h} /></span><span>24H <Change value={token.change24h} /></span></div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <button type="button" title={token.address} onClick={() => { void navigator.clipboard.writeText(token.address).then(() => setCopied(token.address)); }} className="rounded-lg border border-white/15 px-2.5 py-2 text-xs font-semibold text-slate-300 transition hover:border-[#D6B66C]">{copied === token.address ? "Copied" : "Copy CA"}</button>
+                        <Link href={href} className="rounded-lg bg-[#D6B66C] px-3 py-2 text-xs font-bold text-[#101A2A] transition hover:bg-[#E8CB82]">Trade</Link>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
             <div className="mt-6 flex flex-col gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-slate-400">Showing {(safeCurrentPage - 1) * TOKENS_PER_PAGE + 1}–{Math.min(safeCurrentPage * TOKENS_PER_PAGE, filtered.length)} of {filtered.length} tokens</p>
