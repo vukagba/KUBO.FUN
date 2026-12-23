@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import WalletConnect from "./WalletConnect";
 import ThemeToggle from "./ThemeToggle";
@@ -60,7 +61,7 @@ function GlobalSidebar() {
       className="fixed left-0 top-0 z-[80] hidden h-screen w-[220px] flex-col border-r border-white/[0.08] bg-[#0D192A]/95 px-4 py-5 backdrop-blur-xl md:flex"
     >
       <Link href="/" title="KuboFun home" className="mb-8 flex h-12 shrink-0 items-center gap-3 px-1">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#C7A45A]/35 bg-[#17263A] text-lg font-black tracking-tight text-[#E2C47D]">K</span>
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#C7A45A]/35 bg-white p-0.5"><Image src="/kubofun-logo.png" alt="KuboFun logo" width={96} height={96} unoptimized className="h-full w-full object-contain" /></span>
         <span className="whitespace-nowrap rounded-md bg-[#F5F0E5] px-2 py-1 text-lg font-extrabold tracking-tight text-[#111827]">KUBO<span className="text-[#B58A3B]">FUN</span></span>
       </Link>
 
