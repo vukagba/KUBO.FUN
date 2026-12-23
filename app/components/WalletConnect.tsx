@@ -102,7 +102,7 @@ export default function WalletConnect() {
         }}
         aria-expanded={showAccountMenu}
         aria-haspopup="true"
-        className="kubofun-wallet-trigger inline-flex h-10 max-w-[min(68vw,280px)] items-center gap-2 rounded-xl border border-[#A98743]/50 bg-[#11100D] px-3 text-left text-xs text-[#F3E8D0] transition hover:bg-[#C7A45A]/10"
+        className="kubofun-wallet-trigger inline-flex h-10 max-w-[min(68vw,280px)] items-center gap-2 rounded-xl border border-[#A98743]/50 px-3 text-left text-xs transition hover:bg-[#C7A45A]/10"
       >
         {wallet && account ? (
           <>
@@ -121,7 +121,7 @@ export default function WalletConnect() {
       </button>
 
       {showAccountMenu && (
-        <div className="kubofun-wallet-panel absolute right-0 top-12 z-[90] w-[min(88vw,280px)] overflow-hidden rounded-xl border border-[#A98743]/40 bg-[#11100D] p-3 text-[#F5F1E8] shadow-xl">
+        <div className="kubofun-wallet-panel absolute right-0 top-12 z-[90] w-[min(88vw,280px)] overflow-hidden rounded-xl border border-[#A98743]/40 p-3 shadow-xl">
           <div className="mb-2 flex items-center justify-between">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#C5B88F]">Account & wallet</p>
             <button type="button" onClick={() => setShowAccountMenu(false)} aria-label="Close account menu" className="rounded-lg px-2 py-1 text-lg leading-none text-white/55 hover:bg-[#C7A45A]/10">×</button>
@@ -144,7 +144,7 @@ export default function WalletConnect() {
                   <button
                     type="button"
                     onClick={() => void copyWalletAddress()}
-                    className="shrink-0 rounded-md border border-[#A98743]/40 bg-[#11100D] px-2 py-1 text-[10px] font-semibold text-[#F3E8D0] transition hover:bg-[#C7A45A]/10"
+                    className="shrink-0 rounded-md border border-[#A98743]/40 px-2 py-1 text-[10px] font-semibold transition hover:bg-[#C7A45A]/10"
                     aria-label="Copy full wallet address"
                   >
                     {addressCopyState === "copied" ? "Copied" : "Copy address"}
@@ -212,7 +212,7 @@ export default function WalletConnect() {
       )}
 
       {showWallets && (
-        <div className="kubofun-wallet-panel kubofun-wallet-selector absolute right-0 top-12 z-[100] max-h-[min(75vh,560px)] w-[min(92vw,340px)] overflow-y-auto rounded-xl border border-[#A98743]/40 bg-[#11100D] p-3 shadow-2xl">
+        <div className="kubofun-wallet-panel kubofun-wallet-selector absolute right-0 top-12 z-[100] max-h-[min(75vh,560px)] w-[min(92vw,340px)] overflow-y-auto rounded-xl border border-[#A98743]/40 p-3 shadow-2xl">
           <div className="mb-3 flex items-center justify-between">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#F3E8D0]">
               Choose a Starknet wallet
