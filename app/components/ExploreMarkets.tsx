@@ -10,6 +10,7 @@ type MarketToken = {
   decimals: number;
   logo_url: string | null;
   fdv_usd: number | null;
+  market_cap_usd: number | null;
   usd_price: number | null;
   price_strk?: number | null;
   market_cap_strk?: number | null;
@@ -122,6 +123,7 @@ export default function ExploreMarkets({
             decimals: Number(item.decimals ?? 18),
             logo_url: item.logo_url || null,
             fdv_usd: Number(item.fdv_usd) > 0 ? Number(item.fdv_usd) : null,
+            market_cap_usd: Number(item.market_cap_usd) > 0 ? Number(item.market_cap_usd) : null,
             usd_price: Number(item.usd_price) > 0 ? Number(item.usd_price) : null,
             price_strk: Number(item.price_strk) > 0 ? Number(item.price_strk) : null,
             volume24hUsd: Number(item.volume24hUsd) || 0,
@@ -151,6 +153,7 @@ export default function ExploreMarkets({
             decimals: Number(item.decimals ?? existing?.decimals ?? 18),
             logo_url: item.logo_url || existing?.logo_url || null,
             fdv_usd: Number(item.fdv_usd) > 0 ? Number(item.fdv_usd) : existing?.fdv_usd ?? null,
+            market_cap_usd: Number(item.market_cap_usd) > 0 ? Number(item.market_cap_usd) : existing?.market_cap_usd ?? null,
             usd_price: Number(item.usd_price) > 0 ? Number(item.usd_price) : existing?.usd_price ?? null,
             price_strk: existing?.price_strk ?? null,
             volume24hUsd: existing?.volume24hUsd ?? 0,
@@ -180,6 +183,7 @@ export default function ExploreMarkets({
             decimals: Number(launch.decimals ?? existing?.decimals ?? 18),
             logo_url: launch.logoUrl || existing?.logo_url || null,
             fdv_usd: Number(launch.fdv_usd) > 0 ? Number(launch.fdv_usd) : null,
+            market_cap_usd: Number(launch.market_cap_usd) > 0 ? Number(launch.market_cap_usd) : null,
             usd_price: Number(launch.usd_price) > 0 ? Number(launch.usd_price) : null,
             price_strk: Number(launch.price_strk) > 0 ? Number(launch.price_strk) : null,
             market_cap_strk: Number(launch.market_cap_strk) > 0 ? Number(launch.market_cap_strk) : null,
@@ -344,7 +348,7 @@ export default function ExploreMarkets({
                       <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-bold ${pinned ? "border-[#D6B66C]/50 bg-[#D6B66C]/15 text-[#E8CB82]" : "border-white/10 bg-[#182333] text-slate-400"}`}>{pinned ? "OFFICIAL · PINNED" : `#${rank}`}</span>
                     </div>
                     <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-white/5 bg-[#182333] p-3">
-                      <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Price</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-slate-100">{tokenPrice(token.usd_price, token.price_strk)}</p></div>
+                      <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Market cap</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-slate-100">{money(token.market_cap_usd)}</p></div>
                       <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">24h volume</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{money(token.volume24hUsd)}</p></div>
                       <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">24h trades</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{token.trades24h.toLocaleString()}</p></div>
                       <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Liquidity</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{money(token.liquidityUsd)}</p></div>
