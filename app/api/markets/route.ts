@@ -56,7 +56,6 @@ type LaunchyToken = {
   marketCap?: number;
   priceUsd?: number;
   marketCapUsd?: number;
-  marketCap?: number;
   volume24hUsd?: number;
   tradeCount24h?: number;
   trendScore?: number;
