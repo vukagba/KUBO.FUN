@@ -330,7 +330,7 @@ export default function HomepageRedesign() {
                 className="flex shrink-0 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-xs hover:border-[#B58A3B]/60"
               >
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface)] text-[10px] font-bold text-[var(--foreground)]">
-                  {trade.logoUrl && /^https?:\\/\\//i.test(trade.logoUrl) ? <Image src={trade.logoUrl} alt="" width={24} height={24} unoptimized className="h-full w-full object-cover" /> : trade.tokenSymbol.slice(0, 1) || "?"}
+                  {trade.logoUrl && (trade.logoUrl.startsWith("https://") || trade.logoUrl.startsWith("http://")) ? <Image src={trade.logoUrl} alt="" width={24} height={24} unoptimized className="h-full w-full object-cover" /> : trade.tokenSymbol.slice(0, 1) || "?"}
                 </span>
                 <span className="font-bold text-[var(--foreground)]">{trade.tokenSymbol}</span>
                 <span className={`font-bold ${trade.side === "BUY" ? "text-emerald-600" : "text-rose-500"}`}>{trade.side}</span>
