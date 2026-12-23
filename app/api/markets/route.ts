@@ -96,8 +96,8 @@ function ensureToken(
       total_supply: details.total_supply ?? null,
       volume24hRaw: "0",
       volume24hUsd: 0,
-      liquidityUsd: 0,
-      trades24h: 0,
+      liquidityUsd: Number(details.liquidityUsd) || 0,
+      trades24h: Number(details.trades24h) || 0,
       buys24h: 0,
       trendScore: Number(details.trendScore) || 0,
       lastBuyAt: Number(details.lastBuyAt) > 0 ? Number(details.lastBuyAt) : null,
@@ -114,6 +114,7 @@ function ensureToken(
     if ((!token.fdv_usd || token.fdv_usd <= 0) && details.fdv_usd && details.fdv_usd > 0) token.fdv_usd = details.fdv_usd;
     if ((!token.total_supply || Number(token.total_supply) <= 0) && details.total_supply != null) token.total_supply = details.total_supply;
     token.volume24hUsd = Math.max(token.volume24hUsd, Number(details.volume24hUsd) || 0);
+    token.liquidityUsd = Math.max(token.liquidityUsd, Number(details.liquidityUsd) || 0);
     token.trades24h = Math.max(token.trades24h, Number(details.trades24h) || 0);
     token.buys24h = Math.max(token.buys24h, Number(details.buys24h) || 0);
     token.trendScore = Math.max(token.trendScore, Number(details.trendScore) || 0);
