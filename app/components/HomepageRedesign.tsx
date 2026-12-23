@@ -512,18 +512,26 @@ export default function HomepageRedesign() {
             <div className="mt-5 flex justify-center"><Link href="/creator" className="inline-flex items-center rounded-xl border border-[var(--border)] px-4 py-2.5 text-xs font-semibold text-[var(--foreground)] transition hover:border-[#B58A3B]/60">Learn about launching <span className="ml-2">→</span></Link></div>
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {launches.slice(0, 8).map((launch, index) => (
-              <Link key={launch.token} href={tokenHref(launch.token)} className="group flex min-w-0 items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 transition hover:-translate-y-0.5 hover:border-[#B58A3B]/60 hover:shadow-lg">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#B58A3B]/25 bg-[#B58A3B]/10 text-sm font-black text-[#B58A3B] overflow-hidden">{launch.logoUrl && /^https?:\/\//i.test(launch.logoUrl) ? <Image src={launch.logoUrl} alt="" width={44} height={44} unoptimized className="h-full w-full object-cover" /> : launch.symbol.slice(0, 1) || "K"}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold text-[var(--foreground)] group-hover:text-[#B58A3B]">{launch.name || "Unknown token"}</span>
-                  <span className="mt-1 block truncate text-xs text-[var(--muted)]">{isOfficial(launch.token) && <span className="font-bold text-[#B58A3B]">Official · </span>}{launch.symbol || "UNKNOWN"} · {launch.quoteSymbol || "USDC"} pair</span>
-                  <span className="mt-1 block text-[10px] text-[var(--muted)]">{launch.launchedAt ? `Launched ${new Date(launch.launchedAt * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : `Factory launch ${launches.length - index}`}</span>
-                </span>
-                <span className="text-sm text-[#B58A3B]" aria-hidden="true">↗</span>
-              </Link>
-            ))}
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {launches.slice(0, 8).map((launch, index) => {
+              const stats = poolStats[launch.token.toLowerCase()] ?? null;
+              return (
+                <Link key={launch.token} href={tokenHref(launch.token)} className="group relative flex min-h-[250px] flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 text-center transition hover:-translate-y-1 hover:border-[#B58A3B]/60 hover:shadow-xl">
+                  <span className="absolute left-4 top-4 rounded-full border border-[#B58A3B]/30 bg-[#B58A3B]/10 px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#B58A3B]">{isOfficial(launch.token) ? "OFFICIAL KUBO" : `NEW LAUNCH · #${index + 1}`}</span>
+                  <span className="mx-auto mt-7 flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-[#B58A3B]/30 bg-[#B58A3B]/10 text-2xl font-black text-[#B58A3B] shadow-inner">
+                    {launch.logoUrl && /^https?:\/\//i.test(launch.logoUrl) ? <Image src={launch.logoUrl} alt={`${launch.name} logo`} width={80} height={80} unoptimized className="h-full w-full object-cover" /> : launch.symbol.slice(0, 1) || "K"}
+                  </span>
+                  <span className="mt-3 block truncate text-lg font-bold text-[var(--foreground)] group-hover:text-[#B58A3B]">{launch.name || "Unknown token"}</span>
+                  <span className="mt-1 block text-xs font-medium text-[var(--muted)]">{launch.symbol || "UNKNOWN"} · {launch.quoteSymbol || "USDC"} pair</span>
+                  <span className="mt-2 block text-[10px] text-[var(--muted)]">{launch.launchedAt ? `Launched ${new Date(launch.launchedAt * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : "KuboFun factory launch"}</span>
+                  <span className="mt-auto grid grid-cols-2 gap-2 pt-4 text-left">
+                    <span className="rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2"><span className="block text-[9px] font-semibold uppercase tracking-wider text-[var(--muted)]">24h trades</span><span className="mt-1 block text-sm font-bold tabular-nums text-[var(--foreground)]">{stats ? formatCount(stats.tradeCount) : "—"}</span></span>
+                    <span className="rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2"><span className="block text-[9px] font-semibold uppercase tracking-wider text-[var(--muted)]">24h volume</span><span className="mt-1 block text-sm font-bold tabular-nums text-[var(--foreground)]">{stats ? formatUsd(stats.volume24h) : "—"}</span></span>
+                  </span>
+                  <span className="mt-4 inline-flex items-center justify-center gap-2 text-xs font-bold text-[#B58A3B]">View token <span aria-hidden="true">→</span></span>
+                </Link>
+              );
+            })}
           </div>
         )}
       </section>
