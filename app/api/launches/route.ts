@@ -108,7 +108,6 @@ export async function GET() {
 
   try {
     const rpcUrl = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
-    const provider = new RpcProvider({ nodeUrl: rpcUrl });
     const strkTokenAddress =
       "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
     const startBlockValue = process.env.KUBO_FACTORY_START_BLOCK;
@@ -117,58 +116,69 @@ export async function GET() {
     if (!Number.isSafeInteger(fromBlock) || fromBlock < 0) throw new Error("KUBO_FACTORY_START_BLOCK is invalid.");
 
     const eventSelector = hash.getSelectorFromName("TokenLaunched");
-    const events: StarknetEvent[] = [];
-    let continuationToken: string | undefined;
-    const seenContinuationTokens = new Set<string>();
+    const rpcUrls = [...new Set([
+      process.env.STARKNET_RPC_URL,
+      rpcUrl,
+      "https://starknet-rpc.publicnode.com",
+    ].filter((url): url is string => Boolean(url)))];
+    let events: StarknetEvent[] = [];
+    let rpcFailure: unknown = null;
 
-    // Read every page rather than silently truncating the factory feed after
-    // 2,000 launches. Detect repeated cursors and cap pathological RPC loops.
-    for (let page = 0; page < 1_000; page++) {
-      const result = await provider.getEvents({
-        address: factoryAddress,
-        from_block: { block_number: fromBlock },
-        to_block: "latest",
-        keys: [[eventSelector]],
-        chunk_size: 100,
-        ...(continuationToken ? { continuation_token: continuationToken } : {}),
-      });
+    // Public RPCs can be intermittently rate-limited. Retry the complete
+    // paginated read on a second Starknet mainnet provider before failing.
+    for (const endpoint of rpcUrls) {
+      try {
+        const provider = new RpcProvider({ nodeUrl: endpoint });
+        const providerEvents: StarknetEvent[] = [];
+        let continuationToken: string | undefined;
+        const seenContinuationTokens = new Set<string>();
 
-      events.push(...(result.events as StarknetEvent[]));
-      const nextToken = result.continuation_token ?? undefined;
-      if (!nextToken) {
-        continuationToken = undefined;
+        for (let page = 0; page < 1_000; page++) {
+          const result = await provider.getEvents({
+            address: factoryAddress,
+            from_block: { block_number: fromBlock },
+            to_block: "latest",
+            keys: [[eventSelector]],
+            chunk_size: 100,
+            ...(continuationToken ? { continuation_token: continuationToken } : {}),
+          });
+
+          providerEvents.push(...(result.events as StarknetEvent[]));
+          const nextToken = result.continuation_token ?? undefined;
+          if (!nextToken) {
+            continuationToken = undefined;
+            break;
+          }
+          if (seenContinuationTokens.has(nextToken)) {
+            throw new Error("Starknet RPC repeated a factory event pagination cursor.");
+          }
+          seenContinuationTokens.add(nextToken);
+          continuationToken = nextToken;
+        }
+
+        if (continuationToken) {
+          throw new Error("Factory event history exceeded the safe pagination limit; refusing to return an incomplete launch list.");
+        }
+
+        events = providerEvents;
+        rpcFailure = null;
         break;
+      } catch (error) {
+        rpcFailure = error;
       }
-      if (seenContinuationTokens.has(nextToken)) {
-        throw new Error("Starknet RPC repeated a factory event pagination cursor.");
-      }
-      seenContinuationTokens.add(nextToken);
-      continuationToken = nextToken;
     }
 
-    if (continuationToken) {
-      throw new Error("Factory event history exceeded the safe pagination limit; refusing to return an incomplete launch list.");
+    if (rpcFailure) {
+      throw new Error(
+        `Could not read KuboFun factory events from available Starknet RPCs: ${rpcFailure instanceof Error ? rpcFailure.message : "RPC request failed."}`,
+      );
     }
 
     const launches = events
       .map((event) => decodeLaunch(event, strkTokenAddress))
       .sort((a, b) => b.blockNumber - a.blockNumber);
 
-    // Launch dates are optional: a failed block lookup must not hide a launch.
-    const blockTimes = new Map<number, number>();
-    await Promise.all(
-      [...new Set(launches.map((launch) => launch.blockNumber))].map(async (blockNumber) => {
-        try {
-          const block = await provider.getBlockWithTxHashes(blockNumber);
-          blockTimes.set(blockNumber, Number(block.timestamp));
-        } catch {
-          // The page falls back to the launch number.
-        }
-      }),
-    );
-    for (const launch of launches) {
-      Object.assign(launch, { launchedAt: blockTimes.get(launch.blockNumber) ?? null });
-    }
+    // Launch order is preserved by block number without extra per-launch RPC calls.
 
     // Profile metadata is optional. Factory events remain the source of truth:
     // a Supabase outage must never hide valid launches.
