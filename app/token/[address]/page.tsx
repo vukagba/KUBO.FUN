@@ -10,7 +10,6 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import TokenChart from "@/app/components/TokenChart";
-import BubbleMap from "@/app/components/BubbleMap";
 import ExternalTokenTrade from "@/app/components/ExternalTokenTrade";
 
 type Token = {
@@ -755,7 +754,6 @@ function TokenDetailsContent() {
                   <div className="flex flex-wrap gap-1 border-b border-white/10 p-3">
                     {([
                       ["trades", "Trades"],
-                      ["holders", "Holders"],
                       ["your-trades", "Your trades"],
                       ["top-traders", "Top traders"],
                     ] as const).map(([key, label]) => (
@@ -767,6 +765,12 @@ function TokenDetailsContent() {
                         {label}
                       </button>
                     ))}
+                    <Link
+                      href={`/token/${encodeURIComponent(address)}/holders?decimals=${token.decimals ?? 18}`}
+                      className="rounded-lg px-4 py-2.5 text-sm font-semibold text-[#F4F0E6] transition hover:bg-[#17263A]/10"
+                    >
+                      Holders <span aria-hidden="true">↗</span>
+                    </Link>
                   </div>
 
                   {activeTab === "trades" && (
@@ -782,16 +786,6 @@ function TokenDetailsContent() {
                           This trade-history view indexes KuboFun factory launches. External-token trades are not indexed here.
                         </p>
                       )}
-                    </div>
-                  )}
-
-                  {activeTab === "holders" && (
-                    <div className="p-4 md:p-5">
-                      <div className="mb-4">
-                        <h2 className="font-bold">Holder distribution</h2>
-                        <p className="mt-1 text-xs text-[#F4F0E6]">Select any bubble to inspect that wallet.</p>
-                      </div>
-                      <BubbleMap tokenAddress={address} decimals={token.decimals} symbol={token.symbol} />
                     </div>
                   )}
 
