@@ -61,8 +61,8 @@ function GlobalSidebar() {
       className="fixed left-0 top-0 z-[80] hidden h-screen w-[220px] flex-col border-r border-white/[0.08] bg-[#0D192A]/95 px-4 py-5 backdrop-blur-xl md:flex"
     >
       <Link href="/" title="KuboFun home" className="mb-8 flex h-12 shrink-0 items-center gap-3 px-1">
-        <span className="kubofun-brand-mark flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#C7A45A]/35 bg-white p-0.5"><Image src="/kubofun-logo.png" alt="KuboFun logo" width={96} height={96} unoptimized className="h-full w-full object-contain" /></span>
-        <span className="kubofun-brand-wordmark whitespace-nowrap rounded-md bg-[#F5F0E5] px-2 py-1 text-lg font-extrabold tracking-tight text-[#111827]">KUBO<span className="text-[#B58A3B]">FUN</span></span>
+        <span className="kubofun-brand-mark flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#C7A45A]/35 p-0.5"><Image src="/kubofun-logo-transparent.svg" alt="KuboFun logo" width={96} height={96} unoptimized className="h-full w-full object-contain" /></span>
+        <span className="kubofun-brand-wordmark whitespace-nowrap px-2 py-1 text-lg font-extrabold tracking-tight text-[var(--foreground)]">KUBO<span className="text-[#B58A3B]">FUN</span></span>
       </Link>
 
       <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-600">
@@ -285,7 +285,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
 
       <div className="min-h-screen md:pl-[220px]">
         <header className="sticky top-0 z-[90] flex h-[68px] items-center justify-end gap-2 border-b border-[#A98743]/20 bg-[#101A2A]/90 px-4 backdrop-blur-xl sm:px-6">
-          <Link href="/" className="mr-auto flex items-center gap-1.5 md:hidden"><Image src="/kubofun-logo.png" alt="" width={36} height={36} unoptimized className="kubofun-mobile-brand-mark h-9 w-9 shrink-0 rounded-lg bg-white" /><span className="kubofun-mobile-brand-wordmark text-sm font-black text-[var(--foreground)] max-[359px]:hidden">KUBO<span className="text-[#B58A3B]">FUN</span></span></Link>
+          <Link href="/" className="mr-auto flex items-center gap-1.5 md:hidden"><Image src="/kubofun-logo-transparent.svg" alt="" width={36} height={36} unoptimized className="kubofun-mobile-brand-mark h-9 w-9 shrink-0" /><span className="kubofun-mobile-brand-wordmark text-sm font-black text-[var(--foreground)] max-[359px]:hidden">KUBO<span className="text-[#B58A3B]">FUN</span></span></Link>
           <GlobalSearch />
           <ThemeToggle />
           <div className="relative z-[100] shrink-0">
