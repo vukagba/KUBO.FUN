@@ -11,6 +11,7 @@ type TokenRecord = {
   volume24hUsd: number;
   liquidityUsd: number;
   trades24h: number;
+  buyers24h: number;
   views24h: number;
   change1h?: number;
   change24h?: number;
@@ -88,6 +89,7 @@ function ensureToken(
       volume24hUsd: 0,
       liquidityUsd: 0,
       trades24h: 0,
+      buyers24h: 0,
       views24h: 0,
       dexes: new Set<string>(),
       sources: new Set<string>(),
@@ -234,7 +236,9 @@ async function enrichWithDexScreener(map: Map<string, TokenRecord>) {
   // Enrich the most active and newly discovered addresses without making an
   // unbounded number of requests to the public API.
   const candidates = Array.from(map.values())
-    .sort((a, b) => (b.volume24hUsd + b.liquidityUsd * 0.001) - (a.volume24hUsd + a.liquidityUsd * 0.001))
+    // Prioritise Launchy-discovered tokens (including its trending feed) so fresh
+    // markets are enriched before older tokens with large historical liquidity.
+    .sort((a, b) => Number(b.sources.has("Launchy")) - Number(a.sources.has("Launchy")) || (b.volume24hUsd + b.liquidityUsd * 0.001) - (a.volume24hUsd + a.liquidityUsd * 0.001))
     .slice(0, 180)
     .map((token) => token.address);
 
@@ -268,6 +272,7 @@ async function enrichWithDexScreener(map: Map<string, TokenRecord>) {
           token.volume24hUsd = Math.max(token.volume24hUsd, volume);
           token.liquidityUsd = Math.max(token.liquidityUsd, liquidity);
           token.trades24h = Math.max(token.trades24h, trades);
+          token.buyers24h = Math.max(token.buyers24h, Math.max(0, Number(pair.txns?.h24?.buys || 0)));
           // Price change belongs to the base token of the pair.
           if (entry.data === pair.baseToken) {
             if (typeof pair.priceChange?.h1 === "number") token.change1h ??= pair.priceChange.h1;
@@ -348,10 +353,9 @@ export async function GET() {
       .sort((a, b) => {
         const score = (token: typeof a) =>
           Math.log1p(token.volume24hUsd) * 3 +
-          Math.log1p(token.trades24h) * 2 +
-          Math.log1p(token.views24h) * 2.5 +
-          Math.log1p(token.liquidityUsd) * 0.35;
-        return score(b) - score(a);
+          Math.log1p(token.buyers24h) * 2 +
+          Math.log1p(token.trades24h) * 0.75;
+        return score(b) - score(a) || b.volume24hUsd - a.volume24hUsd || b.buyers24h - a.buyers24h;
       });
 
     return Response.json({
