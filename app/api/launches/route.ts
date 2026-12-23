@@ -244,15 +244,16 @@ export async function GET() {
       );
     }
 
+    const visibleLaunches = launches.filter((launch) => normalizeAddress(launch.token) !== "0x3d81270cf581b79e34e0d30cc499d92a4c16bb47a6fa475416f068ddf3843cd");
     return Response.json(
       {
         success: true,
         source: "kubo-direct-ekubo-factory-events",
         configured: true,
         network: "Starknet Mainnet",
-        count: launches.length,
+        count: visibleLaunches.length,
         skippedEvents,
-        launches,
+        launches: visibleLaunches,
         strk_usd_price: null,
       },
       { headers: { "Cache-Control": "no-store" } },
