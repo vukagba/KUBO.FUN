@@ -113,7 +113,7 @@ export default function WalletConnect() {
             </span>
           </>
         ) : (
-          <span className="font-semibold">{connecting ? "Connecting..." : "Account & wallet"}</span>
+          <span className="font-semibold">{connecting ? "Connecting..." : <><span className="sm:hidden">Wallet</span><span className="hidden sm:inline">Account &amp; wallet</span></>}</span>
         )}
         <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className={`h-4 w-4 shrink-0 transition-transform ${showAccountMenu ? "rotate-180" : ""}`}>
           <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />

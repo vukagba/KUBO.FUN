@@ -301,6 +301,51 @@ export default function HomepageRedesign() {
   return (
     <div className="kubofun-home min-h-screen pb-16">
       {/* Trending is intentionally the first homepage section. It includes factory launches only. */}
+      <section className="mx-auto grid max-w-7xl gap-8 px-5 pb-10 pt-4 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:gap-12 lg:pb-16 lg:pt-8">
+        <div>
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#B58A3B]/35 bg-[#B58A3B]/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#B58A3B]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#B58A3B]" /> Built for Starknet
+          </div>
+          <h1 className="max-w-3xl text-4xl font-black leading-[1.08] tracking-tight text-[var(--foreground)] sm:text-5xl lg:text-6xl">
+            Launch your token.
+            <span className="block text-[#B58A3B]">Build your market.</span>
+          </h1>
+          <p className="mt-5 max-w-2xl text-base leading-7 text-[var(--muted)] sm:text-lg sm:leading-8">
+            Create tokens on KuboFun and trade through Ekubo liquidity pools on Starknet. Everything you need to bring a token community to market, in one place.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <div className="kubo-home-launch"><CreateToken /></div>
+            <Link href="/markets" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3 text-sm font-semibold text-[var(--foreground)] transition hover:border-[#B58A3B]/60 hover:text-[#B58A3B]">Explore markets <span className="ml-2" aria-hidden="true">→</span></Link>
+          </div>
+          <p className="mt-4 text-xs text-[var(--muted)]">Starknet Mainnet · Ekubo-powered markets</p>
+        </div>
+
+        <div className="kubofun-ecosystem-card relative overflow-hidden rounded-[28px] border border-[#D8B66C]/25 bg-gradient-to-br from-[#263A53] via-[#17263A] to-[#101A2A] p-6 text-[#F4F0E6] shadow-[0_24px_70px_rgba(10,18,30,0.22)] sm:p-8">
+          <div className="kubofun-ecosystem-glow absolute -right-12 -top-16 h-48 w-48 rounded-full bg-[#D8B66C]/10 blur-3xl" />
+          <div className="relative">
+            <p className="kubofun-ecosystem-eyebrow text-[10px] font-bold uppercase tracking-[0.22em] text-[#D8B66C]">The KuboFun ecosystem</p>
+            <div className="mt-8 flex items-center gap-4">
+              <div className="kubofun-ecosystem-mark relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#D8B66C]/35 bg-[#D8B66C]/10 p-2">
+                <Image src="/kubofun-logo.png" alt="KuboFun logo" width={80} height={80} unoptimized className="h-full w-full object-contain" />
+              </div>
+              <div className="min-w-0">
+                <p className="kubofun-ecosystem-wordmark text-2xl font-black tracking-tight">KUBO<span className="kubofun-ecosystem-fun text-[#E2C47D]">FUN</span></p>
+                <p className="kubofun-ecosystem-tagline mt-0.5 text-xs text-slate-300">Launch · Discover · Trade</p>
+              </div>
+            </div>
+            <div className="kubofun-ecosystem-divider my-7 h-px bg-white/10" />
+            <div className="grid grid-cols-2 gap-4">
+              <div><p className="kubofun-ecosystem-field-label text-[10px] font-semibold uppercase tracking-wider text-slate-400">Network</p><p className="kubofun-ecosystem-field-value mt-1 text-sm font-semibold">Starknet</p></div>
+              <div><p className="kubofun-ecosystem-field-label text-[10px] font-semibold uppercase tracking-wider text-slate-400">Liquidity</p><p className="kubofun-ecosystem-field-value mt-1 text-sm font-semibold">Ekubo pools</p></div>
+              <div><p className="kubofun-ecosystem-field-label text-[10px] font-semibold uppercase tracking-wider text-slate-400">Launch source</p><p className="kubofun-ecosystem-field-value mt-1 text-sm font-semibold">KuboFun Factory</p></div>
+              <div><p className="kubofun-ecosystem-field-label text-[10px] font-semibold uppercase tracking-wider text-slate-400">Market data</p><p className="kubofun-ecosystem-field-value mt-1 text-sm font-semibold">On-chain activity</p></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Only verified KuboFun factory and pool figures are shown here. */}
+
       <section id="trending" className="mx-auto max-w-7xl px-5 pb-8 pt-8 lg:pt-10">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -355,50 +400,7 @@ export default function HomepageRedesign() {
       </section>
 
       {/* Hero: concise product promise and clear next steps. */}
-      <section className="mx-auto grid max-w-7xl gap-8 px-5 pb-10 pt-4 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:gap-12 lg:pb-16 lg:pt-8">
-        <div>
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#B58A3B]/35 bg-[#B58A3B]/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#B58A3B]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#B58A3B]" /> Built for Starknet
-          </div>
-          <h1 className="max-w-3xl text-4xl font-black leading-[1.08] tracking-tight text-[var(--foreground)] sm:text-5xl lg:text-6xl">
-            Launch your token.
-            <span className="block text-[#B58A3B]">Build your market.</span>
-          </h1>
-          <p className="mt-5 max-w-2xl text-base leading-7 text-[var(--muted)] sm:text-lg sm:leading-8">
-            Create tokens on KuboFun and trade through Ekubo liquidity pools on Starknet. Everything you need to bring a token community to market, in one place.
-          </p>
-          <div className="mt-7 flex flex-wrap items-center gap-3">
-            <div className="kubo-home-launch"><CreateToken /></div>
-            <Link href="/markets" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3 text-sm font-semibold text-[var(--foreground)] transition hover:border-[#B58A3B]/60 hover:text-[#B58A3B]">Explore markets <span className="ml-2" aria-hidden="true">→</span></Link>
-          </div>
-          <p className="mt-4 text-xs text-[var(--muted)]">Starknet Mainnet · Ekubo-powered markets</p>
-        </div>
 
-        <div className="kubofun-ecosystem-card relative overflow-hidden rounded-[28px] border border-[#D8B66C]/25 bg-gradient-to-br from-[#263A53] via-[#17263A] to-[#101A2A] p-6 text-[#F4F0E6] shadow-[0_24px_70px_rgba(10,18,30,0.22)] sm:p-8">
-          <div className="kubofun-ecosystem-glow absolute -right-12 -top-16 h-48 w-48 rounded-full bg-[#D8B66C]/10 blur-3xl" />
-          <div className="relative">
-            <p className="kubofun-ecosystem-eyebrow text-[10px] font-bold uppercase tracking-[0.22em] text-[#D8B66C]">The KuboFun ecosystem</p>
-            <div className="mt-8 flex items-center gap-4">
-              <div className="kubofun-ecosystem-mark relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#D8B66C]/35 bg-[#D8B66C]/10 p-2">
-                <Image src="/kubofun-logo.png" alt="KuboFun logo" width={80} height={80} unoptimized className="h-full w-full object-contain" />
-              </div>
-              <div className="min-w-0">
-                <p className="kubofun-ecosystem-wordmark text-2xl font-black tracking-tight">KUBO<span className="kubofun-ecosystem-fun text-[#E2C47D]">FUN</span></p>
-                <p className="kubofun-ecosystem-tagline mt-0.5 text-xs text-slate-300">Launch · Discover · Trade</p>
-              </div>
-            </div>
-            <div className="kubofun-ecosystem-divider my-7 h-px bg-white/10" />
-            <div className="grid grid-cols-2 gap-4">
-              <div><p className="kubofun-ecosystem-field-label text-[10px] font-semibold uppercase tracking-wider text-slate-400">Network</p><p className="kubofun-ecosystem-field-value mt-1 text-sm font-semibold">Starknet</p></div>
-              <div><p className="kubofun-ecosystem-field-label text-[10px] font-semibold uppercase tracking-wider text-slate-400">Liquidity</p><p className="kubofun-ecosystem-field-value mt-1 text-sm font-semibold">Ekubo pools</p></div>
-              <div><p className="kubofun-ecosystem-field-label text-[10px] font-semibold uppercase tracking-wider text-slate-400">Launch source</p><p className="kubofun-ecosystem-field-value mt-1 text-sm font-semibold">KuboFun Factory</p></div>
-              <div><p className="kubofun-ecosystem-field-label text-[10px] font-semibold uppercase tracking-wider text-slate-400">Market data</p><p className="kubofun-ecosystem-field-value mt-1 text-sm font-semibold">On-chain activity</p></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Only verified KuboFun factory and pool figures are shown here. */}
       <section className="mx-auto max-w-7xl px-5 pb-14">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">

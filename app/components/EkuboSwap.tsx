@@ -785,22 +785,6 @@ export default function EkuboSwap({
 
   return (
     <>
-      {!inline && <section className="kubofun-trade-surface border-b border-white/10 bg-[#101A2A] px-4 py-7 text-white sm:px-8">
-        <div className="mx-auto max-w-[1120px]">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#D6B66C]">
-            Starknet trading
-          </p>
-          <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-semibold tracking-tight">Swap</h1>
-              <p className="mt-2 text-sm text-slate-400">
-                Trade tokens through Ekubo pools with live split routing and on-chain execution checks.
-              </p>
-            </div>
-
-          </div>
-        </div>
-      </section>}
 
           <main className={`kubofun-trade-surface bg-[#101A2A] text-[#F3F0E8] ${inline ? "px-0 py-0" : "min-h-screen px-4 py-8 sm:px-8"}`}>
       <div className="mx-auto max-w-[1120px]">
