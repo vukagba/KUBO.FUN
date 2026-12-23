@@ -284,7 +284,8 @@ function AppShellContent({ children }: { children: ReactNode }) {
       <GlobalSidebar />
 
       <div className="min-h-screen md:pl-[220px]">
-        <header className="sticky top-0 z-[90] flex h-[68px] items-center justify-end gap-3 border-b border-[#A98743]/20 bg-[#101A2A]/90 px-4 backdrop-blur-xl sm:px-6">
+        <header className="sticky top-0 z-[90] flex h-[68px] items-center justify-end gap-2 border-b border-[#A98743]/20 bg-[#101A2A]/90 px-4 backdrop-blur-xl sm:px-6">
+          <Link href="/" className="mr-auto flex items-center gap-1.5 md:hidden"><Image src="/kubofun-logo.png" alt="" width={36} height={36} unoptimized className="h-9 w-9 shrink-0 rounded-lg bg-white" /><span className="text-sm font-black text-[var(--foreground)] max-[359px]:hidden">KUBO<span className="text-[#B58A3B]">FUN</span></span></Link>
           <GlobalSearch />
           <ThemeToggle />
           <div className="relative z-[100] shrink-0">

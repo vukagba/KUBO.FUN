@@ -15,6 +15,7 @@ type FactoryLaunch = {
   transactionHash: string;
   blockNumber: number;
   logoUrl?: string | null;
+  launchedAt?: number | null;
 };
 
 type LaunchResponse = {
@@ -55,6 +56,10 @@ type TradeResponse = {
     trader: string | null;
   }>;
 };
+
+// The KUBO platform token, so visitors can tell it apart from similar names.
+const isOfficial = (token: string) =>
+  BigInt(token) === BigInt("0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4");
 
 async function mapWithConcurrency<T, R>(
   items: T[],
@@ -307,60 +312,6 @@ export default function HomepageRedesign() {
 
   return (
     <div className="kubofun-home min-h-screen pb-16">
-      {/* Trending is intentionally the first homepage section. It includes factory launches only. */}
-      <section id="trending" className="mx-auto max-w-7xl px-5 pb-8 pt-8 lg:pt-10">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--muted)]">KUBOFUN FACTORY MARKETS</p>
-            <h2 className="mt-1 text-xl font-bold tracking-tight text-[var(--foreground)] sm:text-2xl">Trending tokens</h2>
-            <p className="mt-1 text-xs text-[var(--muted)] sm:text-sm">Ranked by successful Ekubo swaps in the latest 24-hour window.</p>
-          </div>
-          <Link href="/markets" className="text-xs font-semibold text-[#B58A3B] transition hover:text-[#D8B66C]">Explore all markets <span aria-hidden="true">→</span></Link>
-        </div>
-
-        {launchError ? (
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-7 text-sm text-[var(--muted)]">Factory market data is temporarily unavailable. Trending rankings will return when verified data is available.</div>
-        ) : launchLoading || statsLoading ? (
-          <div className="flex gap-3 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">
-            {[0, 1, 2].map((item) => <div key={item} className="h-24 min-w-[250px] flex-1 animate-pulse rounded-xl bg-[var(--background)]" />)}
-          </div>
-        ) : factoryConfigured === false ? (
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-7 text-sm text-[var(--muted)]">KuboFun factory data is not configured in this environment.</div>
-        ) : launches.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] px-5 py-7 text-sm text-[var(--muted)]">No KuboFun tokens have launched yet. Once a factory token is launched and begins trading on Ekubo, it will appear here.</div>
-        ) : rankedMarkets.length === 0 ? (
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-7 text-sm text-[var(--muted)]">{statsCoverage < launches.length ? "Some factory pools are still awaiting verified Ekubo indexing. Trending rankings will appear when their activity can be confirmed." : "No successful Ekubo swaps have been indexed for KuboFun factory tokens in the latest 24-hour window."}</div>
-        ) : (
-          <div className="kubofun-trending-viewport overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] py-3" aria-label="Trending KuboFun factory tokens">
-            <div className={`kubofun-trending-track flex w-max gap-3 px-3 ${rankedMarkets.length < 2 ? "kubofun-trending-static" : ""}`}>
-              {(rankedMarkets.length > 1 ? [...rankedMarkets, ...rankedMarkets] : rankedMarkets).map((market, index) => (
-                <Link
-                  key={`${market.token}-${index}`}
-                  href={tokenHref(market.token)}
-                  aria-hidden={index >= rankedMarkets.length ? true : undefined}
-                  tabIndex={index >= rankedMarkets.length ? -1 : 0}
-                  className="group flex w-[270px] shrink-0 items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 transition hover:border-[#B58A3B]/60 hover:shadow-lg sm:w-[300px]"
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#B58A3B]/35 bg-[#B58A3B]/10 text-sm font-black text-[#B58A3B]">#{(index % rankedMarkets.length) + 1}</span>
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface)] text-sm font-bold text-[var(--foreground)]">
-                    {market.logoUrl && /^https?:\/\//i.test(market.logoUrl) ? <Image src={market.logoUrl} alt="" width={40} height={40} unoptimized className="h-full w-full object-cover" /> : market.symbol.slice(0, 1)}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-[var(--foreground)] group-hover:text-[#B58A3B]">{market.name || market.symbol}</span>
-                    <span className="mt-0.5 block truncate text-[11px] text-[var(--muted)]">{market.symbol} · {formatCount(market.stats.tradeCount)} trades</span>
-                    <span className="mt-1 block text-[10px] font-medium text-[var(--muted)]">24h volume {formatUsd(market.stats.volume24h)}</span>
-                  </span>
-                  <span className="text-sm text-[#B58A3B]" aria-hidden="true">↗</span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
-        {!launchError && launches.length > 0 && statsCoverage < launches.length && !statsLoading && (
-          <p className="mt-2 text-[11px] text-[var(--muted)]">Ranking currently includes {statsCoverage} of {launches.length} factory pools with verified data.</p>
-        )}
-      </section>
-
       {/* Hero: concise product promise and clear next steps. */}
       <section className="mx-auto grid max-w-7xl gap-8 px-5 pb-10 pt-4 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:gap-12 lg:pb-16 lg:pt-8">
         <div>
@@ -403,6 +354,82 @@ export default function HomepageRedesign() {
         </div>
       </section>
 
+      {/* Simple explanation of the actual KuboFun launch-to-market flow. */}
+      <section className="mx-auto max-w-7xl px-5 pb-14">
+        <div className="mb-5 max-w-2xl">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">HOW IT WORKS</p>
+          <h2 className="mt-1 text-2xl font-bold tracking-tight text-[var(--foreground)] sm:text-3xl">From idea to an on-chain market.</h2>
+          <p className="mt-2 text-sm leading-6 text-[var(--muted)]">A clear path for creators and traders, built around Starknet and Ekubo.</p>
+        </div>
+        <div className="grid gap-3 md:grid-cols-3">
+          {[
+            { number: "01", title: "Create your token", body: "Connect your wallet, then choose a name, symbol and picture. The launch fee is 50 STRK, plus the network fee." },
+            { number: "02", title: "Launch on Starknet", body: "The KuboFun factory creates the token and its configured Ekubo market." },
+            { number: "03", title: "Discover and trade", body: "Your market becomes discoverable, and swaps execute through Ekubo liquidity." },
+          ].map((step) => (
+            <div key={step.number} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+              <p className="text-xs font-black tracking-[0.18em] text-[#B58A3B]">{step.number}</p>
+              <h3 className="mt-4 text-base font-bold text-[var(--foreground)]">{step.title}</h3>
+              <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{step.body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Trending includes factory launches only. */}
+      <section id="trending" className="mx-auto max-w-7xl px-5 pb-8 pt-8 lg:pt-10">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--muted)]">KUBOFUN FACTORY MARKETS</p>
+            <h2 className="mt-1 text-xl font-bold tracking-tight text-[var(--foreground)] sm:text-2xl">Trending tokens</h2>
+            <p className="mt-1 text-xs text-[var(--muted)] sm:text-sm">Ranked by successful Ekubo swaps in the latest 24-hour window.</p>
+          </div>
+          <Link href="/markets" className="text-xs font-semibold text-[#B58A3B] transition hover:text-[#D8B66C]">Explore all markets <span aria-hidden="true">→</span></Link>
+        </div>
+
+        {launchError ? (
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-7 text-sm text-[var(--muted)]">Factory market data is temporarily unavailable. Trending rankings will return when verified data is available.</div>
+        ) : launchLoading || statsLoading ? (
+          <div className="flex gap-3 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">
+            {[0, 1, 2].map((item) => <div key={item} className="h-24 min-w-[250px] flex-1 animate-pulse rounded-xl bg-[var(--background)]" />)}
+          </div>
+        ) : factoryConfigured === false ? (
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-7 text-sm text-[var(--muted)]">KuboFun factory data is not configured in this environment.</div>
+        ) : launches.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] px-5 py-7 text-sm text-[var(--muted)]">No KuboFun tokens have launched yet. Once a factory token is launched and begins trading on Ekubo, it will appear here.</div>
+        ) : rankedMarkets.length === 0 ? (
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-7 text-sm text-[var(--muted)]">{statsCoverage < launches.length ? "Some factory pools are still awaiting verified Ekubo indexing. Trending rankings will appear when their activity can be confirmed." : "No trades in the last 24 hours. Be the first to trade."}</div>
+        ) : (
+          <div className="kubofun-trending-viewport overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] py-3" aria-label="Trending KuboFun factory tokens">
+            <div className={`kubofun-trending-track flex w-max gap-3 px-3 ${rankedMarkets.length < 2 ? "kubofun-trending-static" : ""}`}>
+              {(rankedMarkets.length > 1 ? [...rankedMarkets, ...rankedMarkets] : rankedMarkets).map((market, index) => (
+                <Link
+                  key={`${market.token}-${index}`}
+                  href={tokenHref(market.token)}
+                  aria-hidden={index >= rankedMarkets.length ? true : undefined}
+                  tabIndex={index >= rankedMarkets.length ? -1 : 0}
+                  className="group flex w-[270px] shrink-0 items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 transition hover:border-[#B58A3B]/60 hover:shadow-lg sm:w-[300px]"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#B58A3B]/35 bg-[#B58A3B]/10 text-sm font-black text-[#B58A3B]">#{(index % rankedMarkets.length) + 1}</span>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface)] text-sm font-bold text-[var(--foreground)]">
+                    {market.logoUrl && /^https?:\/\//i.test(market.logoUrl) ? <Image src={market.logoUrl} alt="" width={40} height={40} unoptimized className="h-full w-full object-cover" /> : market.symbol.slice(0, 1)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold text-[var(--foreground)] group-hover:text-[#B58A3B]">{market.name || market.symbol}{isOfficial(market.token) ? " · Official" : ""}</span>
+                    <span className="mt-0.5 block truncate text-[11px] text-[var(--muted)]">{market.symbol} · {formatCount(market.stats.tradeCount)} trades</span>
+                    <span className="mt-1 block text-[10px] font-medium text-[var(--muted)]">24h volume {formatUsd(market.stats.volume24h)}</span>
+                  </span>
+                  <span className="text-sm text-[#B58A3B]" aria-hidden="true">↗</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+        {!launchError && launches.length > 0 && statsCoverage < launches.length && !statsLoading && (
+          <p className="mt-2 text-[11px] text-[var(--muted)]">Ranking currently includes {statsCoverage} of {launches.length} factory pools with verified data.</p>
+        )}
+      </section>
+
       {/* Only verified KuboFun factory and pool figures are shown here. */}
       <section className="mx-auto max-w-7xl px-5 pb-14">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -413,12 +440,12 @@ export default function HomepageRedesign() {
           </div>
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--muted)]">Successful swaps · 24h</p>
-            <p className="mt-2 text-3xl font-black tabular-nums text-[var(--foreground)]">{statsLoading ? "—" : totalTrades24h == null ? "Unavailable" : formatCount(totalTrades24h)}</p>
-            <p className="mt-1 text-xs text-[var(--muted)]">Across indexed KuboFun pools</p>
+            <p className="mt-2 text-3xl font-black tabular-nums text-[var(--foreground)]">{statsLoading ? "—" : totalTrades24h == null ? "Updating" : formatCount(totalTrades24h)}</p>
+            <p className="mt-1 text-xs text-[var(--muted)]">{totalTrades24h === 0 ? "Quiet right now. Be the first to trade." : "Across indexed KuboFun pools"}</p>
           </div>
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--muted)]">Factory volume · 24h</p>
-            <p className="mt-2 text-3xl font-black tabular-nums text-[var(--foreground)]">{statsLoading ? "—" : totalVolume24h == null ? "Unavailable" : formatUsd(totalVolume24h)}</p>
+            <p className="mt-2 text-3xl font-black tabular-nums text-[var(--foreground)]">{statsLoading ? "—" : totalVolume24h == null ? "Updating" : formatUsd(totalVolume24h)}</p>
             <p className="mt-1 text-xs text-[var(--muted)]">USD volume from KuboFun pools</p>
           </div>
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
@@ -428,7 +455,7 @@ export default function HomepageRedesign() {
           </div>
         </div>
         {!statsLoading && launches.length > 0 && statsCoverage < launches.length && (
-          <p className="mt-2 text-[11px] text-[var(--muted)]">Some KuboFun pools have not returned verified statistics yet. Platform totals are marked unavailable rather than estimated.</p>
+          <p className="mt-2 text-[11px] text-[var(--muted)]">Some KuboFun pools have not returned verified statistics yet. Totals will show once every pool has reported.</p>
         )}
       </section>
 
@@ -463,36 +490,14 @@ export default function HomepageRedesign() {
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#B58A3B]/25 bg-[#B58A3B]/10 text-sm font-black text-[#B58A3B] overflow-hidden">{launch.logoUrl && /^https?:\/\//i.test(launch.logoUrl) ? <Image src={launch.logoUrl} alt="" width={44} height={44} unoptimized className="h-full w-full object-cover" /> : launch.symbol.slice(0, 1) || "K"}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold text-[var(--foreground)] group-hover:text-[#B58A3B]">{launch.name || "Unknown token"}</span>
-                  <span className="mt-1 block truncate text-xs text-[var(--muted)]">{launch.symbol || "UNKNOWN"} · {launch.quoteSymbol || "USDC"} pair</span>
-                  <span className="mt-1 block text-[10px] text-[var(--muted)]">Factory launch {index + 1}</span>
+                  <span className="mt-1 block truncate text-xs text-[var(--muted)]">{isOfficial(launch.token) && <span className="font-bold text-[#B58A3B]">Official · </span>}{launch.symbol || "UNKNOWN"} · {launch.quoteSymbol || "USDC"} pair</span>
+                  <span className="mt-1 block text-[10px] text-[var(--muted)]">{launch.launchedAt ? `Launched ${new Date(launch.launchedAt * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : `Factory launch ${launches.length - index}`}</span>
                 </span>
                 <span className="text-sm text-[#B58A3B]" aria-hidden="true">↗</span>
               </Link>
             ))}
           </div>
         )}
-      </section>
-
-      {/* Simple explanation of the actual KuboFun launch-to-market flow. */}
-      <section className="mx-auto max-w-7xl px-5 pb-14">
-        <div className="mb-5 max-w-2xl">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">HOW IT WORKS</p>
-          <h2 className="mt-1 text-2xl font-bold tracking-tight text-[var(--foreground)] sm:text-3xl">From idea to an on-chain market.</h2>
-          <p className="mt-2 text-sm leading-6 text-[var(--muted)]">A clear path for creators and traders, built around Starknet and Ekubo.</p>
-        </div>
-        <div className="grid gap-3 md:grid-cols-3">
-          {[
-            { number: "01", title: "Create your token", body: "Set your token name, symbol and launch details through the KuboFun creator flow." },
-            { number: "02", title: "Launch on Starknet", body: "The KuboFun factory creates the token and its configured Ekubo market." },
-            { number: "03", title: "Discover and trade", body: "Your market becomes discoverable, and swaps execute through Ekubo liquidity." },
-          ].map((step) => (
-            <div key={step.number} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-              <p className="text-xs font-black tracking-[0.18em] text-[#B58A3B]">{step.number}</p>
-              <h3 className="mt-4 text-base font-bold text-[var(--foreground)]">{step.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{step.body}</p>
-            </div>
-          ))}
-        </div>
       </section>
 
       {/* Recent activity is sourced from Ekubo swap events for KuboFun factory pools. */}

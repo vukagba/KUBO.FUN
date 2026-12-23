@@ -154,6 +154,22 @@ export async function GET() {
       .map((event) => decodeLaunch(event, strkTokenAddress))
       .sort((a, b) => b.blockNumber - a.blockNumber);
 
+    // Launch dates are optional: a failed block lookup must not hide a launch.
+    const blockTimes = new Map<number, number>();
+    await Promise.all(
+      [...new Set(launches.map((launch) => launch.blockNumber))].map(async (blockNumber) => {
+        try {
+          const block = await provider.getBlockWithTxHashes(blockNumber);
+          blockTimes.set(blockNumber, Number(block.timestamp));
+        } catch {
+          // The page falls back to the launch number.
+        }
+      }),
+    );
+    for (const launch of launches) {
+      Object.assign(launch, { launchedAt: blockTimes.get(launch.blockNumber) ?? null });
+    }
+
     // Profile metadata is optional. Factory events remain the source of truth:
     // a Supabase outage must never hide valid launches.
     try {
