@@ -235,11 +235,8 @@ export default function ExploreMarkets({
       const pinned = Number(isKubo(b.address)) - Number(isKubo(a.address));
       if (pinned !== 0) return pinned;
       if (sort === "newest") {
-        const newest = (token: MarketToken) => Math.max(
-          token.blockNumber || 0,
-          token.lastBuyAt || 0,
-          Date.parse(token.created_at || "") || 0
-        );
+        const newest = (token: MarketToken) =>
+          token.lastBuyAt || Date.parse(token.created_at || "") || token.blockNumber || 0;
         return newest(b) - newest(a);
       }
       if (sort === "volume") return b.volume24hUsd - a.volume24hUsd;
