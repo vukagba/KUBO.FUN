@@ -199,7 +199,12 @@ async function loadEkubo(map: Map<string, TokenRecord>) {
     }
     if (raw > BigInt(0) && token.volume24hRaw === "0") token.volume24hRaw = raw.toString();
   }
-  return ekuboTokens.length;
+  return {
+    count: ekuboTokens.length,
+    volume24hUsd: Number(volumeData?.totals?.volumeUsd24h) > 0
+      ? Number(volumeData.totals.volumeUsd24h)
+      : null,
+  };
 }
 
 async function loadLaunchy(map: Map<string, TokenRecord>) {
@@ -331,13 +336,13 @@ export async function GET() {
     const map = new Map<string, TokenRecord>();
     const sourceStatus: Record<string, string | number> = {};
 
-    const [ekuboCount, launchyCount, dexDiscoveryCount] = await Promise.all([
-      loadEkubo(map).catch(() => 0),
+    const [ekuboStats, launchyCount, dexDiscoveryCount] = await Promise.all([
+      loadEkubo(map).catch(() => ({ count: 0, volume24hUsd: null })),
       loadLaunchy(map).catch(() => 0),
       loadDexScreenerDiscovery(map).catch(() => 0),
     ]);
 
-    sourceStatus.ekuboTokens = ekuboCount;
+    sourceStatus.ekuboTokens = ekuboStats.count;
     sourceStatus.launchyEntries = launchyCount;
     sourceStatus.dexScreenerDiscovered = dexDiscoveryCount;
 
@@ -405,6 +410,7 @@ export async function GET() {
       count: output.length,
       viewCountsAvailable,
       sourceStatus,
+      volume24hUsd: ekuboStats.volume24hUsd,
       tokens: output,
     });
   } catch (error) {
