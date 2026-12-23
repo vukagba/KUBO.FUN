@@ -184,7 +184,7 @@ function GlobalSearch() {
         aria-label="Search tokens"
         aria-expanded={searchOpen}
         onClick={() => setSearchOpen((open) => !open)}
-        className={`flex h-10 items-center gap-2 rounded-xl border px-3 text-sm transition ${
+        className={`kubofun-global-search-trigger flex h-10 items-center gap-2 rounded-xl border px-3 text-sm transition ${
           searchOpen
             ? "border-[#C7A45A]/50 bg-[#C7A45A]/10 text-white"
             : "border-white/10 bg-[#17263A]/[0.04] text-slate-400 hover:border-white/20 hover:text-white"
