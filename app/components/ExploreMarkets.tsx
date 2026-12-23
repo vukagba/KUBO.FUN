@@ -26,7 +26,20 @@ type MarketToken = {
   positionId?: string;
   creator?: string;
   blockNumber?: number;
+  change1h?: number | null;
+  change24h?: number | null;
 };
+
+// The official KUBO token is always listed first, and labelled as pinned.
+const KUBO = BigInt("0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4");
+const isKubo = (address: string) => BigInt(address) === KUBO;
+const tabs = [["trending", "Trending"], ["all", "All markets"], ["new", "New launches"], ["kubofun", "KuboFun"]] as const;
+type View = (typeof tabs)[number][0];
+
+function Change({ value }: { value?: number | null }) {
+  if (value == null) return <span className="text-slate-500">—</span>;
+  return <span className={value < 0 ? "text-rose-500" : "text-emerald-500"}>{value > 0 ? "+" : ""}{value.toFixed(2)}%</span>;
+}
 
 function shortAddress(value: string) {
   return value.length > 16 ? `${value.slice(0, 8)}...${value.slice(-6)}` : value;
@@ -60,13 +73,14 @@ function tokenPrice(usd: number | null | undefined, strk: number | null | undefi
 }
 
 export default function ExploreMarkets({
-  initialView = "all",
+  initialView = "trending",
 }: {
-  initialView?: "all" | "trending" | "new";
+  initialView?: View;
 }) {
   const [tokens, setTokens] = useState<MarketToken[]>([]);
   const [query, setQuery] = useState("");
-  const [view, setView] = useState<"all" | "trending" | "new">(initialView);
+  const [copied, setCopied] = useState("");
+  const [view, setView] = useState<View>(initialView);
   const [sort, setSort] = useState<"activity" | "volume" | "liquidity" | "fdv">("activity");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -109,6 +123,8 @@ export default function ExploreMarkets({
             volume24hUsd: Number(item.volume24hUsd) || 0,
             liquidityUsd: Number(item.liquidityUsd) || 0,
             trades24h: Number(item.trades24h) || 0,
+            change1h: item.change1h ?? null,
+            change24h: item.change24h ?? null,
             dexes: Array.isArray(item.dexes) ? item.dexes : [],
             sources: Array.isArray(item.sources) ? item.sources : [],
             created_at: item.created_at || null,
@@ -171,6 +187,18 @@ export default function ExploreMarkets({
           });
         }
 
+        // Fill price and 24h volume for KuboFun launches from their own pools.
+        await Promise.all(launches.slice(0, 12).map(async (launch: any) => {
+          const row = merged.get(String(launch.token).toLowerCase());
+          if (!row) return;
+          const query = new URLSearchParams({ token: row.address, quoteAsset: launch.quoteSymbol || "STRK", interval: "300" });
+          const stats = await fetch(`/api/kubo/pool?${query}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+          if (!stats?.success) return;
+          if (Number(stats.currentPrice) > 0 && launch.quoteSymbol !== "USDC") row.price_strk = Number(stats.currentPrice);
+          if (Number(stats.volume24h) > 0) row.volume24hUsd = Number(stats.volume24h);
+          if (Number(stats.tradeCount) > 0) row.trades24h = Number(stats.tradeCount);
+        }));
+
         if (!active) return;
         const rows = Array.from(merged.values());
         setTokens(rows);
@@ -195,10 +223,14 @@ export default function ExploreMarkets({
     const needle = query.trim().toLowerCase();
     let rows = tokens.filter((token) => {
       if (view === "new" && !token.isOurLaunch && !token.sources.includes("Launchy")) return false;
+      if (view === "kubofun" && !token.isOurLaunch) return false;
+      if (view === "trending" && !isKubo(token.address) && token.volume24hUsd <= 0 && token.trades24h <= 0) return false;
       if (needle && ![token.name, token.symbol, token.address, ...token.sources].some((value) => value?.toLowerCase().includes(needle))) return false;
       return true;
     });
     rows = [...rows].sort((a, b) => {
+      const pinned = Number(isKubo(b.address)) - Number(isKubo(a.address));
+      if (pinned !== 0) return pinned;
       if (view === "new") return (b.blockNumber || 0) - (a.blockNumber || 0);
       if (sort === "volume") return b.volume24hUsd - a.volume24hUsd;
       if (sort === "liquidity") return (b.liquidityUsd ?? 0) - (a.liquidityUsd ?? 0);
@@ -223,7 +255,6 @@ export default function ExploreMarkets({
             <p className="mt-2 max-w-2xl text-sm text-slate-300">Explore Starknet tokens and KuboFun launches with direct Ekubo liquidity.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href="/discover" className="rounded-xl border border-white/15 bg-[#202E40] px-4 py-2.5 text-sm font-semibold text-slate-100 hover:bg-[#26364B]">Our launches</Link>
             <Link href="/#create-token" className="kubo-primary-cta rounded-xl px-4 py-2.5 text-sm transition-colors">Launch a Token</Link>
           </div>
         </div>
@@ -252,9 +283,9 @@ export default function ExploreMarkets({
 
         <div className="mt-7 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-2">
-            {(["all", "trending", "new"] as const).map((item) => (
-              <button key={item} onClick={() => { setView(item); setCurrentPage(1); }} className={`rounded-xl border px-4 py-2.5 text-sm font-semibold capitalize transition-colors ${view === item ? "border-[#D6B66C] bg-[#D6B66C] text-[#101A2A] shadow-sm" : "border-white/15 bg-[#202E40] text-slate-200 hover:border-[#D6B66C] hover:bg-[#26364B]"}`}>
-                {item === "all" ? "All markets" : item === "new" ? "New launches" : "Trending"}
+            {tabs.map(([item, label]) => (
+              <button key={item} onClick={() => { setView(item); setCurrentPage(1); }} className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${view === item ? "border-[#D8B66C] bg-[#D8B66C] text-[#101A2A]" : "border-white/15 bg-[#202E40] text-slate-300"}`}>
+                {label}
               </button>
             ))}
           </div>
@@ -277,29 +308,41 @@ export default function ExploreMarkets({
           <div className="mt-4 rounded-2xl border border-white/10 bg-[#202E40] px-5 py-16 text-center text-sm text-slate-400">No tokens match this search.</div>
         ) : (
           <>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-              {paginatedTokens.map((token) => (
-                <Link key={token.address} href={`/token/${encodeURIComponent(token.address)}`} className="group min-w-0 rounded-xl border border-white/10 bg-[#202E40] p-4 shadow-[0_2px_10px_rgba(21,23,26,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-[#D6B66C] hover:shadow-[0_10px_28px_rgba(21,23,26,0.09)]">
-                  <div className="flex items-start gap-3">
-                    {token.logo_url ? <img src={token.logo_url} alt="" className="h-10 w-10 shrink-0 rounded-full border border-white/15 bg-[#202E40] object-cover" /> : <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#26364B] text-sm font-bold text-[#D6B66C]">{token.symbol.slice(0, 1)}</div>}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <h2 className="truncate text-base font-bold text-[#F3F0E8] group-hover:text-[#E5C47D]">{token.name}</h2>
-                        {token.isOurLaunch && <span className="shrink-0 rounded-md border border-[#D6B66C] bg-[#D8B66C]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#765713]">KuboFun</span>}
-                      </div>
-                      <p className="mt-1 truncate text-xs font-medium text-slate-400">{token.symbol} · {shortAddress(token.address)}</p>
-                      <p className="mt-1 truncate text-[10px] text-slate-500">{token.sources.join(" · ") || token.source || "Starknet"}</p>
-                    </div>
-                    <span className="text-lg text-[#B58A2A] transition-transform group-hover:translate-x-0.5" aria-hidden="true">↗</span>
-                  </div>
-                  <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-white/10 pt-3">
-                    <div><p className="text-[9px] font-semibold uppercase tracking-wider text-[#D6B66C]">Price</p><p className="mt-1 truncate text-xs font-semibold tabular-nums text-[#F3F0E8]">{tokenPrice(token.usd_price, token.price_strk)}</p></div>
-                    <div><p className="text-[10px] font-semibold uppercase tracking-wider text-[#D6B66C]">FDV</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-[#F3F0E8]">{token.fdv_usd != null && token.fdv_usd > 0 ? money(token.fdv_usd) : strkAmount(token.market_cap_strk)}</p></div>
-                    <div><p className="text-[10px] font-semibold uppercase tracking-wider text-[#D6B66C]">24h volume</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-[#F3F0E8]">{money(token.volume24hUsd)}</p></div>
-                    <div><p className="text-[10px] font-semibold uppercase tracking-wider text-[#D6B66C]">Liquidity</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-[#F3F0E8]">{token.liquidityUsd != null && token.liquidityUsd > 0 ? money(token.liquidityUsd) : strkAmount(token.liquidity_strk)}</p></div>
-                  </div>
-                </Link>
-              ))}
+            <div className="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-[#202E40]">
+              <table className="w-full min-w-[820px] border-collapse text-sm tabular-nums">
+                <thead className="text-[10px] uppercase tracking-wider text-slate-400">
+                  <tr>{["#", "Pair", "Price", "Vol 24h", "1H", "24H", "Liq", ""].map((head, i) => <th key={i} className={`px-4 py-3 font-bold ${i > 1 ? "text-right" : "text-left"}`}>{head}</th>)}</tr>
+                </thead>
+                <tbody>
+                  {paginatedTokens.map((token, index) => {
+                    const href = `/token/${encodeURIComponent(token.address)}`;
+                    const pinned = isKubo(token.address);
+                    return (
+                      <tr key={token.address} onClick={() => window.location.assign(href)} className={`cursor-pointer border-t border-white/10 hover:bg-[#D8B66C]/10 ${pinned ? "bg-[#D8B66C]/10" : ""}`}>
+                        <td className="px-4 py-3 text-slate-400">{pinned ? "📌" : (safeCurrentPage - 1) * TOKENS_PER_PAGE + index + 1}</td>
+                        <td className="px-4 py-3">
+                          <Link href={href} onClick={(event) => event.stopPropagation()} className="flex items-center gap-3">
+                            {token.logo_url ? <img src={token.logo_url} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 font-bold">{token.symbol.slice(0, 1)}</span>}
+                            <span>
+                              <span className="block font-bold">{token.symbol}{pinned && <span className="ml-2 text-[10px] font-bold uppercase text-[#B58A3B]">Official · Pinned</span>}</span>
+                              <span className="block max-w-[220px] truncate text-xs text-slate-400">{token.name}</span>
+                            </span>
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3 text-right">{tokenPrice(token.usd_price, token.price_strk)}</td>
+                        <td className="px-4 py-3 text-right">{money(token.volume24hUsd)}</td>
+                        <td className="px-4 py-3 text-right"><Change value={token.change1h} /></td>
+                        <td className="px-4 py-3 text-right"><Change value={token.change24h} /></td>
+                        <td className="px-4 py-3 text-right">{money(token.liquidityUsd)}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right" onClick={(event) => event.stopPropagation()}>
+                          <button type="button" title={token.address} onClick={() => { void navigator.clipboard.writeText(token.address).then(() => setCopied(token.address)); }} className="mr-2 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs">{copied === token.address ? "Copied" : "Copy CA"}</button>
+                          <Link href={href} className="rounded-lg bg-[#D8B66C] px-3 py-1.5 text-xs font-bold text-[#101A2A]">Trade</Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
             <div className="mt-6 flex flex-col gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-slate-400">Showing {(safeCurrentPage - 1) * TOKENS_PER_PAGE + 1}–{Math.min(safeCurrentPage * TOKENS_PER_PAGE, filtered.length)} of {filtered.length} tokens</p>

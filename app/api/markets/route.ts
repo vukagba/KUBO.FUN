@@ -12,6 +12,8 @@ type TokenRecord = {
   liquidityUsd: number;
   trades24h: number;
   views24h: number;
+  change1h?: number;
+  change24h?: number;
   dexes: Set<string>;
   sources: Set<string>;
 };
@@ -32,6 +34,7 @@ type DexPair = {
   volume?: { h24?: number };
   txns?: { h24?: { buys?: number; sells?: number } };
   liquidity?: { usd?: number };
+  priceChange?: { h1?: number; h24?: number };
   fdv?: number;
   info?: { imageUrl?: string };
 };
@@ -265,6 +268,11 @@ async function enrichWithDexScreener(map: Map<string, TokenRecord>) {
           token.volume24hUsd = Math.max(token.volume24hUsd, volume);
           token.liquidityUsd = Math.max(token.liquidityUsd, liquidity);
           token.trades24h = Math.max(token.trades24h, trades);
+          // Price change belongs to the base token of the pair.
+          if (entry.data === pair.baseToken) {
+            if (typeof pair.priceChange?.h1 === "number") token.change1h ??= pair.priceChange.h1;
+            if (typeof pair.priceChange?.h24 === "number") token.change24h ??= pair.priceChange.h24;
+          }
           if (pair.dexId) token.dexes.add(pair.dexId);
         }
       }
