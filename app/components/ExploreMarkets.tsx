@@ -36,6 +36,8 @@ type MarketToken = {
 // The official KUBO token is always listed first, and labelled as pinned.
 const KUBO = BigInt("0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4");
 const isKubo = (address: string) => BigInt(address) === KUBO;
+const HIDDEN_TOKEN = "0x3d81270cf581b79e34e0d30cc499d92a4c16bb47a6fa475416f068ddf3843cd";
+const isHiddenToken = (address: string) => address.toLowerCase() === HIDDEN_TOKEN;
 const tabs = [["trending", "Trending"], ["all", "All markets"], ["new", "New launches"], ["kubofun", "KuboFun"]] as const;
 type View = (typeof tabs)[number][0];
 type LayoutMode = "showcase" | "cards" | "list";
@@ -243,6 +245,7 @@ export default function ExploreMarkets({
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     let rows = tokens.filter((token) => {
+      if (isHiddenToken(token.address)) return false;
       if (view === "new" && !token.isOurLaunch && !token.sources.includes("Launchy")) return false;
       if (view === "kubofun" && !token.isOurLaunch) return false;
       if (view === "trending" && !isKubo(token.address) && (token.trendScore ?? 0) <= 0 && token.buys24h <= 0 && !(token.isOurLaunch && token.trades24h > 0)) return false;
@@ -380,7 +383,7 @@ export default function ExploreMarkets({
                   const rank = (safeCurrentPage - 1) * TOKENS_PER_PAGE + index + 1;
                   const showcase = layoutMode === "showcase";
                   return (
-                    <article key={token.address} className={`relative isolate flex min-h-[360px] flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#101A2A] p-4 transition hover:border-[#D6B66C]/60 hover:shadow-xl ${pinned ? "border-[#D6B66C]/60" : ""} ${showcase ? "min-h-[300px] p-4" : ""}`}>
+                    <article key={token.address} className={showcase ? "relative isolate flex min-h-[300px] flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#101A2A] p-4 transition hover:border-[#D6B66C]/60 hover:shadow-xl " + (pinned ? "border-[#D6B66C]/60" : "") : "rounded-2xl border border-white/10 bg-[#202E40] p-4 transition hover:border-[#D6B66C]/50 hover:shadow-lg " + (pinned ? "border-[#D6B66C]/50 bg-[#26364B]" : "")}>
                       {showcase && token.logo_url ? <img src={token.logo_url} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover transition duration-500 hover:scale-105" /> : null}
                       {showcase && !token.logo_url ? <div className="absolute inset-0 -z-20 flex items-center justify-center bg-gradient-to-br from-[#26364B] via-[#101A2A] to-[#6D5428]"><span className="text-[180px] font-black text-[#D6B66C]/20">{token.symbol.slice(0, 1)}</span></div> : null}
                       {showcase ? <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#080D16]/95 via-[#101A2A]/45 to-[#101A2A]/25" /> : null}

@@ -348,7 +348,7 @@ export async function GET() {
 
     await enrichWithDexScreener(map);
 
-    const tokens = Array.from(map.values());
+    const tokens = Array.from(map.values()).filter((token) => normalizeAddress(token.address) !== "0x3d81270cf581b79e34e0d30cc499d92a4c16bb47a6fa475416f068ddf3843cd");
 
     // Ekubo's token registry sometimes includes total supply but does not
     // calculate FDV. Derive it only when both supply and a valid USD price exist.
