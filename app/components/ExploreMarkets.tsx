@@ -123,6 +123,7 @@ export default function ExploreMarkets({
             logo_url: item.logo_url || null,
             fdv_usd: Number(item.fdv_usd) > 0 ? Number(item.fdv_usd) : null,
             usd_price: Number(item.usd_price) > 0 ? Number(item.usd_price) : null,
+            price_strk: Number(item.price_strk) > 0 ? Number(item.price_strk) : null,
             volume24hUsd: Number(item.volume24hUsd) || 0,
             liquidityUsd: Number(item.liquidityUsd) || 0,
             trades24h: Number(item.trades24h) || 0,
