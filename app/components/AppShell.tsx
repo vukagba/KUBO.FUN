@@ -206,7 +206,7 @@ function GlobalSearch() {
             onClick={() => setSearchOpen(false)}
             className="fixed inset-0 z-[85] cursor-default"
           />
-          <div className="absolute right-0 top-12 z-[90] w-[min( min( calc(100vw - 2rem), 360px), 360px)] rounded-2xl border border-white/10 bg-[#142238] p-3 shadow-2xl shadow-black/50">
+          <div className="kubofun-global-search-panel absolute right-0 top-12 z-[90] w-[min( min( calc(100vw - 2rem), 360px), 360px)] rounded-2xl border border-white/10 bg-[#142238] p-3 shadow-2xl shadow-black/50">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-xs font-semibold text-white">Search tokens</p>
               <button
