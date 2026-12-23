@@ -73,7 +73,6 @@ export async function GET(request: NextRequest) {
     let cursor: string | null = null;
     let pages = 0;
     let transferCount = 0;
-    let hasNegativeBalance = false;
 
     do {
       if (pages >= MAX_PAGES) throw new Error("Transfer history exceeds the supported scan limit.");
@@ -104,7 +103,6 @@ export async function GET(request: NextRequest) {
         if (from !== ZERO) {
           const next = (balances.get(from) ?? 0n) - amount;
           balances.set(from, next);
-          if (next < 0n) hasNegativeBalance = true;
         }
         if (to !== ZERO) balances.set(to, (balances.get(to) ?? 0n) + amount);
       }
@@ -125,6 +123,7 @@ export async function GET(request: NextRequest) {
         return left === right ? a.address.localeCompare(b.address) : left > right ? -1 : 1;
       });
 
+    const hasNegativeBalance = [...balances.values()].some((balance) => balance < 0n);
     const reconstructedSupply = holders.reduce((sum, holder) => sum + BigInt(holder.balanceRaw), 0n);
     const supplyVerified = !hasNegativeBalance && reconstructedSupply === totalSupplyRaw;
 
