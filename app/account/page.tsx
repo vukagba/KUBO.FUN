@@ -33,7 +33,7 @@ export default async function AccountPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F7F7F7] px-4 py-12 text-[#F4F0E6] md:pl-[232px]">
+    <main className="kubofun-theme-page min-h-screen bg-[#101A2A] px-4 py-12 text-[#F4F0E6] md:pl-[232px]">
       <section className="mx-auto w-full max-w-2xl rounded-2xl border border-white/10 bg-[#17263A] p-7 shadow-sm">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">KuboFun account</p>
         <h1 className="mt-4 text-2xl font-bold tracking-tight">Your account</h1>

@@ -147,7 +147,7 @@ export default function AuthControl({ variant = "standalone" }: AuthControlProps
         role="dialog"
         aria-modal="true"
         aria-labelledby="kubo-signin-title"
-        className="relative my-auto w-full max-w-md rounded-2xl border border-[#D6B66C]/30 bg-[#101A2A] p-6 text-[#F4F0E6] shadow-2xl shadow-black/60 sm:p-8"
+        className="kubofun-auth-modal relative my-auto w-full max-w-md rounded-2xl border border-[#D6B66C]/30 bg-[#101A2A] p-6 text-[#F4F0E6] shadow-2xl shadow-black/60 sm:p-8"
       >
         <button
           type="button"

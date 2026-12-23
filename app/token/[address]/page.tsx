@@ -620,7 +620,7 @@ function TokenDetailsContent() {
       : "Unavailable";
 
   return (
-    <main className="min-h-screen bg-[#101A2A] text-[#F4F0E6]">
+    <main className="kubofun-theme-page min-h-screen bg-[#101A2A] text-[#F4F0E6]">
       <header className="border-b border-white/10 bg-[#101A2A]">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
           <Link

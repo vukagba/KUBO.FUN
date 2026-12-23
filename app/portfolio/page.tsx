@@ -207,7 +207,7 @@ export default function PortfolioPage() {
   const pricedCount = holdings.filter((token) => token.usd_price != null).length;
 
   return (
-    <main className="min-h-screen bg-[#101A2A] px-4 py-8 text-[#F4F0E6] sm:px-6 lg:px-10">
+    <main className="kubofun-theme-page min-h-screen bg-[#101A2A] px-4 py-8 text-[#F4F0E6] sm:px-6 lg:px-10">
       <div className="mx-auto max-w-6xl">
         <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
           <div>
