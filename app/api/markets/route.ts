@@ -12,6 +12,8 @@ type TokenRecord = {
   liquidityUsd: number;
   trades24h: number;
   buys24h: number;
+  trendScore: number;
+  lastBuyAt: number | null;
   views24h: number;
   change1h?: number;
   change24h?: number;
@@ -50,6 +52,13 @@ type LaunchyToken = {
   fdv?: number;
   marketCap?: number;
   priceUsd?: number;
+  marketCapUsd?: number;
+  volume24hUsd?: number;
+  tradeCount24h?: number;
+  trendScore?: number;
+  change24hPct?: number;
+  lastBuyAt?: number;
+  liquidityUsd?: number | null;
 };
 
 function normalizeAddress(value: string) {
@@ -90,6 +99,8 @@ function ensureToken(
       liquidityUsd: 0,
       trades24h: 0,
       buys24h: 0,
+      trendScore: Number(details.trendScore) || 0,
+      lastBuyAt: Number(details.lastBuyAt) > 0 ? Number(details.lastBuyAt) : null,
       views24h: 0,
       dexes: new Set<string>(),
       sources: new Set<string>(),
@@ -102,6 +113,12 @@ function ensureToken(
     if ((!token.usd_price || token.usd_price <= 0) && details.usd_price && details.usd_price > 0) token.usd_price = details.usd_price;
     if ((!token.fdv_usd || token.fdv_usd <= 0) && details.fdv_usd && details.fdv_usd > 0) token.fdv_usd = details.fdv_usd;
     if ((!token.total_supply || Number(token.total_supply) <= 0) && details.total_supply != null) token.total_supply = details.total_supply;
+    token.volume24hUsd = Math.max(token.volume24hUsd, Number(details.volume24hUsd) || 0);
+    token.trades24h = Math.max(token.trades24h, Number(details.trades24h) || 0);
+    token.buys24h = Math.max(token.buys24h, Number(details.buys24h) || 0);
+    token.trendScore = Math.max(token.trendScore, Number(details.trendScore) || 0);
+    if (token.change24h == null && typeof details.change24h === "number") token.change24h = details.change24h;
+    if (Number(details.lastBuyAt) > Number(token.lastBuyAt || 0)) token.lastBuyAt = Number(details.lastBuyAt);
   }
   if (source) token.sources.add(source);
   return token;
@@ -178,7 +195,7 @@ async function loadLaunchy(map: Map<string, TokenRecord>) {
   let added = 0;
   for (let page = 0; page < 5; page++) {
     const url = new URL("https://starklaunchy.fun/api/ui/tokens");
-    url.searchParams.set("sort", "newest");
+    url.searchParams.set("sort", "trending");
     url.searchParams.set("status", "all");
     url.searchParams.set("pair", "all");
     if (cursor) url.searchParams.set("cursor", cursor);
@@ -195,8 +212,14 @@ async function loadLaunchy(map: Map<string, TokenRecord>) {
         symbol: item.symbol,
         decimals: Number(item.decimals ?? 18),
         logo_url: item.logoImageUrl || item.imageUrl || null,
-        fdv_usd: Number(item.fdv || item.marketCap) > 0 ? Number(item.fdv || item.marketCap) : null,
+        fdv_usd: Number(item.marketCapUsd || item.fdv || item.marketCap) > 0 ? Number(item.marketCapUsd || item.fdv || item.marketCap) : null,
         usd_price: Number(item.priceUsd) > 0 ? Number(item.priceUsd) : null,
+        volume24hUsd: Number(item.volume24hUsd) || 0,
+        trades24h: Number(item.tradeCount24h) || 0,
+        trendScore: Number(item.trendScore) || 0,
+        change24h: typeof item.change24hPct === "number" ? item.change24hPct : undefined,
+        lastBuyAt: Number(item.lastBuyAt) || null,
+        liquidityUsd: Number(item.liquidityUsd) > 0 ? Number(item.liquidityUsd) : 0,
       }, "Launchy");
       if (token) added++;
     }
