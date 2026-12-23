@@ -30,7 +30,6 @@ type MarketToken = {
   positionId?: string;
   creator?: string;
   blockNumber?: number;
-  change1h?: number | null;
   change24h?: number | null;
 };
 
@@ -121,7 +120,6 @@ export default function ExploreMarkets({
             buys24h: Number(item.buys24h) || 0,
             trendScore: Number(item.trendScore) || 0,
             lastBuyAt: Number(item.lastBuyAt) || null,
-            change1h: item.change1h ?? null,
             change24h: item.change24h ?? null,
             dexes: Array.isArray(item.dexes) ? item.dexes : [],
             sources: Array.isArray(item.sources) ? item.sources : [],
@@ -216,6 +214,9 @@ export default function ExploreMarkets({
           }
           if (Number(stats.volume24h) > 0) row.volume24hUsd = Number(stats.volume24h);
           if (Number(stats.tradeCount) > 0) row.trades24h = Number(stats.tradeCount);
+          if (stats.priceChange24h != null && Number.isFinite(Number(stats.priceChange24h))) {
+            row.change24h = Number(stats.priceChange24h);
+          }
         }));
 
         if (!active) return;
@@ -395,7 +396,7 @@ export default function ExploreMarkets({
                         <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">24h trades</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{token.trades24h.toLocaleString()}</p></div>
                       </div>
                       <div className="mt-3 flex items-center justify-between gap-2">
-                        <div className="flex gap-3 text-xs font-semibold tabular-nums"><span>1H <Change value={token.change1h} /></span><span>24H <Change value={token.change24h} /></span></div>
+                        <div className="flex gap-3 text-xs font-semibold tabular-nums"><span>24H <Change value={token.change24h} /></span></div>
                         <div className="flex shrink-0 items-center gap-2">
                           <button type="button" title={token.address} onClick={() => { void navigator.clipboard.writeText(token.address).then(() => setCopied(token.address)); }} className="rounded-lg border border-white/15 px-2.5 py-2 text-xs font-semibold text-slate-300 transition hover:border-[#D6B66C]">{copied === token.address ? "Copied" : "Copy CA"}</button>
                           <Link href={href} className="rounded-lg bg-[#D6B66C] px-3 py-2 text-xs font-bold text-[#101A2A] transition hover:bg-[#E8CB82]">Trade</Link>
