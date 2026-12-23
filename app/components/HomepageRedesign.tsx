@@ -14,6 +14,7 @@ type FactoryLaunch = {
   quoteSymbol: "STRK" | "USDC";
   transactionHash: string;
   blockNumber: number;
+  tokenSupply?: string;
   logoUrl?: string | null;
   launchedAt?: number | null;
 };
@@ -30,6 +31,7 @@ type PoolStats = {
   volume24h: number;
   liquidityUsd: number | null;
   currentPrice: number | null;
+  priceChange24h: number | null;
 };
 
 type RecentTrade = {
@@ -213,6 +215,7 @@ export default function HomepageRedesign() {
               volume24h: Number.isFinite(Number(data.volume24h)) ? Math.max(0, Number(data.volume24h)) : 0,
               liquidityUsd: data.liquidityUsd == null ? null : Number(data.liquidityUsd),
               currentPrice: data.currentPrice == null ? null : Number(data.currentPrice),
+              priceChange24h: data.priceChange24h == null || !Number.isFinite(Number(data.priceChange24h)) ? null : Number(data.priceChange24h),
             }] as const;
           } catch {
             return [launch.token.toLowerCase(), null] as const;
@@ -463,22 +466,22 @@ export default function HomepageRedesign() {
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--muted)]">Factory launches</p>
-            <p className="mt-2 text-3xl font-black tabular-nums text-[var(--foreground)]">{launchLoading || factoryConfigured === null ? "—" : factoryConfigured ? formatCount(launches.length) : "Unavailable"}</p>
+            <p className="mt-2 text-3xl font-black tabular-nums text-[var(--foreground)]">{launchLoading || factoryConfigured === null ? "—" : launchError || !factoryConfigured ? "Unavailable" : formatCount(launches.length)}</p>
             <p className="mt-1 text-xs text-[var(--muted)]">Tokens launched through KuboFun</p>
           </div>
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--muted)]">Successful swaps · 24h</p>
-            <p className="mt-2 text-3xl font-black tabular-nums text-[var(--foreground)]">{statsLoading ? "—" : totalTrades24h == null ? "Updating" : formatCount(totalTrades24h)}</p>
-            <p className="mt-1 text-xs text-[var(--muted)]">{totalTrades24h === 0 ? "Quiet right now. Be the first to trade." : "Across indexed KuboFun pools"}</p>
+            <p className="mt-2 text-3xl font-black tabular-nums text-[var(--foreground)]">{launchError || factoryConfigured !== true ? "Unavailable" : statsLoading ? "—" : totalTrades24h == null ? "Updating" : formatCount(totalTrades24h)}</p>
+            <p className="mt-1 text-xs text-[var(--muted)]">{launchError || factoryConfigured !== true ? "Factory data unavailable" : totalTrades24h === 0 ? "Quiet right now. Be the first to trade." : "Across indexed KuboFun pools"}</p>
           </div>
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--muted)]">Factory volume · 24h</p>
-            <p className="mt-2 text-3xl font-black tabular-nums text-[var(--foreground)]">{statsLoading ? "—" : totalVolume24h == null ? "Updating" : formatUsd(totalVolume24h)}</p>
+            <p className="mt-2 text-3xl font-black tabular-nums text-[var(--foreground)]">{launchError || factoryConfigured !== true ? "Unavailable" : statsLoading ? "—" : totalVolume24h == null ? "Updating" : formatUsd(totalVolume24h)}</p>
             <p className="mt-1 text-xs text-[var(--muted)]">USD volume from KuboFun pools</p>
           </div>
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--muted)]">Indexed factory pools</p>
-            <p className="mt-2 text-3xl font-black tabular-nums text-[var(--foreground)]">{statsLoading ? "—" : `${formatCount(indexedMarkets)} / ${formatCount(launches.length)}`}</p>
+            <p className="mt-2 text-3xl font-black tabular-nums text-[var(--foreground)]">{launchError || factoryConfigured !== true ? "Unavailable" : statsLoading ? "—" : `${formatCount(indexedMarkets)} / ${formatCount(launches.length)}`}</p>
             <p className="mt-1 text-xs text-[var(--muted)]">Pool data successfully verified</p>
           </div>
         </div>
@@ -512,18 +515,36 @@ export default function HomepageRedesign() {
             <div className="mt-5 flex justify-center"><Link href="/creator" className="inline-flex items-center rounded-xl border border-[var(--border)] px-4 py-2.5 text-xs font-semibold text-[var(--foreground)] transition hover:border-[#B58A3B]/60">Learn about launching <span className="ml-2">→</span></Link></div>
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {launches.slice(0, 8).map((launch, index) => (
-              <Link key={launch.token} href={tokenHref(launch.token)} className="group flex min-w-0 items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 transition hover:-translate-y-0.5 hover:border-[#B58A3B]/60 hover:shadow-lg">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#B58A3B]/25 bg-[#B58A3B]/10 text-sm font-black text-[#B58A3B] overflow-hidden">{launch.logoUrl && /^https?:\/\//i.test(launch.logoUrl) ? <Image src={launch.logoUrl} alt="" width={44} height={44} unoptimized className="h-full w-full object-cover" /> : launch.symbol.slice(0, 1) || "K"}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold text-[var(--foreground)] group-hover:text-[#B58A3B]">{launch.name || "Unknown token"}</span>
-                  <span className="mt-1 block truncate text-xs text-[var(--muted)]">{isOfficial(launch.token) && <span className="font-bold text-[#B58A3B]">Official · </span>}{launch.symbol || "UNKNOWN"} · {launch.quoteSymbol || "USDC"} pair</span>
-                  <span className="mt-1 block text-[10px] text-[var(--muted)]">{launch.launchedAt ? `Launched ${new Date(launch.launchedAt * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : `Factory launch ${launches.length - index}`}</span>
-                </span>
-                <span className="text-sm text-[#B58A3B]" aria-hidden="true">↗</span>
-              </Link>
-            ))}
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {launches.map((launch) => {
+              const stats = poolStats[launch.token.toLowerCase()] ?? null;
+              const tokenPrice = stats?.currentPrice;
+              const rawSupply = String(launch.tokenSupply ?? "");
+              const supply = /^\d+$/.test(rawSupply) ? Number(BigInt(rawSupply)) / 1e18 : 0;
+              const marketCap = tokenPrice != null && tokenPrice > 0 && supply > 0 ? tokenPrice * supply : null;
+              return (
+                <Link
+                  key={launch.token}
+                  href={tokenHref(launch.token)}
+                  className="group relative flex min-h-[310px] flex-col items-center overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center transition hover:-translate-y-1 hover:border-[#B58A3B]/60 hover:shadow-xl"
+                >
+                  <span className="absolute right-4 top-4 rounded-full border border-[#B58A3B]/35 bg-[#B58A3B]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#B58A3B]">Factory launch</span>
+                  <span className="mt-5 flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border border-[#B58A3B]/30 bg-[var(--background)] text-3xl font-black text-[#B58A3B] shadow-lg shadow-[#B58A3B]/10 sm:h-28 sm:w-28">
+                    {launch.logoUrl && /^https?:\/\//i.test(launch.logoUrl)
+                      ? <Image src={launch.logoUrl} alt={launch.name + " logo"} width={112} height={112} unoptimized className="h-full w-full object-cover" />
+                      : launch.symbol.slice(0, 1) || "K"}
+                  </span>
+                  <h3 className="mt-5 max-w-full truncate text-xl font-black text-[var(--foreground)] group-hover:text-[#B58A3B]">{launch.name || "Unknown token"}</h3>
+                  <p className="mt-1 text-sm font-semibold text-[var(--muted)]">{launch.symbol} · {shortAddress(launch.token)}</p>
+                  <div className="mt-6 grid w-full grid-cols-3 gap-2 rounded-2xl border border-[var(--border)] bg-[var(--background)] p-3 text-left">
+                    <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-wider text-[var(--muted)]">Market cap</p><p className="mt-1 truncate text-xs font-bold text-[var(--foreground)]">{formatUsd(marketCap)}</p></div>
+                    <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-wider text-[var(--muted)]">24h volume</p><p className="mt-1 truncate text-xs font-bold text-[var(--foreground)]">{stats ? formatUsd(stats.volume24h) : "Unavailable"}</p></div>
+                    <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-wider text-[var(--muted)]">24h swaps</p><p className="mt-1 truncate text-xs font-bold text-[var(--foreground)]">{stats ? formatCount(stats.tradeCount) : "Unavailable"}</p></div>
+                  </div>
+                  <span className="mt-5 text-xs font-bold text-[#B58A3B]">View token <span aria-hidden="true">→</span></span>
+                </Link>
+              );
+            })}
           </div>
         )}
       </section>
