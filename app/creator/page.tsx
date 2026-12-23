@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import VerifiedBadge from "@/app/components/VerifiedBadge";
 import Link from "next/link";
 import { useWallet } from "@/app/components/WalletProvider";
 import CreatorFeeSettings from "@/app/components/CreatorFeeSettings";
@@ -97,7 +98,7 @@ export default function CreatorDashboardPage() {
               <section key={launch.token} className="overflow-hidden rounded-2xl border border-white/10 bg-[#17263A]">
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 p-5">
                   <div>
-                    <h2 className="text-lg font-bold">{launch.name} <span className="text-sm font-medium text-slate-400">${launch.symbol}</span></h2>
+                    <h2 className="text-lg font-bold">{launch.name}<VerifiedBadge address={launch.token} /> <span className="text-sm font-medium text-slate-400">${launch.symbol}</span></h2>
                     <p className="mt-1 text-xs text-slate-400">{short(launch.token)} · {launch.quoteSymbol} quote · Ekubo position #{launch.positionId}</p>
                   </div>
                   <Link href={`/token/${encodeURIComponent(launch.token)}`} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold hover:border-[#D6B66C]">View token</Link>

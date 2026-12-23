@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import VerifiedBadge from "@/app/components/VerifiedBadge";
 import Link from "next/link";
 
 type MarketToken = {
@@ -362,7 +363,7 @@ export default function ExploreMarkets({
                     <div key={token.address} className={`grid grid-cols-1 gap-3 border-b border-white/5 px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(100px,1fr))_auto] sm:items-center sm:gap-4 ${pinned ? "bg-[#26364B]" : "hover:bg-[#26364B]/60"}`}>
                       <Link href={href} className="flex min-w-0 items-center gap-3">
                         {token.logo_url ? <img src={token.logo_url} alt={`${token.name} logo`} className="h-10 w-10 shrink-0 rounded-full border border-white/10 bg-[#182333] object-cover" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#182333] text-sm font-bold">{token.symbol.slice(0, 1)}</span>}
-                        <span className="min-w-0"><span className="block truncate text-sm font-bold text-[#F3F0E8]">{token.name} <span className="text-slate-400">{token.symbol}</span></span><span className="block truncate text-[11px] text-slate-500">{pinned ? "OFFICIAL · PINNED" : `#${rank}`} · {shortAddress(token.address)}</span></span>
+                        <span className="min-w-0"><span className="block truncate text-sm font-bold text-[#F3F0E8]">{token.name}<VerifiedBadge address={token.address} /> <span className="text-slate-400">{token.symbol}</span></span><span className="block truncate text-[11px] text-slate-500">{pinned ? "OFFICIAL · PINNED" : `#${rank}`} · {shortAddress(token.address)}</span></span>
                       </Link>
                       <div className="flex items-center justify-between sm:block"><span className="text-[10px] text-slate-500 sm:hidden">Market cap</span><span className="text-sm font-semibold tabular-nums">{money(token.market_cap_usd)}</span></div>
                       <div className="flex items-center justify-between sm:block"><span className="text-[10px] text-slate-500 sm:hidden">24h volume</span><span className="text-sm font-semibold tabular-nums">{money(token.volume24hUsd)}</span></div>
@@ -395,7 +396,7 @@ export default function ExploreMarkets({
                           </div>
                           <div className="mt-auto">
                             <Link href={href} className="block text-left">
-                              <span className="block truncate text-2xl font-black text-white drop-shadow-lg">{token.name}</span>
+                              <span className="block truncate text-2xl font-black text-white drop-shadow-lg">{token.name}<VerifiedBadge address={token.address} /></span>
                               <span className="mt-1 block text-sm font-semibold text-white/80">{token.symbol} · {shortAddress(token.address)}</span>
                             </Link>
                             <div className="mt-5 grid grid-cols-3 gap-2 rounded-xl border border-white/15 bg-[#101A2A]/75 p-3 text-left backdrop-blur-sm">
@@ -417,7 +418,7 @@ export default function ExploreMarkets({
                           <div className="flex items-start justify-between gap-3">
                             <Link href={href} className="flex min-w-0 items-center gap-3">
                               {token.logo_url ? <img src={token.logo_url} alt={`${token.name} logo`} className="h-12 w-12 shrink-0 rounded-full border border-white/10 bg-[#182333] object-cover" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#182333] text-lg font-bold">{token.symbol.slice(0, 1)}</span>}
-                              <span className="min-w-0"><span className="block truncate text-sm font-bold text-[#F3F0E8]">{token.name}</span><span className="mt-0.5 block truncate text-xs text-slate-400">{token.symbol} · {shortAddress(token.address)}</span></span>
+                              <span className="min-w-0"><span className="block truncate text-sm font-bold text-[#F3F0E8]">{token.name}<VerifiedBadge address={token.address} /></span><span className="mt-0.5 block truncate text-xs text-slate-400">{token.symbol} · {shortAddress(token.address)}</span></span>
                             </Link>
                             <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-bold ${pinned ? "border-[#D6B66C]/50 bg-[#D6B66C]/15 text-[#E8CB82]" : "border-white/10 bg-[#182333] text-slate-400"}`}>{pinned ? "OFFICIAL · PINNED" : `#${rank}`}</span>
                           </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import VerifiedBadge from "@/app/components/VerifiedBadge";
 import { RpcProvider } from "starknet";
 import { useWallet } from "../components/WalletProvider";
 import WalletConnect from "../components/WalletConnect";
@@ -268,7 +269,7 @@ export default function PortfolioPage() {
                         {token.logo_url ? <img src={token.logo_url} alt="" className="h-10 w-10 rounded-full bg-[#22344A] object-cover" /> : <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#22344A] text-sm font-semibold">{token.symbol.slice(0, 1)}</div>}
                         <div className="min-w-0">
                           <a href={`/token/${encodeURIComponent(token.address)}`} className="block truncate text-sm font-semibold hover:underline">{token.name}</a>
-                          <p className="truncate text-xs text-slate-400">{token.symbol} · {shortAddress(token.address)}</p>
+                          <p className="truncate text-xs text-slate-400">{token.symbol}<VerifiedBadge address={token.address} /> · {shortAddress(token.address)}</p>
                         </div>
                       </div>
                       <div className="text-right sm:text-left">

@@ -2,6 +2,7 @@
 "use client";
 
 import LaunchTradeHistory from "@/app/components/LaunchTradeHistory";
+import VerifiedBadge from "@/app/components/VerifiedBadge";
 import CreatorFeeSettings from "@/app/components/CreatorFeeSettings";
 import HolderRewardsManager from "@/app/components/HolderRewardsManager";
 import HolderRewardsClaim from "@/app/components/HolderRewardsClaim";
@@ -660,7 +661,7 @@ function TokenDetailsContent() {
                 )}
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-2xl font-black">{token.name}</h1>
+                    <h1 className="text-2xl font-black">{token.name}<VerifiedBadge address={address} /></h1>
                     <span className="rounded-md bg-[#101A2A] px-2 py-1 text-xs font-semibold text-[#F4F0E6]">{token.symbol}</span>
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#F4F0E6]">

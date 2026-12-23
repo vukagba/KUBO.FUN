@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import VerifiedBadge from "@/app/components/VerifiedBadge";
 
 type Launch = {
   token: string;
@@ -96,7 +97,7 @@ export default function MetricsPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[650px] text-left text-sm">
                 <thead className="bg-[#101A2A] text-xs text-slate-400"><tr><th className="px-5 py-3">Token</th><th className="px-5 py-3">Quote</th><th className="px-5 py-3">Position</th><th className="px-5 py-3">Launch fee</th><th className="px-5 py-3">Block</th></tr></thead>
-                <tbody className="divide-y divide-white/10">{launches.map((launch) => <tr key={launch.token}><td className="px-5 py-3 font-semibold">{launch.name} <span className="text-xs text-slate-400">${launch.symbol}</span></td><td className="px-5 py-3">{launch.quoteSymbol}</td><td className="px-5 py-3">#{launch.positionId}</td><td className="px-5 py-3">{launch.launchFeeStrk} STRK</td><td className="px-5 py-3">{launch.blockNumber.toLocaleString()}</td></tr>)}</tbody>
+                <tbody className="divide-y divide-white/10">{launches.map((launch) => <tr key={launch.token}><td className="px-5 py-3 font-semibold">{launch.name}<VerifiedBadge address={launch.token} /> <span className="text-xs text-slate-400">${launch.symbol}</span></td><td className="px-5 py-3">{launch.quoteSymbol}</td><td className="px-5 py-3">#{launch.positionId}</td><td className="px-5 py-3">{launch.launchFeeStrk} STRK</td><td className="px-5 py-3">{launch.blockNumber.toLocaleString()}</td></tr>)}</tbody>
               </table>
             </div>
           )}

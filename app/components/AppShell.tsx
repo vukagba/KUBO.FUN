@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import VerifiedBadge from "@/app/components/VerifiedBadge";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -250,10 +251,10 @@ function GlobalSearch() {
 
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold text-white">
-                          {token.name || "Unknown token"}
+                          {token.name || "Unknown token"}<VerifiedBadge address={token.address} />
                         </span>
                         <span className="text-xs text-slate-500">
-                          {token.symbol || "UNKNOWN"} Â· {shortAddress(token.address)}
+                          {token.symbol || "UNKNOWN"} · {shortAddress(token.address)}
                         </span>
                       </span>
                     </Link>

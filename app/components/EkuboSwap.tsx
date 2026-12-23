@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import VerifiedBadge from "@/app/components/VerifiedBadge";
 import { RpcProvider } from "starknet";
 import type { Call } from "@starknet-io/types-js";
 import { useWallet } from "./WalletProvider";
@@ -761,7 +762,7 @@ export default function EkuboSwap({
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-semibold text-[#F3F0E8]">
-                      {token.name} <span className="text-[#D6B66C]">{token.symbol}</span>
+                      {token.name} <span className="text-[#D6B66C]">{token.symbol}</span><VerifiedBadge address={token.address} />
                     </span>
                     <span className="block truncate font-mono text-[10px] text-slate-400">
                       {token.address}
@@ -837,7 +838,7 @@ export default function EkuboSwap({
                 <input value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal" placeholder="0.0"
                   className="min-w-0 flex-1 bg-transparent text-3xl font-medium outline-none placeholder:text-gray-300" />
                 {!inline ? renderTokenSelector("in") : (
-                  <span className="rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold">{tokenInSymbol}</span>
+                  <span className="rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold">{tokenInSymbol}<VerifiedBadge address={tokenInAddress} /></span>
                 )}
               </div>
               <div className="mt-3 flex items-center gap-2 rounded-lg border border-white/10 bg-[#182333] px-3 py-2">
@@ -848,7 +849,7 @@ export default function EkuboSwap({
                 )}
                 <span className="min-w-0">
                   <span className="block truncate text-xs font-semibold text-[#F3F0E8]">{tokenInName}</span>
-                  <span className="block text-[10px] text-[#D6B66C]">{tokenInSymbol}</span>
+                  <span className="block text-[10px] text-[#D6B66C]">{tokenInSymbol}<VerifiedBadge address={tokenInAddress} /></span>
                 </span>
               </div>
               <div className="mt-4 flex items-center justify-between gap-2">
@@ -886,7 +887,7 @@ export default function EkuboSwap({
               <div className="flex flex-wrap items-center gap-3">
                 <div className="min-w-0 flex-1 truncate text-3xl font-medium text-[#F3F0E8]">{quoteLoading ? "…" : formattedOutput}</div>
                 {!inline ? renderTokenSelector("out") : (
-                  <span className="rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold">{tokenOutSymbol}</span>
+                  <span className="rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold">{tokenOutSymbol}<VerifiedBadge address={tokenOutAddress} /></span>
                 )}
               </div>
               <div className="mt-3 flex items-center gap-2 rounded-lg border border-white/10 bg-[#182333] px-3 py-2">
@@ -897,7 +898,7 @@ export default function EkuboSwap({
                 )}
                 <span className="min-w-0">
                   <span className="block truncate text-xs font-semibold text-[#F3F0E8]">{tokenOutName}</span>
-                  <span className="block text-[10px] text-[#D6B66C]">{tokenOutSymbol}</span>
+                  <span className="block text-[10px] text-[#D6B66C]">{tokenOutSymbol}<VerifiedBadge address={tokenOutAddress} /></span>
                 </span>
               </div>
             </div>

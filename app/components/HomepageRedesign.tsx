@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import VerifiedBadge from "@/app/components/VerifiedBadge";
 import Image from "next/image";
 import Link from "next/link";
 import CreateToken from "./CreateToken";
@@ -332,7 +333,7 @@ export default function HomepageRedesign() {
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface)] text-[10px] font-bold text-[var(--foreground)]">
                   {trade.logoUrl && (trade.logoUrl.startsWith("https://") || trade.logoUrl.startsWith("http://")) ? <Image src={trade.logoUrl} alt="" width={24} height={24} unoptimized className="h-full w-full object-cover" /> : trade.tokenSymbol.slice(0, 1) || "?"}
                 </span>
-                <span className="font-bold text-[var(--foreground)]">{trade.tokenSymbol}</span>
+                <span className="font-bold text-[var(--foreground)]">{trade.tokenSymbol}<VerifiedBadge address={trade.token} /></span>
                 <span className={`font-bold ${trade.side === "BUY" ? "text-emerald-600" : "text-rose-500"}`}>{trade.side}</span>
                 <span className="tabular-nums text-[var(--foreground)]">{formatAmount(trade.quoteAmount)} {trade.quoteSymbol}</span>
                 <span className="text-[var(--muted)]">{timeAgo(trade.timestamp)}</span>
@@ -443,7 +444,7 @@ export default function HomepageRedesign() {
                     {market.logoUrl && /^https?:\/\//i.test(market.logoUrl) ? <Image src={market.logoUrl} alt="" width={40} height={40} unoptimized className="h-full w-full object-cover" /> : market.symbol.slice(0, 1)}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-[var(--foreground)] group-hover:text-[#B58A3B]">{market.name || market.symbol}{isOfficial(market.token) ? " · Official" : ""}</span>
+                    <span className="block truncate text-sm font-bold text-[var(--foreground)] group-hover:text-[#B58A3B]">{market.name || market.symbol}<VerifiedBadge address={market.token} /></span>
                     <span className="mt-0.5 block truncate text-[11px] text-[var(--muted)]">{market.symbol} · {!market.stats ? "Stats updating" : market.stats.tradeCount === 0 ? "No trades today" : `${formatCount(market.stats.tradeCount)} ${market.stats.tradeCount === 1 ? "trade" : "trades"}`}</span>
                     <span className="mt-1 block text-[10px] font-medium text-[var(--muted)]">{market.stats && market.stats.tradeCount > 0 ? `24h volume ${formatUsd(market.stats.volume24h)}` : "Be the first to trade"}</span>
                   </span>
@@ -524,7 +525,7 @@ export default function HomepageRedesign() {
                     <span className="rounded-full border border-[#D6B66C]/50 bg-[#101A2A]/75 px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#F1D99C] backdrop-blur-sm">{isOfficial(launch.token) ? "OFFICIAL KUBO" : `NEW LAUNCH · #${index + 1}`}</span>
                     <span className="rounded-full border border-white/20 bg-[#101A2A]/65 px-2.5 py-1 text-[10px] font-semibold text-white/90 backdrop-blur-sm">{launch.quoteSymbol || "USDC"} pair</span>
                   </span>
-                  <span className="relative z-10 mt-auto block truncate text-xl font-black text-white drop-shadow-lg group-hover:text-[#F1D99C]">{launch.name || "Unknown token"}</span>
+                  <span className="relative z-10 mt-auto block truncate text-xl font-black text-white drop-shadow-lg group-hover:text-[#F1D99C]">{launch.name || "Unknown token"}<VerifiedBadge address={launch.token} /></span>
                   <span className="relative z-10 mt-1 block text-sm font-semibold text-white/80 drop-shadow">{launch.symbol || "UNKNOWN"} · {launch.launchedAt ? new Date(launch.launchedAt * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "KuboFun factory launch"}</span>
                   <span className="relative z-10 mt-4 grid grid-cols-2 gap-2 text-left">
                     <span className="rounded-lg border border-white/15 bg-[#101A2A]/75 px-2.5 py-1.5 backdrop-blur-sm"><span className="block text-[9px] font-semibold uppercase tracking-wider text-white/60">24h trades</span><span className="mt-1 block text-sm font-bold tabular-nums text-white">{stats ? formatCount(stats.tradeCount) : "—"}</span></span>

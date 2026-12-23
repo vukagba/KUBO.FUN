@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import VerifiedBadge from "@/app/components/VerifiedBadge";
 import Link from "next/link";
 type FactoryLaunch = {
   creator: string;
@@ -188,7 +189,7 @@ export default function ExploreLaunches() {
                           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#26364B] text-sm font-bold">{launch.symbol.slice(0, 1)}</span>
                         )}
                         <span className="min-w-0">
-                          <span className="block max-w-[220px] truncate text-sm font-semibold text-[#F3F0E8]">{launch.name}</span>
+                          <span className="block max-w-[220px] truncate text-sm font-semibold text-[#F3F0E8]">{launch.name}<VerifiedBadge address={launch.token} /></span>
                           <span className="mt-0.5 block text-[11px] font-medium text-slate-400">{launch.symbol} · {shortAddress(launch.token)}</span>
                           {launch.description && (
                             <span className="mt-1 block max-w-[420px] truncate text-[11px] text-slate-400">{launch.description}</span>
