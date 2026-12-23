@@ -380,7 +380,7 @@ export default function ExploreMarkets({
                   const rank = (safeCurrentPage - 1) * TOKENS_PER_PAGE + index + 1;
                   const showcase = layoutMode === "showcase";
                   return (
-                    <article key={token.address} className={`relative isolate flex min-h-[360px] flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#101A2A] p-4 transition hover:border-[#D6B66C]/60 hover:shadow-xl ${pinned ? "border-[#D6B66C]/60" : ""} ${showcase ? "min-h-[400px] p-5" : ""}`}>
+                    <article key={token.address} className={`relative isolate flex min-h-[360px] flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#101A2A] p-4 transition hover:border-[#D6B66C]/60 hover:shadow-xl ${pinned ? "border-[#D6B66C]/60" : ""} ${showcase ? "min-h-[300px] p-4" : ""}`}>
                       {showcase && token.logo_url ? <img src={token.logo_url} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover transition duration-500 hover:scale-105" /> : null}
                       {showcase && !token.logo_url ? <div className="absolute inset-0 -z-20 flex items-center justify-center bg-gradient-to-br from-[#26364B] via-[#101A2A] to-[#6D5428]"><span className="text-[180px] font-black text-[#D6B66C]/20">{token.symbol.slice(0, 1)}</span></div> : null}
                       {showcase ? <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#080D16]/95 via-[#101A2A]/45 to-[#101A2A]/25" /> : null}
