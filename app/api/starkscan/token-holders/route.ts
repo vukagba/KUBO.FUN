@@ -1,6 +1,5 @@
 import { NextRequest } from "next/server";
 
-export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 type JsonObject = Record<string, any>;
