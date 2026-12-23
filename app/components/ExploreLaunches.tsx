@@ -151,7 +151,7 @@ export default function ExploreLaunches() {
           </div>
         </section>
 
-        {error && <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#202E40] p-4 text-sm text-rose-500"><span>{error}</span><button onClick={() => void loadLaunches()} className="font-semibold underline">Try again</button></div>}
+        {error && <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#202E40] p-4 text-sm text-rose-200"><span>{error}</span><button onClick={() => void loadLaunches()} className="font-semibold underline">Try again</button></div>}
 
         <section className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-[#202E40]">
           <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5">
