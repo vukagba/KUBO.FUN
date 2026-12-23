@@ -1209,3 +1209,21 @@ html[data-theme="light"] .kubofun-brand-mark,
 html[data-theme="light"] .kubofun-mobile-brand-mark {
   background: transparent !important;
 }
+
+
+/* Search trigger and account identity text must remain legible in light mode. */
+html.light .kubofun-global-search-trigger,
+html[data-theme="light"] .kubofun-global-search-trigger {
+  background: #FFFFFF !important;
+  color: #344054 !important;
+  border-color: #D8DDE5 !important;
+}
+html.light .kubofun-global-search-trigger:hover,
+html[data-theme="light"] .kubofun-global-search-trigger:hover {
+  background: #F3F5F8 !important;
+  color: #202938 !important;
+}
+html.light .kubofun-wallet-panel [class*="text-[#F3F0E8]"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="text-[#F3F0E8]"] {
+  color: #202938 !important;
+}
