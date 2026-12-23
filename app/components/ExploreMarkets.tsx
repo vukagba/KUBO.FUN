@@ -74,6 +74,7 @@ export default function ExploreMarkets({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [sourceCount, setSourceCount] = useState(0);
+  const [marketVolume24hUsd, setMarketVolume24hUsd] = useState<number | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const TOKENS_PER_PAGE = 20;
 
@@ -96,6 +97,9 @@ export default function ExploreMarkets({
         if (!marketResponse.ok || marketData.success === false) {
           throw new Error(marketData.error || "Market index is temporarily unavailable.");
         }
+        setMarketVolume24hUsd(
+          Number(marketData.volume24hUsd) > 0 ? Number(marketData.volume24hUsd) : null,
+        );
 
         const merged = new Map<string, MarketToken>();
         for (const item of (Array.isArray(marketData.tokens) ? marketData.tokens : [])) {
@@ -197,7 +201,19 @@ export default function ExploreMarkets({
           const query = new URLSearchParams({ token: row.address, quoteAsset: launch.quoteSymbol || "STRK", interval: "300" });
           const stats = await fetch(`/api/kubo/pool?${query}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
           if (!stats?.success) return;
-          if (Number(stats.currentPrice) > 0 && launch.quoteSymbol !== "USDC") row.price_strk = Number(stats.currentPrice);
+          if (Number(stats.currentPrice) > 0) {
+            row.usd_price = Number(stats.currentPrice);
+            const rawSupply = String(launch.tokenSupply ?? "");
+            const totalSupply = /^\d+$/.test(rawSupply)
+              ? Number(BigInt(rawSupply)) / 1e18
+              : 0;
+            if (totalSupply > 0) {
+              row.market_cap_usd = Number(stats.currentPrice) * totalSupply;
+            }
+          }
+          if (Number(stats.currentPriceQuote) > 0 && launch.quoteSymbol === "STRK") {
+            row.price_strk = Number(stats.currentPriceQuote);
+          }
           if (Number(stats.volume24h) > 0) row.volume24hUsd = Number(stats.volume24h);
           if (Number(stats.tradeCount) > 0) row.trades24h = Number(stats.tradeCount);
         }));
@@ -247,7 +263,7 @@ export default function ExploreMarkets({
     return rows;
   }, [tokens, query, view, sort]);
 
-  const totalVolume = tokens.reduce((sum, token) => sum + token.volume24hUsd, 0);
+  const totalVolume = marketVolume24hUsd;
   const totalPages = Math.max(1, Math.ceil(filtered.length / TOKENS_PER_PAGE));
   const safeCurrentPage = Math.min(currentPage, totalPages);
   const paginatedTokens = filtered.slice((safeCurrentPage - 1) * TOKENS_PER_PAGE, safeCurrentPage * TOKENS_PER_PAGE);
@@ -279,7 +295,7 @@ export default function ExploreMarkets({
             <p className="mt-1 text-2xl font-semibold tabular-nums">{tokens.length.toLocaleString()}</p>
           </div>
           <div className="rounded-2xl border border-white/10 bg-[#202E40] p-4">
-            <p className="text-xs font-medium text-slate-400">Combined 24h volume</p>
+            <p className="text-xs font-medium text-slate-400">24h Volume</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{money(totalVolume)}</p>
           </div>
           <div className="rounded-2xl border border-white/10 bg-[#202E40] p-4">
