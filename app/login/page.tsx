@@ -39,7 +39,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#F7F7F7] px-4 py-12">
+    <main className="kubofun-theme-page flex min-h-screen items-center justify-center bg-[#101A2A] px-4 py-12">
       <section className="w-full max-w-md rounded-2xl border border-white/10 bg-[#17263A] p-7 shadow-sm sm:p-9">
         <Link href="/" className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">KuboFun</Link>
         <h1 className="mt-5 text-2xl font-bold tracking-tight text-[#F4F0E6]">Welcome to KuboFun</h1>
