@@ -19,15 +19,31 @@ function formatTokenAmount(raw: string, decimals: number) {
   const value = BigInt(raw);
   const unit = 10n ** BigInt(decimals);
   const whole = value / unit;
-  const remainder = value % unit;
-  const precision = 6;
-  const rounded = (remainder * 10n ** BigInt(precision) + unit / 2n) / unit;
-  const carry = rounded === 10n ** BigInt(precision) ? 1n : 0n;
-  const fraction = carry ? 0n : rounded;
-  const adjustedWhole = whole + carry;
-  const fractionText = fraction.toString().padStart(precision, "0").replace(/0+$/, "");
-  const wholeText = adjustedWhole.toLocaleString("en-US");
-  return fractionText ? wholeText + "." + fractionText : wholeText;
+  const suffixes = ["", "K", "M", "B", "T"];
+  let tier = 0;
+  while (tier < suffixes.length - 1 && whole >= 10n ** BigInt((tier + 1) * 3)) {
+    tier += 1;
+  }
+
+  if (tier === 0) {
+    const rounded = (value * 100n + unit / 2n) / unit;
+    const integer = rounded / 100n;
+    const fraction = (rounded % 100n).toString().padStart(2, "0").replace(/0+$/, "");
+    return fraction
+      ? integer.toLocaleString("en-US") + "." + fraction
+      : integer.toLocaleString("en-US");
+  }
+
+  let divisor = unit * 10n ** BigInt(tier * 3);
+  let rounded = (value * 100n + divisor / 2n) / divisor;
+  if (rounded >= 100000n && tier < suffixes.length - 1) {
+    tier += 1;
+    divisor = unit * 10n ** BigInt(tier * 3);
+    rounded = (value * 100n + divisor / 2n) / divisor;
+  }
+  const integer = rounded / 100n;
+  const fraction = (rounded % 100n).toString().padStart(2, "0").replace(/0+$/, "");
+  return (fraction ? integer.toString() + "." + fraction : integer.toString()) + suffixes[tier];
 }
 
 export default function TokenHoldersPage() {
