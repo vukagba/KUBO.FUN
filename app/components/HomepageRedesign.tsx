@@ -57,6 +57,13 @@ type TradeResponse = {
   }>;
 };
 
+function timeAgo(timestamp: number) {
+  const minutes = Math.max(1, Math.floor((Date.now() / 1000 - timestamp) / 60));
+  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
+  return `${Math.floor(minutes / 1440)}d ago`;
+}
+
 // The KUBO platform token, so visitors can tell it apart from similar names.
 const isOfficial = (token: string) =>
   BigInt(token) === BigInt("0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4");
@@ -222,18 +229,10 @@ export default function HomepageRedesign() {
         setStatsCoverage(successfulStats);
         setStatsLoading(false);
 
-        const activeMarkets = factoryLaunches
-          .filter((launch) => (nextStats[launch.token.toLowerCase()]?.tradeCount ?? 0) > 0)
-          .sort((left, right) => {
-            const leftStats = nextStats[left.token.toLowerCase()]!;
-            const rightStats = nextStats[right.token.toLowerCase()]!;
-            return rightStats.tradeCount - leftStats.tradeCount || rightStats.volume24h - leftStats.volume24h;
-          });
-
-        // The activity feed checks the eight busiest verified factory markets.
-        // The latest swaps from those markets are merged by on-chain event timestamp.
-        const activityMarkets = activeMarkets.slice(0, 8);
-        setRecentMarketsChecked(activityMarkets.length);
+        // Latest swaps across factory markets, busiest first, including older ones.
+        const activityMarkets = [...factoryLaunches]
+          .sort((left, right) => (nextStats[right.token.toLowerCase()]?.tradeCount ?? 0) - (nextStats[left.token.toLowerCase()]?.tradeCount ?? 0))
+          .slice(0, 12);
 
         const tradeResults = await mapWithConcurrency(activityMarkets, 3, async (launch) => {
           try {
@@ -241,12 +240,19 @@ export default function HomepageRedesign() {
               token: launch.token,
               quoteAsset: launch.quoteSymbol || "USDC",
             });
-            const response = await fetch(`/api/trades?${query.toString()}`, {
-              cache: "no-store",
-              signal: controller.signal,
-            });
-            const data = (await response.json()) as TradeResponse;
-            if (!response.ok || !data.success || !Array.isArray(data.trades)) {
+            let response!: Response;
+            let data: TradeResponse | null = null;
+            // A busy data provider can reject a request, so try up to three times.
+            for (let attempt = 1; attempt <= 3; attempt++) {
+              response = await fetch(`/api/trades?${query.toString()}`, {
+                cache: "no-store",
+                signal: controller.signal,
+              });
+              data = (await response.json().catch(() => null)) as TradeResponse | null;
+              if (response.ok && data?.success) break;
+              if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 1500));
+            }
+            if (!response.ok || !data?.success || !Array.isArray(data.trades)) {
               return { ok: false, trades: [] as RecentTrade[] };
             }
             return {
@@ -266,12 +272,10 @@ export default function HomepageRedesign() {
 
         if (!active) return;
         const successfulFeeds = tradeResults.filter((result) => result.ok).length;
-        const recentCutoff = Math.floor(Date.now() / 1000) - 86_400;
         const mergedTrades = tradeResults
           .flatMap((result) => result.trades)
-          .filter((trade) => trade.timestamp >= recentCutoff)
           .sort((left, right) => right.timestamp - left.timestamp)
-          .slice(0, 10);
+          .slice(0, 7);
         setRecentFeedAvailable(activityMarkets.length === 0 || successfulFeeds > 0);
         setRecentTrades(mergedTrades);
         setRecentLoading(false);
@@ -292,13 +296,12 @@ export default function HomepageRedesign() {
     };
   }, []);
 
+  // Every token: most traded first, then newest (the list already arrives newest first).
   const rankedMarkets = useMemo(() => {
-    const ranked: Array<FactoryLaunch & { stats: PoolStats }> = [];
-    for (const launch of launches) {
-      const stats = poolStats[launch.token.toLowerCase()];
-      if (stats && stats.tradeCount > 0) ranked.push({ ...launch, stats });
-    }
-    return ranked.sort((left, right) => right.stats.tradeCount - left.stats.tradeCount || right.stats.volume24h - left.stats.volume24h);
+    return launches
+      .map((launch) => ({ ...launch, stats: poolStats[launch.token.toLowerCase()] ?? null }))
+      .sort((left, right) => (right.stats?.tradeCount ?? 0) - (left.stats?.tradeCount ?? 0) || (right.stats?.volume24h ?? 0) - (left.stats?.volume24h ?? 0))
+      .slice(0, 12);
   }, [launches, poolStats]);
 
   const statsComplete = launches.length === 0 || statsCoverage === launches.length;
@@ -312,6 +315,28 @@ export default function HomepageRedesign() {
 
   return (
     <div className="kubofun-home min-h-screen pb-16">
+      {/* Latest swaps, as a slim moving strip. It pauses on hover. */}
+      {recentTrades.length > 0 && (
+        <div className="kubofun-trending-viewport overflow-hidden border-b border-[var(--border)] bg-[var(--surface)] py-2" aria-label="Latest KuboFun trades">
+          <div className={`kubofun-trending-track flex w-max gap-2 px-2 ${recentTrades.length < 5 ? "kubofun-trending-static" : ""}`}>
+            {(recentTrades.length < 5 ? recentTrades : [...recentTrades, ...recentTrades]).map((trade, index) => (
+              <Link
+                key={`${trade.transactionHash}-${index}`}
+                href={tokenHref(trade.token)}
+                aria-hidden={index >= recentTrades.length ? true : undefined}
+                tabIndex={index >= recentTrades.length ? -1 : 0}
+                className="flex shrink-0 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-xs hover:border-[#B58A3B]/60"
+              >
+                <span className="font-bold text-[var(--foreground)]">{trade.tokenSymbol}</span>
+                <span className={`font-bold ${trade.side === "BUY" ? "text-emerald-600" : "text-rose-500"}`}>{trade.side}</span>
+                <span className="tabular-nums text-[var(--foreground)]">{formatAmount(trade.quoteAmount)} {trade.quoteSymbol}</span>
+                <span className="text-[var(--muted)]">{timeAgo(trade.timestamp)}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Hero: concise product promise and clear next steps. */}
       <section className="mx-auto grid max-w-7xl gap-8 px-5 pb-10 pt-4 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:gap-12 lg:pb-16 lg:pt-8">
         <div>
@@ -382,7 +407,7 @@ export default function HomepageRedesign() {
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--muted)]">KUBOFUN FACTORY MARKETS</p>
             <h2 className="mt-1 text-xl font-bold tracking-tight text-[var(--foreground)] sm:text-2xl">Trending tokens</h2>
-            <p className="mt-1 text-xs text-[var(--muted)] sm:text-sm">Ranked by successful Ekubo swaps in the latest 24-hour window.</p>
+            <p className="mt-1 text-xs text-[var(--muted)] sm:text-sm">Most traded in the last 24 hours first, then the newest.</p>
           </div>
           <Link href="/markets" className="text-xs font-semibold text-[#B58A3B] transition hover:text-[#D8B66C]">Explore all markets <span aria-hidden="true">→</span></Link>
         </div>
@@ -397,8 +422,6 @@ export default function HomepageRedesign() {
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-7 text-sm text-[var(--muted)]">KuboFun factory data is not configured in this environment.</div>
         ) : launches.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] px-5 py-7 text-sm text-[var(--muted)]">No KuboFun tokens have launched yet. Once a factory token is launched and begins trading on Ekubo, it will appear here.</div>
-        ) : rankedMarkets.length === 0 ? (
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-7 text-sm text-[var(--muted)]">{statsCoverage < launches.length ? "Some factory pools are still awaiting verified Ekubo indexing. Trending rankings will appear when their activity can be confirmed." : "No trades in the last 24 hours. Be the first to trade."}</div>
         ) : (
           <div className="kubofun-trending-viewport overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] py-3" aria-label="Trending KuboFun factory tokens">
             <div className={`kubofun-trending-track flex w-max gap-3 px-3 ${rankedMarkets.length < 2 ? "kubofun-trending-static" : ""}`}>
@@ -416,8 +439,8 @@ export default function HomepageRedesign() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-[var(--foreground)] group-hover:text-[#B58A3B]">{market.name || market.symbol}{isOfficial(market.token) ? " · Official" : ""}</span>
-                    <span className="mt-0.5 block truncate text-[11px] text-[var(--muted)]">{market.symbol} · {formatCount(market.stats.tradeCount)} trades</span>
-                    <span className="mt-1 block text-[10px] font-medium text-[var(--muted)]">24h volume {formatUsd(market.stats.volume24h)}</span>
+                    <span className="mt-0.5 block truncate text-[11px] text-[var(--muted)]">{market.symbol} · {!market.stats ? "Stats updating" : market.stats.tradeCount === 0 ? "No trades today" : `${formatCount(market.stats.tradeCount)} ${market.stats.tradeCount === 1 ? "trade" : "trades"}`}</span>
+                    <span className="mt-1 block text-[10px] font-medium text-[var(--muted)]">{market.stats && market.stats.tradeCount > 0 ? `24h volume ${formatUsd(market.stats.volume24h)}` : "Be the first to trade"}</span>
                   </span>
                   <span className="text-sm text-[#B58A3B]" aria-hidden="true">↗</span>
                 </Link>
@@ -498,57 +521,6 @@ export default function HomepageRedesign() {
             ))}
           </div>
         )}
-      </section>
-
-      {/* Recent activity is sourced from Ekubo swap events for KuboFun factory pools. */}
-      <section id="recent-activity" className="mx-auto max-w-7xl px-5 pb-16">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">ON-CHAIN ACTIVITY</p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight text-[var(--foreground)] sm:text-3xl">Recent market activity</h2>
-            <p className="mt-1 text-sm text-[var(--muted)]">Recent Ekubo swaps across KuboFun factory markets.</p>
-          </div>
-          <Link href="/my-trades" className="text-xs font-semibold text-[#B58A3B] hover:text-[#D8B66C]">My trades <span aria-hidden="true">→</span></Link>
-        </div>
-
-        <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
-          {recentLoading ? (
-            <div className="space-y-3 p-6">{[0, 1, 2].map((item) => <div key={item} className="h-10 animate-pulse rounded-lg bg-[var(--background)]" />)}</div>
-          ) : launchError ? (
-            <div className="p-7 text-sm text-[var(--muted)]">Recent market activity is temporarily unavailable.</div>
-          ) : recentMarketsChecked === 0 ? (
-            <div className="p-8 text-center">
-              <p className="text-sm font-semibold text-[var(--foreground)]">No KuboFun trades to show yet.</p>
-              <p className="mt-2 text-xs text-[var(--muted)]">Successful swaps from KuboFun factory markets will appear here once trading begins.</p>
-            </div>
-          ) : !recentFeedAvailable ? (
-            <div className="p-7 text-sm text-[var(--muted)]">The latest swap events could not be retrieved. Please check back shortly.</div>
-          ) : recentTrades.length === 0 ? (
-            <div className="p-8 text-center">
-              <p className="text-sm font-semibold text-[var(--foreground)]">No recent swaps found.</p>
-              <p className="mt-2 text-xs text-[var(--muted)]">The indexed KuboFun markets have no recent swap events to display.</p>
-            </div>
-          ) : (
-            <>
-              <div className="hidden grid-cols-[1.1fr_0.7fr_1fr_1fr_1fr_0.8fr] gap-4 border-b border-[var(--border)] px-5 py-3 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] md:grid">
-                <span>Token</span><span>Type</span><span>Amount</span><span>Trader</span><span>Time</span><span>Transaction</span>
-              </div>
-              <div className="divide-y divide-[var(--border)]">
-                {recentTrades.map((trade) => (
-                  <div key={`${trade.transactionHash}-${trade.token}`} className="grid gap-2 px-4 py-4 md:grid-cols-[1.1fr_0.7fr_1fr_1fr_1fr_0.8fr] md:items-center md:gap-4 md:px-5">
-                    <Link href={tokenHref(trade.token)} className="min-w-0 truncate text-sm font-semibold text-[var(--foreground)] hover:text-[#B58A3B]">{trade.tokenName} <span className="text-xs text-[var(--muted)]">{trade.tokenSymbol}</span></Link>
-                    <span className={`text-xs font-bold ${trade.side === "BUY" ? "text-emerald-600" : "text-rose-500"}`}>{trade.side}</span>
-                    <span className="text-xs tabular-nums text-[var(--foreground)]">{formatAmount(trade.quoteAmount)} {trade.quoteSymbol}</span>
-                    <span className="truncate text-xs text-[var(--muted)]">{shortAddress(trade.trader)}</span>
-                    <span className="text-xs text-[var(--muted)]">{formatTradeTime(trade.timestamp)}</span>
-                    <a href={`https://voyager.online/tx/${encodeURIComponent(trade.transactionHash)}`} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-[#B58A3B] hover:underline">View transaction ↗</a>
-                  </div>
-                ))}
-              </div>
-              <p className="border-t border-[var(--border)] px-5 py-3 text-[10px] text-[var(--muted)]">Feed coverage: the eight most active KuboFun factory markets with verified 24-hour swap activity.</p>
-            </>
-          )}
-        </div>
       </section>
 
       <section className="border-t border-[var(--border)] bg-[var(--surface)] px-5 py-8">

@@ -154,9 +154,20 @@ function assertMainnetAccount(account: StarknetWalletAccount) {
     if (!savedWallet) return;
 
     autoReconnectAttempted.current = true;
-    void connectWallet(savedWallet, true).catch(() => {
-      // Silent reconnection can fail if the wallet is locked or unavailable.
-    });
+    // Wallet extensions can be slow to wake up, so try a few times.
+    void (async () => {
+      for (const delay of [0, 800, 2000, 4000]) {
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        // Stop if the person has disconnected or picked another wallet.
+        if (window.localStorage.getItem(SAVED_WALLET_KEY) !== savedWalletId) return;
+        try {
+          await connectWallet(savedWallet, true);
+          return;
+        } catch {
+          // The wallet may be locked or not ready yet.
+        }
+      }
+    })();
   }, [wallets, connectWallet]);
 
   const disconnectWallet = useCallback(async () => {
