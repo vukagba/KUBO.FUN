@@ -1028,3 +1028,202 @@ html[data-theme="light"] .kubofun-theme-page [class*="text-[#F4F0E6]"],html[data
 html[data-theme="light"] .kubofun-theme-page [class*="text-slate-"],html[data-theme="light"] .kubofun-explore-page [class*="text-slate-"],html[data-theme="light"] .kubofun-trade-page [class*="text-slate-"],html[data-theme="light"] .kubofun-trade-surface [class*="text-slate-"] { color:#667085!important; }
 html[data-theme="light"] .kubofun-theme-page [class*="border-white/"],html[data-theme="light"] .kubofun-explore-page [class*="border-white/"],html[data-theme="light"] .kubofun-trade-page [class*="border-white/"],html[data-theme="light"] .kubofun-trade-surface [class*="border-white/"] { border-color:#E1E5EB!important; }
 html[data-theme="light"] .kubofun-theme-page input,html[data-theme="light"] .kubofun-theme-page select,html[data-theme="light"] .kubofun-theme-page textarea,html[data-theme="light"] .kubofun-explore-page input,html[data-theme="light"] .kubofun-explore-page select,html[data-theme="light"] .kubofun-trade-page input,html[data-theme="light"] .kubofun-trade-page select,html[data-theme="light"] .kubofun-trade-surface input,html[data-theme="light"] .kubofun-trade-surface select { color:#202631!important; background:#fff!important; border-color:#D5DBE4!important; color-scheme:light; }
+
+
+/* Final wallet and brand theme correction: menus follow the active theme. */
+html.dark .kubofun-wallet-ui .kubofun-wallet-trigger {
+  background: #17263A !important;
+  color: #F4F0E6 !important;
+  border-color: rgba(216,182,108,.38) !important;
+}
+html.dark .kubofun-wallet-panel {
+  background: #142238 !important;
+  color: #F4F0E6 !important;
+  border-color: rgba(216,182,108,.30) !important;
+}
+html.dark .kubofun-wallet-panel [class*="bg-[#11100D]"],
+html.dark .kubofun-wallet-panel [class*="bg-[#17263A]"],
+html.dark .kubofun-wallet-panel [class*="bg-[#C7A45A]/[0.06]"] {
+  background: #1B2D43 !important;
+}
+html.dark .kubofun-wallet-panel [class*="text-white"],
+html.dark .kubofun-wallet-panel [class*="text-[#F3E8D0]"],
+html.dark .kubofun-wallet-panel [class*="text-[#F5F1E8]"] {
+  color: #F4F0E6 !important;
+}
+html.dark .kubofun-wallet-panel [class*="text-white/"],
+html.dark .kubofun-wallet-panel [class*="text-[#C5B88F]"] {
+  color: #AAB7C8 !important;
+}
+html.dark .kubofun-wallet-panel [class*="border-white/"] {
+  border-color: rgba(216,182,108,.20) !important;
+}
+
+html.light .kubofun-wallet-ui .kubofun-wallet-trigger,
+html[data-theme="light"] .kubofun-wallet-ui .kubofun-wallet-trigger {
+  background: #FFFFFF !important;
+  color: #202938 !important;
+  border-color: #D8DDE5 !important;
+}
+html.light .kubofun-wallet-panel,
+html[data-theme="light"] .kubofun-wallet-panel {
+  background: #FFFFFF !important;
+  color: #202938 !important;
+  border-color: #D8DDE5 !important;
+  box-shadow: 0 18px 48px rgba(28,36,48,.16) !important;
+}
+html.light .kubofun-wallet-panel [class*="bg-[#11100D]"],
+html.light .kubofun-wallet-panel [class*="bg-[#17263A]"],
+html.light .kubofun-wallet-panel [class*="bg-[#C7A45A]/[0.06]"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="bg-[#11100D]"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="bg-[#17263A]"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="bg-[#C7A45A]/[0.06]"] {
+  background: #F3F5F8 !important;
+}
+html.light .kubofun-wallet-panel [class*="text-white"],
+html.light .kubofun-wallet-panel [class*="text-[#F3E8D0]"],
+html.light .kubofun-wallet-panel [class*="text-[#F5F1E8]"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="text-white"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="text-[#F3E8D0]"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="text-[#F5F1E8]"] {
+  color: #202938 !important;
+}
+html.light .kubofun-wallet-panel [class*="text-white/"],
+html.light .kubofun-wallet-panel [class*="text-[#C5B88F]"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="text-white/"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="text-[#C5B88F]"] {
+  color: #667085 !important;
+}
+html.light .kubofun-wallet-panel [class*="border-white/"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="border-white/"] {
+  border-color: #E1E5EB !important;
+}
+html.light .kubofun-wallet-panel .kubo-primary-cta,
+html[data-theme="light"] .kubofun-wallet-panel .kubo-primary-cta {
+  color: #101A2A !important;
+}
+
+/* Brand artwork has its white matte removed by the transparent SVG asset. */
+.kubofun-brand-mark,
+.kubofun-mobile-brand-mark {
+  background: transparent !important;
+  border-color: rgba(216,182,108,.32) !important;
+}
+.kubofun-brand-wordmark {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+html.dark .kubofun-wallet-ui .kubofun-wallet-trigger [class*="text-white/"] {
+  color: #AAB7C8 !important;
+}
+html.light .kubofun-wallet-ui .kubofun-wallet-trigger [class*="text-white/"],
+html[data-theme="light"] .kubofun-wallet-ui .kubofun-wallet-trigger [class*="text-white/"] {
+  color: #667085 !important;
+}
+
+
+/* Follow-up theme audit: wallet internals, search popover and shared chrome. */
+html.dark .kubofun-wallet-panel [class*="bg-[#"]:not(.kubo-primary-cta) {
+  background-color: #1B2D43 !important;
+}
+html.dark .kubofun-wallet-panel [class*="text-white/"],
+html.dark .kubofun-wallet-panel [class*="text-slate-"] {
+  color: #AAB7C8 !important;
+}
+html.dark .kubofun-wallet-panel [class*="border-white/"] {
+  border-color: rgba(216,182,108,.20) !important;
+}
+
+html.light .kubofun-wallet-panel [class*="bg-[#"]:not(.kubo-primary-cta),
+html[data-theme="light"] .kubofun-wallet-panel [class*="bg-[#"]:not(.kubo-primary-cta) {
+  background-color: #F3F5F8 !important;
+}
+html.light .kubofun-wallet-panel [class*="text-white"],
+html.light .kubofun-wallet-panel [class*="text-[#F3E8D0]"],
+html.light .kubofun-wallet-panel [class*="text-[#F5F1E8]"],
+html.light .kubofun-wallet-panel [class*="text-[#F4F0E6]"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="text-white"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="text-[#F3E8D0]"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="text-[#F5F1E8]"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="text-[#F4F0E6]"] {
+  color: #202938 !important;
+}
+html.light .kubofun-wallet-panel [class*="text-slate-"],
+html.light .kubofun-wallet-panel [class*="text-white/"],
+html.light .kubofun-wallet-panel [class*="text-[#C5B88F]"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="text-slate-"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="text-white/"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="text-[#C5B88F]"] {
+  color: #667085 !important;
+}
+html.light .kubofun-wallet-panel [class*="border-white/"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="border-white/"] {
+  border-color: #E1E5EB !important;
+}
+html.light .kubofun-wallet-panel [class*="bg-[#D6B66C]"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="bg-[#D6B66C]"] {
+  background-color: #D6B66C !important;
+  color: #101A2A !important;
+}
+
+/* The global token search dropdown follows the same palette as the header. */
+html.dark .kubofun-global-search-panel {
+  background: #142238 !important;
+  color: #F4F0E6 !important;
+  border-color: rgba(216,182,108,.22) !important;
+}
+html.dark .kubofun-global-search-panel input {
+  background: #101A2A !important;
+  color: #F4F0E6 !important;
+  border-color: rgba(216,182,108,.18) !important;
+}
+html.light .kubofun-global-search-panel,
+html[data-theme="light"] .kubofun-global-search-panel {
+  background: #FFFFFF !important;
+  color: #202938 !important;
+  border-color: #D8DDE5 !important;
+  box-shadow: 0 18px 48px rgba(28,36,48,.16) !important;
+}
+html.light .kubofun-global-search-panel [class*="text-white"],
+html.light .kubofun-global-search-panel [class*="text-slate-"],
+html[data-theme="light"] .kubofun-global-search-panel [class*="text-white"],
+html[data-theme="light"] .kubofun-global-search-panel [class*="text-slate-"] {
+  color: #667085 !important;
+}
+html.light .kubofun-global-search-panel input,
+html[data-theme="light"] .kubofun-global-search-panel input {
+  background: #F5F6F8 !important;
+  color: #202938 !important;
+  border-color: #D8DDE5 !important;
+}
+html.light .kubofun-global-search-panel a:hover,
+html[data-theme="light"] .kubofun-global-search-panel a:hover {
+  background: #F3F5F8 !important;
+}
+
+/* Sidebar logo backing remains transparent in both themes. */
+html.light .kubofun-brand-mark,
+html.light .kubofun-mobile-brand-mark,
+html[data-theme="light"] .kubofun-brand-mark,
+html[data-theme="light"] .kubofun-mobile-brand-mark {
+  background: transparent !important;
+}
+
+
+/* Search trigger and account identity text must remain legible in light mode. */
+html.light .kubofun-global-search-trigger,
+html[data-theme="light"] .kubofun-global-search-trigger {
+  background: #FFFFFF !important;
+  color: #344054 !important;
+  border-color: #D8DDE5 !important;
+}
+html.light .kubofun-global-search-trigger:hover,
+html[data-theme="light"] .kubofun-global-search-trigger:hover {
+  background: #F3F5F8 !important;
+  color: #202938 !important;
+}
+html.light .kubofun-wallet-panel [class*="text-[#F3F0E8]"],
+html[data-theme="light"] .kubofun-wallet-panel [class*="text-[#F3F0E8]"] {
+  color: #202938 !important;
+}
