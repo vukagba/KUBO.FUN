@@ -17,7 +17,7 @@ type MarketToken = {
   volume24hUsd: number;
   liquidityUsd: number | null;
   trades24h: number;
-  buyers24h: number;
+  buys24h: number;
   dexes: string[];
   sources: string[];
   created_at?: string | null;
@@ -124,7 +124,7 @@ export default function ExploreMarkets({
             volume24hUsd: Number(item.volume24hUsd) || 0,
             liquidityUsd: Number(item.liquidityUsd) || 0,
             trades24h: Number(item.trades24h) || 0,
-            buyers24h: Number(item.buyers24h) || 0,
+            buys24h: Number(item.buys24h) || 0,
             change1h: item.change1h ?? null,
             change24h: item.change24h ?? null,
             dexes: Array.isArray(item.dexes) ? item.dexes : [],
@@ -150,7 +150,7 @@ export default function ExploreMarkets({
             volume24hUsd: existing?.volume24hUsd ?? 0,
             liquidityUsd: existing?.liquidityUsd ?? 0,
             trades24h: existing?.trades24h ?? 0,
-            buyers24h: existing?.buyers24h ?? 0,
+            buys24h: existing?.buys24h ?? 0,
             dexes: existing?.dexes ?? [],
             sources: Array.from(new Set([...(existing?.sources ?? []), "Launchy"])),
             created_at: item.created_at || existing?.created_at || null,
@@ -179,7 +179,7 @@ export default function ExploreMarkets({
             volume24hUsd: existing?.volume24hUsd ?? 0,
             liquidityUsd: Number(launch.liquidityUsd) > 0 ? Number(launch.liquidityUsd) : null,
             trades24h: existing?.trades24h ?? 0,
-            buyers24h: existing?.buyers24h ?? 0,
+            buys24h: existing?.buys24h ?? 0,
             dexes: existing?.dexes ?? [],
             sources: Array.from(new Set([...(existing?.sources ?? []), "KuboFun Factory"])),
             created_at: existing?.created_at ?? null,
@@ -228,7 +228,7 @@ export default function ExploreMarkets({
     let rows = tokens.filter((token) => {
       if (view === "new" && !token.isOurLaunch && !token.sources.includes("Launchy")) return false;
       if (view === "kubofun" && !token.isOurLaunch) return false;
-      if (view === "trending" && !isKubo(token.address) && token.volume24hUsd <= 0 && token.trades24h <= 0 && token.buyers24h <= 0) return false;
+      if (view === "trending" && !isKubo(token.address) && token.volume24hUsd <= 0 && token.trades24h <= 0 && token.buys24h <= 0) return false;
       if (needle && ![token.name, token.symbol, token.address, ...token.sources].some((value) => value?.toLowerCase().includes(needle))) return false;
       return true;
     });
@@ -237,8 +237,8 @@ export default function ExploreMarkets({
       if (pinned !== 0) return pinned;
       if (view === "new") return (b.blockNumber || 0) - (a.blockNumber || 0);
       if (view === "trending") {
-        const score = (token: MarketToken) => Math.log1p(token.volume24hUsd) * 3 + Math.log1p(token.buyers24h) * 2 + Math.log1p(token.trades24h) * 0.75;
-        return score(b) - score(a) || b.volume24hUsd - a.volume24hUsd || b.buyers24h - a.buyers24h || Date.parse(b.created_at || "") - Date.parse(a.created_at || "");
+        const score = (token: MarketToken) => Math.log1p(token.volume24hUsd) * 3 + Math.log1p(token.buys24h) * 2 + Math.log1p(token.trades24h) * 0.75;
+        return score(b) - score(a) || b.volume24hUsd - a.volume24hUsd || b.buys24h - a.buys24h || Date.parse(b.created_at || "") - Date.parse(a.created_at || "");
       }
       if (sort === "volume") return b.volume24hUsd - a.volume24hUsd;
       if (sort === "liquidity") return (b.liquidityUsd ?? 0) - (a.liquidityUsd ?? 0);
@@ -336,7 +336,7 @@ export default function ExploreMarkets({
                     <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-white/5 bg-[#182333] p-3">
                       <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Price</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-slate-100">{tokenPrice(token.usd_price, token.price_strk)}</p></div>
                       <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">24h volume</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{money(token.volume24hUsd)}</p></div>
-                      <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">24h buys</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{token.buyers24h.toLocaleString()}</p></div>
+                      <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">24h buys</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{token.buys24h.toLocaleString()}</p></div>
                       <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Liquidity</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{money(token.liquidityUsd)}</p></div>
                     </div>
                     <div className="mt-3 flex items-center justify-between gap-2">
