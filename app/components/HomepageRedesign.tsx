@@ -517,17 +517,17 @@ export default function HomepageRedesign() {
               const stats = poolStats[launch.token.toLowerCase()] ?? null;
               const hasLogo = Boolean(launch.logoUrl && /^https?:\/\//i.test(launch.logoUrl));
               return (
-                <Link key={launch.token} href={tokenHref(launch.token)} className="group relative flex min-h-[340px] flex-col overflow-hidden rounded-3xl border border-[#B58A3B]/30 bg-[#101A2A] p-5 text-center transition hover:-translate-y-1 hover:border-[#D6B66C]/70 hover:shadow-xl">
-                  {hasLogo ? <Image src={launch.logoUrl!} alt="" fill unoptimized sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" /> : <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#26364B] via-[#101A2A] to-[#6D5428]"><span className="text-[180px] font-black text-[#D6B66C]/20">{launch.symbol.slice(0, 1) || "K"}</span></div>}
+                <Link key={launch.token} href={tokenHref(launch.token)} className="group relative flex min-h-[280px] flex-col overflow-hidden rounded-2xl border border-[#B58A3B]/30 bg-[#101A2A] p-4 text-center transition hover:-translate-y-1 hover:border-[#D6B66C]/70 hover:shadow-xl">
+                  {hasLogo ? <Image src={launch.logoUrl!} alt="" fill unoptimized sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" /> : <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#26364B] via-[#101A2A] to-[#6D5428]"><span className="text-[140px] font-black text-[#D6B66C]/20">{launch.symbol.slice(0, 1) || "K"}</span></div>}
                   <span className="absolute inset-0 bg-gradient-to-t from-[#080D16]/95 via-[#101A2A]/45 to-[#101A2A]/25" />
-                  <span className="relative z-10 mb-5 flex items-center justify-between gap-2">
+                  <span className="relative z-10 mb-4 flex items-center justify-between gap-2">
                     <span className="rounded-full border border-[#D6B66C]/50 bg-[#101A2A]/75 px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#F1D99C] backdrop-blur-sm">{isOfficial(launch.token) ? "OFFICIAL KUBO" : `NEW LAUNCH · #${index + 1}`}</span>
                     <span className="rounded-full border border-white/20 bg-[#101A2A]/65 px-2.5 py-1 text-[10px] font-semibold text-white/90 backdrop-blur-sm">{launch.quoteSymbol || "USDC"} pair</span>
                   </span>
-                  <span className="relative z-10 mt-auto block truncate text-2xl font-black text-white drop-shadow-lg group-hover:text-[#F1D99C]">{launch.name || "Unknown token"}</span>
+                  <span className="relative z-10 mt-auto block truncate text-xl font-black text-white drop-shadow-lg group-hover:text-[#F1D99C]">{launch.name || "Unknown token"}</span>
                   <span className="relative z-10 mt-1 block text-sm font-semibold text-white/80 drop-shadow">{launch.symbol || "UNKNOWN"} · {launch.launchedAt ? new Date(launch.launchedAt * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "KuboFun factory launch"}</span>
-                  <span className="relative z-10 mt-5 grid grid-cols-2 gap-2 text-left">
-                    <span className="rounded-xl border border-white/15 bg-[#101A2A]/75 px-3 py-2 backdrop-blur-sm"><span className="block text-[9px] font-semibold uppercase tracking-wider text-white/60">24h trades</span><span className="mt-1 block text-sm font-bold tabular-nums text-white">{stats ? formatCount(stats.tradeCount) : "—"}</span></span>
+                  <span className="relative z-10 mt-4 grid grid-cols-2 gap-2 text-left">
+                    <span className="rounded-lg border border-white/15 bg-[#101A2A]/75 px-2.5 py-1.5 backdrop-blur-sm"><span className="block text-[9px] font-semibold uppercase tracking-wider text-white/60">24h trades</span><span className="mt-1 block text-sm font-bold tabular-nums text-white">{stats ? formatCount(stats.tradeCount) : "—"}</span></span>
                     <span className="rounded-xl border border-white/15 bg-[#101A2A]/75 px-3 py-2 backdrop-blur-sm"><span className="block text-[9px] font-semibold uppercase tracking-wider text-white/60">24h volume</span><span className="mt-1 block text-sm font-bold tabular-nums text-white">{stats ? formatUsd(stats.volume24h) : "—"}</span></span>
                   </span>
                   <span className="relative z-10 mt-4 inline-flex items-center justify-center gap-2 text-xs font-bold text-[#F1D99C]">View token <span aria-hidden="true">→</span></span>
