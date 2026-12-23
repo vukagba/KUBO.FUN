@@ -172,19 +172,26 @@ export default function HomepageRedesign() {
 
         // Pool stats provide verified 24h Ekubo swap counts and USD volume.
         // Limit concurrency so a larger launch list does not stampede the RPC/indexer.
-        const statsResults = await mapWithConcurrency(factoryLaunches, 3, async (launch) => {
+        const statsResults = await mapWithConcurrency(factoryLaunches, 2, async (launch) => {
           try {
             const query = new URLSearchParams({
               token: launch.token,
               quoteAsset: launch.quoteSymbol || "USDC",
               interval: "300",
             });
-            const response = await fetch(`/api/kubo/pool?${query.toString()}`, {
-              cache: "no-store",
-              signal: controller.signal,
-            });
-            const data = await response.json();
-            if (!response.ok || !data.success || !Number.isFinite(Number(data.tradeCount))) {
+            let response!: Response;
+            let data: any = null;
+            // A busy data provider can reject a request, so try up to three times.
+            for (let attempt = 1; attempt <= 3; attempt++) {
+              response = await fetch(`/api/kubo/pool?${query.toString()}`, {
+                cache: "no-store",
+                signal: controller.signal,
+              });
+              data = await response.json().catch(() => null);
+              if (response.ok && data?.success) break;
+              if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 1500));
+            }
+            if (!response.ok || !data?.success || !Number.isFinite(Number(data.tradeCount))) {
               return [launch.token.toLowerCase(), null] as const;
             }
 
