@@ -6,6 +6,7 @@ type TokenRecord = {
   logo_url: string | null;
   fdv_usd: number | null;
   usd_price: number | null;
+  price_strk?: number | null;
   total_supply: number | string | null;
   volume24hRaw: string;
   volume24hUsd: number;
@@ -59,6 +60,8 @@ type LaunchyToken = {
   change24hPct?: number;
   lastBuyAt?: number;
   liquidityUsd?: number | null;
+  priceHistory?: [number, number][];
+  totalSupplyFormatted?: string;
 };
 
 function normalizeAddress(value: string) {
@@ -93,6 +96,7 @@ function ensureToken(
       logo_url: details.logo_url || null,
       fdv_usd: details.fdv_usd ?? null,
       usd_price: details.usd_price ?? null,
+      price_strk: details.price_strk ?? null,
       total_supply: details.total_supply ?? null,
       volume24hRaw: "0",
       volume24hUsd: Number(details.volume24hUsd) || 0,
@@ -113,6 +117,7 @@ function ensureToken(
     if ((token.symbol === "UNKNOWN" || !token.symbol) && details.symbol) token.symbol = details.symbol;
     if ((!token.logo_url || !token.logo_url.trim()) && details.logo_url) token.logo_url = details.logo_url;
     if ((!token.usd_price || token.usd_price <= 0) && details.usd_price && details.usd_price > 0) token.usd_price = details.usd_price;
+    if ((!token.price_strk || token.price_strk <= 0) && details.price_strk && details.price_strk > 0) token.price_strk = details.price_strk;
     if ((!token.fdv_usd || token.fdv_usd <= 0) && details.fdv_usd && details.fdv_usd > 0) token.fdv_usd = details.fdv_usd;
     if ((!token.total_supply || Number(token.total_supply) <= 0) && details.total_supply != null) token.total_supply = details.total_supply;
     token.volume24hUsd = Math.max(token.volume24hUsd, Number(details.volume24hUsd) || 0);
@@ -217,6 +222,8 @@ async function loadLaunchy(map: Map<string, TokenRecord>) {
         logo_url: item.logoImageUrl || item.imageUrl || null,
         fdv_usd: Number(item.marketCapUsd || item.fdv || item.marketCap) > 0 ? Number(item.marketCapUsd || item.fdv || item.marketCap) : null,
         usd_price: Number(item.priceUsd) > 0 ? Number(item.priceUsd) : null,
+        price_strk: Array.isArray(item.priceHistory) && Number(item.priceHistory[item.priceHistory.length - 1]?.[1]) > 0 ? Number(item.priceHistory[item.priceHistory.length - 1][1]) : null,
+        total_supply: item.totalSupplyFormatted || null,
         volume24hUsd: Number(item.volume24hUsd) || 0,
         trades24h: Number(item.tradeCount24h) || 0,
         trendScore: Number(item.trendScore) || 0,
