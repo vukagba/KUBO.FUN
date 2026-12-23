@@ -150,8 +150,22 @@ export async function GET() {
       throw new Error("Factory event history exceeded the safe pagination limit; refusing to return an incomplete launch list.");
     }
 
+    // A single malformed historical event must not take the entire factory
+    // feed offline. Preserve every valid launch and report how many were skipped.
+    let skippedEvents = 0;
     const launches = events
-      .map((event) => decodeLaunch(event, strkTokenAddress))
+      .flatMap((event) => {
+        try {
+          return [decodeLaunch(event, strkTokenAddress)];
+        } catch (eventError) {
+          skippedEvents++;
+          console.warn(
+            "Skipping malformed KuboFun TokenLaunched event:",
+            eventError instanceof Error ? eventError.message : "Unknown decode error",
+          );
+          return [];
+        }
+      })
       .sort((a, b) => b.blockNumber - a.blockNumber);
 
     // Launch dates are optional: a failed block lookup must not hide a launch.
@@ -237,6 +251,7 @@ export async function GET() {
         configured: true,
         network: "Starknet Mainnet",
         count: launches.length,
+        skippedEvents,
         launches,
         strk_usd_price: null,
       },

@@ -272,10 +272,10 @@ export async function GET(request: Request) {
     // Ekubo currently rejects 5-minute candles over a 24-hour range.
     // Its finest accepted interval for this range is 15 minutes.
     const effectiveInterval = Math.max(intervalInput, 900);
-    const historyRange = Math.max(
-      effectiveInterval * 96,
-      86_400,
-    );
+    // Fetch beyond the 24h boundary so the baseline candle is available
+    // even when Ekubo aligns candle starts to its 15-minute interval.
+    const historyRange =
+      Math.max(effectiveInterval * 96, 86_400) + effectiveInterval * 2;
     const start = end - historyRange;
 
     const ohlcUrl = new URL(
