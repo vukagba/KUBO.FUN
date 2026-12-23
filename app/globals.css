@@ -1113,3 +1113,11 @@ html[data-theme="light"] .kubofun-wallet-panel .kubo-primary-cta {
   background: transparent !important;
   box-shadow: none !important;
 }
+
+html.dark .kubofun-wallet-ui .kubofun-wallet-trigger [class*="text-white/"] {
+  color: #AAB7C8 !important;
+}
+html.light .kubofun-wallet-ui .kubofun-wallet-trigger [class*="text-white/"],
+html[data-theme="light"] .kubofun-wallet-ui .kubofun-wallet-trigger [class*="text-white/"] {
+  color: #667085 !important;
+}
