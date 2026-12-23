@@ -74,7 +74,7 @@ export async function GET() {
         break;
       }
     }
-const tokens = Array.from(byAddress.values())
+const tokens = Array.from(byAddress.values()).filter((token) => token.address.toLowerCase() !== "0x3d81270cf581b79e34e0d30cc499d92a4c16bb47a6fa475416f068ddf3843cd")
       .sort((a, b) => {
         const timeA = a.created_at ? Date.parse(a.created_at) : null;
         const timeB = b.created_at ? Date.parse(b.created_at) : null;
