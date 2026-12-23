@@ -344,7 +344,7 @@ export default function ExploreMarkets({
                     <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-white/5 bg-[#182333] p-3">
                       <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Price</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-slate-100">{tokenPrice(token.usd_price, token.price_strk)}</p></div>
                       <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">24h volume</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{money(token.volume24hUsd)}</p></div>
-                      <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">24h buys</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{token.buys24h.toLocaleString()}</p></div>
+                      <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">24h trades</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{token.trades24h.toLocaleString()}</p></div>
                       <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Liquidity</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{money(token.liquidityUsd)}</p></div>
                     </div>
                     <div className="mt-3 flex items-center justify-between gap-2">
