@@ -105,11 +105,11 @@ export default function PortfolioTreasuryPage() {
             name: item.name || "Unknown token",
             symbol: item.symbol || "UNKNOWN",
             decimals: Number(item.decimals ?? 18),
-            logo_url: item.logo_url || item.logoUrl || null,
+            logo_url: item.logo_url || item.logoUrl || (String(item.symbol || "").toUpperCase() === "KUBO" ? "/kubofun-logo-transparent.png" : null),
           })) as Token[];
         const withCoreTokens = [...valid];
         if (!withCoreTokens.some((token) => token.address.toLowerCase() === KUBO_TOKEN_ADDRESS.toLowerCase())) {
-          withCoreTokens.push({ address: KUBO_TOKEN_ADDRESS, name: "KuboFun", symbol: "KUBO", decimals: 18 });
+          withCoreTokens.push({ address: KUBO_TOKEN_ADDRESS, name: "KuboFun", symbol: "KUBO", decimals: 18, logo_url: "/kubofun-logo-transparent.png" });
         }
         if (!withCoreTokens.some((token) => token.address.toLowerCase() === STRK_TOKEN_ADDRESS.toLowerCase())) {
           withCoreTokens.push({ address: STRK_TOKEN_ADDRESS, name: "Starknet", symbol: "STRK", decimals: 18 });
@@ -122,7 +122,7 @@ export default function PortfolioTreasuryPage() {
       .catch(() => {
         if (active) {
           setTokens([
-            { address: KUBO_TOKEN_ADDRESS, name: "KuboFun", symbol: "KUBO", decimals: 18 },
+            { address: KUBO_TOKEN_ADDRESS, name: "KuboFun", symbol: "KUBO", decimals: 18, logo_url: "/kubofun-logo-transparent.png" },
             { address: STRK_TOKEN_ADDRESS, name: "Starknet", symbol: "STRK", decimals: 18 },
           ]);
           setSelectedToken(KUBO_TOKEN_ADDRESS);
@@ -331,10 +331,15 @@ export default function PortfolioTreasuryPage() {
 
         <div className="min-w-0 flex-1">
           <header className="flex min-h-[76px] flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-3 sm:px-7 lg:px-10">
-            <div>
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#C7A45A]/40 bg-[#C7A45A]/10 p-1">
+                <Image src="/kubofun-logo-transparent.png" alt="KuboFun" width={80} height={80} unoptimized className="h-full w-full object-contain" />
+              </span>
+              <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#C7A45A] lg:hidden">KuboFun Portfolio & Treasury</p>
               <h1 className="text-lg font-bold sm:text-xl">{section}</h1>
               <p className="mt-0.5 text-xs text-slate-500">Your independent Starknet vault workspace</p>
+              </div>
             </div>
             <div className="flex items-center gap-2"><ThemeToggle /><WalletConnect /></div>
           </header>
@@ -497,7 +502,7 @@ export default function PortfolioTreasuryPage() {
                   </section>
                 </div>
 
-                {section === "Sweep" || section === "Distribute" ? (
+                {section === "Deposit" || section === "Withdraw" || section === "Sweep" || section === "Distribute" ? (
                   <PortfolioBulkActions
                     section={section}
                     tokens={tokens}
