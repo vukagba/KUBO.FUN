@@ -8,6 +8,7 @@ import { useWallet } from "../components/WalletProvider";
 import WalletConnect from "../components/WalletConnect";
 import { getPortfolioManagerAddress } from "@/lib/portfolio-treasury/client";
 import PortfolioActions from "./PortfolioActions";
+import PortfolioActivity from "./PortfolioActivity";
 import {
   readPortfolioOverview,
   readChildTokenBalance,
@@ -63,7 +64,20 @@ export default function PortfolioTreasuryPage() {
   const [portfolioLoading, setPortfolioLoading] = useState(false);
   const [portfolioError, setPortfolioError] = useState("");
   const [portfolioRefresh, setPortfolioRefresh] = useState(0);
+  const [detailWallet, setDetailWallet] = useState<PortfolioOverview["wallets"][number] | null>(null);
+  const [copiedWalletAddress, setCopiedWalletAddress] = useState("");
+  const [actionWalletId, setActionWalletId] = useState("");
   const managerAddress = getPortfolioManagerAddress();
+
+  async function copyWalletAddress(address: string) {
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopiedWalletAddress(address);
+    } catch {
+      setCopiedWalletAddress("");
+      setPortfolioError("Could not copy the address. Please copy it directly from the wallet details.");
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -339,7 +353,13 @@ export default function PortfolioTreasuryPage() {
                   </section>
                 </div>
 
-                <PortfolioActions section={section} tokens={tokens} wallets={portfolio?.wallets ?? []} onConfirmed={() => setPortfolioRefresh((value) => value + 1)} />
+                <PortfolioActions
+                  section={section}
+                  tokens={tokens}
+                  wallets={portfolio?.wallets ?? []}
+                  preferredWalletId={actionWalletId}
+                  onConfirmed={() => setPortfolioRefresh((value) => value + 1)}
+                />
 
                 <section className="mt-5 rounded-2xl border border-white/[0.09] bg-[#111D30] p-5 sm:p-7">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -353,8 +373,14 @@ export default function PortfolioTreasuryPage() {
                             : "The Portfolio Manager contract has not been deployed or configured."}
                       </p>
                     </div>
-                    <span className="rounded-full border border-amber-400/20 bg-amber-400/[0.07] px-3 py-1.5 text-[10px] font-semibold text-amber-200">
-                      {portfolio ? "Read-only data loaded" : "Read-only mode"}
+                    <span className={`rounded-full border px-3 py-1.5 text-[10px] font-semibold ${
+                      portfolioError
+                        ? "border-red-400/20 bg-red-400/[0.07] text-red-200"
+                        : portfolioLoading
+                          ? "border-amber-400/20 bg-amber-400/[0.07] text-amber-200"
+                          : "border-emerald-400/20 bg-emerald-400/[0.07] text-emerald-200"
+                    }`}>
+                      {portfolioError ? "Data unavailable" : portfolioLoading ? "Refreshing on-chain data" : portfolio ? "On-chain data loaded" : "Waiting for data"}
                     </span>
                   </div>
 
@@ -389,24 +415,107 @@ export default function PortfolioTreasuryPage() {
                           No child wallets have been created yet.
                         </p>
                       ) : (
-                        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                        <div className="mt-4 grid gap-3 sm:grid-cols-2">
                           {portfolio.wallets.map((wallet) => (
-                            <div key={wallet.id} className="rounded-lg border border-white/[0.07] bg-[#0B1525] p-3">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-semibold text-white">Wallet {wallet.id}</span>
+                            <article key={wallet.id} className="rounded-xl border border-white/[0.08] bg-[#0B1525] p-4 transition hover:border-[#C7A45A]/40">
+                              <button
+                                type="button"
+                                onClick={() => setDetailWallet(wallet)}
+                                className="flex w-full items-center justify-between gap-3 text-left"
+                                aria-label={`View Wallet ${wallet.id} details`}
+                              >
+                                <span className="text-sm font-semibold text-white">Wallet {wallet.id}</span>
                                 <span className="text-xs text-[#D6B66C]">
                                   {selected && childBalances[wallet.id] !== undefined
                                     ? `${formatTokenAmount(childBalances[wallet.id], selected.decimals)} ${selected.symbol}`
                                     : selected ? "Balance unavailable" : "Select a token"}
                                 </span>
-                              </div>
-                              <p className="mt-2 break-all font-mono text-[10px] text-slate-500">
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDetailWallet(wallet)}
+                                className="mt-3 block w-full break-all text-left font-mono text-[11px] leading-5 text-slate-400 hover:text-[#E5C77E]"
+                                title="Open wallet details"
+                              >
                                 {wallet.address}
-                              </p>
-                            </div>
+                              </button>
+                              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => void copyWalletAddress(wallet.address)}
+                                  className="rounded-lg border border-[#C7A45A]/25 px-3 py-2 text-xs font-semibold text-[#E5C77E] hover:bg-[#C7A45A]/10"
+                                >
+                                  {copiedWalletAddress === wallet.address ? "Copied" : "Copy address"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDetailWallet(wallet)}
+                                  className="text-xs font-semibold text-slate-400 hover:text-white"
+                                >
+                                  View details →
+                                </button>
+                              </div>
+                            </article>
                           ))}
                         </div>
                       )}
+                    </div>
+                  )}
+
+                  {detailWallet && (
+                    <div className="mt-5 rounded-2xl border border-[#C7A45A]/30 bg-[#0B1525] p-5 sm:p-6">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#C7A45A]">Wallet details</p>
+                          <h4 className="mt-1 text-lg font-bold text-white">Wallet {detailWallet.id}</h4>
+                          <p className="mt-1 text-xs text-slate-400">Your child wallet on Starknet Mainnet</p>
+                        </div>
+                        <button type="button" onClick={() => setDetailWallet(null)} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-[#C7A45A]/40">Close</button>
+                      </div>
+                      <p className="mt-4 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Full wallet address</p>
+                      <p className="mt-2 break-all rounded-xl border border-white/[0.08] bg-[#101A2A] p-3 font-mono text-xs leading-6 text-white">{detailWallet.address}</p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button type="button" onClick={() => void copyWalletAddress(detailWallet.address)} className="rounded-lg bg-[#C7A45A] px-4 py-2.5 text-xs font-bold text-[#101A2A]">
+                          {copiedWalletAddress === detailWallet.address ? "Address copied" : "Copy full address"}
+                        </button>
+                        <a href={`https://voyager.online/contract/${detailWallet.address}`} target="_blank" rel="noreferrer" className="rounded-lg border border-white/10 px-4 py-2.5 text-xs font-semibold text-[#E5C77E] hover:border-[#C7A45A]/40">
+                          View on Voyager ↗
+                        </a>
+                      </div>
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                        <div className="rounded-xl border border-white/[0.07] p-3">
+                          <p className="text-[10px] uppercase tracking-wider text-slate-500">Selected token balance</p>
+                          <p className="mt-2 text-lg font-bold text-white">
+                            {selected && childBalances[detailWallet.id] !== undefined
+                              ? `${formatTokenAmount(childBalances[detailWallet.id], selected.decimals)} ${selected.symbol}`
+                              : selected ? "Balance unavailable" : "Choose a token above"}
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-white/[0.07] p-3">
+                          <p className="text-[10px] uppercase tracking-wider text-slate-500">Wallet access</p>
+                          <p className="mt-2 text-sm font-semibold text-emerald-300">Controlled by your connected account</p>
+                          <p className="mt-1 text-xs leading-5 text-slate-500">Transactions require approval from your connected Starknet wallet.</p>
+                        </div>
+                      </div>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {(["Deposit", "Withdraw", "Trade"] as const).map((nextSection) => (
+                          <button
+                            key={nextSection}
+                            type="button"
+                            onClick={() => {
+                              setActionWalletId(String(detailWallet.id));
+                              setSection(nextSection);
+                              setDetailWallet(null);
+                            }}
+                            className="rounded-lg border border-[#C7A45A]/25 px-3 py-2 text-xs font-semibold text-[#E5C77E] hover:bg-[#C7A45A]/10"
+                          >
+                            {nextSection} from this wallet
+                          </button>
+                        ))}
+                      </div>
+                      <div className="mt-5 border-t border-white/[0.08] pt-4">
+                        <PortfolioActivity owner={account.address} walletId={detailWallet.id} />
+                      </div>
                     </div>
                   )}
 
