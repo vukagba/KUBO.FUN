@@ -355,6 +355,7 @@ export async function GET(request: Request) {
     let buyVolume24h = 0;
     let sellVolume24h = 0;
     let exactPoolTradeCount24h = 0;
+    const exactPoolTrades: Array<{ timestamp: number; price: number; volumeUsd: number; side: "buy" | "sell" }> = [];
 
     try {
       const eventsUrl = new URL(
@@ -398,12 +399,14 @@ export async function GET(request: Request) {
           }
 
           const quoteAmountUsd =
-            (Number(
-              deltaQuote < 0n ? -deltaQuote : deltaQuote,
-            ) /
-              10 ** quoteDecimals) *
-            quoteUsdPrice;
-
+            (Number(deltaQuote < 0n ? -deltaQuote : deltaQuote) /
+              10 ** quoteDecimals) * quoteUsdPrice;
+          const tokenAmount =
+            Number(deltaToken < 0n ? -deltaToken : deltaToken) /
+            10 ** tokenDecimals;
+          const tradePrice = tokenAmount > 0 ? quoteAmountUsd / tokenAmount : 0;
+          if (!Number.isFinite(tradePrice) || tradePrice <= 0 || !Number.isFinite(quoteAmountUsd)) continue;
+          exactPoolTrades.push({ timestamp, price: tradePrice, volumeUsd: quoteAmountUsd, side: deltaToken < 0n ? "buy" : "sell" });
           exactPoolTradeCount24h++;
 
           if (deltaToken < 0n) {
