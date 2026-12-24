@@ -384,13 +384,6 @@ export default function EkuboSwap({
     return () => window.clearInterval(refreshTimer);
   }, [txHash]);
 
-  // A new amount or token pair starts a fresh trade session. Keep the last
-  // transaction locked on screen until the user changes one of those inputs.
-  useEffect(() => {
-    setTxHash("");
-    setMessage("");
-  }, [tokenInAddress, tokenOutAddress, amount]);
-
   useEffect(() => {
     if (txHash) {
       setQuoteLoading(false);
@@ -661,6 +654,7 @@ export default function EkuboSwap({
 
       if (side === "in") setTokenInAddress(resolved.address);
       else setTokenOutAddress(resolved.address);
+      setTxHash("");
 
       setQuote(null);
       setSelectorOpen(null);
