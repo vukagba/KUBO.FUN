@@ -66,7 +66,6 @@ pub trait IRestrictedChildAccount<TContractState> {
 pub mod RestrictedChildAccount {
     use starknet::account::Call;
     use core::num::traits::Zero;
-    use starknet::account::Call;
     use core::option::OptionTrait;
     use core::traits::TryInto;
     use starknet::storage::{Map, StorageMapReadAccess, StorageMapWriteAccess, StoragePointerReadAccess, StoragePointerWriteAccess};
