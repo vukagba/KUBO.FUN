@@ -83,15 +83,10 @@ export async function readPortfolioOverview(
   requireAddress(owner, "connected wallet");
   const rpc = getProvider();
 
-  const [countResult, legacyCountResult, eligibilityResult] = await Promise.all([
+  const [countResult, eligibilityResult] = await Promise.all([
     callRpc(() => rpc.callContract({
       contractAddress: manager,
       entrypoint: "get_wallet_count",
-      calldata: [owner],
-    })),
-    callRpc(() => rpc.callContract({
-      contractAddress: manager,
-      entrypoint: "get_legacy_wallet_count",
       calldata: [owner],
     })),
     callRpc(() => rpc.callContract({
@@ -102,7 +97,6 @@ export async function readPortfolioOverview(
   ]);
 
   const walletCount = Number(BigInt(countResult[0] ?? "0"));
-  const legacyWalletCount = Number(BigInt(legacyCountResult[0] ?? "0"));
 
   if (
     !Number.isSafeInteger(walletCount) ||
