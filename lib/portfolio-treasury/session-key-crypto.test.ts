@@ -60,7 +60,7 @@ describe("server-side session key encryption", () => {
 
   it("rejects decryption when the user/account/public-key binding changes", () => {
     configureKeyring();
-    const encrypted = encryptSessionPrivateKey("0x123abc", context);
+    const encrypted = encryptSessionPrivateKey("0x" + "12".repeat(32), context);
     expect(() =>
       decryptSessionPrivateKey(encrypted, { ...context, userId: "other-user" }),
     ).toThrow("Session-key decryption failed.");
@@ -68,7 +68,7 @@ describe("server-side session key encryption", () => {
 
   it("rejects modified ciphertext", () => {
     configureKeyring();
-    const encrypted = encryptSessionPrivateKey("0x123abc", context);
+    const encrypted = encryptSessionPrivateKey("0x" + "12".repeat(32), context);
     const tampered: EncryptedSessionKey = {
       ...encrypted,
       ciphertext: encrypted.ciphertext.replace(/^../, "ff"),
@@ -81,16 +81,16 @@ describe("server-side session key encryption", () => {
   it("supports decrypting records with a retained previous key", () => {
     configureKeyring();
     process.env.KUBOFUN_SESSION_KEY_ENCRYPTION_ACTIVE_ID = "test-v0";
-    const encrypted = encryptSessionPrivateKey("0x123abc", context);
+    const encrypted = encryptSessionPrivateKey("0x" + "12".repeat(32), context);
     process.env.KUBOFUN_SESSION_KEY_ENCRYPTION_ACTIVE_ID = "test-v1";
 
-    expect(decryptSessionPrivateKey(encrypted, context)).toBe("0x123abc");
+    expect(decryptSessionPrivateKey(encrypted, context)).toBe("0x" + "12".repeat(32));
   });
 
   it("fails closed when the encryption keyring is missing", () => {
     delete process.env.KUBOFUN_SESSION_KEY_ENCRYPTION_KEYS;
     delete process.env.KUBOFUN_SESSION_KEY_ENCRYPTION_ACTIVE_ID;
-    expect(() => encryptSessionPrivateKey("0x123abc", context)).toThrow(
+    expect(() => encryptSessionPrivateKey("0x" + "12".repeat(32), context)).toThrow(
       "Session-key encryption is not configured.",
     );
   });
