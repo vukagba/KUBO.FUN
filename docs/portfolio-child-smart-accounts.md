@@ -85,7 +85,7 @@ Implementation must carefully distinguish validating a user's wallet signature f
 
 ## Session-key policy
 
-The automation key is not an owner. Its authority must be limited to the exact trade entrypoint and Ekubo route data whose input and output tokens are owner-allowlisted. It must not be able to:
+The automation key is not an owner. Its authority is limited to the exact trade entrypoint, owner-allowlisted input/output tokens, and exact Ekubo pool keys explicitly approved by the owner. A pool permission binds token0, token1, fee, tick spacing, and extension. It must not be able to:
 - transfer tokens directly;
 - call ERC-20 approve/allowance methods;
 - withdraw or recover funds;
@@ -95,7 +95,7 @@ The automation key is not an owner. Its authority must be limited to the exact t
 - make arbitrary self-calls or nested account execution.
 
 Every trade must enforce:
-- configured token allowlist (if enabled);
+- configured input/output token allowlist;\n- exact owner-approved Ekubo pool keys for every route hop;
 - maximum input per trade;
 - UTC calendar-day spend cap per input token (it resets at UTC midnight; it is not a rolling 24-hour window);
 - session expiry and revocation;
@@ -115,11 +115,11 @@ Session validation must reject malformed signatures, expired/revoked keys, unapp
 
 ## Test gates before any deployment proposal
 
-1. A user's owner signer accepts valid owner authorization and rejects invalid signatures.
+1. Owner-only child functions accept calls only from the stored owner address.
 2. Session signer can trade only within its exact permissions and limits.
-3. Session signer cannot withdraw, transfer, approve, rotate owner, change sessions, upgrade, or self-call.
+3. Session signer cannot withdraw, transfer, approve, change pool/token permissions, rotate owner, change sessions, upgrade, or self-call.
 4. Revocation takes effect immediately on-chain.
-5. Expiry and per-trade / rolling spend caps are enforced.
+5. Expiry, per-trade caps, UTC-day spend caps, and owner-approved pool keys are enforced.
 6. Ekubo callback can only run during an authorized trade.
 7. Each swap's transaction sender is the child account address.
 8. 0.5% fee is charged exactly once per trade.
@@ -189,12 +189,12 @@ The current feature branch now contains:
 - `contracts/src/portfolio_smart_account_manager.cairo`: a separate manager for the new account class. It keeps legacy wallets untouched, deploys accounts under owner-scoped salts, preserves the three-free-wallet rule and 1,000,000 KUBO threshold for additional wallets, and exempts the platform admin.
 - Server session-key preparation, activation, revocation and rotation endpoints. The private key is encrypted with AES-256-GCM, bound to user/account/chain/public key, and never returned to the browser.
 - `app/api/portfolio-treasury/session-trades/route.ts`: authenticated, idempotent server-side signing for a restricted child-account trade.
-- A dedicated Smart Accounts page for account creation, owner-funded deposits, token permissions, spending limits, real session-key trades, session rotation/revocation and owner recovery.
+- A dedicated Smart Accounts page for account creation, owner-funded deposits, token permissions, exact pool-key approval/revocation, spending limits, session-key trades, session rotation/revocation and owner recovery.
 - Supabase migrations `202612240001_portfolio_session_keys.sql` and `202612240002_portfolio_trade_executions.sql`.
 
 ### Current CI checkpoint
 
-Latest verified workflow run: `51658157717` on commit `bb3ec2aaf428c303cc17e23c42cbc62eb60364be`.
+Latest fully green workflow run before the pool-permission changes: `51659620054` on commit `e041cef475c78ae4193b2d6988e2132ba9fb299b`. The current branch has additional pool-approval UI and copy updates; their CI run is pending.
 
 - Web unit tests: passed.
 - ESLint: passed.
@@ -218,7 +218,7 @@ Apply both Supabase migrations before enabling session setup or trade execution.
 
 1. No account class or manager has been declared/deployed; no user child account has been created; no transaction or fund movement has occurred.
 2. The session trade endpoint supports an explicit trade request. A separate always-on strategy/trigger worker is not implemented; a session key enables unattended signing but does not itself decide when to trade.
-3. The on-chain policy allowlists input/output tokens and enforces per-trade and UTC-day input caps. It does not yet maintain an owner-configured pool/extension allowlist.
+3. The on-chain policy now requires owner approval for each exact Ekubo pool key (token pair, fee, tick spacing, extension). The UI can approve or revoke the exact keys used by a quoted route.
 4. The contract enforces the submitted minimum output and a short deadline. The server derives that minimum from an Ekubo quote, but the account does not independently verify the quote against an on-chain fair-price oracle. A compromised running signer could choose a weak minimum output while remaining inside the token and spend caps. Do not describe this as a complete on-chain slippage guarantee.
 5. Wallet compatibility has not yet been proven end-to-end with Braavos and a second independent Starknet wallet.
 6. The new account contracts need an independent security review and live Mainnet test plan before public use. CI success is not an audit.
@@ -240,8 +240,8 @@ Required implementation controls:
 - Never return the session private key to the browser after setup, write it to logs, telemetry, error messages, or analytics, or store it in plaintext in Supabase.
 - Bind each encrypted key record to the authenticated KuboFun user, child account address, chain ID, and session public key. Enforce ownership server-side on every read/use operation.
 - Decrypt only inside the server-side trade signer immediately before signing. Do not expose a general-purpose signing endpoint.
-- The server signer may sign only a transaction that calls the child account's dedicated trade entrypoint. On-chain validation remains the final authority and enforces session status, expiry, approved tokens/routes, per-trade maximum, rolling daily cap, minimum output, and deadline.
-- The session cannot transfer tokens, approve allowances, recover balances, change owner, manage sessions, upgrade code, or execute arbitrary calls.
+- The server signer may sign only a transaction that calls the child account's dedicated trade entrypoint. On-chain validation remains the final authority and enforces session status, expiry, approved tokens, exact approved pool keys, per-trade maximum, UTC-day cap, minimum output, and deadline.
+- The session cannot transfer tokens, approve allowances, recover balances, change owner, manage sessions, change token or pool permissions, upgrade code, or execute arbitrary calls.
 - Provide an owner-controlled on-chain revoke operation. Also support an application-level pause/disable switch, but never treat it as a replacement for on-chain revocation.
 - Add key rotation and incident-response procedures. A compromised database without the encryption key must not reveal session secrets; a compromised server may use only the limited on-chain session permissions until the owner revokes the session.
 - Use least-privilege database access and RLS/service-role boundaries. Do not expose encrypted key rows to ordinary browser clients.
