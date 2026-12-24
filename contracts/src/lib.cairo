@@ -8,6 +8,7 @@ pub mod twap_math;
 pub mod user_trading_wallet;
 pub mod restricted_child_account;
 pub mod portfolio_manager;
+pub mod portfolio_smart_account_manager;
 pub mod session_policy;
 
 #[cfg(test)]
