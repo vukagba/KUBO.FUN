@@ -5,6 +5,12 @@ import { getPortfolioManagerAddress } from "./client";
 const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
 const ADDRESS_PATTERN = /^0x[0-9a-f]{1,64}$/i;
 const MAX_READABLE_WALLETS = 1000;
+const RPC_MIN_INTERVAL_MS = 250;
+const RPC_MAX_RETRIES = 5;
+
+let provider: RpcProvider | null = null;
+let rpcQueue: Promise<void> = Promise.resolve();
+let lastRpcStartedAt = 0;
 
 function requireAddress(value: string, label: string): string {
   if (!ADDRESS_PATTERN.test(value) || /^0x0+$/i.test(value)) {
@@ -13,8 +19,43 @@ function requireAddress(value: string, label: string): string {
   return value;
 }
 
-function createProvider() {
-  return new RpcProvider({ nodeUrl: RPC_URL });
+function getProvider(): RpcProvider {
+  if (!provider) provider = new RpcProvider({ nodeUrl: RPC_URL });
+  return provider;
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isTemporaryRpcError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /-32007|too many requests|rate.?limit|request.*busy|method requested busy|\b429\b|\b502\b|\b503\b|\b504\b/i.test(message);
+}
+
+// All Portfolio Manager reads share one queue so parallel UI requests cannot
+// overwhelm the public Starknet RPC endpoint.
+function callRpc<T>(operation: () => Promise<T>): Promise<T> {
+  const request = rpcQueue.then(async () => {
+    for (let attempt = 0; attempt <= RPC_MAX_RETRIES; attempt += 1) {
+      const waitForSlot = Math.max(0, lastRpcStartedAt + RPC_MIN_INTERVAL_MS - Date.now());
+      if (waitForSlot > 0) await wait(waitForSlot);
+      lastRpcStartedAt = Date.now();
+
+      try {
+        return await operation();
+      } catch (error) {
+        if (!isTemporaryRpcError(error) || attempt === RPC_MAX_RETRIES) {
+          throw error;
+        }
+        await wait(400 * 2 ** attempt);
+      }
+    }
+    throw new Error("Starknet RPC request failed after retries.");
+  });
+
+  rpcQueue = request.then(() => undefined, () => undefined);
+  return request;
 }
 
 export type ChildWallet = {
@@ -38,20 +79,19 @@ export async function readPortfolioOverview(
   }
 
   requireAddress(owner, "connected wallet");
-
-  const provider = createProvider();
+  const rpc = getProvider();
 
   const [countResult, eligibilityResult] = await Promise.all([
-    provider.callContract({
+    callRpc(() => rpc.callContract({
       contractAddress: manager,
       entrypoint: "get_wallet_count",
       calldata: [owner],
-    }),
-    provider.callContract({
+    })),
+    callRpc(() => rpc.callContract({
       contractAddress: manager,
       entrypoint: "is_eligible",
       calldata: [owner],
-    }),
+    })),
   ]);
 
   const walletCount = Number(BigInt(countResult[0] ?? "0"));
@@ -69,11 +109,11 @@ export async function readPortfolioOverview(
   const wallets = await Promise.all(
     Array.from({ length: walletCount }, async (_, index) => {
       const id = index + 1;
-      const result = await provider.callContract({
+      const result = await callRpc(() => rpc.callContract({
         contractAddress: manager,
         entrypoint: "get_wallet",
         calldata: [owner, String(id)],
-      });
+      }));
 
       const address = result[0];
 
@@ -95,13 +135,12 @@ export async function readChildTokenBalance(
   requireAddress(childAddress, "child wallet");
   requireAddress(tokenAddress, "token");
 
-  const provider = createProvider();
-
-  const result = await provider.callContract({
+  const rpc = getProvider();
+  const result = await callRpc(() => rpc.callContract({
     contractAddress: tokenAddress,
     entrypoint: "balance_of",
     calldata: [childAddress],
-  });
+  }));
 
   const low = BigInt(result[0] ?? "0");
   const high = BigInt(result[1] ?? "0");
