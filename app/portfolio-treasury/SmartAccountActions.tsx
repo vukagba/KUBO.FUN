@@ -70,6 +70,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
   const [tradeSlippage, setTradeSlippage] = useState("1");
   const [preparedSession, setPreparedSession] = useState<PreparedSession | null>(null);
   const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [depositAmount, setDepositAmount] = useState("");
 
   const selectedWallet = useMemo(
     () => overview?.wallets.find((item) => String(item.id) === selectedWalletId) ?? null,
@@ -402,6 +403,34 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
     }
   }
 
+  async function depositTokens() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!selectedWallet || !selectedToken) throw new Error("Choose a smart account and deposit token.");
+      const decimals = Math.max(0, Math.min(selectedToken.decimals ?? 18, 36));
+      const amount = parseAmount(depositAmount, decimals);
+      if (amount <= 0n || amount > (1n << 128n) - 1n) {
+        throw new Error("Deposit amount must be positive and fit within u128.");
+      }
+      const low = amount & ((1n << 128n) - 1n);
+      const high = amount >> 128n;
+      await submit([{
+        contract_address: selectedToken.address,
+        entry_point: "transfer",
+        calldata: [selectedWallet.address, low.toString(), high.toString()],
+      }]);
+      setDepositAmount("");
+      setMessage(`Deposited ${selectedToken.symbol} into Smart Account ${selectedWallet.id}. The owner wallet paid for this transfer.`);
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Smart-account deposit failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function recoverTokens() {
     setBusy(true);
     setMessage("");
@@ -481,7 +510,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
             Smart account
             <select className={fieldClass} value={selectedWalletId} onChange={(event) => setSelectedWalletId(event.target.value)}>
               {overview.wallets.map((item) => (
-                <option key={item.id} value={String(item.id)}>Wallet {item.id} · {item.address.slice(0, 8)}…{item.address.slice(-6)}</option>
+                <option key={item.id} value={String(item.id)}>Smart Account {item.id} · {item.address.slice(0, 8)}…{item.address.slice(-6)}</option>
               ))}
             </select>
           </label>
@@ -553,6 +582,14 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
               Daily input limit
               <input className={fieldClass} value={dailyLimit} onChange={(event) => setDailyLimit(event.target.value)} placeholder="e.g. 500" inputMode="decimal" />
             </label>
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <label className="text-xs font-semibold text-slate-400">
+              Deposit amount ({selectedToken?.symbol ?? "token"})
+              <input className={fieldClass} value={depositAmount} onChange={(event) => setDepositAmount(event.target.value)} placeholder="Amount to fund account" inputMode="decimal" />
+            </label>
+            <p className="text-[11px] leading-5 text-slate-500">Send tokens directly from your connected owner wallet. Fund STRK separately if this account needs to pay its own transaction fees.</p>
+            <button className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy || !selectedToken || !depositAmount} onClick={depositTokens}>Deposit token</button>
           </div>
           <div className="mt-4 flex flex-wrap gap-3">
             <button className={buttonClass} disabled={busy || !selectedToken || !maxPerTrade || !dailyLimit} onClick={configureToken}>
