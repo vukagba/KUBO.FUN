@@ -49,7 +49,7 @@ type ChartResponse = {
 
 function formatPrice(value: number) {
   return new Intl.NumberFormat("en-US", {
-    maximumSignificantDigits: 8,
+    maximumSignificantDigits: 4,
     minimumSignificantDigits: 2,
   }).format(value);
 }
@@ -217,6 +217,8 @@ export default function TokenChart({
       wickUpColor: "#16a34a",
       wickDownColor: "#dc2626",
       priceLineVisible: true,
+      // Very small token prices would otherwise all show as 0.00.
+      priceFormat: { type: "custom", minMove: 0.000000000001, formatter: (price: number) => formatPrice(price) },
     });
 
     const volumeSeries = chart.addSeries(HistogramSeries, {
@@ -318,7 +320,7 @@ export default function TokenChart({
       {isDirectToken ? (
         <>
           {latestCandle && (
-            <div className="grid grid-cols-2 gap-px border-b border-white/10 bg-[#17263A] sm:grid-cols-4 lg:grid-cols-7">
+            <div className="grid grid-cols-2 gap-px border-b border-white/10 bg-[#17263A] sm:grid-cols-4">
               {[
                 { label: "24H CHANGE", value: formatPercent(priceChange24h), color: priceChange24h == null ? "text-slate-400" : priceChange24h >= 0 ? "text-[#D8B65C]" : "text-red-600" },
                 { label: "24H VOLUME", value: formatVolume(volume24h) + (isKuboPool ? " USD" : " STRK") },

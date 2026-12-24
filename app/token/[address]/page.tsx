@@ -702,7 +702,7 @@ function TokenDetailsContent() {
               <div className="rounded-xl border border-[#D8B65C] bg-[#142238] p-4">
                 <p className="text-xs text-[#F4F0E6]">24h change</p>
                 <p className={`mt-2 text-xl font-bold ${priceChange == null ? "text-[#F4F0E6]" : priceChange >= 0 ? "text-[#F4F0E6]" : "text-red-400"}`}>
-                  {priceChange == null ? (ownLaunch ? "New / no 24h baseline" : "Unavailable") : `${priceChange > 0 ? "+" : ""}${priceChange.toFixed(2)}%`}
+                  {priceChange == null ? (ownLaunch ? "No earlier trades" : "Unavailable") : `${priceChange > 0 ? "+" : ""}${priceChange.toFixed(2)}%`}
                 </p>
                 <p className="mt-1 text-[11px] text-[#F4F0E6]">Price movement</p>
               </div>

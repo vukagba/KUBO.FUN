@@ -425,9 +425,24 @@ export async function GET(request: Request) {
       .filter((candle) => candle.time >= end - 86_400)
       .reduce((total, candle) => total + candle.volume, 0);
 
-    const baseline = candles.find(
-      (candle) => candle.time <= end - 86_400,
-    );
+    // The 24h change compares with the last trade made before 24 hours ago,
+    // which needs older history than the chart window holds.
+    let baseline: { close: number } | null = null;
+    try {
+      const olderUrl = new URL(ohlcUrl.toString());
+      olderUrl.searchParams.set("interval", "3600");
+      olderUrl.searchParams.set("start", String(end - 7 * 86_400));
+      olderUrl.searchParams.set("end", String(end - 86_400));
+      const older = await getJson(olderUrl.toString(), "Ekubo earlier price history");
+      const last = (Array.isArray(older.data) ? older.data : [])
+        .map((item: any) => ({ time: toTimestamp(item.start), close: Number(item.close) * priceScale }))
+        .filter((item: any) => item.time > 0 && item.time <= end - 86_400 && item.close > 0)
+        .sort((a: any, b: any) => a.time - b.time)
+        .pop();
+      baseline = last ?? null;
+    } catch {
+      // Without earlier history the change is left blank.
+    }
 
     const priceChange24h =
       baseline && baseline.close > 0

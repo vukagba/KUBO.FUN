@@ -20,9 +20,10 @@ type EkuboSwapProps = {
 
 const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
 const ROUTER = "0x0199741822c2dc722f6f605204f35e56dbc23bceed54818168c4c49e4fb8737e";
-const STRK = KUBO_CHAIN_CONFIG.mainnet.strk;
-const USDC = KUBO_CHAIN_CONFIG.mainnet.usdc;
-const ETH = "0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7";
+// Written without leading zeros, like the token list, so names and logos match.
+const STRK = `0x${BigInt(KUBO_CHAIN_CONFIG.mainnet.strk).toString(16)}`;
+const USDC = `0x${BigInt(KUBO_CHAIN_CONFIG.mainnet.usdc).toString(16)}`;
+const ETH = `0x${BigInt("0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7").toString(16)}`;
 const GAS_RESERVE = 10n ** 16n;
 const MAX_U128 = (1n << 128n) - 1n;
 const STARKNET_MAINNET_CHAIN_IDS = new Set([
