@@ -22,6 +22,7 @@ fn wallet_deployment_salt(owner: ContractAddress, wallet_id: u32) -> felt252 {
 #[starknet::interface]
 pub trait ILegacyPortfolioManager<TContractState> {
     fn get_wallet_count(self: @TContractState, owner: ContractAddress) -> u32;
+    fn is_registered_wallet(self: @TContractState, owner: ContractAddress, wallet: ContractAddress) -> bool;
 }
 
 #[starknet::interface]
@@ -213,6 +214,18 @@ pub mod PortfolioSmartAccountManager {
 
         fn get_wallet_count(self: @ContractState, owner: ContractAddress) -> u32 {
             self.wallet_count.read(owner)
+        }
+
+        fn is_registered_wallet(self: @ContractState, owner: ContractAddress, wallet: ContractAddress) -> bool {
+            let count = self.wallet_count.read(owner);
+            let mut id: u32 = 1;
+            while id <= count {
+                if self.wallets.read((owner, id)) == wallet {
+                    return true;
+                };
+                id += 1;
+            };
+            false
         }
 
         fn get_legacy_wallet_count(self: @ContractState, owner: ContractAddress) -> u32 {
