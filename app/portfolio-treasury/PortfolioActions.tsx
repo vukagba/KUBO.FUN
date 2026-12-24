@@ -215,10 +215,13 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
   const [message, setMessage] = useState("");
   const [transactionHash, setTransactionHash] = useState("");
   const [walletQuantity, setWalletQuantity] = useState("1");
+  const [tradeWalletIds, setTradeWalletIds] = useState<string[]>([]);
+  const [tradeAmounts, setTradeAmounts] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (preferredWalletId && wallets.some((item) => String(item.id) === preferredWalletId)) {
       setWalletId(preferredWalletId);
+      setTradeWalletIds((current) => current.length ? current : [preferredWalletId]);
     }
   }, [preferredWalletId, wallets]);
 
@@ -361,20 +364,20 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
     setMessage("");
     setTransactionHash("");
     try {
-      if (!selectedWallet || !selectedToken || !outputToken) {
-        throw new Error("Choose a child wallet, input token and output token.");
+      if (!selectedToken || !outputToken) {
+        throw new Error("Choose an input token and output token.");
       }
       if (selectedToken.address.toLowerCase() === outputToken.address.toLowerCase()) {
         throw new Error("Choose two different tokens.");
       }
-
-      const decimals = Math.max(0, Math.min(selectedToken.decimals ?? 18, 36));
-      const grossInput = parseAmount(amount, decimals);
-      if (grossInput <= 0n || grossInput > MAX_U128) {
-        throw new Error("Trade amount must fit within u128.");
+      const selectedWallets = tradeWalletIds
+        .map((id) => wallets.find((item) => String(item.id) === id))
+        .filter((item): item is ChildWallet => Boolean(item));
+      if (selectedWallets.length < 1 || selectedWallets.length > 10) {
+        throw new Error("Select between 1 and 10 child wallets.");
       }
 
-      if (!/^\d{1,2}(\.\d{1,2})?$/.test(slippage)) {
+      if (!/^\\d{1,2}(\\.\\d{1,2})?$/.test(slippage)) {
         throw new Error("Enter slippage between 0.01% and 49%.");
       }
       const [whole, fraction = ""] = slippage.split(".");
@@ -383,74 +386,68 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
         throw new Error("Slippage must be between 0.01% and 49%.");
       }
 
-      const fee = grossInput * 50n / 10000n;
-      if (fee <= 0n || fee >= grossInput) {
-        throw new Error("Trade amount is too small to cover the 0.5% service fee.");
-      }
-      const netInput = grossInput - fee;
+      const decimals = Math.max(0, Math.min(selectedToken.decimals ?? 18, 36));
+      const prepared = await Promise.all(selectedWallets.map(async (child) => {
+        const amountText = (tradeAmounts[String(child.id)] ?? "").trim();
+        if (!amountText) throw new Error(`Enter a buy amount for Wallet ${child.id}.`);
+        const grossInput = parseAmount(amountText, decimals);
+        if (grossInput <= 0n || grossInput > MAX_U128) {
+          throw new Error(`Wallet ${child.id}: buy amount must fit within u128.`);
+        }
+        const fee = grossInput * 50n / 10000n;
+        if (fee <= 0n || fee >= grossInput) {
+          throw new Error(`Wallet ${child.id}: amount is too small to cover the 0.5% service fee.`);
+        }
+        const balance = await readChildTokenBalance(child.address, selectedToken.address);
+        if (grossInput > balance) {
+          throw new Error(`Wallet ${child.id}: insufficient ${selectedToken.symbol} balance.`);
+        }
+        return { child, grossInput, netInput: grossInput - fee };
+      }));
 
-      const balance = await readChildTokenBalance(
-        selectedWallet.address,
-        selectedToken.address,
-      );
-      if (grossInput > balance) {
-        throw new Error("Insufficient input-token balance in this child wallet.");
-      }
-
-      const params = new URLSearchParams({
-        tokenIn: selectedToken.address,
-        tokenOut: outputToken.address,
-        amount: netInput.toString(),
-      });
-      const response = await fetch(`/api/ekubo/quote?${params.toString()}`, {
-        cache: "no-store",
-      });
-      const data = await response.json();
-      if (!response.ok || !data?.success || !data?.quote) {
-        throw new Error(data?.error || "Ekubo could not provide a trade quote.");
-      }
-
-      const quote = data.quote as Quote;
-      const nowSeconds = Math.floor(Date.now() / 1000);
-      if (
-        !Number.isSafeInteger(quote.quote_timestamp) ||
-        !quote.quote_timestamp ||
-        quote.quote_timestamp < nowSeconds - 30 ||
-        quote.quote_timestamp > nowSeconds + 5
-      ) {
-        throw new Error("The Ekubo quote is stale, future-dated, or has no timestamp. Request a fresh quote.");
-      }
-
-      const output = BigInt(quote.total_calculated);
-      const minimumOutput = output * (10000n - slippageBps) / 10000n;
-      if (minimumOutput <= 0n || minimumOutput > MAX_U128) {
-        throw new Error("The minimum output is outside the supported range.");
-      }
-
-      const routes = encodeRoutes(
-        quote,
-        selectedToken.address,
-        outputToken.address,
-        netInput,
-      );
-
-      const deadline = BigInt(quote.quote_timestamp + 30);
-      const calls: Call[] = [
-        managerCall("execute_trade", [
-          String(selectedWallet.id),
+      const quoted = await Promise.all(prepared.map(async ({ child, grossInput, netInput }) => {
+        const params = new URLSearchParams({
+          tokenIn: selectedToken.address,
+          tokenOut: outputToken.address,
+          amount: netInput.toString(),
+        });
+        const response = await fetch(`/api/ekubo/quote?${params.toString()}`, { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok || !data?.success || !data?.quote) {
+          throw new Error(data?.error || `Ekubo could not quote Wallet ${child.id}.`);
+        }
+        const quote = data.quote as Quote;
+        const nowSeconds = Math.floor(Date.now() / 1000);
+        if (
+          !Number.isSafeInteger(quote.quote_timestamp) ||
+          !quote.quote_timestamp ||
+          quote.quote_timestamp < nowSeconds - 30 ||
+          quote.quote_timestamp > nowSeconds + 5
+        ) {
+          throw new Error(`Wallet ${child.id}: quote is stale or has no valid timestamp. Try again.`);
+        }
+        const output = BigInt(quote.total_calculated);
+        const minimumOutput = output * (10000n - slippageBps) / 10000n;
+        if (minimumOutput <= 0n || minimumOutput > MAX_U128) {
+          throw new Error(`Wallet ${child.id}: minimum output is outside the supported range.`);
+        }
+        const routes = encodeRoutes(quote, selectedToken.address, outputToken.address, netInput);
+        return managerCall("execute_trade", [
+          String(child.id),
           selectedToken.address,
           outputToken.address,
           grossInput.toString(),
           minimumOutput.toString(),
-          deadline.toString(),
+          String(quote.quote_timestamp + 30),
           ...routes,
-        ]),
-      ];
+        ]);
+      }));
 
-      await submit(calls);
-      setMessage("Trade confirmed. The 0.5% service fee was handled by the child wallet.");
+      const totalInput = prepared.reduce((sum, item) => sum + item.grossInput, 0n);
+      await submit(quoted);
+      setMessage(`Batch Buy confirmed: ${selectedWallets.length} wallets bought ${outputToken.symbol}. Total input: ${formatAmount(totalInput, decimals)} ${selectedToken.symbol}. Each wallet paid its own 0.5% service fee.`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Trade failed.");
+      setMessage(error instanceof Error ? error.message : "Batch Buy failed.");
     } finally {
       setBusy(false);
     }
@@ -511,20 +508,70 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
 
       {["Deposit", "Withdraw", "Trade"].includes(section) && (
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <label className="text-xs font-semibold text-slate-400">
-            Child wallet
-            <select className={fieldClass} value={walletId} onChange={(event) => setWalletId(event.target.value)}>
-              <option value="">Choose wallet</option>
-              {wallets.map((item) => (
-                <option key={item.id} value={String(item.id)}>
-                  Wallet {item.id} · {item.address.slice(0, 8)}…{item.address.slice(-6)}
-                </option>
-              ))}
-            </select>
-          </label>
+          {section !== "Trade" && (
+            <label className="text-xs font-semibold text-slate-400">
+              Child wallet
+              <select className={fieldClass} value={walletId} onChange={(event) => setWalletId(event.target.value)}>
+                <option value="">Choose wallet</option>
+                {wallets.map((item) => (
+                  <option key={item.id} value={String(item.id)}>
+                    Wallet {item.id} · {item.address.slice(0, 8)}…{item.address.slice(-6)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
-          <label className="text-xs font-semibold text-slate-400">
-            {section === "Trade" ? "Input token" : "Token"}
+          {section === "Trade" && (
+            <div className="sm:col-span-2 rounded-xl border border-[#C7A45A]/20 bg-[#0B1525] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-bold text-white">Select wallets for Batch Buy</p>
+                  <p className="mt-1 text-xs text-slate-400">Choose up to 10 wallets and enter a separate buy amount for each.</p>
+                </div>
+                <span className="text-xs font-semibold text-[#D6B66C]">{tradeWalletIds.length}/10 selected</span>
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {wallets.map((item) => {
+                  const id = String(item.id);
+                  const checked = tradeWalletIds.includes(id);
+                  return (
+                    <div key={id} className="rounded-lg border border-white/10 p-3">
+                      <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-white">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={busy || (!checked && tradeWalletIds.length >= 10)}
+                          onChange={(event) => {
+                            setTradeWalletIds((current) => event.target.checked
+                              ? current.length < 10 ? [...current, id] : current
+                              : current.filter((value) => value !== id));
+                          }}
+                          className="h-4 w-4 accent-[#C7A45A]"
+                        />
+                        Wallet {item.id}
+                        <span className="ml-auto text-[10px] font-normal text-slate-500">{item.address.slice(0, 7)}…{item.address.slice(-5)}</span>
+                      </label>
+                      {checked && (
+                        <label className="mt-3 block text-xs font-semibold text-slate-400">
+                          Buy amount ({selectedToken?.symbol ?? "input token"})
+                          <input
+                            className={fieldClass}
+                            inputMode="decimal"
+                            placeholder="0.0"
+                            value={tradeAmounts[id] ?? ""}
+                            disabled={busy}
+                            onChange={(event) => setTradeAmounts((current) => ({ ...current, [id]: event.target.value }))}
+                          />
+                        </label>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {insertBefore}
             <select className={fieldClass} value={tokenAddress} onChange={(event) => setTokenAddress(event.target.value)}>
               <option value="">Choose token</option>
               {tokens.map((item) => (
@@ -549,10 +596,12 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
             </label>
           )}
 
-          <label className="text-xs font-semibold text-slate-400">
-            {section === "Trade" ? "Gross trade amount (includes 0.5% fee)" : "Amount"}
-            <input className={fieldClass} inputMode="decimal" placeholder="0.0" value={amount} onChange={(event) => setAmount(event.target.value)} />
-          </label>
+          {section !== "Trade" && (
+            <label className="text-xs font-semibold text-slate-400">
+              Amount
+              <input className={fieldClass} inputMode="decimal" placeholder="0.0" value={amount} onChange={(event) => setAmount(event.target.value)} />
+            </label>
+          )}
 
           {section === "Trade" && (
             <label className="text-xs font-semibold text-slate-400">
@@ -564,10 +613,10 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
           <div className="sm:col-span-2">
             <button
               className={buttonClass}
-              disabled={busy || !wallets.length || !tokens.length}
+              disabled={busy || !wallets.length || !tokens.length || (section === "Trade" && tradeWalletIds.length === 0)}
               onClick={section === "Deposit" ? deposit : section === "Withdraw" ? withdraw : trade}
             >
-              {busy ? "Waiting for transaction..." : section === "Deposit" ? "Approve and deposit" : section === "Withdraw" ? "Withdraw to main wallet" : "Get quote and trade"}
+              {busy ? "Preparing batch..." : section === "Deposit" ? "Approve and deposit" : section === "Withdraw" ? "Withdraw to main wallet" : "Review quotes and Batch Buy"}
             </button>
           </div>
         </div>
