@@ -21,6 +21,14 @@ function getTokenArray(data: any): EkuboToken[] {
   return [];
 }
 
+function normalizeTokenAddress(address: string): string {
+  try {
+    return BigInt(address).toString(16);
+  } catch {
+    return address.toLowerCase();
+  }
+}
+
 export async function GET(request: Request) {
   void request.url;
   try {
@@ -44,11 +52,15 @@ export async function GET(request: Request) {
     const data = await response.json();
     const indexedTokens = getTokenArray(data);
     const kuboAddress = KUBO_ADDRESS;
-    const kubo = indexedTokens.find((token) => token.address?.toLowerCase() === kuboAddress);
-    const seenAddresses = new Set<string>([kuboAddress]);
+    const kuboAddressKey = normalizeTokenAddress(kuboAddress);
+    const kubo = indexedTokens.find(
+      (token) => typeof token.address === "string" &&
+        normalizeTokenAddress(token.address) === kuboAddressKey,
+    );
+    const seenAddresses = new Set<string>([kuboAddressKey]);
     const uniqueIndexedTokens = indexedTokens.filter((token) => {
       if (typeof token.address !== "string" || !/^0x[0-9a-f]+$/i.test(token.address)) return false;
-      const normalized = token.address.toLowerCase();
+      const normalized = normalizeTokenAddress(token.address);
       if (seenAddresses.has(normalized)) return false;
       seenAddresses.add(normalized);
       return true;
