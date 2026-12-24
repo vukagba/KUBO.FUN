@@ -2,7 +2,7 @@
 
 import PortfolioActivity from "./PortfolioActivity";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Call } from "@starknet-io/types-js";
 import type { WalletWithStarknetFeatures } from
   "@starknet-io/get-starknet-wallet-standard/features";
@@ -36,6 +36,7 @@ type Props = {
   section: string;
   tokens: Token[];
   wallets: ChildWallet[];
+  preferredWalletId?: string;
   onConfirmed: () => void;
 };
 
@@ -201,7 +202,7 @@ function formatAmount(value: bigint, decimals: number): string {
   return fraction ? `${whole}.${fraction}` : whole.toString();
 }
 
-export default function PortfolioActions({ section, tokens, wallets, onConfirmed }: Props) {
+export default function PortfolioActions({ section, tokens, wallets, preferredWalletId, onConfirmed }: Props) {
   const { wallet, account } = useWallet();
   const [walletId, setWalletId] = useState("");
   const [tokenAddress, setTokenAddress] = useState("");
@@ -211,6 +212,12 @@ export default function PortfolioActions({ section, tokens, wallets, onConfirmed
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [transactionHash, setTransactionHash] = useState("");
+
+  useEffect(() => {
+    if (preferredWalletId && wallets.some((item) => String(item.id) === preferredWalletId)) {
+      setWalletId(preferredWalletId);
+    }
+  }, [preferredWalletId, wallets]);
 
   const selectedWallet = useMemo(
     () => wallets.find((item) => String(item.id) === walletId) ?? null,
