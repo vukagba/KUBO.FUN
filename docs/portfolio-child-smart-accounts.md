@@ -1,12 +1,12 @@
-# Portfolio and Treasury Manager: Child Smart Accounts
+# Portfolio and Treasury Manager: Public Child Smart Accounts
 
 ## Status
 
 Design and implementation gate. This document does not authorize a contract deployment, account deployment, transaction, or movement of funds.
 
-## Confirmed owner and admin wallet
+## Confirmed platform owner and admin
 
-The user explicitly directs that the **Braavos / BravoOS wallet is both the owner and admin authority for the new child smart accounts**:
+The user explicitly directs that the **Braavos / BravoOS wallet is the KuboFun platform owner and admin authority**:
 
 - Wallet: `0x044d86a399a8c11f905c362a863bbe981bf7315c07d40e8f5784950b5f1f4066`.
 - Account type: Braavos API account, Cairo v2+.
@@ -15,31 +15,45 @@ The user explicitly directs that the **Braavos / BravoOS wallet is both the owne
 - Signers: one Stark signer with that public key; no secp256r1 or WebAuthn signers.
 - Multisig threshold: `0x0` (reported explorer output; do not infer additional multisig semantics from this value).
 
-The user separately identified Ready X wallet `0x06Ea2057975f9d7f495EE70F5911fce1f402fD560CB29D575ff2a927EA013684`, but explicitly says **not** to use it as owner or admin for this feature. Do not substitute Ready X into the ownership design.
+The user separately identified Ready X wallet `0x06Ea2057975f9d7f495EE70F5911fce1f402fD560CB29D575ff2a927EA013684`, but explicitly says **not** to use it as owner or admin for this feature.
+
+## Public-user custody model (mandatory)
+
+Braavos is the **platform-level owner/admin**, not the beneficial owner of every user's funds.
+
+- Braavos administers platform-level contracts and privileged platform configuration.
+- Each public user is the owner of their own child smart accounts and controls that user's funds, recovery, and session authorization.
+- A user may authorize a restricted session key for that user's own 24/7 automated trades.
+- Braavos must not have an arbitrary withdrawal, transfer, session-rotation, or ownership-takeover path into user child accounts.
+- Platform admin functions must be separated from per-user custody functions. Emergency platform controls must not become a backdoor to user funds.
+- No private user key, seed phrase, or signature is collected by the platform.
+- Existing child vaults and balances remain untouched; no automatic migration or sweep.
+
+This separation is required so the tool remains usable by everyone rather than only the platform administrator, while preserving non-custodial user control.
 
 ## Product requirements
 
 - Every newly created child wallet must be a Starknet account contract so its address is the top-level transaction sender.
-- The Braavos/BravoOS wallet above is the root owner and admin authority for each new child smart account.
-- Each child account must verify owner-authorized transactions using the confirmed Stark-curve public key, or a rigorously verified compatible owner-signature flow. Do not assume the Braavos account address itself is a signing key.
+- Braavos is the platform owner/admin identity for platform contracts and platform-level settings.
+- Each new child smart account is owned by the public user who creates it, not by the platform admin.
+- Child-account owner authorization must be supported by a verified wallet-compatible signer handoff. Do not assume a Braavos account address is itself a signing key.
 - A separately generated session key may submit automated trades 24/7, but must not gain owner authority.
-- The Braavos owner/admin authority must be able to authorize and revoke sessions and recover child balances at any time.
-- The existing PortfolioManager and UserTradingWallet contracts remain available for already-created wallets.
-- No existing balances are migrated or swept automatically.
-- Preserve the existing 0.5% service fee, wallet tiers, continuous 1,000,000 KUBO eligibility for ordinary users' wallets 4-100, admin exemption, and unrestricted recovery.
+- The child owner can authorize/revoke sessions and recover their own balances at any time.
+- Preserve the existing 0.5% service fee, wallet tiers, continuous 1,000,000 KUBO eligibility for ordinary users' wallets 4-100, admin exemption for platform admin wallet limits, and unrestricted recovery.
 
 ## Required account model
 
 Each new child is an account contract with:
-1. Owner authority rooted in the confirmed Braavos Stark signer.
-2. A session-key registry controlled only by the Braavos owner/admin authority.
+1. Per-user owner authority established at child creation.
+2. A session-key registry controlled only by that child owner.
 3. A restricted execution path for Ekubo swaps.
 4. On-chain spending limits and session expiry/revocation.
-5. A recovery path available only to the Braavos owner/admin authority.
+5. A recovery path available only to that child owner.
+6. No platform-admin method that can withdraw user assets or silently replace the child owner.
 
 The account's own address must call Ekubo Core. A design that calls the existing UserTradingWallet from the account is insufficient because the downstream vault would remain the caller for the swap.
 
-Implementation must carefully distinguish validating the Braavos Stark public-key signature from validating a transaction submitted by the Braavos account contract. The Braavos account address is not interchangeable with its public key. Confirm the intended owner-signature handoff and Starknet account execution flow against the actual Braavos account behavior before finalizing the contract interface.
+Implementation must carefully distinguish validating a user's wallet signature from validating a transaction submitted by the user's account contract. The platform's Braavos public key is not a universal signer for all users and must not be installed as every user's child owner.
 
 ## Session-key policy
 
@@ -69,10 +83,11 @@ Session validation must reject malformed signatures, expired/revoked keys, unapp
 - SNIP-X (Session Keys for Smart Accounts) is currently a draft, not a finalized standard. It is a useful design reference, but its exact interface and security requirements must be independently reviewed before adoption.
 - Use the repository's pinned Ekubo interfaces and preserve callback invariants from the existing UserTradingWallet.
 - Do not add an OpenZeppelin account dependency until its version is confirmed compatible with the project's Cairo and Starknet versions.
+- Verify the actual supported wallet-standard flow for users to authorize transactions from child account addresses. Do not promise generic child-account signing until the browser wallet integration is proven.
 
 ## Test gates before any deployment proposal
 
-1. Owner signer accepts valid Braavos-owner authorization and rejects invalid signatures.
+1. A user's owner signer accepts valid owner authorization and rejects invalid signatures.
 2. Session signer can trade only within its exact permissions and limits.
 3. Session signer cannot withdraw, transfer, approve, rotate owner, change sessions, upgrade, or self-call.
 4. Revocation takes effect immediately on-chain.
@@ -81,9 +96,10 @@ Session validation must reject malformed signatures, expired/revoked keys, unapp
 7. Each swap's transaction sender is the child account address.
 8. 0.5% fee is charged exactly once per trade.
 9. KUBO eligibility and wallet limits match existing rules.
-10. Recovery works below the KUBO threshold and is Braavos-owner-only.
-11. Existing vaults and balances remain untouched.
-12. Account deployment, funding, and migration require separate explicit approval.
+10. Recovery works below the KUBO threshold and is child-owner-only.
+11. Platform admin cannot withdraw or seize user child-account balances.
+12. Existing vaults and balances remain untouched.
+13. Account deployment, funding, and migration require separate explicit approval.
 
 ## Current verified repository baseline
 
