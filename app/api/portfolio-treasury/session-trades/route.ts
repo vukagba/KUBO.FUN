@@ -165,19 +165,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Smart-account manager is not configured yet." }, { status: 503 });
     }
 
-    const [ownerResult, publicKeyResult, expiryResult, managerResult, walletIdResult] = await Promise.all([
+    const [ownerResult, publicKeyResult, expiryResult, managerResult, walletIdResult, registeredResult] = await Promise.all([
       provider.callContract({ contractAddress: accountAddress, entrypoint: "get_owner", calldata: [] }),
       provider.callContract({ contractAddress: accountAddress, entrypoint: "get_session_public_key", calldata: [] }),
       provider.callContract({ contractAddress: accountAddress, entrypoint: "get_session_expiry", calldata: [] }),
       provider.callContract({ contractAddress: accountAddress, entrypoint: "get_manager", calldata: [] }),
       provider.callContract({ contractAddress: accountAddress, entrypoint: "get_wallet_id", calldata: [] }),
+      provider.callContract({
+        contractAddress: managerAddress,
+        entrypoint: "is_registered_wallet",
+        calldata: [ownerAddress, accountAddress],
+      }),
     ]);
     const walletId = Number(BigInt(walletIdResult[0] ?? "0"));
-    const registeredWallet = await provider.callContract({
-      contractAddress: managerAddress,
-      entrypoint: "get_wallet",
-      calldata: [ownerAddress, String(walletId)],
-    });
 
     const onchainExpiry = BigInt(expiryResult[0] ?? "0");
     const expectedExpiry = BigInt(Math.floor(new Date(session.expires_at).getTime() / 1000));
@@ -186,7 +186,7 @@ export async function POST(request: NextRequest) {
       normalizeFelt(publicKeyResult[0]) !== normalizeFelt(session.session_public_key) ||
       normalizeAddress(managerResult[0]) !== managerAddress ||
       !Number.isSafeInteger(walletId) || walletId < 1 ||
-      normalizeAddress(registeredWallet[0]) !== accountAddress ||
+      BigInt(registeredResult[0] ?? "0") === 0n ||
       onchainExpiry <= BigInt(nowSeconds) ||
       (onchainExpiry > expectedExpiry ? onchainExpiry - expectedExpiry : expectedExpiry - onchainExpiry) > 60n
     ) {
