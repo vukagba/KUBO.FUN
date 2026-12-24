@@ -12,6 +12,7 @@ import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 const KUBO_TOKEN_ADDRESS = "0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4";
 const STRK_TOKEN_ADDRESS = KUBO_CHAIN_CONFIG.mainnet.strk;
 import PortfolioActions from "./PortfolioActions";
+import PortfolioBulkActions from "./PortfolioBulkActions";
 import PortfolioActivity from "./PortfolioActivity";
 import {
   readPortfolioOverview,
@@ -28,9 +29,9 @@ type Token = {
   logoUrl?: string | null;
 };
 
-type Section = "Overview" | "Deposit" | "Withdraw" | "Trade" | "Activity";
+type Section = "Overview" | "Deposit" | "Withdraw" | "Trade" | "Sweep" | "Distribute" | "Activity";
 
-const sections: Section[] = ["Overview", "Deposit", "Withdraw", "Trade", "Activity"];
+const sections: Section[] = ["Overview", "Deposit", "Withdraw", "Trade", "Sweep", "Distribute", "Activity"];
 
 const mainNavigation = [
   ["Home", "/"], ["Explore", "/markets"], ["Swap", "/swap"],
@@ -47,6 +48,8 @@ function NavIcon({ section }: { section: Section }) {
     Deposit: "M12 3v13m-5-5 5 5 5-5M4 20h16",
     Withdraw: "M12 21V8m-5 5 5-5 5 5M4 4h16",
     Trade: "M4 7h15l-4-4m5 14H5l4 4",
+    Sweep: "M4 12h16m-6-6 6 6-6 6M4 5v14",
+    Distribute: "M12 3v18m-7-7 7 7 7-7M5 7h14",
     Activity: "M4 19V5m0 14h16M7 14l4-4 3 3 5-7",
   };
   return (
@@ -66,6 +69,7 @@ export default function PortfolioTreasuryPage() {
   const [portfolio, setPortfolio] = useState<PortfolioOverview | null>(null);
   const [childBalances, setChildBalances] = useState<Record<number, bigint>>({});
   const [coreBalances, setCoreBalances] = useState<Record<number, { kubo: bigint | null; strk: bigint | null }>>({});
+  const [mainWalletBalances, setMainWalletBalances] = useState<Record<string, bigint | null>>({});
   const [portfolioLoading, setPortfolioLoading] = useState(false);
   const [portfolioError, setPortfolioError] = useState("");
   const [portfolioRefresh, setPortfolioRefresh] = useState(0);
@@ -103,13 +107,26 @@ export default function PortfolioTreasuryPage() {
             decimals: Number(item.decimals ?? 18),
             logo_url: item.logo_url || item.logoUrl || null,
           })) as Token[];
-        valid.sort((a, b) => a.symbol === "KUBO" ? -1 : b.symbol === "KUBO" ? 1 : a.symbol.localeCompare(b.symbol));
-        setTokens(valid);
-        const featured = valid.find((token) => token.symbol.toUpperCase() === "KUBO");
-        if (featured) setSelectedToken(featured.address);
+        const withCoreTokens = [...valid];
+        if (!withCoreTokens.some((token) => token.address.toLowerCase() === KUBO_TOKEN_ADDRESS.toLowerCase())) {
+          withCoreTokens.push({ address: KUBO_TOKEN_ADDRESS, name: "KuboFun", symbol: "KUBO", decimals: 18 });
+        }
+        if (!withCoreTokens.some((token) => token.address.toLowerCase() === STRK_TOKEN_ADDRESS.toLowerCase())) {
+          withCoreTokens.push({ address: STRK_TOKEN_ADDRESS, name: "Starknet", symbol: "STRK", decimals: 18 });
+        }
+        withCoreTokens.sort((a, b) => a.symbol.toUpperCase() === "KUBO" ? -1 : b.symbol.toUpperCase() === "KUBO" ? 1 : a.symbol.localeCompare(b.symbol));
+        setTokens(withCoreTokens);
+        const featured = withCoreTokens.find((token) => token.symbol.toUpperCase() === "KUBO");
+        setSelectedToken(featured?.address ?? KUBO_TOKEN_ADDRESS);
       })
       .catch(() => {
-        if (active) setTokens([]);
+        if (active) {
+          setTokens([
+            { address: KUBO_TOKEN_ADDRESS, name: "KuboFun", symbol: "KUBO", decimals: 18 },
+            { address: STRK_TOKEN_ADDRESS, name: "Starknet", symbol: "STRK", decimals: 18 },
+          ]);
+          setSelectedToken(KUBO_TOKEN_ADDRESS);
+        }
       })
       .finally(() => {
         if (active) setTokenLoading(false);
@@ -117,7 +134,36 @@ export default function PortfolioTreasuryPage() {
     return () => { active = false; };
   }, []);
 
-  const selected = useMemo(
+  useEffect(() => {
+    let active = true;
+    setMainWalletBalances({});
+    if (!account?.address || tokens.length === 0) return () => { active = false; };
+
+    const loadMainWalletBalances = async () => {
+      const results: Record<string, bigint | null> = {};
+      // Keep RPC calls in small batches and isolate unsupported token read failures.
+      for (let offset = 0; offset < tokens.length; offset += 8) {
+        const batch = await Promise.all(
+          tokens.slice(offset, offset + 8).map(async (token) => {
+            try {
+              const balance = await readChildTokenBalance(account.address, token.address);
+              return [token.address.toLowerCase(), balance] as const;
+            } catch {
+              return [token.address.toLowerCase(), null] as const;
+            }
+          }),
+        );
+        for (const [address, balance] of batch) results[address] = balance;
+        if (!active) return;
+      }
+      if (active) setMainWalletBalances(results);
+    };
+
+    void loadMainWalletBalances();
+    return () => { active = false; };
+  }, [account?.address, tokens, portfolioRefresh]);
+
+    const selected = useMemo(
     () => tokens.find((token) => token.address === selectedToken) || null,
     [tokens, selectedToken],
   );
@@ -152,8 +198,6 @@ export default function PortfolioTreasuryPage() {
         if (!active) return;
         setPortfolio(overview);
 
-        if (!selected) return;
-
         const balances: Record<number, bigint> = {};
         const core: Record<number, { kubo: bigint | null; strk: bigint | null }> = {};
 
@@ -162,7 +206,7 @@ export default function PortfolioTreasuryPage() {
           const batch = await Promise.all(
             overview.wallets.slice(offset, offset + 8).map(async (wallet) => {
               const [selectedResult, kuboResult, strkResult] = await Promise.allSettled([
-                readChildTokenBalance(wallet.address, selected.address),
+                selected ? readChildTokenBalance(wallet.address, selected.address) : Promise.resolve(null),
                 readChildTokenBalance(wallet.address, KUBO_TOKEN_ADDRESS),
                 readChildTokenBalance(wallet.address, STRK_TOKEN_ADDRESS),
               ]);
@@ -216,7 +260,31 @@ export default function PortfolioTreasuryPage() {
     return fractionText ? `${whole.toLocaleString()}.${fractionText}` : whole.toLocaleString();
   }
 
-  const totalSelectedBalance = Object.values(childBalances).reduce(
+  function formatFullTokenAmount(raw: bigint, decimals = 18) {
+    const safeDecimals = Math.max(0, Math.min(decimals, 36));
+    const scale = 10n ** BigInt(safeDecimals);
+    const whole = raw / scale;
+    const fraction = safeDecimals > 0
+      ? (raw % scale).toString().padStart(safeDecimals, "0").replace(/0+$/, "")
+      : "";
+    return fraction ? `${whole.toLocaleString()}.${fraction}` : whole.toLocaleString();
+  }
+
+  const mainWalletTokenRows = tokens
+    .filter((token) => {
+      const address = token.address.toLowerCase();
+      const balance = mainWalletBalances[address];
+      return address === KUBO_TOKEN_ADDRESS.toLowerCase() ||
+        address === STRK_TOKEN_ADDRESS.toLowerCase() ||
+        (balance !== null && balance !== undefined && balance > 0n);
+    })
+    .sort((a, b) => {
+      const rank = (token: Token) => token.address.toLowerCase() === KUBO_TOKEN_ADDRESS.toLowerCase()
+        ? 0 : token.address.toLowerCase() === STRK_TOKEN_ADDRESS.toLowerCase() ? 1 : 2;
+      return rank(a) - rank(b) || a.symbol.localeCompare(b.symbol);
+    });
+
+    const totalSelectedBalance = Object.values(childBalances).reduce(
     (total, balance) => total + balance,
     0n,
   );
@@ -242,7 +310,7 @@ export default function PortfolioTreasuryPage() {
           <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">Workspace</p>
           <nav className="flex flex-col gap-2">
             {sections.map((item) => (
-              <button key={item} onClick={() => setSection(item)}
+              <button key={item} onClick={() => setSection(item)} aria-current={section === item ? "page" : undefined} data-pt-nav-active={section === item ? "true" : "false"}
                 className={`flex h-12 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold transition ${
                   section === item
                     ? "border border-[#C7A45A]/25 bg-[#C7A45A]/10 text-[#E5C77E]"
@@ -289,9 +357,9 @@ export default function PortfolioTreasuryPage() {
             </div>
 
             <nav className="mb-6 flex gap-2 overflow-x-auto pb-1 lg:hidden">{mainNavigation.map(([label, href]) => <Link key={href} href={href} className="shrink-0 rounded-xl border border-white/[0.08] px-3 py-2.5 text-xs font-semibold text-slate-400 hover:border-[#C7A45A]/40 hover:text-[#E5C77E]">{label}</Link>)}</nav>
-            <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
               {sections.map((item) => (
-                <button key={item} onClick={() => setSection(item)}
+                <button key={item} onClick={() => setSection(item)} aria-current={section === item ? "page" : undefined} data-pt-nav-active={section === item ? "true" : "false"}
                   className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-xs font-semibold transition sm:text-sm ${
                     section === item
                       ? "border-[#C7A45A]/40 bg-[#C7A45A]/10 text-[#E5C77E]"
@@ -322,6 +390,46 @@ export default function PortfolioTreasuryPage() {
                     </div>
                     <span className="rounded-full border border-emerald-500/20 bg-emerald-500/[0.08] px-3 py-1.5 text-[10px] font-semibold text-emerald-300">Wallet connected</span>
                   </div>
+                </section>
+
+                <section className="mb-6 rounded-2xl border border-[#C7A45A]/25 bg-[#111D30] p-5 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#D6B66C]">Main wallet balances</p>
+                      <p className="mt-1 text-xs text-slate-400">Tokens held directly by your connected wallet, separate from child-wallet funds.</p>
+                    </div>
+                    <span className="text-[10px] font-semibold text-slate-500">{tokenLoading ? "Loading supported tokens…" : `${mainWalletTokenRows.length} assets shown`}</span>
+                  </div>
+                  {tokenLoading || (Object.keys(mainWalletBalances).length === 0 && tokens.length > 0) ? (
+                    <p className="mt-4 text-sm text-slate-400">Loading main wallet balances…</p>
+                  ) : (
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {mainWalletTokenRows.map((token) => {
+                        const balance = mainWalletBalances[token.address.toLowerCase()];
+                        return (
+                          <div key={token.address} className="rounded-xl border border-white/[0.08] bg-[#0B1525] p-4">
+                            <div className="flex items-center gap-3">
+                              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-[#17263A] text-xs font-bold text-[#E5C77E]">
+                                <span>{token.symbol.slice(0, 3)}</span>
+                                {(token.logo_url || token.logoUrl) && <img src={token.logo_url || token.logoUrl || ""} alt={`${token.symbol} logo`} loading="lazy" className="absolute inset-0 h-full w-full rounded-full object-cover" onError={(event) => { event.currentTarget.style.display = "none"; }} />}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-white">{token.symbol}</p>
+                                <p className="text-[10px] text-slate-500">{token.name}</p>
+                              </div>
+                            </div>
+                            <p className="mt-3 break-all text-lg font-bold tracking-tight text-[#E5C77E]">
+                              {balance === null || balance === undefined ? "Balance unavailable" : formatFullTokenAmount(balance, token.decimals)}
+                            </p>
+                            <p className="mt-1 text-[10px] text-slate-500">Main wallet · {shortAddress(token.address)}</p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {!tokenLoading && mainWalletTokenRows.length === 0 && (
+                    <p className="mt-4 text-sm text-slate-400">No non-zero supported token balances found. KUBO and STRK will still appear when their balance reads finish.</p>
+                  )}
                 </section>
 
                 <div className="mb-5 grid gap-3 sm:grid-cols-2">
@@ -359,9 +467,11 @@ export default function PortfolioTreasuryPage() {
                         {managerAddress ? "Manager configured" : "Awaiting deployment"}
                       </span>
                     </div>
-                    <div className="mt-7 grid grid-cols-2 gap-3">
+                    <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">
                       <button onClick={() => setSection("Deposit")} className="rounded-xl bg-[#C7A45A] px-4 py-3 text-sm font-bold text-[#101A2A]">Deposit</button>
                       <button onClick={() => setSection("Withdraw")} className="rounded-xl border border-white/10 px-4 py-3 text-sm font-bold text-white">Withdraw</button>
+                      <button onClick={() => setSection("Sweep")} className="rounded-xl border border-[#C7A45A]/30 px-4 py-3 text-sm font-bold text-[#E5C77E]">Sweep</button>
+                      <button onClick={() => setSection("Distribute")} className="rounded-xl border border-[#C7A45A]/30 px-4 py-3 text-sm font-bold text-[#E5C77E]">Distribute</button>
                     </div>
                   </section>
 
@@ -387,13 +497,22 @@ export default function PortfolioTreasuryPage() {
                   </section>
                 </div>
 
-                <PortfolioActions
-                  section={section}
-                  tokens={tokens}
-                  wallets={portfolio?.wallets ?? []}
-                  preferredWalletId={actionWalletId}
-                  onConfirmed={() => setPortfolioRefresh((value) => value + 1)}
-                />
+                {section === "Sweep" || section === "Distribute" ? (
+                  <PortfolioBulkActions
+                    section={section}
+                    tokens={tokens}
+                    wallets={portfolio?.wallets ?? []}
+                    onConfirmed={() => setPortfolioRefresh((value) => value + 1)}
+                  />
+                ) : (
+                  <PortfolioActions
+                    section={section}
+                    tokens={tokens}
+                    wallets={portfolio?.wallets ?? []}
+                    preferredWalletId={actionWalletId}
+                    onConfirmed={() => setPortfolioRefresh((value) => value + 1)}
+                  />
+                )}
 
                 <section className="mt-5 rounded-2xl border border-white/[0.09] bg-[#111D30] p-5 sm:p-7">
                   <div className="flex flex-wrap items-center justify-between gap-3">

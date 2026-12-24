@@ -1345,3 +1345,164 @@ html[data-theme="light"] .portfolio-treasury [class*="text-[#D6B66C]"],
 html.light .portfolio-treasury [class*="text-[#D6B66C]"] {
   color: #9A7028 !important;
 }
+
+
+/* Global sidebar: every interactive state follows the selected theme. */
+html.dark #global-sidebar,
+html[data-theme="dark"] #global-sidebar {
+  background: rgba(13, 25, 42, .97) !important;
+  color: #F4F0E6 !important;
+  border-right-color: rgba(216, 182, 108, .22) !important;
+}
+html.dark #global-sidebar > p,
+html[data-theme="dark"] #global-sidebar > p {
+  color: #8F9DB0 !important;
+}
+html.dark #global-sidebar .kubofun-sidebar-link,
+html[data-theme="dark"] #global-sidebar .kubofun-sidebar-link {
+  color: #AAB7C8 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+}
+html.dark #global-sidebar .kubofun-sidebar-link:hover,
+html.dark #global-sidebar .kubofun-sidebar-link:focus-visible,
+html[data-theme="dark"] #global-sidebar .kubofun-sidebar-link:hover,
+html[data-theme="dark"] #global-sidebar .kubofun-sidebar-link:focus-visible {
+  color: #F4F0E6 !important;
+  background: rgba(216, 182, 108, .10) !important;
+  border-color: rgba(216, 182, 108, .28) !important;
+}
+html.dark #global-sidebar .kubofun-sidebar-link-active,
+html.dark #global-sidebar .kubofun-sidebar-link[aria-current="page"],
+html[data-theme="dark"] #global-sidebar .kubofun-sidebar-link-active,
+html[data-theme="dark"] #global-sidebar .kubofun-sidebar-link[aria-current="page"] {
+  color: #F4E5BD !important;
+  background: rgba(216, 182, 108, .14) !important;
+  border-color: rgba(216, 182, 108, .30) !important;
+  box-shadow: inset 3px 0 0 #D6B66C !important;
+}
+html.dark #global-sidebar .kubofun-sidebar-link svg,
+html[data-theme="dark"] #global-sidebar .kubofun-sidebar-link svg {
+  color: currentColor !important;
+}
+html.dark #global-sidebar a:focus-visible,
+html[data-theme="dark"] #global-sidebar a:focus-visible {
+  outline: 2px solid #D6B66C !important;
+  outline-offset: 2px !important;
+}
+
+html.light #global-sidebar,
+html[data-theme="light"] #global-sidebar {
+  background: rgba(255, 255, 255, .98) !important;
+  color: #202938 !important;
+  border-right-color: #E1E5EB !important;
+  box-shadow: 8px 0 28px rgba(28, 36, 48, .04) !important;
+}
+html.light #global-sidebar > p,
+html[data-theme="light"] #global-sidebar > p {
+  color: #8992A0 !important;
+}
+html.light #global-sidebar .kubofun-sidebar-link,
+html[data-theme="light"] #global-sidebar .kubofun-sidebar-link {
+  color: #596579 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+}
+html.light #global-sidebar .kubofun-sidebar-link:hover,
+html.light #global-sidebar .kubofun-sidebar-link:focus-visible,
+html[data-theme="light"] #global-sidebar .kubofun-sidebar-link:hover,
+html[data-theme="light"] #global-sidebar .kubofun-sidebar-link:focus-visible {
+  color: #202938 !important;
+  background: #F3F5F8 !important;
+  border-color: #E1E5EB !important;
+}
+html.light #global-sidebar .kubofun-sidebar-link-active,
+html.light #global-sidebar .kubofun-sidebar-link[aria-current="page"],
+html[data-theme="light"] #global-sidebar .kubofun-sidebar-link-active,
+html[data-theme="light"] #global-sidebar .kubofun-sidebar-link[aria-current="page"] {
+  color: #705322 !important;
+  background: #F6F0E2 !important;
+  border-color: #E8D8B5 !important;
+  box-shadow: inset 3px 0 0 #B58A3B !important;
+}
+html.light #global-sidebar .kubofun-sidebar-link svg,
+html[data-theme="light"] #global-sidebar .kubofun-sidebar-link svg {
+  color: currentColor !important;
+}
+html.light #global-sidebar a:focus-visible,
+html[data-theme="light"] #global-sidebar a:focus-visible {
+  outline: 2px solid #B58A3B !important;
+  outline-offset: 2px !important;
+}
+
+/* Keep the logo, sidebar links and all pointer/keyboard states above theme overlays. */
+#global-sidebar a,
+#global-sidebar button {
+  -webkit-tap-highlight-color: transparent;
+  transition: color .18s ease, background-color .18s ease,
+    border-color .18s ease, box-shadow .18s ease !important;
+}
+
+
+/* Portfolio navigation and controls: selected theme applies to every state. */
+.portfolio-treasury button:focus-visible,
+.portfolio-treasury a:focus-visible,
+.portfolio-treasury input:focus-visible,
+.portfolio-treasury select:focus-visible {
+  outline: 2px solid #D6B66C !important;
+  outline-offset: 2px !important;
+}
+.portfolio-treasury aside nav button,
+.portfolio-treasury nav a {
+  transition: color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease !important;
+}
+html.dark .portfolio-treasury aside nav button[data-pt-nav-active="true"],
+html[data-theme="dark"] .portfolio-treasury aside nav button[data-pt-nav-active="true"],
+html.dark .portfolio-treasury nav button[data-pt-nav-active="true"],
+html[data-theme="dark"] .portfolio-treasury nav button[data-pt-nav-active="true"] {
+  color: #F4E5BD !important;
+  background: rgba(216,182,108,.14) !important;
+  border-color: rgba(216,182,108,.34) !important;
+}
+html.dark .portfolio-treasury aside nav button:hover:not([data-pt-nav-active="true"]),
+html.dark .portfolio-treasury aside nav button:focus-visible:not([data-pt-nav-active="true"]),
+html[data-theme="dark"] .portfolio-treasury aside nav button:hover:not([data-pt-nav-active="true"]),
+html[data-theme="dark"] .portfolio-treasury aside nav button:focus-visible:not([data-pt-nav-active="true"]),
+html.dark .portfolio-treasury nav button:hover:not([data-pt-nav-active="true"]),
+html[data-theme="dark"] .portfolio-treasury nav button:hover:not([data-pt-nav-active="true"]) {
+  color: #F4F0E6 !important;
+  background: rgba(216,182,108,.08) !important;
+  border-color: rgba(216,182,108,.22) !important;
+}
+html.light .portfolio-treasury aside nav button[data-pt-nav-active="true"],
+html[data-theme="light"] .portfolio-treasury aside nav button[data-pt-nav-active="true"],
+html.light .portfolio-treasury nav button[data-pt-nav-active="true"],
+html[data-theme="light"] .portfolio-treasury nav button[data-pt-nav-active="true"] {
+  color: #705322 !important;
+  background: #F6F0E2 !important;
+  border-color: #E8D8B5 !important;
+}
+html.light .portfolio-treasury aside nav button:hover:not([data-pt-nav-active="true"]),
+html.light .portfolio-treasury aside nav button:focus-visible:not([data-pt-nav-active="true"]),
+html[data-theme="light"] .portfolio-treasury aside nav button:hover:not([data-pt-nav-active="true"]),
+html[data-theme="light"] .portfolio-treasury aside nav button:focus-visible:not([data-pt-nav-active="true"]),
+html.light .portfolio-treasury nav button:hover:not([data-pt-nav-active="true"]),
+html[data-theme="light"] .portfolio-treasury nav button:hover:not([data-pt-nav-active="true"]) {
+  color: #202938 !important;
+  background: #F3F5F8 !important;
+  border-color: #E1E5EB !important;
+}
+html.light .portfolio-treasury nav a,
+html[data-theme="light"] .portfolio-treasury nav a {
+  color: #596579 !important;
+}
+html.light .portfolio-treasury nav a:hover,
+html[data-theme="light"] .portfolio-treasury nav a:hover {
+  color: #705322 !important;
+  background: #F6F0E2 !important;
+}
+html.dark .portfolio-treasury nav a:hover,
+html[data-theme="dark"] .portfolio-treasury nav a:hover {
+  color: #F4E5BD !important;
+  background: rgba(216,182,108,.08) !important;
+}
