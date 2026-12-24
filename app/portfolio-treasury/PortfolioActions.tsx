@@ -192,6 +192,13 @@ function encodeRoutes(
   return calldata;
 }
 
+function formatExactAmount(value: bigint, decimals: number): string {
+  const scale = 10n ** BigInt(decimals);
+  const whole = value / scale;
+  const fraction = (value % scale).toString().padStart(decimals, "0").replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : whole.toString();
+}
+
 function formatAmount(value: bigint, decimals: number): string {
   const scale = 10n ** BigInt(decimals);
   const whole = value / scale;
@@ -223,6 +230,7 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
     totalInput: string;
     inputSymbol: string;
     outputSymbol: string;
+    expiresAt: number;
   } | null>(null);
 
   useEffect(() => {
@@ -457,13 +465,14 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
         calls: quoted.map((item) => item.call),
         rows: prepared.map((item, index) => ({
           walletId: String(item.child.id),
-          input: formatAmount(item.grossInput, decimals),
+          input: formatExactAmount(item.grossInput, decimals),
           expectedOutput: formatAmount(quoted[index].expectedOutput, Math.max(0, Math.min(outputToken.decimals ?? 18, 36))),
           minimumOutput: formatAmount(quoted[index].minimumOutput, Math.max(0, Math.min(outputToken.decimals ?? 18, 36))),
         })),
-        totalInput: formatAmount(totalInput, decimals),
+        totalInput: formatExactAmount(totalInput, decimals),
         inputSymbol: selectedToken.symbol,
         outputSymbol: outputToken.symbol,
+        expiresAt: Math.min(...quoted.map((item) => item.quoteTimestamp + 30)),
       });
       setMessage("Quotes are ready. Review each wallet amount and minimum output, then confirm the single batch transaction.");
     } catch (error) {
@@ -479,6 +488,10 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
     setMessage("");
     setTransactionHash("");
     try {
+      if (Math.floor(Date.now() / 1000) >= preparedBatch.expiresAt) {
+        setPreparedBatch(null);
+        throw new Error("These Ekubo quotes have expired. Get a fresh batch quote before confirming.");
+      }
       await submit(preparedBatch.calls);
       setMessage(`Batch Buy confirmed: ${preparedBatch.rows.length} wallets bought ${preparedBatch.outputSymbol}. Total input: ${preparedBatch.totalInput} ${preparedBatch.inputSymbol}. Each wallet paid its own 0.5% service fee.`);
       setPreparedBatch(null);
