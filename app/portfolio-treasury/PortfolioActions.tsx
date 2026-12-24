@@ -221,7 +221,7 @@ function TokenPicker({ label, tokens, value, onChange, excludeAddress = "" }: {
   return (
     <div className="relative text-xs font-semibold text-slate-400">
       {label}
-      <button type="button" className={fieldClass} onClick={() => setOpen((current) => !current)} aria-expanded={open}>
+      <button type="button" className="mt-2 w-full rounded-xl border border-white/10 bg-[#0B1525] px-3 py-3 text-sm text-white outline-none focus:border-[#C7A45A]/60" onClick={() => setOpen((current) => !current)} aria-expanded={open}>
         <span className="flex min-w-0 items-center gap-3 text-left">
           <span className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#17263A] text-[10px] font-bold text-[#E5C77E]">
             {selected?.symbol.slice(0, 3) || "?"}
@@ -245,10 +245,8 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
   const { wallet, account } = useWallet();
   const isAdmin = account?.address?.toLowerCase() === "0x044d86a399a8c11f905c362a863bbe981bf7315c07d40e8f5784950b5f1f4066";
   const maxBatchWallets = isAdmin ? 10 : Math.min(10, Math.max(0, 100 - wallets.length));
-  const [walletId, setWalletId] = useState("");
   const [tokenAddress, setTokenAddress] = useState("");
   const [outputAddress, setOutputAddress] = useState("");
-  const [amount, setAmount] = useState("");
   const [slippage, setSlippage] = useState("1");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -282,11 +280,6 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
     }
   }, [preferredWalletId, wallets]);
 
-  const selectedWallet = useMemo(
-    () => wallets.find((item) => String(item.id) === walletId) ?? null,
-    [wallets, walletId],
-  );
-
   const selectedToken = useMemo(
     () => tokens.find((item) => item.address.toLowerCase() === tokenAddress.toLowerCase()) ?? null,
     [tokens, tokenAddress],
@@ -297,18 +290,6 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
     [tokens, outputAddress],
   );
 
-  function tokenOptionLabel(token: Token) {
-    const duplicate = tokens.filter((item) =>
-      item.symbol.toLowerCase() === token.symbol.toLowerCase() &&
-      item.name.toLowerCase() === token.name.toLowerCase()
-    ).length > 1;
-    const short = token.address.length > 16
-      ? `${token.address.slice(0, 8)}…${token.address.slice(-6)}`
-      : token.address;
-    return duplicate
-      ? `${token.symbol} — ${token.name} (${short})`
-      : `${token.symbol} — ${token.name}`;
-  }
 
   async function submit(calls: Call[]) {
     if (!wallet || !account?.address) {
