@@ -11,7 +11,7 @@ type EkuboToken = {
 const KUBO_ADDRESS = "0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4";
 
 function featuredKubo(): EkuboToken {
-  return { name: "KuboFun", symbol: "KUBO", address: KUBO_ADDRESS, decimals: 18 };
+  return { name: "KuboFun", symbol: "KUBO", address: KUBO_ADDRESS, decimals: 18, logo_url: "/kubofun-logo-transparent.png" };
 }
 
 function getTokenArray(data: any): EkuboToken[] {
@@ -60,6 +60,7 @@ export async function GET(request: Request) {
         symbol: "KUBO",
         address: kuboAddress,
         decimals: Number(kubo?.decimals ?? 18),
+        logo_url: kubo?.logo_url || kubo?.logoUrl || "/kubofun-logo-transparent.png",
       },
       ...uniqueIndexedTokens,
     ];
