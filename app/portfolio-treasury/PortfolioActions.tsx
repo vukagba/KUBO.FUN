@@ -30,6 +30,8 @@ type Token = {
   name: string;
   symbol: string;
   decimals?: number;
+  logo_url?: string | null;
+  logoUrl?: string | null;
 };
 
 type Props = {
@@ -632,6 +634,24 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
               ))}
             </select>
           </label>
+
+          {section === "Trade" && (
+            <div className="sm:col-span-2 grid gap-3 sm:grid-cols-2">
+              {[{ label: "Input token", token: selectedToken }, { label: "Output token", token: outputToken }].map(({ label, token }) => (
+                <div key={label} className="flex min-w-0 items-center gap-3 rounded-xl border border-[#C7A45A]/20 bg-[#0B1525] p-3">
+                  <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-[#17263A] text-xs font-bold text-[#E5C77E]">
+                    <span>{token?.symbol.slice(0, 3) || "—"}</span>
+                    {(token?.logo_url || token?.logoUrl) && <img src={token.logo_url || token.logoUrl || ""} alt={`${token.symbol} logo`} loading="lazy" className="absolute inset-0 h-full w-full rounded-full object-cover" onError={(event) => { event.currentTarget.style.display = "none"; }} />}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+                    <p className="truncate text-sm font-bold text-white">{token ? `${token.symbol} · ${token.name}` : "Choose a token"}</p>
+                    {token && <p className="truncate font-mono text-[10px] text-slate-500">{token.address}</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           {section === "Trade" && (
             <label className="text-xs font-semibold text-slate-400">
