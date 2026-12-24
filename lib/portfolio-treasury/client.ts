@@ -17,6 +17,42 @@ export function getPortfolioManagerAddress(): string | null {
   return address;
 }
 
+export function getPortfolioSmartAccountManagerAddress(): string | null {
+  const address = process.env.NEXT_PUBLIC_PORTFOLIO_SMART_ACCOUNT_MANAGER_ADDRESS?.trim();
+
+  if (!address || !ADDRESS_PATTERN.test(address) || /^0x0+$/i.test(address)) {
+    return null;
+  }
+
+  return address;
+}
+
+function requireSmartAccountManagerAddress(): string {
+  const address = getPortfolioSmartAccountManagerAddress();
+  if (!address) {
+    throw new Error("Portfolio smart-account manager is not deployed or configured.");
+  }
+  return address;
+}
+
+function validateFelt(value: string, label: string): string {
+  if (!/^(?:0x[0-9a-f]{1,64}|[0-9]+)$/i.test(value)) {
+    throw new Error(`Invalid ${label}.`);
+  }
+  const parsed = BigInt(value);
+  if (parsed < 0n || parsed >= (1n << 251n)) {
+    throw new Error(`Invalid ${label}.`);
+  }
+  return parsed.toString();
+}
+
+function validateU64(value: string, label: string): string {
+  if (!/^\d+$/.test(value)) throw new Error(`Invalid ${label}.`);
+  const parsed = BigInt(value);
+  if (parsed <= 0n || parsed >= (1n << 64n)) throw new Error(`Invalid ${label}.`);
+  return parsed.toString();
+}
+
 function requireManagerAddress(): string {
   const address = getPortfolioManagerAddress();
 
@@ -135,4 +171,70 @@ export async function submitPortfolioBatch(
   }
 
   return submitWalletTransaction(wallet, calls);
+}
+
+export function createSmartAccountWalletCall(
+  sessionPublicKey: string,
+  sessionExpiry: string,
+): Call {
+  return {
+    contract_address: requireSmartAccountManagerAddress(),
+    entry_point: "create_wallet",
+    calldata: [
+      validateFelt(sessionPublicKey, "session public key"),
+      validateU64(sessionExpiry, "session expiry"),
+    ],
+  };
+}
+
+export function smartAccountDepositCall(
+  walletId: number,
+  token: string,
+  amount: bigint,
+): Call {
+  return {
+    contract_address: requireSmartAccountManagerAddress(),
+    entry_point: "deposit",
+    calldata: [
+      validateWalletId(walletId),
+      validateTokenAddress(token),
+      validateAmount(amount),
+    ],
+  };
+}
+
+export function smartAccountWithdrawCall(
+  accountAddress: string,
+  token: string,
+  amount: bigint,
+): Call {
+  return {
+    contract_address: validateTokenAddress(accountAddress),
+    entry_point: "withdraw",
+    calldata: [validateTokenAddress(token), validateAmount(amount)],
+  };
+}
+
+export function smartAccountTokenPolicyCall(
+  accountAddress: string,
+  token: string,
+  allowed: boolean,
+  maxPerTrade: bigint,
+  dailyLimit: bigint,
+): Call {
+  const max = allowed ? validateAmount(maxPerTrade) : "0";
+  const daily = allowed ? validateAmount(dailyLimit) : "0";
+  if (allowed && dailyLimit < maxPerTrade) {
+    throw new Error("Daily token limit must be at least the per-trade limit.");
+  }
+  return {
+    contract_address: validateTokenAddress(accountAddress),
+    entry_point: "set_token_allowed",
+    calldata: [
+      validateTokenAddress(token),
+      allowed ? "1" : "0",
+      max,
+      daily,
+    ],
+  };
 }
