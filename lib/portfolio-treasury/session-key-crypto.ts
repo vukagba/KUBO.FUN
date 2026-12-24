@@ -140,7 +140,7 @@ export function decryptSessionPrivateKey(
       decipher.final(),
     ]).toString("utf8");
 
-    if (!/^0x[0-9a-fA-F]{1,64}$/.test(plaintext)) {
+    if (!/^0x[0-9a-fA-F]{64}$/.test(plaintext)) {
       throw new Error("Session private key format is invalid.");
     }
     return plaintext;
