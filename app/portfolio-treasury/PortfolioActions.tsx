@@ -496,7 +496,7 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
         throw new Error("These Ekubo quotes have expired. Get a fresh batch quote before confirming.");
       }
       await submit(preparedBatch.calls);
-      setMessage(`Batch Trade confirmed: ${preparedBatch.rows.length} wallets bought ${preparedBatch.outputSymbol}. Total input: ${preparedBatch.totalInput} ${preparedBatch.inputSymbol}. Each wallet paid its own 0.5% service fee.`);
+      setMessage(`Batch Trade confirmed: ${preparedBatch.rows.length} wallets traded into ${preparedBatch.outputSymbol}. Total input: ${preparedBatch.totalInput} ${preparedBatch.inputSymbol}. Each wallet paid its own 0.5% service fee.`);
       setPreparedBatch(null);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Batch Trade confirmation failed.");
