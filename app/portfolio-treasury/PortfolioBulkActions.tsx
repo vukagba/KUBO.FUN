@@ -147,6 +147,14 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
       if (allocationParseError) throw new Error("One of the wallet amounts is invalid.");
       if (!selectedAllocations.length) throw new Error("Enter an amount for at least one selected child wallet.");
       if (selectedAllocations.length > 10) throw new Error("Select no more than 10 child wallets per batch.");
+      let requiredCalls = 0;
+      for (const row of selectedAllocations) {
+        if (row.raw <= 0n || row.raw >= MAX_U256) throw new Error("A withdrawal amount is outside the supported range.");
+        const chunks = (row.raw + MAX_U128 - 1n) / MAX_U128;
+        if (chunks > BigInt(MAX_BATCH_CALLS)) throw new Error("This withdrawal batch is too large. Reduce the amounts or selected wallets.");
+        requiredCalls += Number(chunks);
+      }
+      if (requiredCalls > MAX_BATCH_CALLS) throw new Error("This withdrawal batch exceeds the safe transaction size. Reduce the selected wallets or amounts.");
       const rows = await Promise.all(selectedAllocations.map(async ({ child, raw }) => {
         const balance = await readChildTokenBalance(child.address, selectedToken.address);
         if (raw > balance) throw new Error("Wallet " + child.id + " does not have enough " + selectedToken.symbol + ".");
