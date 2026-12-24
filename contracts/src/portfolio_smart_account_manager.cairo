@@ -161,23 +161,24 @@ pub mod PortfolioSmartAccountManager {
             let calldata = array![
                 owner.into(),
                 manager.into(),
+                next_id.into(),
                 global_wallet_id.into(),
                 session_public_key,
                 session_expiry.into(),
             ];
             let (wallet, _) = deploy_syscall(
                 self.child_account_class_hash.read(),
-                wallet_deployment_salt(owner, global_wallet_id),
+                wallet_deployment_salt(owner, next_id),
                 calldata.span(),
                 false,
             ).unwrap_syscall();
             assert(!wallet.is_zero(), 'CHILD_DEPLOY_FAILED');
 
-            self.wallets.write((owner, global_wallet_id), wallet);
+            self.wallets.write((owner, next_id), wallet);
             self.wallet_count.write(owner, next_id);
             self.emit(WalletCreated {
                 owner,
-                wallet_id: global_wallet_id,
+                wallet_id: next_id,
                 wallet,
                 session_public_key,
                 session_expiry,
