@@ -137,3 +137,24 @@ The inspected branch `fix/portfolio-rpc-balance-reads` contains:
 - `contracts/Scarb.toml`: Cairo >=2.18.0, Starknet >=2.18.0, and Ekubo v5.1.0.
 
 These existing contracts are the compatibility baseline; re-fetch them before implementation because this branch may change.
+
+
+## Implementation research update (24 December 2026)
+
+The account-library source has now been checked against the exact OpenZeppelin Cairo v3.0.0 tag.
+
+Confirmed:
+- The package contains `AccountComponent` and `is_valid_stark_signature(message_hash, public_key, signature)`.
+- The Stark signature helper accepts exactly two felt values (r and s) and uses Cairo's Stark-curve ECDSA checker.
+- The default OpenZeppelin `__execute__` implementation loops through and executes every supplied call. It is therefore **not safe to embed unchanged** for a trade-only session account.
+- The standard account call structure is `Call { to, selector, calldata }`; the account must block deprecated invoke-v0 execution.
+- OpenZeppelin v3.0.0 declares Cairo 2.13.1 as its minimum; this repository targets Cairo >=2.18.0, so the versions overlap. The exact package must still be added and compiled in this repository before relying on it.
+
+Implementation consequence:
+- Reuse only the vetted Stark signature verification helper (or a narrowly scoped internal equivalent).
+- Write a custom `__validate__` and custom `__execute__` that accept exactly one call to the child account's own trade entrypoint. Never use the default arbitrary-call execution loop for session transactions.
+- Do not yet add the account dependency or alter the existing manager/wallet contracts until the custom account compiles and has negative tests for every forbidden action.
+- The current manager creates the legacy child wallet with constructor arguments `(owner, manager)`; it does not yet create an account contract. A separate account class hash and deployment path are required. Existing legacy wallets must continue using their current code.
+- The current legacy trade implementation is manager-only and executes Ekubo from the legacy wallet. Its callback checks and fee math are useful references, but the new account must execute those operations itself so Ekubo sees the child account as caller.
+
+No contract source, deployment, or user funds were changed in this research step.
