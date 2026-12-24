@@ -70,7 +70,8 @@ export async function POST(request: NextRequest) {
       .eq("status", "pending");
     if (revokeError) throw revokeError;
 
-    const expiresAt = new Date(now.getTime() + 15 * 60 * 1000);
+    const setupExpiresAt = new Date(now.getTime() + 15 * 60 * 1000);
+    const sessionExpiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
     const { data: record, error: insertError } = await admin
       .from("portfolio_session_keys")
       .insert({
@@ -80,9 +81,10 @@ export async function POST(request: NextRequest) {
         session_public_key: pair.publicKey,
         encrypted_private_key: encryptedPrivateKey,
         status: "pending",
-        expires_at: expiresAt.toISOString(),
+        expires_at: sessionExpiresAt.toISOString(),
+        setup_expires_at: setupExpiresAt.toISOString(),
       })
-      .select("id, session_public_key, expires_at")
+      .select("id, session_public_key, expires_at, setup_expires_at")
       .single();
 
     if (insertError || !record) throw insertError || new Error("Session setup could not be saved.");
@@ -90,7 +92,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       sessionId: record.id,
       sessionPublicKey: record.session_public_key,
-      expiresAt: record.expires_at,
+      sessionExpiresAt: record.expires_at,
+      setupExpiresAt: record.setup_expires_at,
       permissions: [
         "Call only this child account's trade entrypoint",
         "Trade only with tokens explicitly allowlisted by the child-account owner",
