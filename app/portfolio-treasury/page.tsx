@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import ThemeToggle from "../components/ThemeToggle";
 import { useWallet } from "../components/WalletProvider";
 import WalletConnect from "../components/WalletConnect";
 import { getPortfolioManagerAddress } from "@/lib/portfolio-treasury/client";
@@ -24,6 +26,11 @@ type Token = {
 type Section = "Overview" | "Deposit" | "Withdraw" | "Trade" | "Activity";
 
 const sections: Section[] = ["Overview", "Deposit", "Withdraw", "Trade", "Activity"];
+
+const mainNavigation = [
+  ["Home", "/"], ["Explore", "/markets"], ["Swap", "/swap"],
+  ["My Trades", "/my-trades"], ["Creator Dashboard", "/creator"], ["Metrics", "/metrics"],
+] as const;
 
 function shortAddress(value: string) {
   return value.length > 16 ? `${value.slice(0, 8)}...${value.slice(-6)}` : value;
@@ -182,17 +189,21 @@ export default function PortfolioTreasuryPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#0B1220] text-[#F4F0E6]">
+    <div className="portfolio-treasury min-h-screen bg-[#0B1220] text-[#F4F0E6]">
       <div className="flex min-h-screen">
         <aside className="hidden w-[250px] shrink-0 flex-col border-r border-white/[0.08] bg-[#0D192A] px-5 py-7 lg:flex">
           <Link href="/portfolio-treasury" className="mb-10 flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#C7A45A]/40 bg-[#C7A45A]/10 text-lg font-black text-[#D6B66C]">K</span>
+            <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-[#C7A45A]/40 bg-[#C7A45A]/10 p-1"><Image src="/kubofun-logo-transparent.png" alt="KuboFun" width={88} height={88} unoptimized className="h-full w-full object-contain" /></span>
             <span>
               <span className="block text-sm font-black tracking-wide">KUBOFUN</span>
               <span className="block text-[10px] uppercase tracking-[0.18em] text-[#D6B66C]">Portfolio & Treasury</span>
             </span>
           </Link>
 
+          <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">KuboFun</p>
+          <nav className="mb-7 flex flex-col gap-1 border-b border-white/[0.08] pb-5">
+            {mainNavigation.map(([label, href]) => <Link key={href} href={href} className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-white/[0.05] hover:text-[#E5C77E]">{label}</Link>)}
+          </nav>
           <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">Workspace</p>
           <nav className="flex flex-col gap-2">
             {sections.map((item) => (
@@ -222,7 +233,7 @@ export default function PortfolioTreasuryPage() {
               <h1 className="text-lg font-bold sm:text-xl">{section}</h1>
               <p className="mt-0.5 text-xs text-slate-500">Your independent Starknet vault workspace</p>
             </div>
-            <WalletConnect />
+            <div className="flex items-center gap-2"><ThemeToggle /><WalletConnect /></div>
           </header>
 
           <main className="mx-auto max-w-[1400px] px-4 py-7 sm:px-7 lg:px-10 lg:py-10">
@@ -242,6 +253,7 @@ export default function PortfolioTreasuryPage() {
               </div>
             </div>
 
+            <nav className="mb-6 flex gap-2 overflow-x-auto pb-1 lg:hidden">{mainNavigation.map(([label, href]) => <Link key={href} href={href} className="shrink-0 rounded-xl border border-white/[0.08] px-3 py-2.5 text-xs font-semibold text-slate-400 hover:border-[#C7A45A]/40 hover:text-[#E5C77E]">{label}</Link>)}</nav>
             <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-5">
               {sections.map((item) => (
                 <button key={item} onClick={() => setSection(item)}
@@ -308,7 +320,7 @@ export default function PortfolioTreasuryPage() {
                   <section className="rounded-2xl border border-white/[0.09] bg-[#111D30] p-5 sm:p-7">
                     <p className="text-xs font-semibold text-slate-400">Featured token</p>
                     <div className="mt-4 flex items-center gap-3">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#C7A45A]/15 font-bold text-[#E5C77E]">K</span>
+                      <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-[#C7A45A]/30 bg-[#C7A45A]/15 p-1"><Image src="/kubofun-logo-transparent.png" alt="KUBO" width={88} height={88} unoptimized className="h-full w-full object-contain" /></span>
                       <div>
                         <p className="font-bold">KUBO</p>
                         <p className="text-xs text-slate-500">Default token</p>
@@ -317,7 +329,7 @@ export default function PortfolioTreasuryPage() {
                     <label className="mt-5 block text-xs font-semibold text-slate-400" htmlFor="vault-token">Choose a supported token</label>
                     <select id="vault-token" value={selectedToken} onChange={(event) => setSelectedToken(event.target.value)}
                       className="mt-2 w-full rounded-xl border border-white/10 bg-[#0B1525] px-3 py-3 text-sm text-white outline-none focus:border-[#C7A45A]/60">
-                      <option value="">{tokenLoading ? "Loading tokens..." : "KUBO not found in token index"}</option>
+                      <option value="">{tokenLoading ? "Loading tokens..." : "Choose a token"}</option>
                       {tokens.map((token) => (
                         <option key={token.address} value={token.address}>{token.symbol} — {token.name}</option>
                       ))}
