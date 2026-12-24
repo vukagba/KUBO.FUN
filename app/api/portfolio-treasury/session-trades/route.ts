@@ -78,6 +78,8 @@ export async function POST(request: NextRequest) {
   }
 
   let executionId: string | null = null;
+  let submissionStarted = false;
+  let submittedTransactionHash: string | null = null;
   let admin: ReturnType<typeof createSupabaseAdminClient> | null = null;
 
   try {
@@ -263,23 +265,26 @@ export async function POST(request: NextRequest) {
       String(deadline),
       ...(routeCalldata as string[]),
     ];
+    submissionStarted = true;
     const submitted = await account.execute({
       contractAddress: accountAddress,
       entrypoint: "execute_trade",
       calldata,
     });
+    submittedTransactionHash = submitted.transaction_hash;
 
-    await admin
+    const { error: submittedRecordError } = await admin
       .from("portfolio_trade_executions")
       .update({
         status: "submitted",
-        transaction_hash: submitted.transaction_hash,
+        transaction_hash: submittedTransactionHash,
         updated_at: new Date().toISOString(),
       })
       .eq("id", executionId)
       .eq("user_id", user.id);
+    if (submittedRecordError) throw submittedRecordError;
 
-    const receipt = await provider.waitForTransaction(submitted.transaction_hash) as {
+    const receipt = await provider.waitForTransaction(submittedTransactionHash) as {
       execution_status?: string;
       revert_reason?: string;
     };
@@ -309,9 +314,21 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     if (admin && executionId) {
+      const recoveryStatus = submittedTransactionHash
+        ? {
+            status: "submitted",
+            transaction_hash: submittedTransactionHash,
+            updated_at: new Date().toISOString(),
+          }
+        : {
+            // Once broadcast starts, an RPC timeout can hide a successful submission.
+            // Keep the idempotency row locked instead of inviting a duplicate trade.
+            status: submissionStarted ? "processing" : "failed",
+            updated_at: new Date().toISOString(),
+          };
       await admin
         .from("portfolio_trade_executions")
-        .update({ status: "failed", updated_at: new Date().toISOString() })
+        .update(recoveryStatus)
         .eq("id", executionId);
     }
     console.error("Portfolio session trade failed:", error instanceof Error ? error.name : "UnknownError");
