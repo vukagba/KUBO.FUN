@@ -4,7 +4,7 @@ use starknet::{
 use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait, ILocker, SwapParameters};
 use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
 use ekubo::interfaces::router::Swap;
-use ekubo::types::keys::{PoolKey, PoolKeyTrait};
+use ekubo::types::keys::PoolKey;
 use ekubo::components::util::{
     call_core_with_callback, consume_callback_data, handle_delta, serialize,
 };
@@ -84,7 +84,7 @@ pub mod RestrictedChildAccount {
         get_caller_address, get_contract_address, handle_delta, i129,
         is_price_increasing, max_sqrt_ratio, min_sqrt_ratio, muldiv,
         serialize, ContractAddress, ICoreDispatcher, ICoreDispatcherTrait,
-        IERC20Dispatcher, IERC20DispatcherTrait, ILocker, PoolKey, Swap, SwapParameters,
+        IERC20Dispatcher, IERC20DispatcherTrait, ILocker, PoolKey, PoolKeyTrait, Swap, SwapParameters,
         VaultSwapRequest, VaultSwapResult, IRestrictedChildAccount,
         BPS_DENOMINATOR, EKUBO_CORE, KUBOFUN_TREASURY, SERVICE_FEE_BPS,
         KUBOFUN_ADMIN, KUBO_TOKEN, KUBO_THRESHOLD,
