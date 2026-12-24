@@ -14,8 +14,6 @@ pub trait IPortfolioSmartAccountManager<TContractState> {
         ref self: TContractState,
         session_public_key: felt252,
         session_expiry: u64,
-        max_per_trade: u128,
-        daily_limit: u128,
     ) -> ContractAddress;
     fn deposit(
         ref self: TContractState,
@@ -120,14 +118,11 @@ pub mod PortfolioSmartAccountManager {
             ref self: ContractState,
             session_public_key: felt252,
             session_expiry: u64,
-            max_per_trade: u128,
-            daily_limit: u128,
         ) -> ContractAddress {
             let owner = get_caller_address();
             assert(!owner.is_zero(), 'OWNER_ZERO');
             assert(session_public_key != 0, 'SESSION_KEY_ZERO');
             assert(session_expiry > starknet::get_block_timestamp(), 'SESSION_EXPIRY');
-            assert(max_per_trade > 0 && daily_limit >= max_per_trade, 'SESSION_LIMITS');
 
             let next_id = self.wallet_count.read(owner) + 1;
             if owner != admin_address() {
@@ -144,8 +139,6 @@ pub mod PortfolioSmartAccountManager {
                 next_id.into(),
                 session_public_key,
                 session_expiry.into(),
-                max_per_trade.into(),
-                daily_limit.into(),
             ];
             let (wallet, _) = deploy_syscall(
                 self.child_account_class_hash.read(),
