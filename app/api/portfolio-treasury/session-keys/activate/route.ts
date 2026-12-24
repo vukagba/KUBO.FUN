@@ -87,19 +87,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Smart-account manager is not configured yet." }, { status: 503 });
     }
 
-    const [ownerResult, publicKeyResult, expiryResult, managerResult, walletIdResult] = await Promise.all([
+    const [ownerResult, publicKeyResult, expiryResult, managerResult, walletIdResult, registeredResult] = await Promise.all([
       provider.callContract({ contractAddress: accountAddress, entrypoint: "get_owner", calldata: [] }),
       provider.callContract({ contractAddress: accountAddress, entrypoint: "get_session_public_key", calldata: [] }),
       provider.callContract({ contractAddress: accountAddress, entrypoint: "get_session_expiry", calldata: [] }),
       provider.callContract({ contractAddress: accountAddress, entrypoint: "get_manager", calldata: [] }),
       provider.callContract({ contractAddress: accountAddress, entrypoint: "get_wallet_id", calldata: [] }),
+      provider.callContract({
+        contractAddress: managerAddress,
+        entrypoint: "is_registered_wallet",
+        calldata: [record.owner_address, accountAddress],
+      }),
     ]);
     const walletId = Number(BigInt(walletIdResult[0] ?? "0"));
-    const registeredWallet = await provider.callContract({
-      contractAddress: managerAddress,
-      entrypoint: "get_wallet",
-      calldata: [record.owner_address, String(walletId)],
-    });
+    const isRegistered = BigInt(registeredResult[0] ?? "0") !== 0n;
 
     const onchainOwner = normalizeAddress(ownerResult[0]);
     const onchainPublicKey = normalizeFelt(publicKeyResult[0]);
