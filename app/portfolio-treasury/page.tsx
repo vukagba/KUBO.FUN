@@ -314,6 +314,7 @@ export default function PortfolioTreasuryPage() {
             {mainNavigation.map(([label, href]) => <Link key={href} href={href} className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-white/[0.05] hover:text-[#E5C77E]">{label}</Link>)}
           </nav>
           <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">Workspace</p>
+          <Link href="/portfolio-treasury/smart-accounts" className="mb-3 flex h-12 items-center rounded-xl border border-[#C7A45A]/25 bg-[#C7A45A]/[0.06] px-3 text-sm font-semibold text-[#E5C77E] hover:bg-[#C7A45A]/10">Smart Accounts</Link>
           <nav className="flex flex-col gap-2">
             {sections.map((item) => (
               <button key={item} onClick={() => setSection(item)} aria-current={section === item ? "page" : undefined} data-pt-nav-active={section === item ? "true" : "false"}
@@ -367,7 +368,7 @@ export default function PortfolioTreasuryPage() {
               </div>
             </div>
 
-            <nav className="mb-6 flex gap-2 overflow-x-auto pb-1 lg:hidden">{mainNavigation.map(([label, href]) => <Link key={href} href={href} className="shrink-0 rounded-xl border border-white/[0.08] px-3 py-2.5 text-xs font-semibold text-slate-400 hover:border-[#C7A45A]/40 hover:text-[#E5C77E]">{label}</Link>)}</nav>
+            <nav className="mb-6 flex gap-2 overflow-x-auto pb-1 lg:hidden">{mainNavigation.map(([label, href]) => <Link key={href} href={href} className="shrink-0 rounded-xl border border-white/[0.08] px-3 py-2.5 text-xs font-semibold text-slate-400 hover:border-[#C7A45A]/40 hover:text-[#E5C77E]">{label}</Link>)}<Link href="/portfolio-treasury/smart-accounts" className="shrink-0 rounded-xl border border-[#C7A45A]/30 px-3 py-2.5 text-xs font-semibold text-[#E5C77E]">Smart Accounts</Link></nav>
             <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
               {sections.map((item) => (
                 <button key={item} onClick={() => setSection(item)} aria-current={section === item ? "page" : undefined} data-pt-nav-active={section === item ? "true" : "false"}
