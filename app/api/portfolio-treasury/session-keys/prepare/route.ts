@@ -97,7 +97,8 @@ export async function POST(request: NextRequest) {
       permissions: [
         "Call only this child account's trade entrypoint",
         "Trade only with tokens explicitly allowlisted by the child-account owner",
-        "Respect token-specific per-trade and daily input-spend limits",
+        "Use only exact Ekubo pool keys approved by the child-account owner (token pair, fee, tick spacing, and extension)",
+        "Respect token-specific per-trade and UTC-day input-spend limits",
         "No token transfers, approvals, recovery, ownership changes, or session management",
       ],
     });
