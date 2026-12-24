@@ -191,7 +191,7 @@ function parseSlippage(value: string): bigint {
   }
   const [whole, fraction = ""] = value.split(".");
   const bps = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
-  if (bps < 1n || bps > 500n) throw new Error("Slippage must be between 0.01% and 49%.");
+  if (bps < 1n || bps > 500n) throw new Error("Slippage must be between 0.01% and 5%.");
   return bps;
 }
 
