@@ -22,7 +22,6 @@ fn wallet_deployment_salt(owner: ContractAddress, wallet_id: u32) -> felt252 {
 #[starknet::interface]
 pub trait ILegacyPortfolioManager<TContractState> {
     fn get_wallet_count(self: @TContractState, owner: ContractAddress) -> u32;
-    fn is_registered_wallet(self: @TContractState, owner: ContractAddress, wallet: ContractAddress) -> bool;
 }
 
 #[starknet::interface]
@@ -44,6 +43,7 @@ pub trait IPortfolioSmartAccountManager<TContractState> {
         wallet_id: u32,
     ) -> ContractAddress;
     fn get_wallet_count(self: @TContractState, owner: ContractAddress) -> u32;
+    fn is_registered_wallet(self: @TContractState, owner: ContractAddress, wallet: ContractAddress) -> bool;
     fn get_legacy_wallet_count(self: @TContractState, owner: ContractAddress) -> u32;
     fn is_eligible(self: @TContractState, owner: ContractAddress) -> bool;
     fn get_child_account_class_hash(self: @TContractState) -> starknet::ClassHash;
