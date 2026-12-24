@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { RpcProvider } from "starknet";
 import type { Call } from "@starknet-io/types-js";
 import type { WalletWithStarknetFeatures } from "@starknet-io/get-starknet-wallet-standard/features";
 import { useWallet } from "../components/WalletProvider";
@@ -71,8 +72,11 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
     try {
       const result = await readSmartAccountOverview(account.address);
       setOverview(result);
-      if (!selectedWalletId && result.wallets.length) {
-        setSelectedWalletId(String(result.wallets[result.wallets.length - 1].id));
+      if (result.wallets.length) {
+        const stillExists = result.wallets.some((item) => String(item.id) === selectedWalletId);
+        if (!stillExists) setSelectedWalletId(String(result.wallets[result.wallets.length - 1].id));
+      } else {
+        setSelectedWalletId("");
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not read smart accounts.");
@@ -94,7 +98,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
     const hash = await submitWalletTransaction(wallet as WalletWithStarknetFeatures, calls);
     setTxHash(hash);
     await waitForSuccessfulTransaction(
-      new (await import("starknet")).RpcProvider({
+      new RpcProvider({
         nodeUrl: process.env.NEXT_PUBLIC_STARKNET_RPC_URL || "https://api.zan.top/public/starknet-mainnet/rpc/v0_10",
       }),
       hash,
