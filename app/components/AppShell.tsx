@@ -289,7 +289,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   // The Portfolio and Treasury Manager is a separate application surface.
-  if (pathname === "/portfolio-treasury" || pathname.startsWith("/portfolio-treasury/")) {
+  if (pathname === "/portfolio-treasury") {
     return <>{children}</>;
   }
 
