@@ -1227,3 +1227,36 @@ html.light .kubofun-wallet-panel [class*="text-[#F3F0E8]"],
 html[data-theme="light"] .kubofun-wallet-panel [class*="text-[#F3F0E8]"] {
   color: #202938 !important;
 }
+
+
+/* Portfolio and Treasury Manager light theme */
+html[data-theme="light"] .portfolio-treasury {
+  background: #f5f3ed !important;
+  color: #17263a !important;
+}
+html[data-theme="light"] .portfolio-treasury aside,
+html[data-theme="light"] .portfolio-treasury header {
+  background: #fffdf8 !important;
+  border-color: rgba(142, 107, 46, .2) !important;
+}
+html[data-theme="light"] .portfolio-treasury section,
+html[data-theme="light"] .portfolio-treasury [class*="bg-[#111D30]"],
+html[data-theme="light"] .portfolio-treasury [class*="bg-[#0D192A]"] {
+  background: #fffdf8 !important;
+  border-color: rgba(142, 107, 46, .2) !important;
+}
+html[data-theme="light"] .portfolio-treasury [class*="text-white"],
+html[data-theme="light"] .portfolio-treasury h1,
+html[data-theme="light"] .portfolio-treasury h2,
+html[data-theme="light"] .portfolio-treasury h3 {
+  color: #17263a !important;
+}
+html[data-theme="light"] .portfolio-treasury [class*="text-slate-"] { color: #64748b !important; }
+html[data-theme="light"] .portfolio-treasury [class*="bg-[#0B1525]"],
+html[data-theme="light"] .portfolio-treasury select {
+  background: #f1eee5 !important;
+  color: #17263a !important;
+}
+html[data-theme="light"] .portfolio-treasury input,
+html[data-theme="light"] .portfolio-treasury select,
+html[data-theme="light"] .portfolio-treasury textarea { color-scheme: light; }
