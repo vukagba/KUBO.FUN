@@ -38,5 +38,9 @@ pub fn daily_spend_is_within_limit(
     requested: u128,
     daily_limit: u128,
 ) -> bool {
-    requested <= daily_limit && spent_today <= daily_limit - requested
+    if requested > daily_limit {
+        false
+    } else {
+        spent_today <= daily_limit - requested
+    }
 }
