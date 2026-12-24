@@ -379,11 +379,23 @@ export default function EkuboSwap({
   }, []);
 
   useEffect(() => {
+    if (txHash) return;
     const refreshTimer = window.setInterval(() => setQuoteRefreshTick(value => value + 1), 15000);
     return () => window.clearInterval(refreshTimer);
-  }, []);
+  }, [txHash]);
+
+  // A new amount or token pair starts a fresh trade session. Keep the last
+  // transaction locked on screen until the user changes one of those inputs.
+  useEffect(() => {
+    setTxHash("");
+    setMessage("");
+  }, [tokenInAddress, tokenOutAddress, amount]);
 
   useEffect(() => {
+    if (txHash) {
+      setQuoteLoading(false);
+      return;
+    }
     if (!tokenIn || !tokenOut || inputAmount <= 0n || tokenIn.address.toLowerCase() === tokenOut.address.toLowerCase()) {
       setQuote(null);
       setQuoteError("");
@@ -411,7 +423,7 @@ export default function EkuboSwap({
       }
     }, 500);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [tokenIn, tokenOut, inputAmount, quoteRefreshTick]);
+  }, [tokenIn, tokenOut, inputAmount, quoteRefreshTick, txHash]);
 
   useEffect(() => {
     if (!txHash) return;
@@ -925,9 +937,9 @@ export default function EkuboSwap({
             {txHash && <a href={`https://voyager.online/tx/${txHash}`} target="_blank" rel="noreferrer" className="mt-3 block break-all text-xs font-medium text-blue-700 underline">View transaction on Voyager</a>}
 
             {!wallet ? <div className="mt-5"><WalletConnect /></div> : (
-              <button onClick={executeSwap} disabled={busy || quoteLoading || !quote || !amount || !slippageBps}
+              <button onClick={executeSwap} disabled={busy || quoteLoading || Boolean(txHash) || !quote || !amount || !slippageBps}
                 className="kubo-primary-cta mt-5 w-full rounded-xl px-4 py-4 text-sm transition">
-                {busy ? "Confirm in wallet…" : txHash && message.startsWith("Swap confirmed") ? "Swap confirmed" : quoteLoading ? "Getting best route…" : "Swap"}
+                {busy ? "Confirm in wallet…" : txHash && message.startsWith("Swap confirmed") ? "Swap confirmed" : txHash ? "Waiting for confirmation…" : quoteLoading ? "Getting best route…" : "Swap"}
               </button>
             )}
             <p className="mt-3 text-center text-[10px] leading-5 text-slate-400">Ekubo routing, the on-chain minimum-output check and unused-input refund are submitted together in one wallet transaction.</p>
