@@ -23,6 +23,10 @@ const MAX_U128 = (1n << 128n) - 1n;
 const MAX_U256 = 1n << 256n;
 const MAX_BATCH_CALLS = 101;
 
+function decimalsForToken(token: Token) {
+  return Math.max(0, Math.min(token.decimals ?? 18, 36));
+}
+
 function parseAmount(value: string, decimals: number): bigint {
   const input = value.trim();
   if (!/^\d+(\.\d*)?$/.test(input)) throw new Error("Enter a valid amount for every wallet you want to fund.");
@@ -74,10 +78,6 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
     setAllocations({});
     setPreviewReady(false);
   }, [wallets]);
-
-  function decimalsFor(token: Token) {
-    return Math.max(0, Math.min(token.decimals ?? 18, 36));
-  }
 
   async function submit(calls: Call[], successMessage: string) {
     if (!wallet || !account?.address) throw new Error("Connect your Starknet wallet first.");
@@ -146,7 +146,7 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
     try {
       for (const child of wallets) {
         if (!selectedWalletIds.includes(child.id) || !allocations[child.id]?.trim()) continue;
-        parseAmount(allocations[child.id], decimalsFor(selectedToken));
+        parseAmount(allocations[child.id], decimalsForToken(selectedToken));
       }
       return false;
     } catch {
@@ -319,7 +319,7 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
           )}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
             <p className="text-sm font-bold">Allocation total: {formatAmount(allocationTotal, decimalsFor(selectedToken))} {selectedToken.symbol}</p>
-            <button className={buttonClass} disabled={busy || !selectedAllocations.length} onClick={previewDistribution}>
+            <button className={buttonClass} disabled={busy} onClick={previewDistribution}>
               {busy ? "Checking balance…" : "Review distribution"}
             </button>
           </div>
