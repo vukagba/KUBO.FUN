@@ -177,3 +177,25 @@ The current `PortfolioManager` constructor stores one immutable-in-practice chil
 Consequently, adding a smart-account class to the repository alone will not make the existing deployed manager create it. Do not silently change the existing child class hash or constructor semantics. The new account flow must use a separately deployed manager/version (or a separately verified migration mechanism) while leaving the legacy manager and existing wallets operational. The new manager must preserve the existing three-free-wallet and 1,000,000 KUBO eligibility rules, admin exemption, and owner-only recovery.
 
 The new manager's deployment and any on-chain class-hash configuration remain gated behind explicit user approval.
+
+
+## Approved server-held session-key model (24 December 2026)
+
+The user explicitly approved a separate server-held session key to support 24/7 automated trading while the user is offline. This approval applies only to the restricted session key; it does not authorize deployment, account creation, transactions, or movement of funds.
+
+Required implementation controls:
+
+- Generate a fresh Starknet session keypair independently for each child account. Never derive it from, request, or reuse the owner's wallet key or recovery phrase.
+- Show the session public key and the exact permissions to the user before the user authorizes it on-chain through the child owner's direct management function.
+- Encrypt the session private key with authenticated encryption (AES-256-GCM or a reviewed KMS envelope-encryption flow) before persistence. Keep encryption keys outside the database and outside client bundles; use a versioned key identifier to support rotation.
+- Never return the session private key to the browser after setup, write it to logs, telemetry, error messages, or analytics, or store it in plaintext in Supabase.
+- Bind each encrypted key record to the authenticated KuboFun user, child account address, chain ID, and session public key. Enforce ownership server-side on every read/use operation.
+- Decrypt only inside the server-side trade signer immediately before signing. Do not expose a general-purpose signing endpoint.
+- The server signer may sign only a transaction that calls the child account's dedicated trade entrypoint. On-chain validation remains the final authority and enforces session status, expiry, approved tokens/routes, per-trade maximum, rolling daily cap, minimum output, and deadline.
+- The session cannot transfer tokens, approve allowances, recover balances, change owner, manage sessions, upgrade code, or execute arbitrary calls.
+- Provide an owner-controlled on-chain revoke operation. Also support an application-level pause/disable switch, but never treat it as a replacement for on-chain revocation.
+- Add key rotation and incident-response procedures. A compromised database without the encryption key must not reveal session secrets; a compromised server may use only the limited on-chain session permissions until the owner revokes the session.
+- Use least-privilege database access and RLS/service-role boundaries. Do not expose encrypted key rows to ordinary browser clients.
+- Before production, document the hosting encryption-key provisioning/rotation method and verify that production logs and error reporting redact all session-key material.
+
+Security boundary: a compromised session signer can still perform trades within the on-chain policy. Therefore trade routes must be constrained to approved token paths, minimum output must be enforced, and spend caps must be conservative. Never claim the session key is harmless or that encryption alone protects against a fully compromised running server.
