@@ -41,19 +41,33 @@ This separation is required so the tool remains usable by everyone rather than o
 - The child owner can authorize/revoke sessions and recover their own balances at any time.
 - Preserve the existing 0.5% service fee, wallet tiers, continuous 1,000,000 KUBO eligibility for ordinary users' wallets 4-100, admin exemption for platform admin wallet limits, and unrestricted recovery.
 
-## User authorization and public wallet compatibility
+## Concrete authorization architecture
 
-The owner-control path is SNIP-9 outside execution, with a separate session-key transaction path:
+Use two deliberately separate authorization paths; do not make the Braavos platform admin the signer for every public user's account.
 
-- At child creation, store the creating user's connected Starknet account address as the immutable child owner.
-- For owner actions (session creation/revocation, policy changes, and recovery), the user signs a SNIP-12 typed outside-execution message in their own wallet. The message binds the child account, chain, caller/relayer policy, calls, nonce, and execution time window.
-- The child account's `execute_from_outside_v2` entrypoint checks the typed-data hash and calls the stored owner's standard `is_valid_signature(hash, signature)` interface during normal execution. It must not make an external contract call from `__validate__`.
-- The child enforces a strict owner-call allowlist, consumes a unique outside-execution nonce, enforces the time window and caller restriction, and prevents nested/reentrant outside execution.
-- The 24/7 session key uses the child account's own account-validation path. It may call only the dedicated trade entrypoint, with route, token, amount, expiry, and rolling-spend checks enforced on-chain.
-- At onboarding, detect whether the connected owner wallet exposes compatible signature verification and typed-data signing. If not, disable smart-account creation for that wallet with a clear explanation; do not silently weaken verification.
-- Braavos is the platform owner/admin, but is not installed as every public user's child-account owner. It has no backdoor to user funds.
+### User owner actions
 
-Important: SNIP-9 is the outside-execution mechanism; it is not itself a session-key system. SNIP-X remains a draft reference for restricted sessions. The account must implement and test the exact SNIP-9 revision and SNIP-12 typed-data encoding supported by the selected Cairo dependencies and wallet clients. Test with Braavos and at least one other supported public wallet before enabling creation.
+- The public user who calls `PortfolioManager.create_wallet` becomes the immutable owner of that child account.
+- Owner-only child functions (set/revoke session key, update session limits, and recover tokens) are called directly by that user's connected Starknet wallet.
+- Each owner-only function checks `get_caller_address() == stored_owner`. No external signature-verification call is needed from `__validate__`.
+- The child owner can rotate or revoke the session key at any time. The platform admin cannot call these functions on a user's behalf and cannot seize the child's balances.
+
+### Session account transactions
+
+- The child account's `__validate__` verifies the transaction signature locally against the active session public key stored in that child.
+- `__execute__` must reject deprecated invoke-v0 execution and must not permit arbitrary targets, token approvals, arbitrary transfers, account self-calls, nested execution, session management, owner changes, or upgrades.
+- The only accepted account-execution operation is the child account's dedicated trade entrypoint, with all trade arguments checked against the stored session policy.
+- The trade entrypoint executes Ekubo Core calls from the child account address itself. Reuse and adapt the current Ekubo callback invariants; do not route through the legacy manager-owned vault.
+- The user wallet signs only the owner-management calls. The automation signer is a separate Stark key and never receives owner privileges.
+
+This avoids relying on a cross-contract owner signature check inside `__validate__`. Starknet explicitly prohibits calls to external contracts from account validation functions; account validation must be self-contained. The account protocol also requires `__validate__` and `__execute__` to use the standard `Array<Call>` flow for SNIP-6-compatible tooling.
+
+### Wallet compatibility
+
+- Onboarding must confirm the connected wallet can submit direct calls to child owner-management methods and display clear transaction prompts.
+- Test the full flow with Braavos and at least one other supported Starknet wallet before public release.
+- SNIP-9 outside execution may be added later for relayed owner actions, but is not required for the first safe version. SNIP-9 is not a session-key standard.
+- SNIP-X remains a draft reference for restricted sessions, not a finalized standard.
 
 ## Required account model
 
