@@ -431,8 +431,8 @@ export async function GET(request: Request) {
     try {
       const olderUrl = new URL(ohlcUrl.toString());
       olderUrl.searchParams.set("interval", "3600");
-      olderUrl.searchParams.set("start", String(end - 7 * 86_400));
-      olderUrl.searchParams.set("end", String(end - 86_400));
+      olderUrl.searchParams.set("start", String(end - 96 * 3600 - 2 * 3600));
+      olderUrl.searchParams.set("end", String(end));
       const older = await getJson(olderUrl.toString(), "Ekubo earlier price history");
       const last = (Array.isArray(older.data) ? older.data : [])
         .map((item: any) => ({ time: toTimestamp(item.start), close: Number(item.close) * priceScale }))
