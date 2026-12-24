@@ -166,10 +166,13 @@ export async function POST(request: NextRequest) {
       provider.callContract({ contractAddress: accountAddress, entrypoint: "get_session_expiry", calldata: [] }),
     ]);
 
+    const onchainExpiry = BigInt(expiryResult[0] ?? "0");
+    const expectedExpiry = BigInt(Math.floor(new Date(session.expires_at).getTime() / 1000));
     if (
       normalizeAddress(ownerResult[0]) !== ownerAddress ||
       normalizeFelt(publicKeyResult[0]) !== normalizeFelt(session.session_public_key) ||
-      BigInt(expiryResult[0] ?? "0") <= BigInt(nowSeconds)
+      onchainExpiry <= BigInt(nowSeconds) ||
+      (onchainExpiry > expectedExpiry ? onchainExpiry - expectedExpiry : expectedExpiry - onchainExpiry) > 60n
     ) {
       return NextResponse.json({ error: "The on-chain owner or session no longer matches the active server record." }, { status: 409 });
     }
