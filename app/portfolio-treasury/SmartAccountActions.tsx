@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { RpcProvider } from "starknet";
+import { encodeRoutes, type Quote } from "./PortfolioActions";
 import type { Call } from "@starknet-io/types-js";
 import type { WalletWithStarknetFeatures } from "@starknet-io/get-starknet-wallet-standard/features";
 import { useWallet } from "../components/WalletProvider";
@@ -53,11 +54,17 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
   const [selectedTokenAddress, setSelectedTokenAddress] = useState("");
   const [maxPerTrade, setMaxPerTrade] = useState("");
   const [dailyLimit, setDailyLimit] = useState("");
+  const [tradeInputAddress, setTradeInputAddress] = useState("");
+  const [tradeOutputAddress, setTradeOutputAddress] = useState("");
+  const [tradeAmount, setTradeAmount] = useState("");
+  const [tradeSlippage, setTradeSlippage] = useState("1");
 
   const selectedWallet = useMemo(
     () => overview?.wallets.find((item) => String(item.id) === selectedWalletId) ?? null,
     [overview, selectedWalletId],
   );
+  const tradeInputToken = useMemo(() => tokens.find((item) => item.address.toLowerCase() === tradeInputAddress.toLowerCase()) ?? null, [tokens, tradeInputAddress]);
+  const tradeOutputToken = useMemo(() => tokens.find((item) => item.address.toLowerCase() === tradeOutputAddress.toLowerCase()) ?? null, [tokens, tradeOutputAddress]);
   const selectedToken = useMemo(
     () => tokens.find((item) => item.address.toLowerCase() === selectedTokenAddress.toLowerCase()) ?? null,
     [tokens, selectedTokenAddress],
@@ -90,6 +97,19 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
     // Wallet identity is the only input to this initial read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [account?.address]);
+
+  useEffect(() => {
+    if (!tokens.length) return;
+    if (!tradeInputAddress) {
+      const kubo = tokens.find((item) => item.symbol.toUpperCase() === "KUBO");
+      setTradeInputAddress(kubo?.address ?? tokens[0].address);
+    }
+    if (!tradeOutputAddress) {
+      const strk = tokens.find((item) => item.symbol.toUpperCase() === "STRK");
+      const other = tokens.find((item) => item.address.toLowerCase() !== tradeInputAddress.toLowerCase());
+      setTradeOutputAddress(strk?.address ?? other?.address ?? "");
+    }
+  }, [tokens, tradeInputAddress, tradeOutputAddress]);
 
   async function submit(calls: Call[]) {
     if (!wallet || !account?.address) {
@@ -181,6 +201,91 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
     }
   }
 
+  async function executeAutomatedTrade() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!selectedWallet || !account?.address || !tradeInputToken || !tradeOutputToken) {
+        throw new Error("Choose a smart account and two trade tokens.");
+      }
+      if (tradeInputToken.address.toLowerCase() === tradeOutputToken.address.toLowerCase()) {
+        throw new Error("Choose two different tokens.");
+      }
+      if (!/^\d{1,2}(\.\d{1,2})?$/.test(tradeSlippage)) {
+        throw new Error("Enter slippage between 0.01% and 5%.");
+      }
+      const [whole, fraction = ""] = tradeSlippage.split(".");
+      const slippageBps = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
+      if (slippageBps < 1n || slippageBps > 500n) {
+        throw new Error("Slippage must be between 0.01% and 5%.");
+      }
+
+      const inputDecimals = Math.max(0, Math.min(tradeInputToken.decimals ?? 18, 36));
+      const grossInput = parseAmount(tradeAmount, inputDecimals);
+      if (grossInput <= 0n || grossInput > (1n << 128n) - 1n) {
+        throw new Error("Trade amount must be positive and fit within u128.");
+      }
+      const serviceFee = grossInput * 50n / 10_000n;
+      if (serviceFee <= 0n || serviceFee >= grossInput) {
+        throw new Error("Trade amount is too small for the 0.5% service fee.");
+      }
+      const netInput = grossInput - serviceFee;
+
+      const params = new URLSearchParams({
+        tokenIn: tradeInputToken.address,
+        tokenOut: tradeOutputToken.address,
+        amount: netInput.toString(),
+      });
+      const quoteResponse = await fetch(`/api/ekubo/quote?${params.toString()}`, { cache: "no-store" });
+      const quoteData = await quoteResponse.json();
+      if (!quoteResponse.ok || !quoteData?.success || !quoteData?.quote) {
+        throw new Error(quoteData?.error || "Ekubo could not quote this trade.");
+      }
+      const quote = quoteData.quote as Quote;
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      if (
+        !Number.isSafeInteger(quote.quote_timestamp) ||
+        !quote.quote_timestamp ||
+        quote.quote_timestamp < nowSeconds - 30 ||
+        quote.quote_timestamp > nowSeconds + 5
+      ) {
+        throw new Error("The Ekubo quote is stale. Try again.");
+      }
+
+      const expectedOutput = BigInt(quote.total_calculated);
+      const minOutput = expectedOutput * (10_000n - slippageBps) / 10_000n;
+      if (minOutput <= 0n || minOutput > (1n << 128n) - 1n) {
+        throw new Error("Minimum output is outside the supported range.");
+      }
+      const routeCalldata = encodeRoutes(quote, tradeInputToken.address, tradeOutputToken.address, netInput);
+      const response = await fetch("/api/portfolio-treasury/session-trades", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          requestId: crypto.randomUUID(),
+          ownerAddress: account.address,
+          accountAddress: selectedWallet.address,
+          inputToken: tradeInputToken.address,
+          outputToken: tradeOutputToken.address,
+          grossInput: grossInput.toString(),
+          minOutput: minOutput.toString(),
+          deadline: quote.quote_timestamp + 30,
+          routeCalldata,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result?.error || "Automated trade submission failed.");
+      setTxHash(result.transactionHash || "");
+      setMessage(`Trade confirmed from Smart Account ${selectedWallet.id}. Expected minimum: ${minOutput.toString()} raw ${tradeOutputToken.symbol}. The 0.5% KuboFun service fee was charged once.`);
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Automated trade failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function revokeSession() {
     setBusy(true);
     setMessage("");
@@ -246,6 +351,32 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       ) : null}
 
       {selectedWallet ? (
+        <div className="mt-5 rounded-xl border border-white/10 bg-[#0B1525] p-4">
+          <h4 className="text-sm font-bold text-white">24/7 automated trade</h4>
+          <p className="mt-1 text-xs leading-5 text-slate-500">This submits a real Mainnet trade using the restricted session key. Both tokens must be allowlisted and the input amount must fit the owner-set limits.</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <label className="text-xs font-semibold text-slate-400">Input token
+              <select className={fieldClass} value={tradeInputAddress} onChange={(event) => setTradeInputAddress(event.target.value)}>
+                {tokens.map((token) => <option key={token.address} value={token.address}>{token.symbol}</option>)}
+              </select>
+            </label>
+            <label className="text-xs font-semibold text-slate-400">Output token
+              <select className={fieldClass} value={tradeOutputAddress} onChange={(event) => setTradeOutputAddress(event.target.value)}>
+                {tokens.filter((token) => token.address.toLowerCase() !== tradeInputAddress.toLowerCase()).map((token) => <option key={token.address} value={token.address}>{token.symbol}</option>)}
+              </select>
+            </label>
+            <label className="text-xs font-semibold text-slate-400">Input amount
+              <input className={fieldClass} value={tradeAmount} onChange={(event) => setTradeAmount(event.target.value)} placeholder="Amount" inputMode="decimal" />
+            </label>
+            <label className="text-xs font-semibold text-slate-400">Slippage (%)
+              <input className={fieldClass} value={tradeSlippage} onChange={(event) => setTradeSlippage(event.target.value)} inputMode="decimal" />
+            </label>
+          </div>
+          <button className={buttonClass + " mt-4"} disabled={busy || !tradeInputToken || !tradeOutputToken || !tradeAmount} onClick={executeAutomatedTrade}>
+            {busy ? "Submitting trade…" : "Execute trade with session key"}
+          </button>
+        </div>
+
         <div className="mt-5 rounded-xl border border-white/10 bg-[#0B1525] p-4">
           <h4 className="text-sm font-bold text-white">Owner token permissions</h4>
           <p className="mt-1 text-xs leading-5 text-slate-500">
