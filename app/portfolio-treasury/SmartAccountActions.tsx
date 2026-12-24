@@ -334,6 +334,48 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
     }
   }
 
+  async function rotateSession() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!account?.address || !selectedWallet || !preparedSession) {
+        throw new Error("Choose a smart account and prepare a new session first.");
+      }
+      const expiry = Math.floor(new Date(preparedSession.sessionExpiresAt).getTime() / 1000);
+      if (!Number.isSafeInteger(expiry) || expiry <= Math.floor(Date.now() / 1000)) {
+        throw new Error("The prepared session expiry is invalid. Prepare a new session.");
+      }
+
+      const hash = await submit([{
+        contract_address: selectedWallet.address,
+        entry_point: "set_session",
+        calldata: [preparedSession.sessionPublicKey, String(expiry)],
+      }]);
+      const activationResponse = await fetch("/api/portfolio-treasury/session-keys/activate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          sessionId: preparedSession.sessionId,
+          accountAddress: selectedWallet.address,
+        }),
+      });
+      const activation = await activationResponse.json();
+      if (!activationResponse.ok || activation.status !== "active") {
+        throw new Error(activation.error || "The on-chain session changed, but server activation needs attention.");
+      }
+
+      setPreparedSession(null);
+      setTxHash(hash);
+      setMessage(`The 24/7 session for Smart Account ${selectedWallet.id} has been rotated and re-encrypted on the server.`);
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Session rotation failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function revokeSession() {
     setBusy(true);
     setMessage("");
@@ -416,6 +458,11 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
               <button className={buttonClass} disabled={busy} onClick={createSmartAccount}>
                 {busy ? "Creating and verifying…" : "Create account and authorize"}
               </button>
+              {selectedWallet ? (
+                <button className="rounded-xl border border-[#C7A45A]/30 px-4 py-3 text-sm font-semibold text-[#E5C77E] disabled:opacity-40" disabled={busy} onClick={rotateSession}>
+                  Rotate selected account session
+                </button>
+              ) : null}
               <button className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy} onClick={() => setPreparedSession(null)}>Cancel</button>
             </div>
           </div>
