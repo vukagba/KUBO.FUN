@@ -424,18 +424,41 @@ export async function GET(request: Request) {
       // Price and OHLC data remain usable if the events endpoint is unavailable.
     }
 
-    const volume24h = candles
-      .filter((candle) => candle.time >= end - 86_400)
-      .reduce((total, candle) => total + candle.volume, 0);
-
-    const baseline = candles.find(
-      (candle) => candle.time <= end - 86_400,
-    );
-
-    const priceChange24h =
-      baseline && baseline.close > 0
-        ? ((currentPrice / baseline.close) - 1) * 100
-        : null;
+    // Use only exact factory-pool swaps for chart candles, volume and price movement.
+    // Pair-level OHLC can include other Ekubo pools and would disagree with the live pool price.
+    const orderedTrades = [...exactPoolTrades].sort((a, b) => a.timestamp - b.timestamp);
+    const candleBuckets = new Map<number, {
+      time: number; open: number; high: number; low: number; close: number;
+      volume: number; trades: number; buyVolume: number; sellVolume: number; buys: number; sells: number;
+    }>();
+    for (const trade of orderedTrades) {
+      const bucketTime = Math.floor(trade.timestamp / intervalInput) * intervalInput;
+      const current = candleBuckets.get(bucketTime);
+      if (!current) {
+        candleBuckets.set(bucketTime, {
+          time: bucketTime, open: trade.price, high: trade.price, low: trade.price, close: trade.price,
+          volume: trade.volumeUsd, trades: 1,
+          buyVolume: trade.side === "buy" ? trade.volumeUsd : 0,
+          sellVolume: trade.side === "sell" ? trade.volumeUsd : 0,
+          buys: trade.side === "buy" ? 1 : 0, sells: trade.side === "sell" ? 1 : 0,
+        });
+      } else {
+        current.high = Math.max(current.high, trade.price);
+        current.low = Math.min(current.low, trade.price);
+        current.close = trade.price;
+        current.volume += trade.volumeUsd;
+        current.trades += 1;
+        if (trade.side === "buy") { current.buyVolume += trade.volumeUsd; current.buys += 1; }
+        else { current.sellVolume += trade.volumeUsd; current.sells += 1; }
+      }
+    }
+    candles = [...candleBuckets.values()].sort((a, b) => a.time - b.time);
+    const trades24h = orderedTrades.filter((trade) => trade.timestamp >= end - 86_400 && trade.timestamp <= end);
+    const volume24h = trades24h.length ? trades24h.reduce((total, trade) => total + trade.volumeUsd, 0) : null;
+    const baselineTrade = [...orderedTrades].reverse().find((trade) => trade.timestamp <= end - 86_400);
+    const priceChange24h = baselineTrade && baselineTrade.price > 0
+      ? ((currentPrice / baselineTrade.price) - 1) * 100
+      : null;
 
     return Response.json(
       {
@@ -457,18 +480,14 @@ export async function GET(request: Request) {
         liquidityUsd: null,
         volume24h,
         priceChange24h,
-        tradeCount:
-          exactPoolTradeCount24h ||
-          candles
-            .filter((candle) => candle.time >= end - 86_400)
-            .reduce((total, candle) => total + candle.trades, 0),
+        tradeCount: exactPoolTradeCount24h,
         buyVolume24h,
         sellVolume24h,
         buys24h,
         sells24h,
         candles,
         chartInterval: effectiveInterval,
-        historyError,
+        historyError: exactPoolTrades.length ? null : "No exact factory-pool swap events are currently available.",
       },
       {
         headers: { "Cache-Control": "no-store" },
