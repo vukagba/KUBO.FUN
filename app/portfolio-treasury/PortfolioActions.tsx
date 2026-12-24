@@ -396,7 +396,7 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
         throw new Error("Select between 1 and 10 child wallets.");
       }
 
-      if (!/^\\d{1,2}(\\.\\d{1,2})?$/.test(slippage)) {
+      if (!/^\d{1,2}(\.\d{1,2})?$/.test(slippage)) {
         throw new Error("Enter slippage between 0.01% and 5%.");
       }
       const [whole, fraction = ""] = slippage.split(".");
