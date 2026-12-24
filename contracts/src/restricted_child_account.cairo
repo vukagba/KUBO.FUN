@@ -71,6 +71,7 @@ pub trait IRestrictedChildAccount<TContractState> {
 pub mod RestrictedChildAccount {
     use starknet::account::Call;
     use core::array::{ArrayTrait, SpanTrait};
+    use ekubo::types::keys::PoolKeyTrait;
     use core::num::traits::Zero;
     use core::option::OptionTrait;
     use core::traits::TryInto;
@@ -84,7 +85,7 @@ pub mod RestrictedChildAccount {
         get_caller_address, get_contract_address, handle_delta, i129,
         is_price_increasing, max_sqrt_ratio, min_sqrt_ratio, muldiv,
         serialize, ContractAddress, ICoreDispatcher, ICoreDispatcherTrait,
-        IERC20Dispatcher, IERC20DispatcherTrait, ILocker, PoolKey, PoolKeyTrait, Swap, SwapParameters,
+        IERC20Dispatcher, IERC20DispatcherTrait, ILocker, PoolKey, Swap, SwapParameters,
         VaultSwapRequest, VaultSwapResult, IRestrictedChildAccount,
         BPS_DENOMINATOR, EKUBO_CORE, KUBOFUN_TREASURY, SERVICE_FEE_BPS,
         KUBOFUN_ADMIN, KUBO_TOKEN, KUBO_THRESHOLD,
