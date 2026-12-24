@@ -388,6 +388,7 @@ export default function EkuboSwap({
     if (!tokenIn || !tokenOut || inputAmount <= 0n || tokenIn.address.toLowerCase() === tokenOut.address.toLowerCase()) {
       setQuote(null);
       setQuoteError("");
+      setQuoteLoading(false);
       return;
     }
     const controller = new AbortController();
