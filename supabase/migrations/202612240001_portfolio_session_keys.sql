@@ -16,9 +16,10 @@ create table if not exists public.portfolio_session_keys (
   updated_at timestamptz not null default now()
 );
 
-create unique index if not exists portfolio_session_keys_account_unique
+drop index if exists public.portfolio_session_keys_account_unique;
+create unique index portfolio_session_keys_account_unique
   on public.portfolio_session_keys (chain_id, account_address)
-  where account_address is not null;
+  where account_address is not null and status = 'active';
 
 create index if not exists portfolio_session_keys_user_status_idx
   on public.portfolio_session_keys (user_id, status, created_at desc);
