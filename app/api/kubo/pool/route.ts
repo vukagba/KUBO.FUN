@@ -81,9 +81,15 @@ function isKuboPoolKey(
   extensionAddress: string,
 ) {
   try {
+    const token0 = normalizeAddress(key.token0);
+    const token1 = normalizeAddress(key.token1);
+    const token = normalizeAddress(tokenAddress);
+    const quote = normalizeAddress(quoteAddress);
+    const correctPair =
+      (token0 === token && token1 === quote) ||
+      (token0 === quote && token1 === token);
     return (
-      normalizeAddress(key.token0) === normalizeAddress(tokenAddress) &&
-      normalizeAddress(key.token1) === normalizeAddress(quoteAddress) &&
+      correctPair &&
       BigInt(key.fee) === KUBO_POOL_FEE_1_PERCENT &&
       Number(BigInt(key.tick_spacing)) === 1 &&
       BigInt(key.extension) === BigInt(extensionAddress)
@@ -259,6 +265,8 @@ export async function GET(request: Request) {
     };
     const sqrtRatio =
       Number(BigInt(pool.pool_state.sqrt_ratio)) / Q128;
+    const tokenIsToken0 =
+      normalizeAddress(pool.pool_key.token0) === normalizeAddress(tokenAddress);
 
     // Get the current USD price of the quote asset from Ekubo's live price feed.
     const prices = await getJson(
@@ -277,8 +285,9 @@ export async function GET(request: Request) {
     const priceScale =
       10 ** (tokenDecimals - quoteDecimals) * quoteUsdPrice;
 
+    const rawPoolPrice = sqrtRatio * sqrtRatio;
     const currentPrice =
-      sqrtRatio * sqrtRatio * priceScale;
+      (tokenIsToken0 ? rawPoolPrice : 1 / rawPoolPrice) * priceScale;
 
     if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
       throw new Error("Ekubo returned an invalid current token price.");
@@ -322,15 +331,17 @@ export async function GET(request: Request) {
       candles = (Array.isArray(history.data) ? history.data : [])
         .map((item: any) => {
           const time = toTimestamp(item.start);
-          const quoteVolumeRaw = BigInt(item.volume1 ?? "0");
+          const quoteVolumeRaw = BigInt(
+            tokenIsToken0 ? item.volume1 ?? "0" : item.volume0 ?? "0",
+          );
           const quoteVolume =
             Number(quoteVolumeRaw) / 10 ** quoteDecimals;
           return {
             time,
-            open: Number(item.open) * priceScale,
-            high: Number(item.high) * priceScale,
-            low: Number(item.low) * priceScale,
-            close: Number(item.close) * priceScale,
+            open: (tokenIsToken0 ? Number(item.open) : 1 / Number(item.open)) * priceScale,
+            high: (tokenIsToken0 ? Number(item.high) : 1 / Number(item.low)) * priceScale,
+            low: (tokenIsToken0 ? Number(item.low) : 1 / Number(item.high)) * priceScale,
+            close: (tokenIsToken0 ? Number(item.close) : 1 / Number(item.close)) * priceScale,
             volume: quoteVolume * quoteUsdPrice,
             trades: Number(item.swap_count ?? 0),
             buyVolume: 0,
@@ -366,7 +377,7 @@ export async function GET(request: Request) {
         const baseline = baselineCandles
           .map((item: any) => ({
             time: toTimestamp(item.start),
-            close: Number(item.close) * priceScale,
+            close: (tokenIsToken0 ? Number(item.close) : 1 / Number(item.close)) * priceScale,
           }))
           .filter((item: any) => item.time > 0 && item.time <= end - 86_400 && item.close > 0)
           .sort((a: any, b: any) => b.time - a.time)[0];
@@ -421,8 +432,8 @@ export async function GET(request: Request) {
           const timestamp = toTimestamp(event.timestamp);
           if (timestamp < end - 86_400 || timestamp > end) continue;
 
-          const deltaToken = BigInt(event.delta0);
-          const deltaQuote = BigInt(event.delta1);
+          const deltaToken = BigInt(tokenIsToken0 ? event.delta0 : event.delta1);
+          const deltaQuote = BigInt(tokenIsToken0 ? event.delta1 : event.delta0);
 
           if (
             deltaToken === 0n ||
@@ -480,8 +491,8 @@ export async function GET(request: Request) {
     });
     const indexedVolume24h = quoteVolumeEntry
       ? (Number(BigInt(String(quoteVolumeEntry.volume))) / 10 ** quoteDecimals) * quoteUsdPrice
-      : matchingPool.volume1_24h != null
-        ? (Number(BigInt(String(matchingPool.volume1_24h))) / 10 ** quoteDecimals) * quoteUsdPrice
+      : (tokenIsToken0 ? matchingPool.volume1_24h : matchingPool.volume0_24h) != null
+        ? (Number(BigInt(String(tokenIsToken0 ? matchingPool.volume1_24h : matchingPool.volume0_24h))) / 10 ** quoteDecimals) * quoteUsdPrice
         : null;
     const volume24h = indexedVolume24h != null && Number.isFinite(indexedVolume24h)
       ? indexedVolume24h
@@ -506,10 +517,10 @@ export async function GET(request: Request) {
     };
     const tokenTvl = tvlByToken.length > 0
       ? readTvlBalance(tokenAddress, tokenDecimals)
-      : Number(BigInt(String(matchingPool.tvl0_total ?? "0"))) / 10 ** tokenDecimals;
+      : Number(BigInt(String(tokenIsToken0 ? matchingPool.tvl0_total ?? "0" : matchingPool.tvl1_total ?? "0"))) / 10 ** tokenDecimals;
     const quoteTvl = tvlByToken.length > 0
       ? readTvlBalance(quoteAddress, quoteDecimals)
-      : Number(BigInt(String(matchingPool.tvl1_total ?? "0"))) / 10 ** quoteDecimals;
+      : Number(BigInt(String(tokenIsToken0 ? matchingPool.tvl1_total ?? "0" : matchingPool.tvl0_total ?? "0"))) / 10 ** quoteDecimals;
     const liquidityUsd = tokenTvl * currentPrice + quoteTvl * quoteUsdPrice;
 
     const candleBaseline = candles.find(
@@ -533,8 +544,7 @@ export async function GET(request: Request) {
         twapExtension: extensionAddress,
         currentPrice,
         currentPriceQuote:
-          sqrtRatio *
-          sqrtRatio *
+          (tokenIsToken0 ? rawPoolPrice : 1 / rawPoolPrice) *
           10 ** (tokenDecimals - quoteDecimals),
         quoteUsdPrice,
         priceCurrency: "USD",
