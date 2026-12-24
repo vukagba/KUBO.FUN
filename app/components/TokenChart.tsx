@@ -38,7 +38,7 @@ type ChartResponse = {
   candles?: Candle[];
   tradeCount?: number;
   currentPrice?: number | null;
-  volume24h?: number;
+  volume24h?: number | null;
   priceChange24h?: number | null;
   buyVolume24h?: number;
   sellVolume24h?: number;
@@ -65,9 +65,11 @@ function formatRelativeTime(timestamp: number) {
 export default function TokenChart({
   tokenAddress,
   quoteAsset,
+  onMarketData,
 }: {
   tokenAddress: string;
   quoteAsset?: "STRK" | "USDC" | null;
+  onMarketData?: (data: { currentPrice: number | null; volume24h: number | null; priceChange24h: number | null }) => void;
 }) {
   const [interval, setInterval] = useState<number>(300);
   const [candles, setCandles] = useState<Candle[]>([]);
@@ -76,7 +78,7 @@ export default function TokenChart({
   candlesRef.current = candles;
   const [currentPrice, setCurrentPrice] = useState<number | null>(null);
   const [tradeCount, setTradeCount] = useState(0);
-  const [volume24h, setVolume24h] = useState(0);
+  const [volume24h, setVolume24h] = useState<number | null>(null);
   const [priceChange24h, setPriceChange24h] = useState<number | null>(null);
   const [buyVolume24h, setBuyVolume24h] = useState(0);
   const [sellVolume24h, setSellVolume24h] = useState(0);
@@ -129,8 +131,13 @@ export default function TokenChart({
             : null
         );
         setTradeCount(Number(result.tradeCount || 0));
-        setVolume24h(Number(result.volume24h || 0));
+        setVolume24h(result.volume24h == null || !Number.isFinite(Number(result.volume24h)) ? null : Number(result.volume24h));
         setPriceChange24h(result.priceChange24h == null ? null : Number(result.priceChange24h));
+        onMarketData?.({
+          currentPrice: result.currentPrice != null && Number.isFinite(Number(result.currentPrice)) ? Number(result.currentPrice) : null,
+          volume24h: result.volume24h == null || !Number.isFinite(Number(result.volume24h)) ? null : Number(result.volume24h),
+          priceChange24h: result.priceChange24h == null || !Number.isFinite(Number(result.priceChange24h)) ? null : Number(result.priceChange24h),
+        });
         setBuyVolume24h(Number(result.buyVolume24h || 0));
         setSellVolume24h(Number(result.sellVolume24h || 0));
         setBuys24h(Number(result.buys24h || 0));
@@ -155,7 +162,7 @@ export default function TokenChart({
       cancelled = true;
       window.clearInterval(refresh);
     };
-  }, [isDirectToken, isKuboPool, tokenAddress, quoteAsset, interval]);
+  }, [isDirectToken, isKuboPool, tokenAddress, quoteAsset, interval, onMarketData]);
 
   useEffect(() => {
     if (isDirectToken) return;
@@ -321,7 +328,7 @@ export default function TokenChart({
             <div className="grid grid-cols-2 gap-px border-b border-white/10 bg-[#17263A] sm:grid-cols-4 lg:grid-cols-7">
               {[
                 { label: "24H CHANGE", value: formatPercent(priceChange24h), color: priceChange24h == null ? "text-slate-400" : priceChange24h >= 0 ? "text-[#D8B65C]" : "text-red-600" },
-                { label: "24H VOLUME", value: formatVolume(volume24h) + (isKuboPool ? " USD" : " STRK") },
+                { label: "24H VOLUME", value: volume24h == null ? "—" : formatVolume(volume24h) + (isKuboPool ? " USD" : " STRK") },
                 { label: "CANDLE CHANGE", value: formatPercent(candleChange), color: candleChange == null ? "text-slate-400" : candleChange >= 0 ? "text-[#D8B65C]" : "text-red-600" },
                 { label: "OPEN", value: activeCandle ? formatPrice(activeCandle.open) : "—" },
                 { label: "HIGH", value: activeCandle ? formatPrice(activeCandle.high) : "—" },
