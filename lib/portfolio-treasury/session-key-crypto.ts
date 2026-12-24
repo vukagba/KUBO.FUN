@@ -1,3 +1,4 @@
+import { ec } from "starknet";
 import {
   createCipheriv,
   createDecipheriv,
@@ -150,4 +151,13 @@ export function decryptSessionPrivateKey(
 
 export function generateSessionEncryptionKey(): string {
   return randomBytes(32).toString("hex");
+}
+
+export function generateStarknetSessionKeyPair(): {
+  privateKey: string;
+  publicKey: string;
+} {
+  const privateKey = `0x${Buffer.from(ec.starkCurve.utils.randomPrivateKey()).toString("hex")}`;
+  const publicKey = ec.starkCurve.getStarkKey(privateKey);
+  return { privateKey, publicKey };
 }
