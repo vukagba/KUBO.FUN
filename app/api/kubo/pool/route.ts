@@ -453,6 +453,7 @@ export async function GET(request: Request) {
       }
     }
     candles = [...candleBuckets.values()].sort((a, b) => a.time - b.time);
+    if (!orderedTrades.length) candles = [];
     const trades24h = orderedTrades.filter((trade) => trade.timestamp >= end - 86_400 && trade.timestamp <= end);
     const volume24h = trades24h.length ? trades24h.reduce((total, trade) => total + trade.volumeUsd, 0) : null;
     const baselineTrade = [...orderedTrades].reverse().find((trade) => trade.timestamp <= end - 86_400);
@@ -487,7 +488,7 @@ export async function GET(request: Request) {
         sells24h,
         candles,
         chartInterval: effectiveInterval,
-        historyError: exactPoolTrades.length ? null : "No exact factory-pool swap events are currently available.",
+        historyError: exactPoolTrades.length ? null : historyError || "No exact factory-pool swap events are currently available.",
       },
       {
         headers: { "Cache-Control": "no-store" },
