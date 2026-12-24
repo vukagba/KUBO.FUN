@@ -117,6 +117,16 @@ export default function PortfolioTreasuryPage() {
     [tokens, selectedToken],
   );
 
+  function tokenOptionLabel(token: Token) {
+    const duplicate = tokens.filter((item) =>
+      item.symbol.toLowerCase() === token.symbol.toLowerCase() &&
+      item.name.toLowerCase() === token.name.toLowerCase()
+    ).length > 1;
+    return duplicate
+      ? `${token.symbol} — ${token.name} (${shortAddress(token.address)})`
+      : `${token.symbol} — ${token.name}`;
+  }
+
   useEffect(() => {
     let active = true;
 
@@ -345,7 +355,7 @@ export default function PortfolioTreasuryPage() {
                       className="mt-2 w-full rounded-xl border border-white/10 bg-[#0B1525] px-3 py-3 text-sm text-white outline-none focus:border-[#C7A45A]/60">
                       <option value="">{tokenLoading ? "Loading tokens..." : "Choose a token"}</option>
                       {tokens.map((token) => (
-                        <option key={token.address} value={token.address}>{token.symbol} — {token.name}</option>
+                        <option key={token.address} value={token.address}>{tokenOptionLabel(token)}</option>
                       ))}
                     </select>
                     {selected && <p className="mt-2 break-all text-[10px] text-slate-500">{selected.address}</p>}
