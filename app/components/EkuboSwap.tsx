@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import VerifiedBadge from "@/app/components/VerifiedBadge";
+import VerifiedBadge, { KUBO_TOKEN } from "@/app/components/VerifiedBadge";
 import { RpcProvider } from "starknet";
 import type { Call } from "@starknet-io/types-js";
 import { useWallet } from "./WalletProvider";
@@ -223,7 +223,7 @@ export default function EkuboSwap({
     inline && initialTokenAddress ? initialQuoteAddress : STRK
   );
   const [tokenOutAddress, setTokenOutAddress] = useState<string>(
-    inline && initialTokenAddress ? normalizeAddress(initialTokenAddress) : ETH
+    inline && initialTokenAddress ? normalizeAddress(initialTokenAddress) : normalizeAddress(KUBO_TOKEN)
   );
   const [amount, setAmount] = useState("1");
   const [quote, setQuote] = useState<EkuboQuote | null>(null);
@@ -663,6 +663,12 @@ export default function EkuboSwap({
     }
   }
 
+  function tokenMark(logo?: string | null, symbol?: string) {
+    return logo
+      ? <img src={logo} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" />
+      : <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#C49A35]/40 text-[10px] font-bold text-[#D6B66C]">{symbol?.slice(0, 1) ?? "?"}</span>;
+  }
+
   function renderTokenSelector(side: "in" | "out") {
     const selectedAddress = side === "in" ? tokenInAddress : tokenOutAddress;
     const selectedToken = displayTokens.find(token =>
@@ -694,8 +700,9 @@ export default function EkuboSwap({
           aria-label={side === "in" ? "Choose token to sell" : "Choose token to buy"}
           aria-expanded={selectorOpen === side}
         >
-          <span className="truncate">
-            {selectedToken ? `${selectedToken.name} (${selectedToken.symbol})` : selectedAddress}
+          <span className="flex min-w-0 items-center gap-2">
+            {tokenMark(selectedToken?.logo_url, selectedToken?.symbol)}
+            <span className="truncate font-semibold">{selectedToken?.symbol ?? "Choose token"}<VerifiedBadge address={selectedAddress} /></span>
           </span>
           <span className="shrink-0 text-[#D6B66C]">⌄</span>
         </button>
@@ -761,12 +768,15 @@ export default function EkuboSwap({
                   }}
                   className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left text-sm hover:bg-[#26364B]"
                 >
-                  <span className="min-w-0">
+                  <span className="flex min-w-0 items-center gap-3">
+                    {tokenMark(token.logo_url, token.symbol)}
+                    <span className="min-w-0">
                     <span className="block truncate font-semibold text-[#F3F0E8]">
                       {token.name} <span className="text-[#D6B66C]">{token.symbol}</span><VerifiedBadge address={token.address} />
                     </span>
                     <span className="block truncate font-mono text-[10px] text-slate-400">
                       {token.address}
+                    </span>
                     </span>
                   </span>
                   {selectedAddress.toLowerCase() === token.address.toLowerCase() && (
@@ -788,23 +798,7 @@ export default function EkuboSwap({
 
   return (
     <>
-      {!inline && <section className="kubofun-trade-surface border-b border-white/10 bg-[#101A2A] px-4 py-7 text-white sm:px-8">
-        <div className="mx-auto max-w-[1120px]">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#D6B66C]">
-            Starknet trading
-          </p>
-          <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-semibold tracking-tight">Swap</h1>
-              <p className="mt-2 text-sm text-slate-400">
-                Trade tokens through Ekubo pools with live split routing and on-chain execution checks.
-              </p>
-            </div>
-
-          </div>
-        </div>
-      </section>}
-
+      
           <main className={`kubofun-trade-surface bg-[#101A2A] text-[#F3F0E8] ${inline ? "px-0 py-0" : "min-h-screen px-4 py-8 sm:px-8"}`}>
       <div className="mx-auto max-w-[1120px]">
         {!inline && <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -813,14 +807,12 @@ export default function EkuboSwap({
             <h1 className="mt-2 text-3xl font-semibold tracking-tight">Swap</h1>
             <p className="mt-2 max-w-xl text-sm text-slate-300">Trade tokens through Ekubo pools with live split routing and an on-chain minimum received check.</p>
           </div>
-          <a href="/discover" className="text-sm font-medium text-slate-300 underline underline-offset-4 hover:text-[#D6B66C]">Back to Discover</a>
         </div>}
 
         <div className={`grid gap-6 ${inline ? "grid-cols-1" : "lg:grid-cols-[minmax(0,1fr)_340px]"}`}>
           <section className={`rounded-2xl border border-white/10 bg-[#202E40] p-5 shadow-sm ${inline ? "" : "sm:p-7"}`}>
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-sm font-semibold">{inline ? `${inlineSide === "buy" ? "Buy" : "Sell"} ${initialTokenSymbol}` : "Market swap"}</h2>
-              {!inline && <span className="rounded-full border border-white/15 px-3 py-1 text-[10px] font-medium uppercase tracking-wider text-slate-300">Ekubo router V3.0.13</span>}
             </div>
 
             {inline && <div className="mb-4 grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-[#182333] p-1">
@@ -839,19 +831,8 @@ export default function EkuboSwap({
                 <input value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal" placeholder="0.0"
                   className="min-w-0 flex-1 bg-transparent text-3xl font-medium outline-none placeholder:text-gray-300" />
                 {!inline ? renderTokenSelector("in") : (
-                  <span className="rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold">{tokenInSymbol}<VerifiedBadge address={tokenInAddress} /></span>
+                  <span className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold">{tokenMark(tokenInLogo, tokenInSymbol)}{tokenInSymbol}<VerifiedBadge address={tokenInAddress} /></span>
                 )}
-              </div>
-              <div className="mt-3 flex items-center gap-2 rounded-lg border border-white/10 bg-[#182333] px-3 py-2">
-                {tokenInLogo ? (
-                  <img src={tokenInLogo} alt="" className="h-8 w-8 rounded-full border border-white/10 object-cover" />
-                ) : (
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C49A35]/40 bg-[#26364B] text-xs font-bold text-[#D6B66C]">{tokenInSymbol.slice(0, 1)}</span>
-                )}
-                <span className="min-w-0">
-                  <span className="block truncate text-xs font-semibold text-[#F3F0E8]">{tokenInName}</span>
-                  <span className="block text-[10px] text-[#D6B66C]">{tokenInSymbol}<VerifiedBadge address={tokenInAddress} /></span>
-                </span>
               </div>
               <div className="mt-4 flex items-center justify-between gap-2">
                 <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">Use balance</span>
@@ -888,19 +869,8 @@ export default function EkuboSwap({
               <div className="flex flex-wrap items-center gap-3">
                 <div className="min-w-0 flex-1 truncate text-3xl font-medium text-[#F3F0E8]">{quoteLoading ? "…" : formattedOutput}</div>
                 {!inline ? renderTokenSelector("out") : (
-                  <span className="rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold">{tokenOutSymbol}<VerifiedBadge address={tokenOutAddress} /></span>
+                  <span className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold">{tokenMark(tokenOutLogo, tokenOutSymbol)}{tokenOutSymbol}<VerifiedBadge address={tokenOutAddress} /></span>
                 )}
-              </div>
-              <div className="mt-3 flex items-center gap-2 rounded-lg border border-white/10 bg-[#182333] px-3 py-2">
-                {tokenOutLogo ? (
-                  <img src={tokenOutLogo} alt="" className="h-8 w-8 rounded-full border border-white/10 object-cover" />
-                ) : (
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C49A35]/40 bg-[#26364B] text-xs font-bold text-[#D6B66C]">{tokenOutSymbol.slice(0, 1)}</span>
-                )}
-                <span className="min-w-0">
-                  <span className="block truncate text-xs font-semibold text-[#F3F0E8]">{tokenOutName}</span>
-                  <span className="block text-[10px] text-[#D6B66C]">{tokenOutSymbol}<VerifiedBadge address={tokenOutAddress} /></span>
-                </span>
               </div>
             </div>
 
@@ -926,13 +896,12 @@ export default function EkuboSwap({
             {message && <p className="mt-4 break-all rounded-lg border border-white/10 bg-[#182333] p-3 text-xs text-slate-200">{message}</p>}
             {txHash && <a href={`https://voyager.online/tx/${txHash}`} target="_blank" rel="noreferrer" className="mt-3 block break-all text-xs font-medium text-blue-700 underline">View transaction on Voyager</a>}
 
-            {!wallet ? <div className="mt-5"><WalletConnect /></div> : (
+            {!wallet ? <div className="mt-5"><WalletConnect cta /></div> : (
               <button onClick={executeSwap} disabled={busy || quoteLoading || !quote || !amount || !slippageBps}
                 className="kubo-primary-cta mt-5 w-full rounded-xl px-4 py-4 text-sm transition">
                 {busy ? "Confirm in wallet…" : quoteLoading ? "Getting best route…" : "Swap"}
               </button>
             )}
-            <p className="mt-3 text-center text-[10px] leading-5 text-slate-400">Ekubo routing, the on-chain minimum-output check and unused-input refund are submitted together in one wallet transaction.</p>
           </section>
 
           {!inline && <aside className="space-y-4">
@@ -942,12 +911,16 @@ export default function EkuboSwap({
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Rate</span><span className="text-right font-medium">{tokenIn && tokenOut && outputAmount > 0n && inputAmount > 0n
                   ? `1 ${tokenIn.symbol} = ${(Number(outputAmount) / Number(inputAmount) * 10 ** (tokenIn.decimals - tokenOut.decimals)).toFixed(6)} ${tokenOut.symbol}` : "—"}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Minimum received</span><span className="text-right font-medium">{formattedMinimum} {tokenOut?.symbol ?? ""}</span></div>
-                <div className="flex justify-between gap-3"><span className="text-slate-400">Amount routed to Ekubo</span><span className="text-right font-medium">{tokenIn && inputAmount > 0n ? formatAmount(routerInputAmount, tokenIn.decimals) + " " + tokenIn.symbol : "—"}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Price impact</span><span className="text-right font-medium">{quote?.price_impact !== undefined ? `${(quote.price_impact * 100).toFixed(3)}%` : "—"}</span></div>
+              </div>
+              <details className="mt-4 border-t border-white/10 pt-3 text-xs">
+                <summary className="cursor-pointer text-slate-400">More details</summary>
+                <div className="mt-3 space-y-4">
+                <div className="flex justify-between gap-3"><span className="text-slate-400">Amount routed to Ekubo</span><span className="text-right font-medium">{tokenIn && inputAmount > 0n ? formatAmount(routerInputAmount, tokenIn.decimals) + " " + tokenIn.symbol : "—"}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Estimated gas</span><span className="text-right font-medium">{quote?.estimated_gas_cost?.toLocaleString() ?? "—"} units</span></div>
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Quote block</span><span className="text-right font-medium">{quote?.block_number?.toLocaleString() ?? "—"}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Route splits</span><span className="text-right font-medium">{quote?.splits?.length ?? "—"}</span></div>
-              </div>
+                </div>
               {quote?.splits?.length ? <div className="mt-5 border-t border-white/10 pt-4">
                 <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Route pools</p>
                 {quote.splits.map((split, index) => <div key={index} className="mb-2 rounded-lg bg-[#182333] p-3">
@@ -955,10 +928,10 @@ export default function EkuboSwap({
                   <p className="mt-1 break-all font-mono text-[9px] leading-4 text-slate-400">{split.route.map(node => `${node.pool_key.token0.slice(0, 8)}…/${node.pool_key.token1.slice(0, 8)}…`).join(" → ")}</p>
                 </div>)}
               </div> : null}
+              </details>
             </section>
             <section className="rounded-2xl border border-white/10 bg-[#202E40] p-5 text-xs leading-5 text-slate-300">
-              <p className="font-semibold text-[#D6B66C]">Execution safety</p>
-              <p className="mt-2">Click Swap to send the complete transaction to your connected wallet for approval. The transaction enforces your minimum received amount on-chain and returns unused input tokens. Your wallet will show the transaction details before you sign.</p>
+              <p>Check the amounts in your wallet before you approve.</p>
             </section>
           </aside>}
         </div>

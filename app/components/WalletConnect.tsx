@@ -34,7 +34,7 @@ function matchesDirectoryWallet(
   return keys.some((key) => identity.includes(key));
 }
 
-export default function WalletConnect() {
+export default function WalletConnect({ cta = false }: { cta?: boolean }) {
   const {
     wallets,
     wallet,
@@ -94,6 +94,11 @@ export default function WalletConnect() {
 
   return (
     <div className="kubofun-wallet-ui relative flex flex-col items-end gap-2">
+      {cta && !(wallet && account) ? (
+        <button type="button" onClick={() => { setShowAccountMenu(false); setShowWallets((open) => !open); }} className="kubo-primary-cta w-full rounded-xl px-4 py-4 text-sm font-semibold">
+          {connecting ? "Connecting..." : "Connect wallet"}
+        </button>
+      ) : (
       <button
         type="button"
         onClick={() => {
@@ -119,6 +124,7 @@ export default function WalletConnect() {
           <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
+      )}
 
       {showAccountMenu && (
         <div className="kubofun-wallet-panel absolute right-0 top-12 z-[90] w-[min(88vw,280px)] overflow-hidden rounded-xl border border-[#A98743]/40 p-3 shadow-xl">
