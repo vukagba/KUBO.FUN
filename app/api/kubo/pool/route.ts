@@ -480,7 +480,9 @@ export async function GET(request: Request) {
     });
     const indexedVolume24h = quoteVolumeEntry
       ? (Number(BigInt(String(quoteVolumeEntry.volume))) / 10 ** quoteDecimals) * quoteUsdPrice
-      : null;
+      : matchingPool.volume1_24h != null
+        ? (Number(BigInt(String(matchingPool.volume1_24h))) / 10 ** quoteDecimals) * quoteUsdPrice
+        : null;
     const volume24h = indexedVolume24h != null && Number.isFinite(indexedVolume24h)
       ? indexedVolume24h
       : exactPoolTradeCount24h > 0
@@ -502,8 +504,12 @@ export async function GET(request: Request) {
         ? Number(BigInt(String(entry.balance))) / 10 ** decimals
         : 0;
     };
-    const tokenTvl = readTvlBalance(tokenAddress, tokenDecimals);
-    const quoteTvl = readTvlBalance(quoteAddress, quoteDecimals);
+    const tokenTvl = tvlByToken.length > 0
+      ? readTvlBalance(tokenAddress, tokenDecimals)
+      : Number(BigInt(String(matchingPool.tvl0_total ?? "0"))) / 10 ** tokenDecimals;
+    const quoteTvl = tvlByToken.length > 0
+      ? readTvlBalance(quoteAddress, quoteDecimals)
+      : Number(BigInt(String(matchingPool.tvl1_total ?? "0"))) / 10 ** quoteDecimals;
     const liquidityUsd = tokenTvl * currentPrice + quoteTvl * quoteUsdPrice;
 
     const candleBaseline = candles.find(
@@ -519,7 +525,7 @@ export async function GET(request: Request) {
     return Response.json(
       {
         success: true,
-        source: "Ekubo verified KuboFun pool state and pair OHLC",
+        source: "Ekubo verified KuboFun pool state and pool-specific OHLC",
         network: "Starknet Mainnet",
         token: tokenAddress,
         quoteAsset: quoteSymbol,
@@ -536,10 +542,8 @@ export async function GET(request: Request) {
         volume24h,
         priceChange24h,
         tradeCount:
-          exactPoolTradeCount24h ||
-          candles
-            .filter((candle) => candle.time >= end - 86_400)
-            .reduce((total, candle) => total + candle.trades, 0),
+          candles.reduce((total, candle) => total + candle.trades, 0) ||
+          exactPoolTradeCount24h,
         buyVolume24h,
         sellVolume24h,
         buys24h,
