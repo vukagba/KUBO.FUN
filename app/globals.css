@@ -1442,3 +1442,67 @@ html[data-theme="light"] #global-sidebar a:focus-visible {
   transition: color .18s ease, background-color .18s ease,
     border-color .18s ease, box-shadow .18s ease !important;
 }
+
+
+/* Portfolio navigation and controls: selected theme applies to every state. */
+.portfolio-treasury button:focus-visible,
+.portfolio-treasury a:focus-visible,
+.portfolio-treasury input:focus-visible,
+.portfolio-treasury select:focus-visible {
+  outline: 2px solid #D6B66C !important;
+  outline-offset: 2px !important;
+}
+.portfolio-treasury aside nav button,
+.portfolio-treasury nav a {
+  transition: color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease !important;
+}
+html.dark .portfolio-treasury aside nav button[data-pt-nav-active="true"],
+html[data-theme="dark"] .portfolio-treasury aside nav button[data-pt-nav-active="true"],
+html.dark .portfolio-treasury nav button[data-pt-nav-active="true"],
+html[data-theme="dark"] .portfolio-treasury nav button[data-pt-nav-active="true"] {
+  color: #F4E5BD !important;
+  background: rgba(216,182,108,.14) !important;
+  border-color: rgba(216,182,108,.34) !important;
+}
+html.dark .portfolio-treasury aside nav button:hover:not([data-pt-nav-active="true"]),
+html.dark .portfolio-treasury aside nav button:focus-visible:not([data-pt-nav-active="true"]),
+html[data-theme="dark"] .portfolio-treasury aside nav button:hover:not([data-pt-nav-active="true"]),
+html[data-theme="dark"] .portfolio-treasury aside nav button:focus-visible:not([data-pt-nav-active="true"]),
+html.dark .portfolio-treasury nav button:hover:not([data-pt-nav-active="true"]),
+html[data-theme="dark"] .portfolio-treasury nav button:hover:not([data-pt-nav-active="true"]) {
+  color: #F4F0E6 !important;
+  background: rgba(216,182,108,.08) !important;
+  border-color: rgba(216,182,108,.22) !important;
+}
+html.light .portfolio-treasury aside nav button[data-pt-nav-active="true"],
+html[data-theme="light"] .portfolio-treasury aside nav button[data-pt-nav-active="true"],
+html.light .portfolio-treasury nav button[data-pt-nav-active="true"],
+html[data-theme="light"] .portfolio-treasury nav button[data-pt-nav-active="true"] {
+  color: #705322 !important;
+  background: #F6F0E2 !important;
+  border-color: #E8D8B5 !important;
+}
+html.light .portfolio-treasury aside nav button:hover:not([data-pt-nav-active="true"]),
+html.light .portfolio-treasury aside nav button:focus-visible:not([data-pt-nav-active="true"]),
+html[data-theme="light"] .portfolio-treasury aside nav button:hover:not([data-pt-nav-active="true"]),
+html[data-theme="light"] .portfolio-treasury aside nav button:focus-visible:not([data-pt-nav-active="true"]),
+html.light .portfolio-treasury nav button:hover:not([data-pt-nav-active="true"]),
+html[data-theme="light"] .portfolio-treasury nav button:hover:not([data-pt-nav-active="true"]) {
+  color: #202938 !important;
+  background: #F3F5F8 !important;
+  border-color: #E1E5EB !important;
+}
+html.light .portfolio-treasury nav a,
+html[data-theme="light"] .portfolio-treasury nav a {
+  color: #596579 !important;
+}
+html.light .portfolio-treasury nav a:hover,
+html[data-theme="light"] .portfolio-treasury nav a:hover {
+  color: #705322 !important;
+  background: #F6F0E2 !important;
+}
+html.dark .portfolio-treasury nav a:hover,
+html[data-theme="dark"] .portfolio-treasury nav a:hover {
+  color: #F4E5BD !important;
+  background: rgba(216,182,108,.08) !important;
+}
