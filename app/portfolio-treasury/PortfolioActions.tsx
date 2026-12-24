@@ -234,6 +234,19 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
     [tokens, outputAddress],
   );
 
+  function tokenOptionLabel(token: Token) {
+    const duplicate = tokens.filter((item) =>
+      item.symbol.toLowerCase() === token.symbol.toLowerCase() &&
+      item.name.toLowerCase() === token.name.toLowerCase()
+    ).length > 1;
+    const short = token.address.length > 16
+      ? `${token.address.slice(0, 8)}…${token.address.slice(-6)}`
+      : token.address;
+    return duplicate
+      ? `${token.symbol} — ${token.name} (${short})`
+      : `${token.symbol} — ${token.name}`;
+  }
+
   async function submit(calls: Call[]) {
     if (!wallet || !account?.address) {
       throw new Error("Connect your Starknet wallet first.");
@@ -489,7 +502,7 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
               <option value="">Choose token</option>
               {tokens.map((item) => (
                 <option key={item.address} value={item.address}>
-                  {item.symbol} — {item.name}
+                  {tokenOptionLabel(item)}
                 </option>
               ))}
             </select>
@@ -502,7 +515,7 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
                 <option value="">Choose output token</option>
                 {tokens.filter((item) => item.address.toLowerCase() !== tokenAddress.toLowerCase()).map((item) => (
                   <option key={item.address} value={item.address}>
-                    {item.symbol} — {item.name}
+                    {tokenOptionLabel(item)}
                   </option>
                 ))}
               </select>
