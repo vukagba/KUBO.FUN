@@ -7,6 +7,7 @@ on:
       - feat/kubo-direct-ekubo-foundation
       - feat/kubo-zero-capital-4000-mcap
       - feat/kubo-independent-product-cleanup
+      - feat/portfolio-child-smart-accounts
   push:
     branches:
       - main
@@ -14,6 +15,7 @@ on:
       - feat/kubo-direct-ekubo-foundation
       - feat/kubo-zero-capital-4000-mcap
       - feat/kubo-independent-product-cleanup
+      - feat/portfolio-child-smart-accounts
   workflow_dispatch:
 
 permissions:
