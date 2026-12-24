@@ -75,6 +75,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [depositAmount, setDepositAmount] = useState("");
   const [pendingPoolKeys, setPendingPoolKeys] = useState<SmartAccountPoolKey[]>([]);
+  const [pendingPoolAccountAddress, setPendingPoolAccountAddress] = useState("");
 
   const selectedWallet = useMemo(
     () => overview?.wallets.find((item) => String(item.id) === selectedWalletId) ?? null,
@@ -256,13 +257,14 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
     setMessage("");
     setTxHash("");
     try {
-      if (!selectedWallet || !pendingPoolKeys.length) {
-        throw new Error("There are no quoted Ekubo pools waiting for approval.");
+      if (!selectedWallet || !pendingPoolKeys.length || selectedWallet.address !== pendingPoolAccountAddress) {
+        throw new Error("Switch back to the smart account that requested these pool approvals, then retry.");
       }
       await submit(pendingPoolKeys.map((poolKey) =>
         smartAccountPoolPolicyCall(selectedWallet.address, poolKey, true),
       ));
       setPendingPoolKeys([]);
+      setPendingPoolAccountAddress("");
       setMessage(`Approved ${pendingPoolKeys.length} exact Ekubo pool key(s) on Smart Account ${selectedWallet.id}. Retry the trade to request a fresh quote.`);
       onConfirmed();
     } catch (error) {
@@ -338,10 +340,12 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       }
       if (poolsNeedingApproval.length) {
         setPendingPoolKeys(poolsNeedingApproval);
+        setPendingPoolAccountAddress(selectedWallet.address);
         setMessage(`${poolsNeedingApproval.length} exact Ekubo pool key(s) need approval from your owner wallet. Review them below, approve them, then retry the trade.`);
         return;
       }
       setPendingPoolKeys([]);
+      setPendingPoolAccountAddress("");
 
       const expectedOutput = BigInt(quote.total_calculated);
       const minOutput = expectedOutput * (10_000n - slippageBps) / 10_000n;
@@ -590,7 +594,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
           <button className={buttonClass + " mt-4"} disabled={busy || !tradeInputToken || !tradeOutputToken || !tradeAmount} onClick={executeAutomatedTrade}>
             {busy ? "Submitting trade…" : "Execute trade with session key"}
           </button>
-          {pendingPoolKeys.length ? (
+          {pendingPoolKeys.length && pendingPoolAccountAddress === selectedWallet.address ? (
             <div className="mt-4 rounded-xl border border-[#C7A45A]/30 bg-[#111D30] p-4">
               <p className="text-xs font-semibold text-[#E5C77E]">Owner approval required for these exact Ekubo pools</p>
               <p className="mt-1 text-[11px] leading-5 text-slate-400">Approval is specific to the complete pool key: token pair, fee, tick spacing and extension. The session key cannot add or change pool permissions.</p>
