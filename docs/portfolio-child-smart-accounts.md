@@ -189,12 +189,12 @@ The current feature branch now contains:
 - `contracts/src/portfolio_smart_account_manager.cairo`: a separate manager for the new account class. It keeps legacy wallets untouched, deploys accounts under owner-scoped salts, preserves the three-free-wallet rule and 1,000,000 KUBO threshold for additional wallets, and exempts the platform admin.
 - Server session-key preparation, activation, revocation and rotation endpoints. The private key is encrypted with AES-256-GCM, bound to user/account/chain/public key, and never returned to the browser.
 - `app/api/portfolio-treasury/session-trades/route.ts`: authenticated, idempotent server-side signing for a restricted child-account trade.
-- A dedicated Smart Accounts page for account creation, token permissions, spending limits, real session-key trades, session rotation/revocation and owner recovery.
+- A dedicated Smart Accounts page for account creation, owner-funded deposits, token permissions, spending limits, real session-key trades, session rotation/revocation and owner recovery.
 - Supabase migrations `202612240001_portfolio_session_keys.sql` and `202612240002_portfolio_trade_executions.sql`.
 
 ### Current CI checkpoint
 
-Latest verified workflow run: `51657796800` on commit `3159fd23f81ebd2054df518749fe6db0f39c4cb6`.
+Latest verified workflow run: `51658157717` on commit `bb3ec2aaf428c303cc17e23c42cbc62eb60364be`.
 
 - Web unit tests: passed.
 - ESLint: passed.
