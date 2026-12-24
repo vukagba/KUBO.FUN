@@ -193,21 +193,32 @@ export default function PortfolioTreasuryPage() {
         const balances: Record<number, bigint> = {};
         const core: Record<number, { kubo: bigint | null; strk: bigint | null }> = {};
 
-        // Limit RPC pressure and isolate individual wallet read failures.
-        for (let offset = 0; offset < overview.wallets.length; offset += 8) {
+        // Read the two core balances once; reuse one when it is also selected.
+        const kuboKey = BigInt(KUBO_TOKEN_ADDRESS).toString(16);
+        const strkKey = BigInt(STRK_TOKEN_ADDRESS).toString(16);
+        const selectedKey = selected ? BigInt(selected.address).toString(16) : null;
+
+        for (let offset = 0; offset < overview.wallets.length; offset += 4) {
           const batch = await Promise.all(
-            overview.wallets.slice(offset, offset + 8).map(async (wallet) => {
-              const [selectedResult, kuboResult, strkResult] = await Promise.allSettled([
-                selected ? readChildTokenBalance(wallet.address, selected.address) : Promise.resolve(null),
+            overview.wallets.slice(offset, offset + 4).map(async (wallet) => {
+              const [kuboResult, strkResult, selectedResult] = await Promise.allSettled([
                 readChildTokenBalance(wallet.address, KUBO_TOKEN_ADDRESS),
                 readChildTokenBalance(wallet.address, STRK_TOKEN_ADDRESS),
+                selected && selectedKey !== kuboKey && selectedKey !== strkKey
+                  ? readChildTokenBalance(wallet.address, selected.address)
+                  : Promise.resolve(null),
               ]);
-              return {
-                id: wallet.id,
-                balance: selectedResult.status === "fulfilled" ? selectedResult.value : null,
-                kubo: kuboResult.status === "fulfilled" ? kuboResult.value : null,
-                strk: strkResult.status === "fulfilled" ? strkResult.value : null,
-              };
+              const kubo = kuboResult.status === "fulfilled" ? kuboResult.value : null;
+              const strk = strkResult.status === "fulfilled" ? strkResult.value : null;
+              const balance = selectedKey === kuboKey
+                ? kubo
+                : selectedKey === strkKey
+                  ? strk
+                  : selectedResult.status === "fulfilled"
+                    ? selectedResult.value
+                    : null;
+
+              return { id: wallet.id, balance, kubo, strk };
             }),
           );
 
