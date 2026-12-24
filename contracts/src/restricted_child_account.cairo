@@ -61,6 +61,7 @@ pub trait IRestrictedChildAccount<TContractState> {
     fn get_session_public_key(self: @TContractState) -> felt252;
     fn get_session_expiry(self: @TContractState) -> u64;
     fn get_wallet_id(self: @TContractState) -> u32;
+    fn get_tier_wallet_id(self: @TContractState) -> u32;
 }
 
 #[starknet::contract(account)]
@@ -92,6 +93,7 @@ pub mod RestrictedChildAccount {
         core: ICoreDispatcher,
         entered: bool,
         wallet_id: u32,
+        tier_wallet_id: u32,
         session_public_key: felt252,
         session_expiry: u64,
         max_per_trade: Map<ContractAddress, u128>,
@@ -129,6 +131,7 @@ pub mod RestrictedChildAccount {
         owner: ContractAddress,
         manager: ContractAddress,
         wallet_id: u32,
+        tier_wallet_id: u32,
         session_public_key: felt252,
         session_expiry: u64,
     ) {
@@ -145,6 +148,7 @@ pub mod RestrictedChildAccount {
         assert(session_public_key != 0, 'SESSION_KEY_ZERO');
         assert(session_expiry > get_block_timestamp(), 'SESSION_EXPIRY');
         self.wallet_id.write(wallet_id);
+        self.tier_wallet_id.write(tier_wallet_id);
         self.session_public_key.write(session_public_key);
         self.session_expiry.write(session_expiry);
         self.entered.write(false);
@@ -212,7 +216,7 @@ pub mod RestrictedChildAccount {
             routes: Array<Swap>,
         ) -> u128 {
             only_self();
-            if self.wallet_id.read() > 3 {
+            if self.tier_wallet_id.read() > 3 {
                 let admin: ContractAddress = KUBOFUN_ADMIN.try_into().expect('ADMIN_ADDRESS');
                 if self.owner.read() != admin {
                     let kubo: ContractAddress = KUBO_TOKEN.try_into().expect('KUBO_ADDRESS');
@@ -367,6 +371,10 @@ pub mod RestrictedChildAccount {
 
         fn get_wallet_id(self: @ContractState) -> u32 {
             self.wallet_id.read()
+        }
+
+        fn get_tier_wallet_id(self: @ContractState) -> u32 {
+            self.tier_wallet_id.read()
         }
     }
 
