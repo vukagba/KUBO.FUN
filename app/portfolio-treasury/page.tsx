@@ -106,14 +106,14 @@ export default function PortfolioTreasuryPage() {
             name: item.name || "Unknown token",
             symbol: item.symbol || "UNKNOWN",
             decimals: Number(item.decimals ?? 18),
-            logo_url: item.logo_url || item.logoUrl || (String(item.symbol || "").toUpperCase() === "KUBO" ? "/kubofun-logo-transparent.png" : null),
+            logo_url: item.logo_url || item.logoUrl || (String(item.symbol || "").toUpperCase() === "KUBO" ? "/kubofun-logo-transparent.png" : String(item.symbol || "").toUpperCase() === "STRK" ? "https://imagedelivery.net/0xPAQaDtnQhBs8IzYRIlNg/1b126320-367c-48ed-cf5a-ba7580e49600/logo" : null),
           })) as Token[];
         const withCoreTokens = [...valid];
         if (!withCoreTokens.some((token) => token.address.toLowerCase() === KUBO_TOKEN_ADDRESS.toLowerCase())) {
           withCoreTokens.push({ address: KUBO_TOKEN_ADDRESS, name: "KuboFun", symbol: "KUBO", decimals: 18, logo_url: "/kubofun-logo-transparent.png" });
         }
         if (!withCoreTokens.some((token) => token.address.toLowerCase() === STRK_TOKEN_ADDRESS.toLowerCase())) {
-          withCoreTokens.push({ address: STRK_TOKEN_ADDRESS, name: "Starknet", symbol: "STRK", decimals: 18 });
+          withCoreTokens.push({ address: STRK_TOKEN_ADDRESS, name: "Starknet", symbol: "STRK", decimals: 18, logo_url: "https://imagedelivery.net/0xPAQaDtnQhBs8IzYRIlNg/1b126320-367c-48ed-cf5a-ba7580e49600/logo" });
         }
         withCoreTokens.sort((a, b) => a.symbol.toUpperCase() === "KUBO" ? -1 : b.symbol.toUpperCase() === "KUBO" ? 1 : a.symbol.localeCompare(b.symbol));
         setTokens(withCoreTokens);
@@ -124,7 +124,7 @@ export default function PortfolioTreasuryPage() {
         if (active) {
           setTokens([
             { address: KUBO_TOKEN_ADDRESS, name: "KuboFun", symbol: "KUBO", decimals: 18, logo_url: "/kubofun-logo-transparent.png" },
-            { address: STRK_TOKEN_ADDRESS, name: "Starknet", symbol: "STRK", decimals: 18 },
+            { address: STRK_TOKEN_ADDRESS, name: "Starknet", symbol: "STRK", decimals: 18, logo_url: "https://imagedelivery.net/0xPAQaDtnQhBs8IzYRIlNg/1b126320-367c-48ed-cf5a-ba7580e49600/logo" },
           ]);
           setSelectedToken(KUBO_TOKEN_ADDRESS);
         }
