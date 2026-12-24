@@ -70,7 +70,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "This session setup has expired or is no longer active. Prepare a new session." }, { status: 409 });
     }
 
+    const expectedClassHash = normalizeFelt(process.env.KUBOFUN_CHILD_ACCOUNT_CLASS_HASH);
+    if (!expectedClassHash) {
+      return NextResponse.json({ error: "Smart-account verification is not configured yet." }, { status: 503 });
+    }
+
     const provider = new RpcProvider({ nodeUrl: RPC_URL });
+    const actualClassHash = normalizeFelt(await provider.getClassHashAt(accountAddress));
+    if (!actualClassHash || actualClassHash !== expectedClassHash) {
+      return NextResponse.json({ error: "This address is not a verified KuboFun child smart account." }, { status: 409 });
+    }
+
     const [ownerResult, publicKeyResult] = await Promise.all([
       provider.callContract({
         contractAddress: accountAddress,
