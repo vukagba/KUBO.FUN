@@ -70,26 +70,11 @@ describe("server-side session key encryption", () => {
 
   it("supports decrypting records with a retained previous key", () => {
     configureKeyring();
+    process.env.KUBOFUN_SESSION_KEY_ENCRYPTION_ACTIVE_ID = "test-v0";
     const encrypted = encryptSessionPrivateKey("0x123abc", context);
-    const rotated = {
-      ...encrypted,
-      keyId: "test-v0",
-      iv: encrypted.iv,
-    };
-    const legacyCiphertext = (() => {
-      const crypto = require("node:crypto");
-      const cipher = crypto.createCipheriv("aes-256-gcm", Buffer.from("22".repeat(32), "hex"), Buffer.from(encrypted.iv, "hex"));
-      cipher.setAAD(Buffer.from(JSON.stringify([
-        context.userId,
-        context.accountAddress.toLowerCase(),
-        context.chainId,
-        context.publicKey.toLowerCase(),
-      ])));
-      const body = Buffer.concat([cipher.update("0x123abc", "utf8"), cipher.final()]);
-      return { ...rotated, ciphertext: body.toString("hex"), authTag: cipher.getAuthTag().toString("hex") };
-    })();
+    process.env.KUBOFUN_SESSION_KEY_ENCRYPTION_ACTIVE_ID = "test-v1";
 
-    expect(decryptSessionPrivateKey(legacyCiphertext, context)).toBe("0x123abc");
+    expect(decryptSessionPrivateKey(encrypted, context)).toBe("0x123abc");
   });
 
   it("fails closed when the encryption keyring is missing", () => {
