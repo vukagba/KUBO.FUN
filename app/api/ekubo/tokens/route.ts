@@ -72,7 +72,7 @@ export async function GET(request: Request) {
         symbol: "KUBO",
         address: kuboAddress,
         decimals: Number(kubo?.decimals ?? 18),
-        logo_url: kubo?.logo_url || kubo?.logoUrl || "/kubofun-logo-transparent.png",
+        logo_url: kubo?.logo_url || "/kubofun-logo-transparent.png",
       },
       ...uniqueIndexedTokens,
     ];
