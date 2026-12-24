@@ -43,6 +43,7 @@ pub trait IPortfolioSmartAccountManager<TContractState> {
         wallet_id: u32,
     ) -> ContractAddress;
     fn get_wallet_count(self: @TContractState, owner: ContractAddress) -> u32;
+    fn get_legacy_wallet_count(self: @TContractState, owner: ContractAddress) -> u32;
     fn is_eligible(self: @TContractState, owner: ContractAddress) -> bool;
     fn get_child_account_class_hash(self: @TContractState) -> starknet::ClassHash;
 }
@@ -212,6 +213,10 @@ pub mod PortfolioSmartAccountManager {
 
         fn get_wallet_count(self: @ContractState, owner: ContractAddress) -> u32 {
             self.wallet_count.read(owner)
+        }
+
+        fn get_legacy_wallet_count(self: @ContractState, owner: ContractAddress) -> u32 {
+            ILegacyPortfolioManagerDispatcher { contract_address: self.legacy_manager.read() }.get_wallet_count(owner)
         }
 
         fn is_eligible(self: @ContractState, owner: ContractAddress) -> bool {
