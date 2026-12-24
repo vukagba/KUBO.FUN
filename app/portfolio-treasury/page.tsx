@@ -185,7 +185,9 @@ export default function PortfolioTreasuryPage() {
 
     setPortfolioLoading(true);
 
-    readPortfolioOverview(account.address)
+    readPortfolioOverview(account.address, (overview) => {
+      if (active) setPortfolio(overview);
+    })
       .then(async (overview) => {
         if (!active) return;
         setPortfolio(overview);
@@ -568,7 +570,9 @@ export default function PortfolioTreasuryPage() {
 
                       {portfolio.wallets.length === 0 ? (
                         <p className="mt-4 text-xs text-slate-500">
-                          No child wallets have been created yet.
+                          {portfolio.walletCount > 0
+                            ? "Wallets are registered, but their addresses have not loaded yet."
+                            : "No child wallets have been created yet."}
                         </p>
                       ) : (
                         <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -619,6 +623,14 @@ export default function PortfolioTreasuryPage() {
                             </article>
                           ))}
                         </div>
+                      )}
+                      {portfolio.walletErrors.length > 0 && (
+                        <p className="mt-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-3 text-xs leading-5 text-amber-200">
+                          Some wallet addresses could not be loaded. The wallets that loaded are still shown.
+                          {portfolio.walletErrors.map((message) => (
+                            <span key={message} className="mt-1 block">{message}</span>
+                          ))}
+                        </p>
                       )}
                     </div>
                   )}
