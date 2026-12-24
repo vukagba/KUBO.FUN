@@ -466,8 +466,8 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
         rows: prepared.map((item, index) => ({
           walletId: String(item.child.id),
           input: formatExactAmount(item.grossInput, decimals),
-          expectedOutput: formatAmount(quoted[index].expectedOutput, Math.max(0, Math.min(outputToken.decimals ?? 18, 36))),
-          minimumOutput: formatAmount(quoted[index].minimumOutput, Math.max(0, Math.min(outputToken.decimals ?? 18, 36))),
+          expectedOutput: formatExactAmount(quoted[index].expectedOutput, Math.max(0, Math.min(outputToken.decimals ?? 18, 36))),
+          minimumOutput: formatExactAmount(quoted[index].minimumOutput, Math.max(0, Math.min(outputToken.decimals ?? 18, 36))),
         })),
         totalInput: formatExactAmount(totalInput, decimals),
         inputSymbol: selectedToken.symbol,
