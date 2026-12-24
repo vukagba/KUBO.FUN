@@ -13,6 +13,10 @@ use ekubo::math::swap::is_price_increasing;
 use ekubo::math::ticks::{max_sqrt_ratio, min_sqrt_ratio};
 use ekubo::types::i129::i129;
 
+const KUBOFUN_ADMIN: felt252 = 0x044d86a399a8c11f905c362a863bbe981bf7315c07d40e8f5784950b5f1f4066;
+const KUBO_TOKEN: felt252 = 0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4;
+const KUBO_THRESHOLD: u256 = 1_000_000_000_000_000_000_000_000;
+
 // Mainnet-only constants. Constructor callers cannot redirect fees or choose
 // a different Core contract.
 const KUBOFUN_TREASURY: felt252 =
@@ -56,6 +60,7 @@ pub trait IRestrictedChildAccount<TContractState> {
     fn set_token_allowed(ref self: TContractState, token: ContractAddress, allowed: bool);
     fn get_session_public_key(self: @TContractState) -> felt252;
     fn get_session_expiry(self: @TContractState) -> u64;
+    fn get_wallet_id(self: @TContractState) -> u32;
 }
 
 #[starknet::contract]
@@ -75,6 +80,7 @@ pub mod RestrictedChildAccount {
         IERC20Dispatcher, IERC20DispatcherTrait, ILocker, Swap, SwapParameters,
         VaultSwapRequest, VaultSwapResult, IRestrictedChildAccount,
         BPS_DENOMINATOR, EKUBO_CORE, KUBOFUN_TREASURY, SERVICE_FEE_BPS,
+        KUBOFUN_ADMIN, KUBO_TOKEN, KUBO_THRESHOLD,
     };
 
     #[storage]
@@ -84,6 +90,7 @@ pub mod RestrictedChildAccount {
         treasury: ContractAddress,
         core: ICoreDispatcher,
         entered: bool,
+        wallet_id: u32,
         session_public_key: felt252,
         session_expiry: u64,
         max_per_trade: u128,
@@ -121,6 +128,7 @@ pub mod RestrictedChildAccount {
         ref self: ContractState,
         owner: ContractAddress,
         manager: ContractAddress,
+        wallet_id: u32,
         session_public_key: felt252,
         session_expiry: u64,
         max_per_trade: u128,
@@ -139,6 +147,7 @@ pub mod RestrictedChildAccount {
         assert(session_public_key != 0, 'SESSION_KEY_ZERO');
         assert(session_expiry > get_block_timestamp(), 'SESSION_EXPIRY');
         assert(max_per_trade > 0 && daily_limit >= max_per_trade, 'SESSION_LIMITS');
+        self.wallet_id.write(wallet_id);
         self.session_public_key.write(session_public_key);
         self.session_expiry.write(session_expiry);
         self.max_per_trade.write(max_per_trade);
@@ -210,6 +219,14 @@ pub mod RestrictedChildAccount {
             routes: Array<Swap>,
         ) -> u128 {
             only_self();
+            if self.wallet_id.read() > 3 {
+                let admin: ContractAddress = KUBOFUN_ADMIN.try_into().expect('ADMIN_ADDRESS');
+                if self.owner.read() != admin {
+                    let kubo: ContractAddress = KUBO_TOKEN.try_into().expect('KUBO_ADDRESS');
+                    let kubo_balance = IERC20Dispatcher { contract_address: kubo }.balanceOf(self.owner.read());
+                    assert(kubo_balance >= KUBO_THRESHOLD, 'KUBO_THRESHOLD_REQUIRED');
+                };
+            };
             assert(self.session_public_key.read() != 0, 'SESSION_REVOKED');
             let now = get_block_timestamp();
             assert(now < self.session_expiry.read(), 'SESSION_EXPIRED');
@@ -345,6 +362,10 @@ pub mod RestrictedChildAccount {
 
         fn get_session_expiry(self: @ContractState) -> u64 {
             self.session_expiry.read()
+        }
+
+        fn get_wallet_id(self: @ContractState) -> u32 {
+            self.wallet_id.read()
         }
     }
 
@@ -498,6 +519,14 @@ pub mod RestrictedChildAccount {
 
         fn __execute__(ref self: ContractState, calls: Array<Call>) -> Array<Span<felt252>> {
             assert(get_caller_address().is_zero(), 'ONLY_OS');
+            let tx_info = starknet::get_tx_info().unbox();
+            let tx_version: u256 = tx_info.version.into();
+            let query_offset: u256 = 0x100000000000000000000000000000000;
+            if tx_version >= query_offset {
+                assert(tx_version >= query_offset + 1, 'TX_VERSION');
+            } else {
+                assert(tx_version >= 1, 'TX_VERSION');
+            };
             assert(calls.len() == 1, 'ONE_CALL_ONLY');
             let call = *calls.span().at(0);
             assert(call.to == get_contract_address(), 'TARGET_NOT_SELF');
