@@ -171,7 +171,7 @@ pub mod PortfolioSmartAccountManager {
             ).unwrap_syscall();
             assert(!wallet.is_zero(), 'CHILD_DEPLOY_FAILED');
 
-            self.wallets.write((owner, global_wallet_id), wallet);
+            self.wallets.write((owner, next_id), wallet);
             self.wallet_count.write(owner, next_id);
             self.emit(WalletCreated {
                 owner,
