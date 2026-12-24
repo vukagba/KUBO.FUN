@@ -158,3 +158,22 @@ Implementation consequence:
 - The current legacy trade implementation is manager-only and executes Ekubo from the legacy wallet. Its callback checks and fee math are useful references, but the new account must execute those operations itself so Ekubo sees the child account as caller.
 
 No contract source, deployment, or user funds were changed in this research step.
+
+
+## Confirmed mainnet protocol addresses (24 December 2026)
+
+The user reconfirmed that the following addresses are correct for the new smart-account implementation:
+
+- KUBO token: `0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4`
+- KuboFun treasury: `0x01190c9b2a84d7cca6ff8acedccf05f9a3d0132cf550e752a3d3b857bab0f9aa`
+- Ekubo Core: `0x00000005dd3D2F4429AF886cD1a3b08289DBcEa99A294197E9eB43b0e0325b4b`
+
+These are approved as implementation constants for this feature. This confirmation does not authorize a transaction, deployment, or movement of funds.
+
+## Additional implementation finding: manager deployment boundary
+
+The current `PortfolioManager` constructor stores one immutable-in-practice child class hash in its storage. Its public ABI has no method to set a second child-account class hash, and its current `create_wallet` always deploys the legacy `UserTradingWallet` with `(owner, manager)` constructor calldata.
+
+Consequently, adding a smart-account class to the repository alone will not make the existing deployed manager create it. Do not silently change the existing child class hash or constructor semantics. The new account flow must use a separately deployed manager/version (or a separately verified migration mechanism) while leaving the legacy manager and existing wallets operational. The new manager must preserve the existing three-free-wallet and 1,000,000 KUBO eligibility rules, admin exemption, and owner-only recovery.
+
+The new manager's deployment and any on-chain class-hash configuration remain gated behind explicit user approval.
