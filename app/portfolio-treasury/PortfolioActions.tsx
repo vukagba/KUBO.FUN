@@ -571,7 +571,8 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
               </div>
             </div>
           )}
-          {insertBefore}
+          <label className="text-xs font-semibold text-slate-400">
+            {section === "Trade" ? "Input token" : "Token"}
             <select className={fieldClass} value={tokenAddress} onChange={(event) => setTokenAddress(event.target.value)}>
               <option value="">Choose token</option>
               {tokens.map((item) => (
