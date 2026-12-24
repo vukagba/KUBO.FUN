@@ -43,7 +43,7 @@ type Props = {
   onConfirmed: () => void;
 };
 
-type Quote = {
+export type Quote = {
   quote_timestamp?: number;
   total_calculated: string;
   splits: Array<{
@@ -96,7 +96,7 @@ function splitU256(value: bigint): [string, string] {
   ];
 }
 
-function encodeRoutes(
+export function encodeRoutes(
   quote: Quote,
   tokenIn: string,
   tokenOut: string,
