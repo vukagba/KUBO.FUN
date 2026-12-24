@@ -12,6 +12,7 @@ import {
   smartAccountWithdrawCall,
 } from "@/lib/portfolio-treasury/client";
 import {
+  readChildTokenBalance,
   readSmartAccountOverview,
   type SmartAccountOverview,
 } from "@/lib/portfolio-treasury/read";
@@ -30,6 +31,14 @@ type Token = {
 type Props = {
   tokens: Token[];
   onConfirmed: () => void;
+};
+
+type PreparedSession = {
+  sessionId: string;
+  sessionPublicKey: string;
+  sessionExpiresAt: string;
+  setupExpiresAt: string;
+  permissions: string[];
 };
 
 function parseAmount(value: string, decimals: number): bigint {
@@ -60,6 +69,8 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
   const [tradeOutputAddress, setTradeOutputAddress] = useState("");
   const [tradeAmount, setTradeAmount] = useState("");
   const [tradeSlippage, setTradeSlippage] = useState("1");
+  const [preparedSession, setPreparedSession] = useState<PreparedSession | null>(null);
+  const [withdrawAmount, setWithdrawAmount] = useState("");
 
   const selectedWallet = useMemo(
     () => overview?.wallets.find((item) => String(item.id) === selectedWalletId) ?? null,
@@ -128,28 +139,42 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
     return hash;
   }
 
-  async function createSmartAccount() {
+  async function prepareSession() {
     setBusy(true);
     setMessage("");
     setTxHash("");
     try {
       if (!account?.address) throw new Error("Connect your owner wallet first.");
-      const preparedResponse = await fetch("/api/portfolio-treasury/session-keys/prepare", {
+      const response = await fetch("/api/portfolio-treasury/session-keys/prepare", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ownerAddress: account.address }),
       });
-      const prepared = await preparedResponse.json();
-      if (!preparedResponse.ok || !prepared.sessionId || !prepared.sessionPublicKey || !prepared.sessionExpiresAt) {
+      const prepared = await response.json();
+      if (!response.ok || !prepared.sessionId || !prepared.sessionPublicKey || !prepared.sessionExpiresAt) {
         throw new Error(prepared.error || "Secure session preparation failed.");
       }
+      setPreparedSession(prepared as PreparedSession);
+      setMessage("Review the restricted permissions before authorizing the session on-chain.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Secure session preparation failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
-      const expiry = Math.floor(new Date(prepared.sessionExpiresAt).getTime() / 1000);
+  async function createSmartAccount() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!account?.address || !preparedSession) throw new Error("Prepare and review a session first.");
+      const expiry = Math.floor(new Date(preparedSession.sessionExpiresAt).getTime() / 1000);
       if (!Number.isSafeInteger(expiry) || expiry <= Math.floor(Date.now() / 1000)) {
-        throw new Error("The prepared session expiry is invalid.");
+        throw new Error("The prepared session expiry is invalid. Prepare a new session.");
       }
 
-      await submit([createSmartAccountWalletCall(prepared.sessionPublicKey, String(expiry))]);
+      await submit([createSmartAccountWalletCall(preparedSession.sessionPublicKey, String(expiry))]);
       const nextOverview = await readSmartAccountOverview(account.address);
       const created = nextOverview.wallets[nextOverview.wallets.length - 1];
       if (!created) throw new Error("The new smart account was not found after confirmation.");
@@ -158,7 +183,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          sessionId: prepared.sessionId,
+          sessionId: preparedSession.sessionId,
           accountAddress: created.address,
         }),
       });
@@ -169,6 +194,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
 
       setOverview(nextOverview);
       setSelectedWalletId(String(created.id));
+      setPreparedSession(null);
       setMessage(`Smart Account ${created.id} created. Its restricted 24/7 session is active. Allowlist tokens and set limits before trading.`);
       onConfirmed();
     } catch (error) {
@@ -320,9 +346,38 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
         entry_point: "revoke_session",
         calldata: [],
       }]);
+      const sync = await fetch("/api/portfolio-treasury/session-keys/revoke", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ accountAddress: selectedWallet.address }),
+      });
+      const syncData = await sync.json();
+      if (!sync.ok) throw new Error(syncData.error || "On-chain revocation succeeded, but server status sync failed.");
       setMessage(`Automated session revoked on Smart Account ${selectedWallet.id}. Owner recovery remains available.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Session revocation failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function recoverTokens() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!selectedWallet || !selectedToken) throw new Error("Choose a smart account and recovery token.");
+      const decimals = Math.max(0, Math.min(selectedToken.decimals ?? 18, 36));
+      const amount = parseAmount(withdrawAmount, decimals);
+      if (amount <= 0n || amount > (1n << 128n) - 1n) throw new Error("Recovery amount must fit within u128.");
+      const balance = await readChildTokenBalance(selectedWallet.address, selectedToken.address);
+      if (amount > balance) throw new Error("The smart account does not hold enough of this token.");
+      await submit([smartAccountWithdrawCall(selectedWallet.address, selectedToken.address, amount)]);
+      setWithdrawAmount("");
+      setMessage(`Recovered ${selectedToken.symbol} to your owner wallet. Recovery remains available even below the KUBO eligibility threshold.`);
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Token recovery failed.");
     } finally {
       setBusy(false);
     }
@@ -346,9 +401,26 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <button className={buttonClass} disabled={busy} onClick={createSmartAccount}>
-          {busy ? "Please wait…" : "Create Smart Account"}
-        </button>
+        {!preparedSession ? (
+          <button className={buttonClass} disabled={busy} onClick={prepareSession}>
+            {busy ? "Preparing…" : "Prepare 24/7 session"}
+          </button>
+        ) : (
+          <div className="w-full rounded-xl border border-[#C7A45A]/30 bg-[#0B1525] p-4">
+            <p className="text-xs font-semibold text-[#E5C77E]">Review the permissions before authorizing</p>
+            <p className="mt-2 break-all font-mono text-[10px] text-slate-300">Session public key: {preparedSession.sessionPublicKey}</p>
+            <p className="mt-1 text-[10px] text-slate-500">Session expires: {new Date(preparedSession.sessionExpiresAt).toLocaleString()} · Setup expires: {new Date(preparedSession.setupExpiresAt).toLocaleString()}</p>
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-5 text-slate-300">
+              {preparedSession.permissions.map((permission) => <li key={permission}>{permission}</li>)}
+            </ul>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button className={buttonClass} disabled={busy} onClick={createSmartAccount}>
+                {busy ? "Creating and verifying…" : "Create account and authorize"}
+              </button>
+              <button className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy} onClick={() => setPreparedSession(null)}>Cancel</button>
+            </div>
+          </div>
+        )}
         <button className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy || loading} onClick={() => void refresh()}>
           {loading ? "Refreshing…" : "Refresh"}
         </button>
@@ -398,6 +470,19 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
           <button className={buttonClass + " mt-4"} disabled={busy || !tradeInputToken || !tradeOutputToken || !tradeAmount} onClick={executeAutomatedTrade}>
             {busy ? "Submitting trade…" : "Execute trade with session key"}
           </button>
+        </div>
+
+        <div className="mt-5 rounded-xl border border-white/10 bg-[#0B1525] p-4">
+          <h4 className="text-sm font-bold text-white">Owner recovery</h4>
+          <p className="mt-1 text-xs leading-5 text-slate-500">Withdraw directly to the connected owner wallet. This remains available regardless of KUBO eligibility.</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+            <select className={fieldClass} value={selectedTokenAddress} onChange={(event) => setSelectedTokenAddress(event.target.value)}>
+              <option value="">Choose token</option>
+              {tokens.map((token) => <option key={token.address} value={token.address}>{token.symbol}</option>)}
+            </select>
+            <input className={fieldClass} value={withdrawAmount} onChange={(event) => setWithdrawAmount(event.target.value)} placeholder="Amount to recover" inputMode="decimal" />
+            <button className={buttonClass} disabled={busy || !selectedToken || !withdrawAmount} onClick={recoverTokens}>Recover</button>
+          </div>
         </div>
 
         <div className="mt-5 rounded-xl border border-white/10 bg-[#0B1525] p-4">
