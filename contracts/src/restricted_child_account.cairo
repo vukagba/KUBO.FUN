@@ -1,7 +1,6 @@
 use starknet::{
     ContractAddress, get_block_timestamp, get_caller_address, get_contract_address,
 };
-use starknet::account::Call;
 use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait, ILocker, SwapParameters};
 use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
 use ekubo::interfaces::router::Swap;
@@ -63,8 +62,9 @@ pub trait IRestrictedChildAccount<TContractState> {
     fn get_wallet_id(self: @TContractState) -> u32;
 }
 
-#[starknet::contract]
+#[starknet::contract(account)]
 pub mod RestrictedChildAccount {
+    use starknet::account::Call;
     use core::num::traits::Zero;
     use starknet::account::Call;
     use core::option::OptionTrait;
