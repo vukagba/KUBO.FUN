@@ -9,10 +9,11 @@ import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { recoverCall, depositCall, getPortfolioManagerAddress } from "@/lib/portfolio-treasury/client";
 import { readChildTokenBalance, type ChildWallet } from "@/lib/portfolio-treasury/read";
 import { submitWalletTransaction, waitForSuccessfulTransaction } from "@/lib/starknet/wallet-transactions";
+import TokenSelect from "./TokenSelect";
 
-type Token = { address: string; name: string; symbol: string; decimals?: number };
+type Token = { address: string; name: string; symbol: string; decimals?: number; logo_url?: string | null; logoUrl?: string | null };
 type Props = {
-  section: "Sweep" | "Distribute";
+  section: "Deposit" | "Withdraw" | "Sweep" | "Distribute";
   tokens: Token[];
   wallets: ChildWallet[];
   onConfirmed: () => void;
@@ -75,7 +76,7 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
   }, [tokens, tokenAddress]);
 
   useEffect(() => {
-    setSelectedWalletIds(wallets.map((item) => item.id));
+    setSelectedWalletIds(wallets.slice(0, 10).map((item) => item.id));
     setAllocations({});
     setPreviewReady(false);
   }, [wallets]);
@@ -92,6 +93,87 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
     await waitForSuccessfulTransaction(provider, hash);
     onConfirmed();
     setMessage(successMessage);
+  }
+
+
+  async function previewDeposit() {
+    setBusy(true); setMessage(""); setTransactionHash(""); setPreviewReady(false); setMainBalance(null);
+    try {
+      if (!account?.address) throw new Error("Connect your Starknet wallet first.");
+      if (!selectedToken) throw new Error("Choose a token to deposit.");
+      if (allocationParseError) throw new Error("One of the wallet amounts is invalid.");
+      if (!selectedAllocations.length) throw new Error("Enter an amount for at least one selected child wallet.");
+      if (selectedAllocations.length > 10) throw new Error("Select no more than 10 child wallets per batch.");
+      for (const row of selectedAllocations) if (row.raw <= 0n || row.raw > MAX_U128) throw new Error("Each wallet amount must fit within u128.");
+      const available = await readChildTokenBalance(account.address, selectedToken.address);
+      if (allocationTotal > available) throw new Error("The main wallet does not have enough tokens for this batch deposit.");
+      if (selectedToken.symbol.toUpperCase() === "STRK") {
+        const reserve = gasReserve.trim() ? parseAmount(gasReserve, decimalsForToken(selectedToken)) : 0n;
+        if (reserve === 0n || available - allocationTotal < reserve) throw new Error("Enter a STRK gas reserve and leave it in the main wallet.");
+      }
+      setMainBalance(available); setPreviewReady(true);
+      setMessage("Batch deposit is ready. Review each wallet amount, then approve once.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not prepare the batch deposit."); }
+    finally { setBusy(false); }
+  }
+
+  async function executeDeposit() {
+    setBusy(true); setMessage(""); setTransactionHash("");
+    try {
+      if (!selectedToken || !previewReady || mainBalance === null || !account?.address) throw new Error("Review the batch deposit before submitting.");
+      const currentBalance = await readChildTokenBalance(account.address, selectedToken.address);
+      if (allocationTotal > currentBalance) throw new Error("The main-wallet balance changed. Review the deposit again.");
+      if (selectedToken.symbol.toUpperCase() === "STRK") {
+        const reserve = gasReserve.trim() ? parseAmount(gasReserve, decimalsForToken(selectedToken)) : 0n;
+        if (reserve === 0n || currentBalance - allocationTotal < reserve) throw new Error("The STRK gas reserve is no longer sufficient.");
+      }
+      const manager = getPortfolioManagerAddress();
+      if (!manager) throw new Error("Portfolio Manager address is not configured.");
+      const [low, high] = splitU256(allocationTotal);
+      const calls: Call[] = [
+        { contract_address: selectedToken.address, entry_point: "approve", calldata: [manager, low, high] },
+        ...selectedAllocations.map(({ child, raw }) => depositCall(child.id, selectedToken.address, raw)),
+      ];
+      await submit(calls, "Batch deposit confirmed. All selected child wallets have been funded.");
+      setPreviewReady(false); setAllocations({});
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Batch deposit failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function previewWithdrawal() {
+    setBusy(true); setMessage(""); setTransactionHash(""); setPreviewReady(false); setBalances({});
+    try {
+      if (!selectedToken) throw new Error("Choose a token to withdraw.");
+      if (allocationParseError) throw new Error("One of the wallet amounts is invalid.");
+      if (!selectedAllocations.length) throw new Error("Enter an amount for at least one selected child wallet.");
+      if (selectedAllocations.length > 10) throw new Error("Select no more than 10 child wallets per batch.");
+      const rows = await Promise.all(selectedAllocations.map(async ({ child, raw }) => {
+        const balance = await readChildTokenBalance(child.address, selectedToken.address);
+        if (raw > balance) throw new Error("Wallet " + child.id + " does not have enough " + selectedToken.symbol + ".");
+        return { id: child.id, balance };
+      }));
+      const next: Record<number, bigint> = {};
+      for (const row of rows) next[row.id] = row.balance;
+      setBalances(next); setPreviewReady(true);
+      setMessage("Batch withdrawal is ready. Review the wallet balances and amounts, then approve once.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not prepare the batch withdrawal."); }
+    finally { setBusy(false); }
+  }
+
+  async function executeWithdrawal() {
+    setBusy(true); setMessage(""); setTransactionHash("");
+    try {
+      if (!selectedToken || !previewReady) throw new Error("Review the batch withdrawal before submitting.");
+      const rows = await Promise.all(selectedAllocations.map(async ({ child, raw }) => {
+        const current = await readChildTokenBalance(child.address, selectedToken.address);
+        if (raw > current) throw new Error("Wallet " + child.id + " balance changed. Review the withdrawal again.");
+        return { child, raw };
+      }));
+      await submit(rows.map(({ child, raw }) => recoverCall(child.id, selectedToken.address, raw)),
+        "Batch withdrawal confirmed. All selected tokens were returned to your main wallet.");
+      setPreviewReady(false); setAllocations({});
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Batch withdrawal failed."); }
+    finally { setBusy(false); }
   }
 
   async function previewSweep() {
@@ -242,24 +324,18 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
     <section className="mt-5 rounded-2xl border border-white/[0.09] bg-[#111D30] p-5 sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="font-bold">{section === "Sweep" ? "Sweep a token to your main wallet" : "Distribute tokens to child wallets"}</h3>
+          <h3 className="font-bold">{section === "Sweep" ? "Sweep a token to your main wallet" : section === "Deposit" ? "Batch deposit to child wallets" : section === "Withdraw" ? "Batch withdraw to your main wallet" : "Distribute tokens to child wallets"}</h3>
           <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-400">
             {section === "Sweep"
               ? "Choose one token. We check every child wallet and collect its full available balance in one wallet-approved transaction."
-              : "Choose a token and set a separate amount for each child wallet. The main wallet funds all selected allocations in one transaction."}
+              : section === "Withdraw" ? "Select up to 10 child wallets and enter a separate amount for each withdrawal." : "Choose a token and set a separate amount for each child wallet. All selected deposits are reviewed and approved together."}
           </p>
         </div>
         <span className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] text-slate-400">Starknet Mainnet</span>
       </div>
 
       <div className="mt-5 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-        <label className="text-xs font-semibold text-slate-400">
-          Token
-          <select className={fieldClass} value={tokenAddress} onChange={(event) => { setTokenAddress(event.target.value); setPreviewReady(false); setMessage(""); }}>
-            <option value="">Choose token</option>
-            {tokens.map((token) => <option key={token.address} value={token.address}>{token.symbol} — {token.name}</option>)}
-          </select>
-        </label>
+        <TokenSelect tokens={tokens} value={tokenAddress} onChange={(value) => { setTokenAddress(value); setPreviewReady(false); setMessage(""); }} label="Token" disabled={busy} />
         {section === "Sweep" ? (
           <button className={buttonClass} disabled={busy || !selectedToken || !wallets.length} onClick={previewSweep}>
             {busy ? "Checking balances…" : "Check all child wallets"}
@@ -295,20 +371,20 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
         </div>
       )}
 
-      {section === "Distribute" && selectedToken && (
+      {section !== "Sweep" && selectedToken && (
         <div className="mt-5 rounded-xl border border-white/10 bg-[#0B1525] p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-sm font-semibold">Choose child wallets and amounts</p>
-              <p className="mt-1 text-xs text-slate-400">Enter a different amount for each wallet. Leave an amount blank to skip that wallet.</p>
+              <p className="mt-1 text-xs text-slate-400">Select up to 10 wallets. Enter a separate amount for each; leave blank to skip.</p>
             </div>
-            <button type="button" className="text-xs font-semibold text-[#D6B66C] underline" onClick={() => { setSelectedWalletIds(selectedWalletIds.length === wallets.length ? [] : wallets.map((child) => child.id)); setPreviewReady(false); }}>
-              {selectedWalletIds.length === wallets.length ? "Deselect all" : "Select all"}
+            <button type="button" className="text-xs font-semibold text-[#D6B66C] underline" onClick={() => { setSelectedWalletIds(selectedWalletIds.length ? [] : wallets.slice(0, 10).map((child) => child.id)); setPreviewReady(false); }}>
+              {selectedWalletIds.length ? "Deselect all" : "Select first 10"}
             </button>
           </div>
           {wallets.map((child) => (
             <div key={child.id} className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-lg border border-white/[0.07] p-3 sm:grid-cols-[auto_120px_minmax(0,1fr)]">
-              <input type="checkbox" checked={selectedWalletIds.includes(child.id)} onChange={(event) => { setSelectedWalletIds((current) => event.target.checked ? [...current, child.id] : current.filter((id) => id !== child.id)); setPreviewReady(false); }} aria-label={`Include wallet ${child.id}`} />
+              <input type="checkbox" checked={selectedWalletIds.includes(child.id)} disabled={!selectedWalletIds.includes(child.id) && selectedWalletIds.length >= 10} onChange={(event) => { setSelectedWalletIds((current) => event.target.checked ? current.length < 10 ? [...current, child.id] : current : current.filter((id) => id !== child.id)); setPreviewReady(false); }} aria-label={`Include wallet ${child.id}`} />
               <span className="text-sm font-semibold">Wallet {child.id}</span>
               <label className="col-span-2 text-xs text-slate-400 sm:col-span-1">
                 Amount ({selectedToken.symbol})
@@ -316,7 +392,7 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
               </label>
             </div>
           ))}
-          {selectedToken.symbol.toUpperCase() === "STRK" && (
+          {(section === "Deposit" || section === "Distribute") && selectedToken.symbol.toUpperCase() === "STRK" && (
             <label className="mt-4 block text-xs font-semibold text-slate-400">
               STRK to keep in main wallet for network fees
               <input className={fieldClass} inputMode="decimal" placeholder="Enter gas reserve" value={gasReserve} onChange={(event) => { setGasReserve(event.target.value); setPreviewReady(false); }} />
@@ -324,22 +400,22 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
             </label>
           )}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-            <p className="text-sm font-bold">Allocation total: {formatAmount(allocationTotal, decimalsForToken(selectedToken))} {selectedToken.symbol}</p>
-            <button className={buttonClass} disabled={busy} onClick={previewDistribution}>
-              {busy ? "Checking balance…" : "Review distribution"}
+            <p className="text-sm font-bold">Batch total: {formatAmount(allocationTotal, decimalsForToken(selectedToken))} {selectedToken.symbol}</p>
+            <button className={buttonClass} disabled={busy} onClick={section === "Deposit" ? previewDeposit : section === "Withdraw" ? previewWithdrawal : previewDistribution}>
+              {busy ? "Checking balances…" : section === "Deposit" ? "Review batch deposit" : section === "Withdraw" ? "Review batch withdrawal" : "Review distribution"}
             </button>
           </div>
-          {previewReady && mainBalance !== null && (
+          {previewReady && (
             <div className="mt-4 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] p-3">
               <p className="text-sm font-semibold text-emerald-300">Ready for wallet approval</p>
-              <p className="mt-1 text-xs text-slate-400">Main wallet balance: {formatAmount(mainBalance, decimalsForToken(selectedToken))} {selectedToken.symbol}</p>
+              {mainBalance !== null && <p className="mt-1 text-xs text-slate-400">Main wallet balance: {formatAmount(mainBalance, decimalsForToken(selectedToken))} {selectedToken.symbol}</p>}
               <div className="mt-3 space-y-1">
                 {selectedAllocations.map(({ child, raw }) => <p key={child.id} className="text-xs text-slate-300">Wallet {child.id}: {formatAmount(raw, decimalsForToken(selectedToken))} {selectedToken.symbol}</p>)}
               </div>
-              <button className={`${buttonClass} mt-4`} disabled={busy} onClick={executeDistribution}>
-                {busy ? "Waiting for wallet…" : "Approve and distribute"}
+              <button className={`${buttonClass} mt-4`} disabled={busy} onClick={section === "Deposit" ? executeDeposit : section === "Withdraw" ? executeWithdrawal : executeDistribution}>
+                {busy ? "Waiting for wallet…" : section === "Deposit" ? "Approve and deposit to all" : section === "Withdraw" ? "Approve all withdrawals" : "Approve and distribute"}
               </button>
-              <p className="mt-2 text-[11px] text-slate-500">One token approval and one deposit call per selected wallet, sent together in one transaction.</p>
+              <p className="mt-2 text-[11px] text-slate-500">{section === "Withdraw" ? "All selected recover calls are sent in one wallet-approved transaction." : "One token approval (for deposits) and one call per selected wallet, sent together in one transaction."}</p>
             </div>
           )}
         </div>
