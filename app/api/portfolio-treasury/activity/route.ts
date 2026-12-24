@@ -38,8 +38,17 @@ function shortAddress(value: string) {
   return `${value.slice(0, 8)}…${value.slice(-6)}`;
 }
 
+function canonicalFelt(value: string | number | bigint, label: string) {
+  const felt = BigInt(value);
+  const hex = felt.toString(16);
+  if (felt < 0n || hex.length > 64) {
+    throw new Error(`Invalid ${label} in the activity request.`);
+  }
+  return `0x${hex}`;
+}
+
 function eventKey(name: string) {
-  return `0x${BigInt(hash.starknetKeccak(name).toString()).toString(16)}`;
+  return canonicalFelt(hash.starknetKeccak(name).toString(), "event selector");
 }
 
 const selectors = {
@@ -67,10 +76,12 @@ async function readEvents(
 
   for (let page = 0; page < MAX_PAGES_PER_CONTRACT; page++) {
     const result = await provider.getEvents({
-      address,
-      from_block: { block_number: fromBlock },
+      address: canonicalFelt(address, "contract address"),
+      from_block: { block_number: canonicalFelt(fromBlock, "starting block") },
       to_block: "latest",
-      keys: [wantedKeys],
+      // Each selector is a canonical Starknet felt. The inner array means
+      // any of the requested event selectors may match the first key.
+      keys: [wantedKeys.map((key) => canonicalFelt(key, "event key"))],
       chunk_size: CHUNK_SIZE,
       ...(continuationToken ? { continuation_token: continuationToken } : {}),
     });
