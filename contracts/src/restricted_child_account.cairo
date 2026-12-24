@@ -329,7 +329,6 @@ pub mod RestrictedChildAccount {
             only_owner(@self);
             assert(public_key != 0, 'SESSION_KEY_ZERO');
             assert(expires_at > get_block_timestamp(), 'SESSION_EXPIRY');
-            assert(max_per_trade > 0 && daily_limit >= max_per_trade, 'SESSION_LIMITS');
             self.session_public_key.write(public_key);
             self.session_expiry.write(expires_at);
         }
