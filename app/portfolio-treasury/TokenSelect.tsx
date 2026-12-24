@@ -16,7 +16,7 @@ function logoFor(token: TokenSelectOption) {
   return token.logo_url || token.logoUrl || "";
 }
 
-function Logo({ token, size = "h-8 w-8" }: { token: TokenSelectOption; size?: string }) {
+function TokenLogo({ token, size = "h-8 w-8" }: { token: TokenSelectOption; size?: string }) {
   const src = logoFor(token);
   return (
     <span className={`relative flex ${size} shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-[#26364B] text-[10px] font-bold text-[#E5C77E]`}>
