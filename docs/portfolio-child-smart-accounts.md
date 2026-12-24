@@ -2,7 +2,7 @@
 
 ## Status
 
-Design and implementation gate. This document does not authorize a contract deployment, account deployment, transaction, or movement of funds.
+Implementation is on `feat/portfolio-child-smart-accounts`. The latest GitHub Actions checkpoint passes the web tests, lint, production build, Cairo release build, and Cairo tests. The contracts, migrations, and UI are **not deployed**. This document does not authorize a contract deployment, account deployment, transaction, or movement of funds.
 
 ## Confirmed platform owner and admin
 
@@ -47,7 +47,7 @@ Use two deliberately separate authorization paths; do not make the Braavos platf
 
 ### User owner actions
 
-- The public user who calls `PortfolioManager.create_wallet` becomes the immutable owner of that child account.
+- The public user who calls `PortfolioSmartAccountManager.create_wallet` becomes the immutable owner of that child account.
 - Owner-only child functions (set/revoke session key, update session limits, and recover tokens) are called directly by that user's connected Starknet wallet.
 - Each owner-only function checks `get_caller_address() == stored_owner`. No external signature-verification call is needed from `__validate__`.
 - The child owner can rotate or revoke the session key at any time. The platform admin cannot call these functions on a user's behalf and cannot seize the child's balances.
@@ -85,7 +85,7 @@ Implementation must carefully distinguish validating a user's wallet signature f
 
 ## Session-key policy
 
-The automation key is not an owner. Its authority must be limited to the exact trade entrypoint and approved Ekubo route data. It must not be able to:
+The automation key is not an owner. Its authority must be limited to the exact trade entrypoint and Ekubo route data whose input and output tokens are owner-allowlisted. It must not be able to:
 - transfer tokens directly;
 - call ERC-20 approve/allowance methods;
 - withdraw or recover funds;
@@ -97,7 +97,7 @@ The automation key is not an owner. Its authority must be limited to the exact t
 Every trade must enforce:
 - configured token allowlist (if enabled);
 - maximum input per trade;
-- rolling daily spend cap per input token;
+- UTC calendar-day spend cap per input token (it resets at UTC midnight; it is not a rolling 24-hour window);
 - session expiry and revocation;
 - KUBO eligibility and wallet-tier policy;
 - minimum output and deadline;
@@ -177,6 +177,55 @@ The current `PortfolioManager` constructor stores one immutable-in-practice chil
 Consequently, adding a smart-account class to the repository alone will not make the existing deployed manager create it. Do not silently change the existing child class hash or constructor semantics. The new account flow must use a separately deployed manager/version (or a separately verified migration mechanism) while leaving the legacy manager and existing wallets operational. The new manager must preserve the existing three-free-wallet and 1,000,000 KUBO eligibility rules, admin exemption, and owner-only recovery.
 
 The new manager's deployment and any on-chain class-hash configuration remain gated behind explicit user approval.
+
+
+
+
+## Implementation snapshot (24 December 2026)
+
+The current feature branch now contains:
+
+- `contracts/src/restricted_child_account.cairo`: custom Starknet account validation/execution, session public-key verification, a single self-call trade entrypoint, owner-only token permissions/session management/recovery, Ekubo callback handling, 0.5% fee, per-token trade caps and UTC-day spend accounting.
+- `contracts/src/portfolio_smart_account_manager.cairo`: a separate manager for the new account class. It keeps legacy wallets untouched, deploys accounts under owner-scoped salts, preserves the three-free-wallet rule and 1,000,000 KUBO threshold for additional wallets, and exempts the platform admin.
+- Server session-key preparation, activation, revocation and rotation endpoints. The private key is encrypted with AES-256-GCM, bound to user/account/chain/public key, and never returned to the browser.
+- `app/api/portfolio-treasury/session-trades/route.ts`: authenticated, idempotent server-side signing for a restricted child-account trade.
+- A dedicated Smart Accounts page for account creation, token permissions, spending limits, real session-key trades, session rotation/revocation and owner recovery.
+- Supabase migrations `202612240001_portfolio_session_keys.sql` and `202612240002_portfolio_trade_executions.sql`.
+
+### Current CI checkpoint
+
+Latest verified workflow run: `51657796800` on commit `3159fd23f81ebd2054df518749fe6db0f39c4cb6`.
+
+- Web unit tests: passed.
+- ESLint: passed.
+- Next.js production build: passed.
+- Cairo release build: passed.
+- Cairo tests: passed.
+
+### Required server configuration
+
+Before enabling the feature in a deployed environment, configure:
+
+- `KUBOFUN_SESSION_KEY_ENCRYPTION_ACTIVE_ID`: active key ID, for example `v1`.
+- `KUBOFUN_SESSION_KEY_ENCRYPTION_KEYS`: JSON object mapping key IDs to 64-character hex-encoded AES-256 keys. Generate a key with `openssl rand -hex 32`; keep it only in server-side environment secrets. Retain old keys while encrypted records still use them.
+- `KUBOFUN_CHILD_ACCOUNT_CLASS_HASH`: the declared restricted child-account class hash.
+- `NEXT_PUBLIC_PORTFOLIO_SMART_ACCOUNT_MANAGER_ADDRESS`: deployed smart-account manager address.
+- The existing `NEXT_PUBLIC_PORTFOLIO_MANAGER_ADDRESS`: legacy manager address supplied to the new manager constructor.
+
+Apply both Supabase migrations before enabling session setup or trade execution. Do not put encryption keys or private session keys in `NEXT_PUBLIC_*` variables.
+
+### Remaining launch blockers and known limits
+
+1. No account class or manager has been declared/deployed; no user child account has been created; no transaction or fund movement has occurred.
+2. The session trade endpoint supports an explicit trade request. A separate always-on strategy/trigger worker is not implemented; a session key enables unattended signing but does not itself decide when to trade.
+3. The on-chain policy allowlists input/output tokens and enforces per-trade and UTC-day input caps. It does not yet maintain an owner-configured pool/extension allowlist.
+4. The contract enforces the submitted minimum output and a short deadline. The server derives that minimum from an Ekubo quote, but the account does not independently verify the quote against an on-chain fair-price oracle. A compromised running signer could choose a weak minimum output while remaining inside the token and spend caps. Do not describe this as a complete on-chain slippage guarantee.
+5. Wallet compatibility has not yet been proven end-to-end with Braavos and a second independent Starknet wallet.
+6. The new account contracts need an independent security review and live Mainnet test plan before public use. CI success is not an audit.
+7. The daily spend cap resets at UTC midnight; it is not a rolling 24-hour cap.
+8. Configure production encryption-key secrets, verify log redaction, apply migrations, and test key rotation/revocation before enabling the endpoints.
+
+These blockers must be resolved before proposing production deployment. The user has not authorized deployment, declaration, account creation, transactions, migration, or movement of funds.
 
 
 ## Approved server-held session-key model (24 December 2026)
