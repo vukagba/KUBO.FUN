@@ -4,6 +4,7 @@ use ekubo::types::i129::i129;
 use crate::twap_math::{average_tick, interpolate_tick_cumulative, is_price_moving_swap, lower_bound_step, oldest_observation_index, observation_slot, should_record_observation, should_record_swap};
 use crate::rewards_distributor::eligible_claim_epoch_end;
 use crate::twap_extension::is_authorized_pool_initializer;
+use crate::session_policy::{daily_spend_is_within_limit, is_only_self_trade_call, trade_is_within_policy};
 use crate::factory::{opening_sqrt_ratio, opening_tick, predict_deployed_address};
 use ekubo::math::ticks::{max_tick, tick_to_sqrt_ratio};
 use ekubo::math::max_liquidity::max_liquidity_for_token0;
@@ -430,4 +431,53 @@ fn session_policy_enforces_daily_spend_without_overflow() {
         ),
         'DAILY_SPEND_OVERFLOW_ACCEPTED',
     );
+}
+
+
+#[test]
+fn session_account_accepts_only_one_self_trade_call() {
+    let account: ContractAddress = 1.try_into().unwrap();
+    let other: ContractAddress = 2.try_into().unwrap();
+    assert(is_only_self_trade_call(1, account, account, 77, 77), 'VALID_TRADE_CALL_REJECTED');
+    assert(!is_only_self_trade_call(2, account, account, 77, 77), 'MULTIPLE_CALLS_ACCEPTED');
+    assert(!is_only_self_trade_call(1, other, account, 77, 77), 'FOREIGN_TARGET_ACCEPTED');
+    assert(!is_only_self_trade_call(1, account, account, 78, 77), 'FOREIGN_SELECTOR_ACCEPTED');
+}
+
+#[test]
+fn session_account_enforces_token_trade_and_expiry_policy() {
+    let input: ContractAddress = 1.try_into().unwrap();
+    let output: ContractAddress = 2.try_into().unwrap();
+
+    assert(
+        trade_is_within_policy(true, true, input, output, 50, 40, 150, 100, 200, 100),
+        'VALID_SESSION_TRADE_REJECTED',
+    );
+    assert(
+        !trade_is_within_policy(false, true, input, output, 50, 40, 150, 100, 200, 100),
+        'UNALLOWED_INPUT_ACCEPTED',
+    );
+    assert(
+        !trade_is_within_policy(true, false, input, output, 50, 40, 150, 100, 200, 100),
+        'UNALLOWED_OUTPUT_ACCEPTED',
+    );
+    assert(
+        !trade_is_within_policy(true, true, input, output, 101, 40, 150, 100, 200, 100),
+        'OVER_LIMIT_TRADE_ACCEPTED',
+    );
+    assert(
+        !trade_is_within_policy(true, true, input, output, 50, 40, 99, 100, 200, 100),
+        'EXPIRED_DEADLINE_ACCEPTED',
+    );
+    assert(
+        !trade_is_within_policy(true, true, input, output, 50, 40, 150, 100, 100, 100),
+        'EXPIRED_SESSION_ACCEPTED',
+    );
+}
+
+#[test]
+fn session_account_enforces_per_token_daily_spend_limit() {
+    assert(daily_spend_is_within_limit(40, 50, 100), 'VALID_DAILY_SPEND_REJECTED');
+    assert(!daily_spend_is_within_limit(60, 50, 100), 'DAILY_CAP_BYPASSED');
+    assert(!daily_spend_is_within_limit(0, 101, 100), 'REQUEST_ABOVE_DAILY_CAP_ACCEPTED');
 }
