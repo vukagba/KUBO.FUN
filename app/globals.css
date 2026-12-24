@@ -1262,65 +1262,11 @@ html[data-theme="light"] .portfolio-treasury select,
 html[data-theme="light"] .portfolio-treasury textarea { color-scheme: light; }
 
 
-/* Portfolio & Treasury Manager: keep one cohesive dark-and-gold workspace,
-   even when the rest of the site is switched to light mode. */
-html[data-theme="light"] .portfolio-treasury,
-html.light .portfolio-treasury {
-  background: #0B1220 !important;
-  color: #F4F0E6 !important;
-}
-html[data-theme="light"] .portfolio-treasury aside,
-html[data-theme="light"] .portfolio-treasury header,
-html.light .portfolio-treasury aside,
-html.light .portfolio-treasury header {
-  background: rgba(13,25,42,.96) !important;
-  color: #F4F0E6 !important;
-  border-color: rgba(214,182,108,.16) !important;
-}
-html[data-theme="light"] .portfolio-treasury section,
-html[data-theme="light"] .portfolio-treasury article,
-html[data-theme="light"] .portfolio-treasury [class*="bg-[#111D30]"],
-html.light .portfolio-treasury section,
-html.light .portfolio-treasury article,
-html.light .portfolio-treasury [class*="bg-[#111D30]"] {
-  background-color: #111D30 !important;
-  color: #F4F0E6 !important;
-  border-color: rgba(214,182,108,.16) !important;
-}
-html[data-theme="light"] .portfolio-treasury [class*="bg-[#0B1525]"],
-html[data-theme="light"] .portfolio-treasury [class*="bg-[#101A2A]"],
-html.light .portfolio-treasury [class*="bg-[#0B1525]"],
-html.light .portfolio-treasury [class*="bg-[#101A2A]"] {
-  background-color: #0B1525 !important;
-  color: #F4F0E6 !important;
-}
-html[data-theme="light"] .portfolio-treasury [class*="bg-white/"],
-html.light .portfolio-treasury [class*="bg-white/"] {
-  background-color: rgba(255,255,255,.025) !important;
-}
-html[data-theme="light"] .portfolio-treasury [class*="text-white"],
-html.light .portfolio-treasury [class*="text-white"] {
-  color: #F4F0E6 !important;
-}
-html[data-theme="light"] .portfolio-treasury [class*="text-slate-"],
-html.light .portfolio-treasury [class*="text-slate-"] {
-  color: #A8B4C5 !important;
-}
-html[data-theme="light"] .portfolio-treasury input,
-html[data-theme="light"] .portfolio-treasury select,
-html[data-theme="light"] .portfolio-treasury textarea,
-html.light .portfolio-treasury input,
-html.light .portfolio-treasury select,
-html.light .portfolio-treasury textarea {
-  background: #0B1525 !important;
-  color: #F4F0E6 !important;
-  border-color: rgba(214,182,108,.2) !important;
-  color-scheme: dark;
-}
+/* Portfolio & Treasury Manager shared polish. Theme colours follow the global KuboFun switch. */
 .portfolio-treasury section,
 .portfolio-treasury article {
   border-radius: 22px;
-  box-shadow: 0 14px 38px rgba(0,0,0,.14);
+  box-shadow: 0 14px 38px rgba(0,0,0,.10);
 }
 .portfolio-treasury button,
 .portfolio-treasury a,
@@ -1329,10 +1275,73 @@ html.light .portfolio-treasury textarea {
   transition: border-color .18s ease, background-color .18s ease,
     color .18s ease, transform .18s ease, box-shadow .18s ease;
 }
-.portfolio-treasury button:hover:not(:disabled) {
-  transform: translateY(-1px);
+.portfolio-treasury button:hover:not(:disabled) { transform: translateY(-1px); }
+.portfolio-treasury button:disabled { cursor: not-allowed; opacity: .5; }
+
+/* Light mode: warm ivory canvas, clean white surfaces, deep navy text and gold accents. */
+html[data-theme="light"] .portfolio-treasury,
+html.light .portfolio-treasury {
+  background: #F4F1E9 !important;
+  color: #17263A !important;
 }
-.portfolio-treasury button:disabled {
-  cursor: not-allowed;
-  opacity: .5;
+html[data-theme="light"] .portfolio-treasury aside,
+html[data-theme="light"] .portfolio-treasury header,
+html.light .portfolio-treasury aside,
+html.light .portfolio-treasury header {
+  background: #FFFEFA !important;
+  color: #17263A !important;
+  border-color: #E5DDCC !important;
+}
+html[data-theme="light"] .portfolio-treasury section,
+html[data-theme="light"] .portfolio-treasury article,
+html.light .portfolio-treasury section,
+html.light .portfolio-treasury article {
+  background-color: #FFFEFA !important;
+  color: #17263A !important;
+  border-color: #E5DDCC !important;
+  box-shadow: 0 10px 28px rgba(34,43,55,.06);
+}
+html[data-theme="light"] .portfolio-treasury [class*="bg-[#0B1220]"],
+html[data-theme="light"] .portfolio-treasury [class*="bg-[#0D192A]"],
+html[data-theme="light"] .portfolio-treasury [class*="bg-[#101A2A]"],
+html[data-theme="light"] .portfolio-treasury [class*="bg-[#0B1525]"],
+html[data-theme="light"] .portfolio-treasury [class*="bg-[#111D30]"],
+html.light .portfolio-treasury [class*="bg-[#0B1220]"],
+html.light .portfolio-treasury [class*="bg-[#0D192A]"],
+html.light .portfolio-treasury [class*="bg-[#101A2A]"],
+html.light .portfolio-treasury [class*="bg-[#0B1525]"],
+html.light .portfolio-treasury [class*="bg-[#111D30]"] {
+  background-color: #FFFEFA !important;
+  color: #17263A !important;
+}
+html[data-theme="light"] .portfolio-treasury [class*="bg-white/"],
+html.light .portfolio-treasury [class*="bg-white/"] {
+  background-color: #F7F4ED !important;
+}
+html[data-theme="light"] .portfolio-treasury [class*="text-white"],
+html.light .portfolio-treasury [class*="text-white"] {
+  color: #17263A !important;
+}
+html[data-theme="light"] .portfolio-treasury [class*="text-slate-"],
+html.light .portfolio-treasury [class*="text-slate-"] {
+  color: #657184 !important;
+}
+html[data-theme="light"] .portfolio-treasury input,
+html[data-theme="light"] .portfolio-treasury select,
+html[data-theme="light"] .portfolio-treasury textarea,
+html.light .portfolio-treasury input,
+html.light .portfolio-treasury select,
+html.light .portfolio-treasury textarea {
+  background: #FFFFFF !important;
+  color: #17263A !important;
+  border-color: #D8CFBD !important;
+  color-scheme: light;
+}
+html[data-theme="light"] .portfolio-treasury [class*="border-white/"],
+html.light .portfolio-treasury [class*="border-white/"] {
+  border-color: #E5DDCC !important;
+}
+html[data-theme="light"] .portfolio-treasury [class*="text-[#D6B66C]"],
+html.light .portfolio-treasury [class*="text-[#D6B66C]"] {
+  color: #9A7028 !important;
 }
