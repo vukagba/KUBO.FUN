@@ -517,7 +517,7 @@ export async function GET(request: Request) {
         liquidityUsd: hasLiquidityAmounts ? exactPoolLiquidityUsd : null,
         volume24h,
         priceChange24h,
-        tradeCount: exactPoolTradeCount24h,
+        tradeCount: orderedTrades.length,
         buyVolume24h,
         sellVolume24h,
         buys24h,
