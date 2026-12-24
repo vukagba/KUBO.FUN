@@ -256,7 +256,7 @@ export default function PortfolioTreasuryPage() {
           <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">Workspace</p>
           <nav className="flex flex-col gap-2">
             {sections.map((item) => (
-              <button key={item} onClick={() => setSection(item)}
+              <button key={item} onClick={() => setSection(item)} aria-current={section === item ? "page" : undefined} data-pt-nav-active={section === item ? "true" : "false"}
                 className={`flex h-12 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold transition ${
                   section === item
                     ? "border border-[#C7A45A]/25 bg-[#C7A45A]/10 text-[#E5C77E]"
@@ -305,7 +305,7 @@ export default function PortfolioTreasuryPage() {
             <nav className="mb-6 flex gap-2 overflow-x-auto pb-1 lg:hidden">{mainNavigation.map(([label, href]) => <Link key={href} href={href} className="shrink-0 rounded-xl border border-white/[0.08] px-3 py-2.5 text-xs font-semibold text-slate-400 hover:border-[#C7A45A]/40 hover:text-[#E5C77E]">{label}</Link>)}</nav>
             <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
               {sections.map((item) => (
-                <button key={item} onClick={() => setSection(item)}
+                <button key={item} onClick={() => setSection(item)} aria-current={section === item ? "page" : undefined} data-pt-nav-active={section === item ? "true" : "false"}
                   className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-xs font-semibold transition sm:text-sm ${
                     section === item
                       ? "border-[#C7A45A]/40 bg-[#C7A45A]/10 text-[#E5C77E]"
