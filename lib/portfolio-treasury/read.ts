@@ -167,6 +167,33 @@ export async function readChildTokenBalance(
   return low + (high << 128n);
 }
 
+export type SmartAccountPoolKey = {
+  token0: string;
+  token1: string;
+  fee: string;
+  tick_spacing: number | string;
+  extension: string;
+};
+
+export async function readSmartAccountPoolAllowed(
+  accountAddress: string,
+  poolKey: SmartAccountPoolKey,
+): Promise<boolean> {
+  requireAddress(accountAddress, "smart account");
+  const result = await callRpc(() => getProvider().callContract({
+    contractAddress: accountAddress,
+    entrypoint: "get_pool_allowed",
+    calldata: [
+      poolKey.token0,
+      poolKey.token1,
+      poolKey.fee,
+      String(poolKey.tick_spacing),
+      poolKey.extension,
+    ],
+  }));
+  return BigInt(result[0] ?? "0") !== 0n;
+}
+
 export type SmartAccountWallet = {
   id: number;
   address: string;
