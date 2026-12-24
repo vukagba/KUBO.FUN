@@ -9,11 +9,14 @@ import { useWallet } from "../components/WalletProvider";
 import {
   createSmartAccountWalletCall,
   smartAccountTokenPolicyCall,
+  smartAccountPoolPolicyCall,
+  type SmartAccountPoolKey,
   smartAccountWithdrawCall,
 } from "@/lib/portfolio-treasury/client";
 import {
   readChildTokenBalance,
   readSmartAccountOverview,
+  readSmartAccountPoolAllowed,
   type SmartAccountOverview,
 } from "@/lib/portfolio-treasury/read";
 import {
@@ -71,6 +74,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
   const [preparedSession, setPreparedSession] = useState<PreparedSession | null>(null);
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [depositAmount, setDepositAmount] = useState("");
+  const [pendingPoolKeys, setPendingPoolKeys] = useState<SmartAccountPoolKey[]>([]);
 
   const selectedWallet = useMemo(
     () => overview?.wallets.find((item) => String(item.id) === selectedWalletId) ?? null,
@@ -247,6 +251,27 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
     }
   }
 
+  async function approvePendingPools() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!selectedWallet || !pendingPoolKeys.length) {
+        throw new Error("There are no quoted Ekubo pools waiting for approval.");
+      }
+      await submit(pendingPoolKeys.map((poolKey) =>
+        smartAccountPoolPolicyCall(selectedWallet.address, poolKey, true),
+      ));
+      setPendingPoolKeys([]);
+      setMessage(`Approved ${pendingPoolKeys.length} exact Ekubo pool key(s) on Smart Account ${selectedWallet.id}. Retry the trade to request a fresh quote.`);
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Ekubo pool approval failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function executeAutomatedTrade() {
     setBusy(true);
     setMessage("");
@@ -298,6 +323,25 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       ) {
         throw new Error("The Ekubo quote is stale. Try again.");
       }
+
+      const uniquePoolKeys = Array.from(new Map(
+        quote.splits.flatMap((split) => split.route.map((node) => node.pool_key)).map((poolKey) => [
+          [poolKey.token0, poolKey.token1, poolKey.fee, poolKey.tick_spacing, poolKey.extension].map(String).join(":"),
+          poolKey,
+        ]),
+      ).values());
+      const poolsNeedingApproval: SmartAccountPoolKey[] = [];
+      for (const poolKey of uniquePoolKeys) {
+        if (!(await readSmartAccountPoolAllowed(selectedWallet.address, poolKey))) {
+          poolsNeedingApproval.push(poolKey);
+        }
+      }
+      if (poolsNeedingApproval.length) {
+        setPendingPoolKeys(poolsNeedingApproval);
+        setMessage(`${poolsNeedingApproval.length} exact Ekubo pool key(s) need approval from your owner wallet. Review them below, approve them, then retry the trade.`);
+        return;
+      }
+      setPendingPoolKeys([]);
 
       const expectedOutput = BigInt(quote.total_calculated);
       const minOutput = expectedOutput * (10_000n - slippageBps) / 10_000n;
@@ -546,6 +590,24 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
           <button className={buttonClass + " mt-4"} disabled={busy || !tradeInputToken || !tradeOutputToken || !tradeAmount} onClick={executeAutomatedTrade}>
             {busy ? "Submitting trade…" : "Execute trade with session key"}
           </button>
+          {pendingPoolKeys.length ? (
+            <div className="mt-4 rounded-xl border border-[#C7A45A]/30 bg-[#111D30] p-4">
+              <p className="text-xs font-semibold text-[#E5C77E]">Owner approval required for these exact Ekubo pools</p>
+              <p className="mt-1 text-[11px] leading-5 text-slate-400">Approval is specific to the complete pool key: token pair, fee, tick spacing and extension. The session key cannot add or change pool permissions.</p>
+              <ul className="mt-3 space-y-2 text-[10px] text-slate-300">
+                {pendingPoolKeys.map((poolKey, index) => (
+                  <li key={`${poolKey.token0}:${poolKey.token1}:${poolKey.fee}:${poolKey.tick_spacing}:${poolKey.extension}`} className="break-all rounded-lg bg-[#0B1525] p-2">
+                    Pool {index + 1}: {poolKey.token0} / {poolKey.token1}<br />
+                    Fee: {poolKey.fee} · Tick spacing: {poolKey.tick_spacing}<br />
+                    Extension: {poolKey.extension}
+                  </li>
+                ))}
+              </ul>
+              <button className={buttonClass + " mt-3"} disabled={busy} onClick={approvePendingPools}>
+                {busy ? "Approving…" : "Approve exact pools with owner wallet"}
+              </button>
+            </div>
+          ) : null}
         </div>
 
         <div className="mt-5 rounded-xl border border-white/10 bg-[#0B1525] p-4">
