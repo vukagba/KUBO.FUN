@@ -43,7 +43,7 @@ type PreparedSession = {
 };
 
 const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
-const KUBO_TOKEN = "0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d";
+const KUBO_TOKEN = "0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4";
 
 function parseAmount(value: string, decimals: number): bigint {
   if (!/^\d+(\.\d*)?$/.test(value.trim())) throw new Error("Enter a valid token amount.");
