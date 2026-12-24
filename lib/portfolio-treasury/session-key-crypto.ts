@@ -82,7 +82,7 @@ export function encryptSessionPrivateKey(
   privateKey: string,
   context: SessionKeyContext,
 ): EncryptedSessionKey {
-  if (typeof privateKey !== "string" || !/^0x[0-9a-fA-F]{1,64}$/.test(privateKey)) {
+  if (typeof privateKey !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(privateKey)) {
     throw new Error("Session private key format is invalid.");
   }
 
