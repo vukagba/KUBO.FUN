@@ -464,11 +464,11 @@ export async function GET(request: Request) {
       poolId: String(pool.pool_id),
     });
     const [volumeStats, tvlStats] = await Promise.all([
-      getJson(`${poolStatsBase}/volume?${poolStatsParams.toString()}`, "Ekubo KuboFun pool volume"),
-      getJson(`${poolStatsBase}/tvl?${poolStatsParams.toString()}`, "Ekubo KuboFun pool liquidity"),
+      getJson(`${poolStatsBase}/volume?${poolStatsParams.toString()}`, "Ekubo KuboFun pool volume").catch(() => null),
+      getJson(`${poolStatsBase}/tvl?${poolStatsParams.toString()}`, "Ekubo KuboFun pool liquidity").catch(() => null),
     ]);
 
-    const quoteVolumeEntry = (Array.isArray(volumeStats.volumeByToken_24h)
+    const quoteVolumeEntry = (Array.isArray(volumeStats?.volumeByToken_24h)
       ? volumeStats.volumeByToken_24h
       : []
     ).find((item: any) => {
@@ -483,11 +483,13 @@ export async function GET(request: Request) {
       : null;
     const volume24h = indexedVolume24h != null && Number.isFinite(indexedVolume24h)
       ? indexedVolume24h
-      : candles
-          .filter((candle) => candle.time >= end - 86_400)
-          .reduce((total, candle) => total + candle.volume, 0);
+      : exactPoolTradeCount24h > 0
+        ? buyVolume24h + sellVolume24h
+        : candles
+            .filter((candle) => candle.time >= end - 86_400)
+            .reduce((total, candle) => total + candle.volume, 0);
 
-    const tvlByToken = Array.isArray(tvlStats.tvlByToken) ? tvlStats.tvlByToken : [];
+    const tvlByToken = Array.isArray(tvlStats?.tvlByToken) ? tvlStats.tvlByToken : [];
     const readTvlBalance = (assetAddress: string, decimals: number) => {
       const entry = tvlByToken.find((item: any) => {
         try {
