@@ -33,7 +33,19 @@ export async function GET(request: Request) {
     }
 
     const data = await response.json();
-    const tokens = getTokenArray(data);
+    const indexedTokens = getTokenArray(data);
+    const kuboAddress = "0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4";
+    const kubo = indexedTokens.find((token) => token.address?.toLowerCase() === kuboAddress);
+    const tokens = [
+      {
+        ...(kubo ?? {}),
+        name: "KuboFun",
+        symbol: "KUBO",
+        address: kuboAddress,
+        decimals: Number(kubo?.decimals ?? 18),
+      },
+      ...indexedTokens.filter((token) => token.address?.toLowerCase() !== kuboAddress),
+    ];
 
     return Response.json({
       success: true,
