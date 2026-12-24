@@ -183,7 +183,7 @@ pub mod RestrictedChildAccount {
         let swaps = routes.span();
         let mut swap_index: u32 = 0;
         while swap_index < swaps.len() {
-            let swap = *swaps.at(swap_index);
+            let swap = swaps.at(swap_index);
             let nodes = swap.route.span();
             assert(nodes.len() > 0, 'EMPTY_ROUTE');
             let mut node_index: u32 = 0;
