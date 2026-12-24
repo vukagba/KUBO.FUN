@@ -38,7 +38,7 @@ function normalizeFelt(value: unknown): string | null {
   }
 }
 
-function parseU128(value: unknown, label: string): bigint | null {
+function parseU128(value: unknown): bigint | null {
   if (typeof value !== "string" || !/^\d+$/.test(value)) return null;
   try {
     const parsed = BigInt(value);
@@ -87,8 +87,8 @@ export async function POST(request: NextRequest) {
     const accountAddress = normalizeAddress(body?.accountAddress);
     const inputToken = normalizeAddress(body?.inputToken);
     const outputToken = normalizeAddress(body?.outputToken);
-    const grossInput = parseU128(body?.grossInput, "grossInput");
-    const minOutput = parseU128(body?.minOutput, "minOutput");
+    const grossInput = parseU128(body?.grossInput);
+    const minOutput = parseU128(body?.minOutput);
     const deadline = Number(body?.deadline);
     const routeCalldata = Array.isArray(body?.routeCalldata)
       ? body.routeCalldata.map(normalizeFelt)
