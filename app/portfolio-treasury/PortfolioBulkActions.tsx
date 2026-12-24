@@ -24,7 +24,8 @@ const MAX_U256 = 1n << 256n;
 const MAX_BATCH_CALLS = 101;
 
 function decimalsForToken(token: Token) {
-  return Math.max(0, Math.min(token.decimals ?? 18, 36));
+  const value = Number(token.decimals ?? 18);
+  return Number.isInteger(value) && value >= 0 && value <= 36 ? value : 18;
 }
 
 function parseAmount(value: string, decimals: number): bigint {
@@ -129,10 +130,15 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
       if (!selectedToken || !previewReady) throw new Error("Check balances before sweeping.");
       const rows = wallets.map((child) => ({ child, balance: balances[child.id] ?? 0n })).filter((row) => row.balance > 0n);
       if (!rows.length) throw new Error("There is no balance to sweep.");
-      if (rows.some((row) => row.balance > MAX_U128)) {
-        throw new Error("A child-wallet balance exceeds the contract's per-call limit. It cannot be swept in one call.");
+      const calls: Call[] = [];
+      for (const { child, balance } of rows) {
+        let remaining = balance;
+        while (remaining > 0n) {
+          const part = remaining > MAX_U128 ? MAX_U128 : remaining;
+          calls.push(recoverCall(child.id, selectedToken.address, part));
+          remaining -= part;
+        }
       }
-      const calls = rows.map(({ child, balance }) => recoverCall(child.id, selectedToken.address, balance));
       await submit(calls, `Sweep confirmed. ${rows.length} child wallet${rows.length === 1 ? "" : "s"} returned ${selectedToken.symbol} to your connected main wallet.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Sweep failed.");
@@ -156,7 +162,7 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
 
   const selectedAllocations = useMemo(() => {
     if (!selectedToken || allocationParseError) return [];
-    const decimals = decimalsFor(selectedToken);
+    const decimals = decimalsForToken(selectedToken);
     return wallets
       .filter((child) => selectedWalletIds.includes(child.id) && allocations[child.id]?.trim())
       .map((child) => ({ child, raw: parseAmount(allocations[child.id], decimals) }))
@@ -180,9 +186,9 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
         if (row.raw <= 0n || row.raw > MAX_U128) throw new Error(`Wallet ${row.child.id} amount must fit within u128.`);
       }
       const available = await readChildTokenBalance(account.address, selectedToken.address);
-      if (allocationTotal > available) throw new Error(`The main wallet has ${formatAmount(available, decimalsFor(selectedToken))} ${selectedToken.symbol}; the requested distribution is higher.`);
+      if (allocationTotal > available) throw new Error(`The main wallet has ${formatAmount(available, decimalsForToken(selectedToken))} ${selectedToken.symbol}; the requested distribution is higher.`);
       if (selectedToken.symbol.toUpperCase() === "STRK") {
-        const reserve = gasReserve.trim() ? parseAmount(gasReserve, decimalsFor(selectedToken)) : 0n;
+        const reserve = gasReserve.trim() ? parseAmount(gasReserve, decimalsForToken(selectedToken)) : 0n;
         if (available - allocationTotal < reserve) {
           throw new Error("The distribution must leave the STRK gas reserve you entered in the main wallet.");
         }
@@ -209,7 +215,7 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
       const currentBalance = await readChildTokenBalance(account.address, selectedToken.address);
       if (allocationTotal > currentBalance) throw new Error("The main-wallet balance changed. Review the distribution again.");
       if (selectedToken.symbol.toUpperCase() === "STRK") {
-        const reserve = gasReserve.trim() ? parseAmount(gasReserve, decimalsFor(selectedToken)) : 0n;
+        const reserve = gasReserve.trim() ? parseAmount(gasReserve, decimalsForToken(selectedToken)) : 0n;
         if (currentBalance - allocationTotal < reserve || reserve === 0n) {
           throw new Error("The STRK gas reserve is no longer sufficient. Review the distribution again.");
         }
@@ -275,12 +281,12 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
             {wallets.map((child) => (
               <div key={child.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                 <span>Wallet {child.id}</span>
-                <span className="font-semibold tabular-nums">{formatAmount(balances[child.id] ?? 0n, decimalsFor(selectedToken))} {selectedToken.symbol}</span>
+                <span className="font-semibold tabular-nums">{formatAmount(balances[child.id] ?? 0n, decimalsForToken(selectedToken))} {selectedToken.symbol}</span>
               </div>
             ))}
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
-            <p className="text-sm font-bold">Total: {formatAmount(wallets.reduce((sum, child) => sum + (balances[child.id] ?? 0n), 0n), decimalsFor(selectedToken))} {selectedToken.symbol}</p>
+            <p className="text-sm font-bold">Total: {formatAmount(wallets.reduce((sum, child) => sum + (balances[child.id] ?? 0n), 0n), decimalsForToken(selectedToken))} {selectedToken.symbol}</p>
             <button className={buttonClass} disabled={busy || !wallets.some((child) => (balances[child.id] ?? 0n) > 0n)} onClick={executeSweep}>
               {busy ? "Waiting for approval…" : "Sweep all balances"}
             </button>
@@ -318,7 +324,7 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
             </label>
           )}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-            <p className="text-sm font-bold">Allocation total: {formatAmount(allocationTotal, decimalsFor(selectedToken))} {selectedToken.symbol}</p>
+            <p className="text-sm font-bold">Allocation total: {formatAmount(allocationTotal, decimalsForToken(selectedToken))} {selectedToken.symbol}</p>
             <button className={buttonClass} disabled={busy} onClick={previewDistribution}>
               {busy ? "Checking balance…" : "Review distribution"}
             </button>
@@ -326,9 +332,9 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
           {previewReady && mainBalance !== null && (
             <div className="mt-4 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] p-3">
               <p className="text-sm font-semibold text-emerald-300">Ready for wallet approval</p>
-              <p className="mt-1 text-xs text-slate-400">Main wallet balance: {formatAmount(mainBalance, decimalsFor(selectedToken))} {selectedToken.symbol}</p>
+              <p className="mt-1 text-xs text-slate-400">Main wallet balance: {formatAmount(mainBalance, decimalsForToken(selectedToken))} {selectedToken.symbol}</p>
               <div className="mt-3 space-y-1">
-                {selectedAllocations.map(({ child, raw }) => <p key={child.id} className="text-xs text-slate-300">Wallet {child.id}: {formatAmount(raw, decimalsFor(selectedToken))} {selectedToken.symbol}</p>)}
+                {selectedAllocations.map(({ child, raw }) => <p key={child.id} className="text-xs text-slate-300">Wallet {child.id}: {formatAmount(raw, decimalsForToken(selectedToken))} {selectedToken.symbol}</p>)}
               </div>
               <button className={`${buttonClass} mt-4`} disabled={busy} onClick={executeDistribution}>
                 {busy ? "Waiting for wallet…" : "Approve and distribute"}
