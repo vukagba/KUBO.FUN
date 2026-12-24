@@ -3,6 +3,7 @@ import {
   decryptSessionPrivateKey,
   encryptSessionPrivateKey,
   generateSessionEncryptionKey,
+  generateStarknetSessionKeyPair,
   type EncryptedSessionKey,
   type SessionKeyContext,
 } from "./session-key-crypto";
@@ -33,6 +34,15 @@ afterEach(() => {
 });
 
 describe("server-side session key encryption", () => {
+  it("generates a valid independent Stark curve keypair", () => {
+    const first = generateStarknetSessionKeyPair();
+    const second = generateStarknetSessionKeyPair();
+    expect(first.privateKey).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(first.publicKey).toMatch(/^0x[0-9a-f]+$/);
+    expect(second.privateKey).not.toBe(first.privateKey);
+    expect(second.publicKey).not.toBe(first.publicKey);
+  });
+
   it("generates a 256-bit encryption key", () => {
     expect(generateSessionEncryptionKey()).toMatch(/^[0-9a-f]{64}$/);
   });
