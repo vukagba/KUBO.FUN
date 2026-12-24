@@ -137,6 +137,7 @@ pub mod RestrictedChildAccount {
     ) {
         assert(!owner.is_zero(), 'OWNER_ZERO');
         assert(!manager.is_zero(), 'MANAGER_ZERO');
+        assert(get_caller_address() == manager, 'MANAGER_CALLER');
         let treasury: ContractAddress =
             KUBOFUN_TREASURY.try_into().expect('TREASURY_ADDRESS');
         let core_address: ContractAddress =
