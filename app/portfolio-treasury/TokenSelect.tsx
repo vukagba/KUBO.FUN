@@ -40,6 +40,7 @@ export default function TokenSelect({
 
   function logoFor(token: TokenSelectOption) {
     if (token.symbol.toUpperCase() === "KUBO") return token.logo_url || token.logoUrl || "/kubofun-logo-transparent.png";
+    if (token.symbol.toUpperCase() === "STRK") return token.logo_url || token.logoUrl || "https://imagedelivery.net/0xPAQaDtnQhBs8IzYRIlNg/1b126320-367c-48ed-cf5a-ba7580e49600/logo";
     return token.logo_url || token.logoUrl || "";
   }
 
