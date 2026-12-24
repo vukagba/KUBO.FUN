@@ -6,7 +6,7 @@ import CreatorFeeSettings from "@/app/components/CreatorFeeSettings";
 import HolderRewardsManager from "@/app/components/HolderRewardsManager";
 import HolderRewardsClaim from "@/app/components/HolderRewardsClaim";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import TokenChart from "@/app/components/TokenChart";
@@ -134,6 +134,12 @@ function TokenDetailsContent() {
   const [ownLaunch, setOwnLaunch] = useState<{ creator: string; totalSupply: string; blockNumber: number; positionId: string; quoteSymbol: "STRK" | "USDC" } | null>(null);
   const [native24hChange, setNative24hChange] = useState<number | null>(null);
   const [kuboVolume24hUsd, setKuboVolume24hUsd] = useState<number | null>(null);
+  const [kuboPoolPrice, setKuboPoolPrice] = useState<number | null>(null);
+  const handleKuboPoolMarketData = useCallback((data: { currentPrice: number | null; volume24h: number | null; priceChange24h: number | null }) => {
+    setKuboPoolPrice(data.currentPrice);
+    setKuboVolume24hUsd(data.volume24h);
+    setNative24hChange(data.priceChange24h);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copyMessage, setCopyMessage] = useState("");
@@ -189,6 +195,7 @@ function TokenDetailsContent() {
     if (!ownLaunch?.quoteSymbol) {
       setNative24hChange(null);
       setKuboVolume24hUsd(null);
+      setKuboPoolPrice(null);
       return;
     }
 
@@ -209,16 +216,22 @@ function TokenDetailsContent() {
             ? Number(change)
             : null
         );
+        setKuboPoolPrice(
+          result?.currentPrice != null && Number.isFinite(Number(result.currentPrice))
+            ? Number(result.currentPrice)
+            : null
+        );
         setKuboVolume24hUsd(
           result?.volume24h != null && Number.isFinite(Number(result.volume24h))
             ? Number(result.volume24h)
-            : 0
+            : null
         );
       })
       .catch(() => {
         if (!cancelled) {
           setNative24hChange(null);
           setKuboVolume24hUsd(null);
+          setKuboPoolPrice(null);
         }
       });
 
@@ -614,10 +627,12 @@ function TokenDetailsContent() {
       ? Number(token.usd_price) * Number(token.total_supply)
       : dexData?.fdv ?? dexData?.marketCap ?? null;
 
-  const displayedTokenPrice =
-    token != null && token.usd_price != null && Number.isFinite(Number(token.usd_price)) && Number(token.usd_price) > 0
-      ? formatUsd(Number(token.usd_price))
-      : "Unavailable";
+  const liveTokenPrice = ownLaunch && kuboPoolPrice != null
+    ? kuboPoolPrice
+    : token?.usd_price != null && Number.isFinite(Number(token.usd_price)) && Number(token.usd_price) > 0
+      ? Number(token.usd_price)
+      : null;
+  const displayedTokenPrice = liveTokenPrice != null ? formatUsd(liveTokenPrice) : "Unavailable";
 
   return (
     <main className="kubofun-theme-page min-h-screen bg-[#101A2A] text-[#F4F0E6]">
@@ -723,6 +738,7 @@ function TokenDetailsContent() {
                   key={normalizeAddress(address)}
                   tokenAddress={address}
                   quoteAsset={ownLaunch?.quoteSymbol ?? null}
+                  onMarketData={ownLaunch ? handleKuboPoolMarketData : undefined}
                 />
                 {ownLaunch && (
                   <CreatorFeeSettings
