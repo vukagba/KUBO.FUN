@@ -76,6 +76,8 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
   const [depositAmount, setDepositAmount] = useState("");
   const [pendingPoolKeys, setPendingPoolKeys] = useState<SmartAccountPoolKey[]>([]);
   const [pendingPoolAccountAddress, setPendingPoolAccountAddress] = useState("");
+  const [approvedPoolKeys, setApprovedPoolKeys] = useState<SmartAccountPoolKey[]>([]);
+  const [quotedPoolAccountAddress, setQuotedPoolAccountAddress] = useState("");
 
   const selectedWallet = useMemo(
     () => overview?.wallets.find((item) => String(item.id) === selectedWalletId) ?? null,
@@ -265,10 +267,32 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       ));
       setPendingPoolKeys([]);
       setPendingPoolAccountAddress("");
+      setApprovedPoolKeys((current) => [...current, ...pendingPoolKeys]);
       setMessage(`Approved ${pendingPoolKeys.length} exact Ekubo pool key(s) on Smart Account ${selectedWallet.id}. Retry the trade to request a fresh quote.`);
       onConfirmed();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Ekubo pool approval failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function revokeQuotedPools() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!selectedWallet || !approvedPoolKeys.length || selectedWallet.address !== quotedPoolAccountAddress) {
+        throw new Error("Switch back to the smart account that owns these pool permissions, then retry.");
+      }
+      await submit(approvedPoolKeys.map((poolKey) =>
+        smartAccountPoolPolicyCall(selectedWallet.address, poolKey, false),
+      ));
+      setApprovedPoolKeys([]);
+      setMessage(`Revoked ${approvedPoolKeys.length} exact Ekubo pool permission(s) on Smart Account ${selectedWallet.id}.`);
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Ekubo pool permission revocation failed.");
     } finally {
       setBusy(false);
     }
@@ -333,11 +357,16 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
         ]),
       ).values());
       const poolsNeedingApproval: SmartAccountPoolKey[] = [];
+      const poolsAlreadyApproved: SmartAccountPoolKey[] = [];
+      setQuotedPoolAccountAddress(selectedWallet.address);
       for (const poolKey of uniquePoolKeys) {
-        if (!(await readSmartAccountPoolAllowed(selectedWallet.address, poolKey))) {
+        if (await readSmartAccountPoolAllowed(selectedWallet.address, poolKey)) {
+          poolsAlreadyApproved.push(poolKey);
+        } else {
           poolsNeedingApproval.push(poolKey);
         }
       }
+      setApprovedPoolKeys(poolsAlreadyApproved);
       if (poolsNeedingApproval.length) {
         setPendingPoolKeys(poolsNeedingApproval);
         setPendingPoolAccountAddress(selectedWallet.address);
@@ -594,6 +623,22 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
           <button className={buttonClass + " mt-4"} disabled={busy || !tradeInputToken || !tradeOutputToken || !tradeAmount} onClick={executeAutomatedTrade}>
             {busy ? "Submitting trade…" : "Execute trade with session key"}
           </button>
+
+          {approvedPoolKeys.length && quotedPoolAccountAddress === selectedWallet.address ? (
+            <div className="mt-4 rounded-xl border border-white/10 bg-[#111D30] p-4">
+              <p className="text-xs font-semibold text-slate-200">Owner-approved pools in the latest quote</p>
+              <ul className="mt-2 space-y-1 text-[10px] text-slate-400">
+                {approvedPoolKeys.map((poolKey) => (
+                  <li key={`${poolKey.token0}:${poolKey.token1}:${poolKey.fee}:${poolKey.tick_spacing}:${poolKey.extension}`} className="break-all">
+                    {poolKey.token0} / {poolKey.token1} · fee {poolKey.fee} · spacing {poolKey.tick_spacing} · extension {poolKey.extension}
+                  </li>
+                ))}
+              </ul>
+              <button className="mt-3 rounded-xl border border-red-400/30 px-4 py-3 text-xs font-semibold text-red-200 disabled:opacity-40" disabled={busy} onClick={revokeQuotedPools}>
+                Revoke these pool permissions
+              </button>
+            </div>
+          ) : null}
           {pendingPoolKeys.length && pendingPoolAccountAddress === selectedWallet.address ? (
             <div className="mt-4 rounded-xl border border-[#C7A45A]/30 bg-[#111D30] p-4">
               <p className="text-xs font-semibold text-[#E5C77E]">Owner approval required for these exact Ekubo pools</p>
