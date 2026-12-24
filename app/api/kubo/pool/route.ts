@@ -198,37 +198,35 @@ export async function GET(request: Request) {
       );
     }
 
-    // Find the actual pool state through Ekubo's pair positions endpoint.
-    // Position IDs are NFT IDs, not pool IDs, and are never used as pool IDs.
-    const positionsUrl = new URL(
-      `https://prod-api.ekubo.org/pair/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/positions`,
+    // Resolve the actual pool key hash. Position IDs are NFT IDs and must
+    // never be used as pool IDs for price history, volume, or TVL requests.
+    const poolsUrl = new URL(
+      `https://prod-api.ekubo.org/pair/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/pools`,
     );
-    positionsUrl.searchParams.set("coreAddress", network.ekuboCore);
-
-    const positionsResponse = await getJson(
-      positionsUrl.toString(),
+    poolsUrl.searchParams.set("coreAddress", network.ekuboCore);
+    const poolsResponse = await getJson(
+      poolsUrl.toString(),
       "Ekubo KuboFun pool lookup",
     );
+    const matchingPools = (Array.isArray(poolsResponse.topPools)
+      ? poolsResponse.topPools
+      : Array.isArray(poolsResponse.pools)
+        ? poolsResponse.pools
+        : []
+    ).filter((candidate: any) =>
+      isKuboPoolKey(
+        candidate.pool_key,
+        tokenAddress,
+        quoteAddress,
+        extensionAddress,
+      ) &&
+      candidate.pool_id != null &&
+      candidate.state?.sqrt_ratio &&
+      BigInt(candidate.state.sqrt_ratio) > 0n &&
+      BigInt(candidate.state.liquidity ?? "0") > 0n
+    );
 
-    const matchingPositions = (Array.isArray(positionsResponse.data)
-      ? positionsResponse.data
-      : []
-    ).filter((position: any) => {
-      const state = position.pool_state;
-      return (
-        isKuboPoolKey(
-          position.pool_key,
-          tokenAddress,
-          quoteAddress,
-          extensionAddress,
-        ) &&
-        state?.sqrt_ratio &&
-        BigInt(state.sqrt_ratio) > 0n &&
-        BigInt(position.liquidity ?? state.liquidity ?? "0") > 0n
-      );
-    });
-
-    if (matchingPositions.length === 0) {
+    if (matchingPools.length === 0) {
       return Response.json(
         {
           success: false,
@@ -239,7 +237,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const pool = matchingPositions[0];
+    const pool = matchingPools[0];
     const sqrtRatio =
       Number(BigInt(pool.pool_state.sqrt_ratio)) / Q128;
 
@@ -269,24 +267,19 @@ export async function GET(request: Request) {
 
     const end = Math.floor(Date.now() / 1000);
 
-    // Ekubo currently rejects 5-minute candles over a 24-hour range.
-    // Its finest accepted interval for this range is 15 minutes.
-    const effectiveInterval = Math.max(intervalInput, 900);
-    // Fetch beyond the 24h boundary so the baseline candle is available
-    // even when Ekubo aligns candle starts to its 15-minute interval.
-    const historyRange =
-      Math.max(effectiveInterval * 96, 86_400) + effectiveInterval * 2;
+    // Use Ekubo's pool-level history, not pair-level OHLC. Pair-level
+    // candles combine every fee tier and extension and can disagree with
+    // the verified KuboFun factory pool's live price.
+    const effectiveInterval = intervalInput;
+    const historyRange = Math.min(30 * 86_400, effectiveInterval * 1_000);
     const start = end - historyRange;
-
-    const ohlcUrl = new URL(
-      `https://prod-api.ekubo.org/price/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/ohlc`,
+    const poolHistoryUrl = new URL(
+      `https://prod-api.ekubo.org/pools/${CHAIN_ID}/${network.ekuboCore}/${pool.pool_id}/price/history`,
     );
-    ohlcUrl.searchParams.set("interval", String(effectiveInterval));
-    ohlcUrl.searchParams.set("start", String(start));
-    ohlcUrl.searchParams.set("end", String(end));
+    poolHistoryUrl.searchParams.set("interval", String(effectiveInterval));
+    poolHistoryUrl.searchParams.set("start", String(start));
+    poolHistoryUrl.searchParams.set("end", String(end));
 
-    // Historical candles are pair-level OHLC. Current price and pool
-    // verification above are from the exact KuboFun factory pool.
     let candles: Array<{
       time: number;
       open: number;
@@ -300,24 +293,19 @@ export async function GET(request: Request) {
       buys: number;
       sells: number;
     }> = [];
-
     let historyError: string | null = null;
 
     try {
       const history = await getJson(
-        ohlcUrl.toString(),
-        "Ekubo pair OHLC history",
+        poolHistoryUrl.toString(),
+        "Ekubo KuboFun pool OHLC history",
       );
-
       candles = (Array.isArray(history.data) ? history.data : [])
         .map((item: any) => {
           const time = toTimestamp(item.start);
-          const quoteVolumeRaw = BigInt(
-            item.volume_quote ?? "0",
-          );
+          const quoteVolumeRaw = BigInt(item.volume1 ?? "0");
           const quoteVolume =
             Number(quoteVolumeRaw) / 10 ** quoteDecimals;
-
           return {
             time,
             open: Number(item.open) * priceScale,
@@ -332,20 +320,47 @@ export async function GET(request: Request) {
             sells: 0,
           };
         })
-        .filter(
-          (item: any) =>
-            item.time > 0 &&
-            [item.open, item.high, item.low, item.close].every(
-              (value: number) =>
-                Number.isFinite(value) && value > 0,
-            ),
+        .filter((item: any) =>
+          item.time > 0 &&
+          [item.open, item.high, item.low, item.close].every(
+            (value: number) => Number.isFinite(value) && value > 0,
+          ),
         )
         .sort((a: any, b: any) => a.time - b.time);
+
+      // A 1-minute chart cannot contain a full 24-hour window within
+      // Ekubo's 1,000-candle API limit. Fetch a separate exact-pool baseline.
+      if (effectiveInterval < 87) {
+        const baselineUrl = new URL(
+          `https://prod-api.ekubo.org/pools/${CHAIN_ID}/${network.ekuboCore}/${pool.pool_id}/price/history`,
+        );
+        baselineUrl.searchParams.set("interval", "900");
+        baselineUrl.searchParams.set("start", String(end - 86_400 - 3_600));
+        baselineUrl.searchParams.set("end", String(end));
+        const baselineHistory = await getJson(
+          baselineUrl.toString(),
+          "Ekubo KuboFun 24-hour price baseline",
+        );
+        const baselineCandles = Array.isArray(baselineHistory.data)
+          ? baselineHistory.data
+          : [];
+        const baseline = baselineCandles
+          .map((item: any) => ({
+            time: toTimestamp(item.start),
+            close: Number(item.close) * priceScale,
+          }))
+          .filter((item: any) => item.time > 0 && item.time <= end - 86_400 && item.close > 0)
+          .sort((a: any, b: any) => b.time - a.time)[0];
+        if (baseline) {
+          candles = candles.filter((candle) => candle.time > end - 86_400);
+          (candles as any).baselineClose = baseline.close;
+        }
+      }
     } catch (error) {
       historyError =
         error instanceof Error
           ? error.message
-          : "Ekubo candle history is temporarily unavailable.";
+          : "Ekubo pool candle history is temporarily unavailable.";
     }
 
     // Use the same exact pool filters as the working KuboFun trade-history API.
@@ -360,7 +375,8 @@ export async function GET(request: Request) {
       const eventsUrl = new URL(
         `https://prod-api.ekubo.org/tokens/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/events`,
       );
-
+      eventsUrl.searchParams.set("coreAddress", network.ekuboCore);
+      eventsUrl.searchParams.set("poolId", String(pool.pool_id));
       const eventResponse = await getJson(
         eventsUrl.toString(),
         "Ekubo KuboFun pool swap events",
@@ -421,17 +437,62 @@ export async function GET(request: Request) {
       // Price and OHLC data remain usable if the events endpoint is unavailable.
     }
 
-    const volume24h = candles
-      .filter((candle) => candle.time >= end - 86_400)
-      .reduce((total, candle) => total + candle.volume, 0);
+    // Read 24-hour volume and TVL for this exact pool. The pair-level
+    // endpoints aggregate unrelated pools and are not suitable here.
+    const poolStatsBase = `https://prod-api.ekubo.org/pair/${CHAIN_ID}/${tokenAddress}/${quoteAddress}`;
+    const poolStatsParams = new URLSearchParams({
+      coreAddress: network.ekuboCore,
+      poolId: String(pool.pool_id),
+    });
+    const [volumeStats, tvlStats] = await Promise.all([
+      getJson(`${poolStatsBase}/volume?${poolStatsParams.toString()}`, "Ekubo KuboFun pool volume"),
+      getJson(`${poolStatsBase}/tvl?${poolStatsParams.toString()}`, "Ekubo KuboFun pool liquidity"),
+    ]);
 
-    const baseline = candles.find(
+    const quoteVolumeEntry = (Array.isArray(volumeStats.volumeByToken_24h)
+      ? volumeStats.volumeByToken_24h
+      : []
+    ).find((item: any) => {
+      try {
+        return normalizeAddress(item.token) === normalizeAddress(quoteAddress);
+      } catch {
+        return false;
+      }
+    });
+    const indexedVolume24h = quoteVolumeEntry
+      ? (Number(BigInt(String(quoteVolumeEntry.volume))) / 10 ** quoteDecimals) * quoteUsdPrice
+      : null;
+    const volume24h = indexedVolume24h != null && Number.isFinite(indexedVolume24h)
+      ? indexedVolume24h
+      : candles
+          .filter((candle) => candle.time >= end - 86_400)
+          .reduce((total, candle) => total + candle.volume, 0);
+
+    const tvlByToken = Array.isArray(tvlStats.tvlByToken) ? tvlStats.tvlByToken : [];
+    const readTvlBalance = (assetAddress: string, decimals: number) => {
+      const entry = tvlByToken.find((item: any) => {
+        try {
+          return normalizeAddress(item.token) === normalizeAddress(assetAddress);
+        } catch {
+          return false;
+        }
+      });
+      return entry?.balance != null
+        ? Number(BigInt(String(entry.balance))) / 10 ** decimals
+        : 0;
+    };
+    const tokenTvl = readTvlBalance(tokenAddress, tokenDecimals);
+    const quoteTvl = readTvlBalance(quoteAddress, quoteDecimals);
+    const liquidityUsd = tokenTvl * currentPrice + quoteTvl * quoteUsdPrice;
+
+    const candleBaseline = candles.find(
       (candle) => candle.time <= end - 86_400,
     );
-
+    const baselineClose = (candles as any).baselineClose ??
+      (candleBaseline && candleBaseline.close > 0 ? candleBaseline.close : null);
     const priceChange24h =
-      baseline && baseline.close > 0
-        ? ((currentPrice / baseline.close) - 1) * 100
+      baselineClose != null && baselineClose > 0
+        ? ((currentPrice / baselineClose) - 1) * 100
         : null;
 
     return Response.json(
@@ -442,7 +503,7 @@ export async function GET(request: Request) {
         token: tokenAddress,
         quoteAsset: quoteSymbol,
         poolId: null,
-        positionId: pool.id ?? null,
+        poolId: String(pool.pool_id),
         twapExtension: extensionAddress,
         currentPrice,
         currentPriceQuote:
@@ -451,7 +512,7 @@ export async function GET(request: Request) {
           10 ** (tokenDecimals - quoteDecimals),
         quoteUsdPrice,
         priceCurrency: "USD",
-        liquidityUsd: null,
+        liquidityUsd: Number.isFinite(liquidityUsd) ? liquidityUsd : null,
         volume24h,
         priceChange24h,
         tradeCount:
