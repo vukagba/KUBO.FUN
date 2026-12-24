@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
       onchainPublicKey !== expectedPublicKey ||
       normalizeAddress(managerResult[0]) !== managerAddress ||
       !Number.isSafeInteger(walletId) || walletId < 1 ||
-      normalizeAddress(registeredWallet[0]) !== accountAddress ||
+      !isRegistered ||
       onchainExpiry <= BigInt(Math.floor(Date.now() / 1000)) ||
       (onchainExpiry > expectedExpiry ? onchainExpiry - expectedExpiry : expectedExpiry - onchainExpiry) > 60n
     ) {
