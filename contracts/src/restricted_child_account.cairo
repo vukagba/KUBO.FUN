@@ -4,6 +4,7 @@ use starknet::{
 use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait, ILocker, SwapParameters};
 use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
 use ekubo::interfaces::router::Swap;
+use ekubo::types::keys::PoolKey;
 use ekubo::components::util::{
     call_core_with_callback, consume_callback_data, handle_delta, serialize,
 };
@@ -58,6 +59,8 @@ pub trait IRestrictedChildAccount<TContractState> {
     fn revoke_session(ref self: TContractState);
     fn set_token_allowed(ref self: TContractState, token: ContractAddress, allowed: bool, max_per_trade: u128, daily_limit: u128);
     fn get_token_policy(self: @TContractState, token: ContractAddress) -> (bool, u128, u128);
+    fn set_pool_allowed(ref self: TContractState, pool_key: PoolKey, allowed: bool);
+    fn get_pool_allowed(self: @TContractState, pool_key: PoolKey) -> bool;
     fn get_session_public_key(self: @TContractState) -> felt252;
     fn get_session_expiry(self: @TContractState) -> u64;
     fn get_wallet_id(self: @TContractState) -> u32;
@@ -67,6 +70,7 @@ pub trait IRestrictedChildAccount<TContractState> {
 #[starknet::contract(account)]
 pub mod RestrictedChildAccount {
     use starknet::account::Call;
+    use core::array::{ArrayTrait, SpanTrait};
     use core::num::traits::Zero;
     use core::option::OptionTrait;
     use core::traits::TryInto;
@@ -80,7 +84,7 @@ pub mod RestrictedChildAccount {
         get_caller_address, get_contract_address, handle_delta, i129,
         is_price_increasing, max_sqrt_ratio, min_sqrt_ratio, muldiv,
         serialize, ContractAddress, ICoreDispatcher, ICoreDispatcherTrait,
-        IERC20Dispatcher, IERC20DispatcherTrait, ILocker, Swap, SwapParameters,
+        IERC20Dispatcher, IERC20DispatcherTrait, ILocker, PoolKey, Swap, SwapParameters,
         VaultSwapRequest, VaultSwapResult, IRestrictedChildAccount,
         BPS_DENOMINATOR, EKUBO_CORE, KUBOFUN_TREASURY, SERVICE_FEE_BPS,
         KUBOFUN_ADMIN, KUBO_TOKEN, KUBO_THRESHOLD,
@@ -101,6 +105,7 @@ pub mod RestrictedChildAccount {
         daily_limit: Map<ContractAddress, u128>,
         spent_today: Map<(ContractAddress, u64), u128>,
         allowed_tokens: Map<ContractAddress, bool>,
+        allowed_pools: Map<PoolKey, bool>,
     }
 
     #[event]
@@ -171,6 +176,24 @@ pub mod RestrictedChildAccount {
 
     fn exit(ref self: ContractState) {
         self.entered.write(false);
+    }
+
+    fn assert_routes_allowed(self: @ContractState, routes: @Array<Swap>) {
+        assert(routes.len() > 0, 'NO_ROUTES');
+        let swaps = routes.span();
+        let mut swap_index: u32 = 0;
+        while swap_index < swaps.len() {
+            let swap = *swaps.at(swap_index);
+            let nodes = swap.route.span();
+            assert(nodes.len() > 0, 'EMPTY_ROUTE');
+            let mut node_index: u32 = 0;
+            while node_index < nodes.len() {
+                let node = *nodes.at(node_index);
+                assert(self.allowed_pools.read(node.pool_key), 'POOL_NOT_ALLOWED');
+                node_index += 1;
+            };
+            swap_index += 1;
+        };
     }
 
     fn fee_for(gross_input: u128) -> u128 {
@@ -258,7 +281,7 @@ pub mod RestrictedChildAccount {
             assert(input_token != output_token, 'SAME_TOKEN');
             assert(gross_input > 0 && min_output > 0, 'TRADE_AMOUNT_ZERO');
             assert(deadline >= get_block_timestamp(), 'TRADE_EXPIRED');
-            assert(routes.len() > 0, 'NO_ROUTES');
+            assert_routes_allowed(@self, @routes);
             enter(ref self);
 
             let service_fee = fee_for(gross_input);
@@ -377,6 +400,18 @@ pub mod RestrictedChildAccount {
 
         fn get_token_policy(self: @ContractState, token: ContractAddress) -> (bool, u128, u128) {
             (self.allowed_tokens.read(token), self.max_per_trade.read(token), self.daily_limit.read(token))
+        }
+
+        fn set_pool_allowed(ref self: ContractState, pool_key: PoolKey, allowed: bool) {
+            only_owner(@self);
+            assert(pool_key.token0 < pool_key.token1, 'POOL_TOKEN_ORDER');
+            assert(!pool_key.token0.is_zero() && !pool_key.token1.is_zero(), 'POOL_TOKEN_ZERO');
+            assert(pool_key.tick_spacing > 0, 'POOL_TICK_SPACING');
+            self.allowed_pools.write(pool_key, allowed);
+        }
+
+        fn get_pool_allowed(self: @ContractState, pool_key: PoolKey) -> bool {
+            self.allowed_pools.read(pool_key)
         }
 
         fn get_session_public_key(self: @ContractState) -> felt252 {
@@ -548,7 +583,8 @@ pub mod RestrictedChildAccount {
                 'TRADE_POLICY',
             );
             assert(deadline <= now + 300, 'TRADE_DEADLINE_TOO_FAR');
-            let _: Array<Swap> = Serde::deserialize(ref calldata).expect('ROUTES');
+            let routes: Array<Swap> = Serde::deserialize(ref calldata).expect('ROUTES');
+            assert_routes_allowed(@self, @routes);
             assert(calldata.len() == 0, 'TRAILING_CALLDATA');
 
             let tx_info = starknet::get_tx_info().unbox();
