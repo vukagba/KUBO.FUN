@@ -93,8 +93,8 @@ export async function POST(request: NextRequest) {
       expiresAt: record.expires_at,
       permissions: [
         "Call only this child account's trade entrypoint",
-        "Trade only within the on-chain token and route policy",
-        "Respect per-trade and rolling daily spend limits",
+        "Trade only with tokens explicitly allowlisted by the child-account owner",
+        "Respect token-specific per-trade and daily input-spend limits",
         "No token transfers, approvals, recovery, ownership changes, or session management",
       ],
     });
