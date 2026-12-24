@@ -631,16 +631,15 @@ function TokenDetailsContent() {
       ? Number(dexData.priceChange24h)
       : null;
 
-  const nativeFdvUsd =
-    token?.usd_price != null && token.total_supply != null
-      ? Number(token.usd_price) * Number(token.total_supply)
-      : dexData?.fdv ?? dexData?.marketCap ?? null;
-
   const liveTokenPrice = ownLaunch && kuboPoolPrice != null
     ? kuboPoolPrice
     : token?.usd_price != null && Number.isFinite(Number(token.usd_price)) && Number(token.usd_price) > 0
       ? Number(token.usd_price)
       : null;
+  const nativeFdvUsd =
+    liveTokenPrice != null && token?.total_supply != null
+      ? liveTokenPrice * Number(token.total_supply)
+      : dexData?.fdv ?? dexData?.marketCap ?? null;
   const displayedTokenPrice = liveTokenPrice != null ? formatUsd(liveTokenPrice) : "Unavailable";
 
   return (
