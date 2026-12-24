@@ -124,8 +124,7 @@ export async function readPortfolioOverview(
   // address is read. One failed child read must not hide the other wallets.
   onProgress?.({ ...overview });
 
-  for (let index = 1; index <= walletCount; index += 1) {
-    const id = legacyWalletCount + index;
+  for (let id = 1; id <= walletCount; id += 1) {
     try {
       const result = await callRpc(() => rpc.callContract({
         contractAddress: manager,
@@ -197,10 +196,15 @@ export async function readSmartAccountOverview(
 
   requireAddress(owner, "connected wallet");
   const rpc = getProvider();
-  const [countResult, eligibilityResult] = await Promise.all([
+  const [countResult, legacyCountResult, eligibilityResult] = await Promise.all([
     callRpc(() => rpc.callContract({
       contractAddress: manager,
       entrypoint: "get_wallet_count",
+      calldata: [owner],
+    })),
+    callRpc(() => rpc.callContract({
+      contractAddress: manager,
+      entrypoint: "get_legacy_wallet_count",
       calldata: [owner],
     })),
     callRpc(() => rpc.callContract({
@@ -211,7 +215,8 @@ export async function readSmartAccountOverview(
   ]);
 
   const walletCount = Number(BigInt(countResult[0] ?? "0"));
-  if (!Number.isSafeInteger(walletCount) || walletCount < 0 || walletCount > MAX_READABLE_WALLETS) {
+  const legacyWalletCount = Number(BigInt(legacyCountResult[0] ?? "0"));
+  if (!Number.isSafeInteger(walletCount) || walletCount < 0 || walletCount > MAX_READABLE_WALLETS || !Number.isSafeInteger(legacyWalletCount) || legacyWalletCount < 0 || legacyWalletCount > MAX_READABLE_WALLETS) {
     throw new Error("The smart-account wallet count returned an unexpected value.");
   }
 
@@ -223,7 +228,8 @@ export async function readSmartAccountOverview(
   };
   onProgress?.({ ...overview });
 
-  for (let id = 1; id <= walletCount; id += 1) {
+  for (let index = 1; index <= walletCount; index += 1) {
+    const id = legacyWalletCount + index;
     try {
       const result = await callRpc(() => rpc.callContract({
         contractAddress: manager,
