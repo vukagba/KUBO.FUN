@@ -9,6 +9,7 @@ import { useWallet } from "../components/WalletProvider";
 import {
   createSmartAccountWalletCall,
   smartAccountTokenPolicyCall,
+  smartAccountWithdrawCall,
 } from "@/lib/portfolio-treasury/client";
 import {
   readSmartAccountOverview,
@@ -196,6 +197,27 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       onConfirmed();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Token permission update failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function recoverFunds() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!selectedWallet || !selectedToken) throw new Error("Choose a smart account and token.");
+      const decimals = Math.max(0, Math.min(selectedToken.decimals ?? 18, 36));
+      const amount = parseAmount(maxPerTrade, decimals);
+      if (amount <= 0n || amount > (1n << 128n) - 1n) {
+        throw new Error("Recovery amount must be positive and fit within u128.");
+      }
+      await submit([smartAccountWithdrawCall(selectedWallet.address, selectedToken.address, amount)]);
+      setMessage(`Recovery confirmed. Funds were returned from Smart Account ${selectedWallet.id} to your connected owner wallet.`);
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Owner recovery failed.");
     } finally {
       setBusy(false);
     }
@@ -406,7 +428,11 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
             <button className="rounded-xl border border-red-400/30 px-4 py-3 text-sm font-semibold text-red-200 disabled:opacity-40" disabled={busy} onClick={revokeSession}>
               Revoke 24/7 session
             </button>
+            <button className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy || !selectedToken || !maxPerTrade} onClick={recoverFunds}>
+              Recover amount to owner wallet
+            </button>
           </div>
+          <p className="mt-2 text-[11px] text-slate-500">Recovery uses the connected owner wallet directly and remains available even if KUBO eligibility falls below the wallet-creation threshold. Enter the recovery amount in the same amount field above.</p>
         </div>
       ) : null}
 
