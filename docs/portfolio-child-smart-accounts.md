@@ -95,7 +95,8 @@ The automation key is not an owner. Its authority is limited to the exact trade 
 - make arbitrary self-calls or nested account execution.
 
 Every trade must enforce:
-- configured input/output token allowlist;\n- exact owner-approved Ekubo pool keys for every route hop;
+- configured input/output token allowlist;
+- exact owner-approved Ekubo pool keys for every route hop;
 - maximum input per trade;
 - UTC calendar-day spend cap per input token (it resets at UTC midnight; it is not a rolling 24-hour window);
 - session expiry and revocation;
