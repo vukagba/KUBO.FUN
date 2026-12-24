@@ -204,6 +204,8 @@ function formatAmount(value: bigint, decimals: number): string {
 
 export default function PortfolioActions({ section, tokens, wallets, preferredWalletId, onConfirmed }: Props) {
   const { wallet, account } = useWallet();
+  const isAdmin = account?.address?.toLowerCase() === "0x044d86a399a8c11f905c362a863bbe981bf7315c07d40e8f5784950b5f1f4066";
+  const maxBatchWallets = isAdmin ? 10 : Math.min(10, Math.max(0, 100 - wallets.length));
   const [walletId, setWalletId] = useState("");
   const [tokenAddress, setTokenAddress] = useState("");
   const [outputAddress, setOutputAddress] = useState("");
@@ -272,9 +274,8 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
     setTransactionHash("");
     try {
       const quantity = Number(walletQuantity);
-      const remaining = Math.max(0, 100 - wallets.length);
-      if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > Math.min(100, remaining)) {
-        throw new Error(`Choose between 1 and ${Math.min(100, remaining)} wallets.`);
+      if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > maxBatchWallets) {
+        throw new Error(`Choose between 1 and ${maxBatchWallets} wallets for this batch.`);
       }
       const calls = Array.from({ length: quantity }, () => createWalletCall());
       await submit(calls);
@@ -487,14 +488,14 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
               type="number"
               inputMode="numeric"
               min="1"
-              max={Math.min(100, Math.max(0, 100 - wallets.length))}
+              max={maxBatchWallets}
               step="1"
               value={walletQuantity}
               onChange={(event) => setWalletQuantity(event.target.value)}
-              disabled={busy || wallets.length >= 100}
+              disabled={busy || maxBatchWallets < 1}
             />
             <span className="mt-2 block text-[11px] font-normal text-slate-500">
-              {Math.max(0, 100 - wallets.length)} available wallet slots
+              {isAdmin ? "Admin account · no overall wallet cap" : `${Math.max(0, 100 - wallets.length)} wallet slots remaining`} · up to 10 per batch
             </span>
           </label>
           <div>
