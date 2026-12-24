@@ -66,6 +66,7 @@ pub trait IRestrictedChildAccount<TContractState> {
 #[starknet::contract]
 pub mod RestrictedChildAccount {
     use core::num::traits::Zero;
+    use starknet::account::Call;
     use core::option::OptionTrait;
     use core::traits::TryInto;
     use starknet::storage::{Map, StorageMapReadAccess, StorageMapWriteAccess, StoragePointerReadAccess, StoragePointerWriteAccess};
@@ -95,8 +96,7 @@ pub mod RestrictedChildAccount {
         session_expiry: u64,
         max_per_trade: u128,
         daily_limit: u128,
-        spent_today: u128,
-        spend_day: u64,
+        spent_today: Map<(ContractAddress, u64), u128>,
         allowed_tokens: Map<ContractAddress, bool>,
     }
 
@@ -152,8 +152,6 @@ pub mod RestrictedChildAccount {
         self.session_expiry.write(session_expiry);
         self.max_per_trade.write(max_per_trade);
         self.daily_limit.write(daily_limit);
-        self.spent_today.write(0);
-        self.spend_day.write(0);
         self.entered.write(false);
     }
 
@@ -233,11 +231,10 @@ pub mod RestrictedChildAccount {
             assert(self.allowed_tokens.read(input_token) && self.allowed_tokens.read(output_token), 'TOKEN_NOT_ALLOWED');
             assert(gross_input <= self.max_per_trade.read(), 'TRADE_OVER_LIMIT');
             let day = now / 86_400;
-            let spent = if day == self.spend_day.read() { self.spent_today.read() } else { 0 };
+            let spent = self.spent_today.read((input_token, day));
             let daily_limit = self.daily_limit.read();
             assert(spent <= daily_limit && gross_input <= daily_limit - spent, 'DAILY_LIMIT');
-            self.spend_day.write(day);
-            self.spent_today.write(spent + gross_input);
+            self.spent_today.write((input_token, day), spent + gross_input);
             assert(!input_token.is_zero() && !output_token.is_zero(), 'TOKEN_ZERO');
             assert(input_token != output_token, 'SAME_TOKEN');
             assert(gross_input > 0 && min_output > 0, 'TRADE_AMOUNT_ZERO');
@@ -340,8 +337,6 @@ pub mod RestrictedChildAccount {
             self.session_expiry.write(expires_at);
             self.max_per_trade.write(max_per_trade);
             self.daily_limit.write(daily_limit);
-            self.spent_today.write(0);
-            self.spend_day.write(0);
         }
 
         fn revoke_session(ref self: ContractState) {
