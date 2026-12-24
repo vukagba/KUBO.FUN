@@ -4,7 +4,7 @@ use starknet::{
 use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait, ILocker, SwapParameters};
 use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
 use ekubo::interfaces::router::Swap;
-use ekubo::types::keys::PoolKey;
+use ekubo::types::keys::{PoolKey, PoolKeyTrait};
 use ekubo::components::util::{
     call_core_with_callback, consume_callback_data, handle_delta, serialize,
 };
@@ -404,9 +404,7 @@ pub mod RestrictedChildAccount {
 
         fn set_pool_allowed(ref self: ContractState, pool_key: PoolKey, allowed: bool) {
             only_owner(@self);
-            assert(pool_key.token0 < pool_key.token1, 'POOL_TOKEN_ORDER');
-            assert(!pool_key.token0.is_zero() && !pool_key.token1.is_zero(), 'POOL_TOKEN_ZERO');
-            assert(pool_key.tick_spacing > 0, 'POOL_TICK_SPACING');
+            pool_key.check_valid();
             self.allowed_pools.write(pool_key, allowed);
         }
 
