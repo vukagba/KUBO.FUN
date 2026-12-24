@@ -57,12 +57,13 @@ export async function POST(request: NextRequest) {
     const admin = createSupabaseAdminClient();
     const { data: record, error: readError } = await admin
       .from("portfolio_session_keys")
-      .select("id, user_id, owner_address, session_public_key, encrypted_private_key, status, expires_at")
+      .select("id, user_id, owner_address, session_public_key, encrypted_private_key, status, expires_at, setup_expires_at")
       .eq("id", sessionId)
       .eq("user_id", user.id)
       .eq("chain_id", STARKNET_MAINNET)
       .eq("status", "pending")
       .gt("expires_at", new Date().toISOString())
+      .gt("setup_expires_at", new Date().toISOString())
       .maybeSingle();
 
     if (readError) throw readError;
@@ -81,7 +82,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "This address is not a verified KuboFun child smart account." }, { status: 409 });
     }
 
-    const [ownerResult, publicKeyResult] = await Promise.all([
+    const [ownerResult, publicKeyResult, expiryResult] = await Promise.all([
       provider.callContract({
         contractAddress: accountAddress,
         entrypoint: "get_owner",
@@ -92,18 +93,27 @@ export async function POST(request: NextRequest) {
         entrypoint: "get_session_public_key",
         calldata: [],
       }),
+      provider.callContract({
+        contractAddress: accountAddress,
+        entrypoint: "get_session_expiry",
+        calldata: [],
+      }),
     ]);
 
     const onchainOwner = normalizeAddress(ownerResult[0]);
     const onchainPublicKey = normalizeFelt(publicKeyResult[0]);
+    const onchainExpiry = BigInt(expiryResult[0] ?? "0");
     const expectedOwner = normalizeAddress(record.owner_address);
     const expectedPublicKey = normalizeFelt(record.session_public_key);
+    const expectedExpiry = BigInt(Math.floor(new Date(record.expires_at).getTime() / 1000));
 
     if (
       !onchainOwner ||
       !onchainPublicKey ||
       onchainOwner !== expectedOwner ||
-      onchainPublicKey !== expectedPublicKey
+      onchainPublicKey !== expectedPublicKey ||
+      onchainExpiry <= BigInt(Math.floor(Date.now() / 1000)) ||
+      (onchainExpiry > expectedExpiry ? onchainExpiry - expectedExpiry : expectedExpiry - onchainExpiry) > 60n
     ) {
       return NextResponse.json({
         error: "The child account does not match the owner and session key prepared for this setup.",
