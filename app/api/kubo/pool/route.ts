@@ -385,7 +385,7 @@ export async function GET(request: Request) {
           if (!isExactPool) continue;
 
           const timestamp = toTimestamp(event.timestamp);
-          if (timestamp < end - 86_400 || timestamp > end) continue;
+          if (timestamp <= 0 || timestamp > end) continue;
 
           const deltaToken = BigInt(event.delta0);
           const deltaQuote = BigInt(event.delta1);
@@ -407,14 +407,16 @@ export async function GET(request: Request) {
           const tradePrice = tokenAmount > 0 ? quoteAmountUsd / tokenAmount : 0;
           if (!Number.isFinite(tradePrice) || tradePrice <= 0 || !Number.isFinite(quoteAmountUsd)) continue;
           exactPoolTrades.push({ timestamp, price: tradePrice, volumeUsd: quoteAmountUsd, side: deltaToken < 0n ? "buy" : "sell" });
-          exactPoolTradeCount24h++;
 
-          if (deltaToken < 0n) {
-            buys24h++;
-            buyVolume24h += quoteAmountUsd;
-          } else {
-            sells24h++;
-            sellVolume24h += quoteAmountUsd;
+          if (timestamp >= end - 86_400) {
+            exactPoolTradeCount24h++;
+            if (deltaToken < 0n) {
+              buys24h++;
+              buyVolume24h += quoteAmountUsd;
+            } else {
+              sells24h++;
+              sellVolume24h += quoteAmountUsd;
+            }
           }
         } catch {
           // Ignore malformed or unrelated indexed events.
