@@ -198,36 +198,17 @@ export async function GET(request: Request) {
       );
     }
 
-    // Position records provide the live pool state and full pool key.
-    // The pair pools endpoint provides the actual pool_id hash required by
-    // Ekubo's pool-specific history, TVL and volume endpoints.
-    const positionsUrl = new URL(
-      `https://prod-api.ekubo.org/pair/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/positions`,
-    );
-    positionsUrl.searchParams.set("coreAddress", network.ekuboCore);
+    // The pair pools endpoint provides the exact pool_id. Request zero
+    // minimum TVL so newly launched KuboFun pools are not filtered out.
     const poolsUrl = new URL(
       `https://prod-api.ekubo.org/pair/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/pools`,
     );
-    const [positionsResponse, poolsResponse] = await Promise.all([
-      getJson(positionsUrl.toString(), "Ekubo KuboFun pool state lookup"),
-      getJson(poolsUrl.toString(), "Ekubo KuboFun pool ID lookup"),
-    ]);
-
-    const matchingPosition = (Array.isArray(positionsResponse.data)
-      ? positionsResponse.data
-      : []
-    ).find((position: any) =>
-      isKuboPoolKey(
-        position.pool_key,
-        tokenAddress,
-        quoteAddress,
-        extensionAddress,
-      ) &&
-      position.pool_state?.sqrt_ratio &&
-      BigInt(position.pool_state.sqrt_ratio) > 0n &&
-      BigInt(position.pool_state.liquidity ?? "0") > 0n
+    poolsUrl.searchParams.set("coreAddress", network.ekuboCore);
+    poolsUrl.searchParams.set("minTvlUsd", "0");
+    const poolsResponse = await getJson(
+      poolsUrl.toString(),
+      "Ekubo KuboFun pool ID lookup",
     );
-
     const matchingPool = (Array.isArray(poolsResponse.topPools)
       ? poolsResponse.topPools
       : []
@@ -238,7 +219,7 @@ export async function GET(request: Request) {
       BigInt(candidate.extension) === BigInt(extensionAddress)
     );
 
-    if (!matchingPosition || !matchingPool?.pool_id) {
+    if (!matchingPool?.pool_id) {
       return Response.json(
         {
           success: false,
@@ -249,7 +230,33 @@ export async function GET(request: Request) {
       );
     }
 
-    const pool = { ...matchingPosition, pool_id: matchingPool.pool_id };
+    // Read the key and live state by the actual pool ID. A position ID is an
+    // NFT ID and is never used as a pool ID.
+    const poolKeyUrl = new URL(
+      `https://prod-api.ekubo.org/poolKeys/${CHAIN_ID}/${network.ekuboCore}/${matchingPool.pool_id}`,
+    );
+    const poolKeyData = await getJson(
+      poolKeyUrl.toString(),
+      "Ekubo KuboFun pool state lookup",
+    );
+    if (
+      !isKuboPoolKey(
+        poolKeyData.pool_key,
+        tokenAddress,
+        quoteAddress,
+        extensionAddress,
+      ) ||
+      !poolKeyData.state?.sqrt_ratio ||
+      BigInt(poolKeyData.state.sqrt_ratio) <= 0n
+    ) {
+      throw new Error("Ekubo returned a pool key or state that does not match the verified KuboFun pool.");
+    }
+
+    const pool = {
+      pool_id: matchingPool.pool_id,
+      pool_key: poolKeyData.pool_key,
+      pool_state: poolKeyData.state,
+    };
     const sqrtRatio =
       Number(BigInt(pool.pool_state.sqrt_ratio)) / Q128;
 
