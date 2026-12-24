@@ -631,7 +631,7 @@ function TokenDetailsContent() {
       ? Number(dexData.priceChange24h)
       : null;
 
-  const liveTokenPrice = ownLaunch && kuboPoolPrice != null
+  const liveTokenPrice = ownLaunch
     ? kuboPoolPrice
     : token?.usd_price != null && Number.isFinite(Number(token.usd_price)) && Number(token.usd_price) > 0
       ? Number(token.usd_price)
