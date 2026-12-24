@@ -69,6 +69,7 @@ export default function PortfolioTreasuryPage() {
   const [portfolio, setPortfolio] = useState<PortfolioOverview | null>(null);
   const [childBalances, setChildBalances] = useState<Record<number, bigint>>({});
   const [coreBalances, setCoreBalances] = useState<Record<number, { kubo: bigint | null; strk: bigint | null }>>({});
+  const [mainWalletBalances, setMainWalletBalances] = useState<Record<string, bigint | null>>({});
   const [portfolioLoading, setPortfolioLoading] = useState(false);
   const [portfolioError, setPortfolioError] = useState("");
   const [portfolioRefresh, setPortfolioRefresh] = useState(0);
@@ -133,7 +134,36 @@ export default function PortfolioTreasuryPage() {
     return () => { active = false; };
   }, []);
 
-  const selected = useMemo(
+  useEffect(() => {
+    let active = true;
+    setMainWalletBalances({});
+    if (!account?.address || tokens.length === 0) return () => { active = false; };
+
+    const loadMainWalletBalances = async () => {
+      const results: Record<string, bigint | null> = {};
+      // Keep RPC calls in small batches and isolate unsupported token read failures.
+      for (let offset = 0; offset < tokens.length; offset += 8) {
+        const batch = await Promise.all(
+          tokens.slice(offset, offset + 8).map(async (token) => {
+            try {
+              const balance = await readChildTokenBalance(account.address, token.address);
+              return [token.address.toLowerCase(), balance] as const;
+            } catch {
+              return [token.address.toLowerCase(), null] as const;
+            }
+          }),
+        );
+        for (const [address, balance] of batch) results[address] = balance;
+        if (!active) return;
+      }
+      if (active) setMainWalletBalances(results);
+    };
+
+    void loadMainWalletBalances();
+    return () => { active = false; };
+  }, [account?.address, tokens, portfolioRefresh]);
+
+    const selected = useMemo(
     () => tokens.find((token) => token.address === selectedToken) || null,
     [tokens, selectedToken],
   );
@@ -230,7 +260,31 @@ export default function PortfolioTreasuryPage() {
     return fractionText ? `${whole.toLocaleString()}.${fractionText}` : whole.toLocaleString();
   }
 
-  const totalSelectedBalance = Object.values(childBalances).reduce(
+  function formatFullTokenAmount(raw: bigint, decimals = 18) {
+    const safeDecimals = Math.max(0, Math.min(decimals, 36));
+    const scale = 10n ** BigInt(safeDecimals);
+    const whole = raw / scale;
+    const fraction = safeDecimals > 0
+      ? (raw % scale).toString().padStart(safeDecimals, "0").replace(/0+$/, "")
+      : "";
+    return fraction ? `${whole.toLocaleString()}.${fraction}` : whole.toLocaleString();
+  }
+
+  const mainWalletTokenRows = tokens
+    .filter((token) => {
+      const address = token.address.toLowerCase();
+      const balance = mainWalletBalances[address];
+      return address === KUBO_TOKEN_ADDRESS.toLowerCase() ||
+        address === STRK_TOKEN_ADDRESS.toLowerCase() ||
+        (balance !== null && balance !== undefined && balance > 0n);
+    })
+    .sort((a, b) => {
+      const rank = (token: Token) => token.address.toLowerCase() === KUBO_TOKEN_ADDRESS.toLowerCase()
+        ? 0 : token.address.toLowerCase() === STRK_TOKEN_ADDRESS.toLowerCase() ? 1 : 2;
+      return rank(a) - rank(b) || a.symbol.localeCompare(b.symbol);
+    });
+
+    const totalSelectedBalance = Object.values(childBalances).reduce(
     (total, balance) => total + balance,
     0n,
   );
@@ -336,6 +390,40 @@ export default function PortfolioTreasuryPage() {
                     </div>
                     <span className="rounded-full border border-emerald-500/20 bg-emerald-500/[0.08] px-3 py-1.5 text-[10px] font-semibold text-emerald-300">Wallet connected</span>
                   </div>
+                </section>
+
+                <section className="mb-6 rounded-2xl border border-[#C7A45A]/25 bg-[#111D30] p-5 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#D6B66C]">Main wallet balances</p>
+                      <p className="mt-1 text-xs text-slate-400">Tokens held directly by your connected wallet, separate from child-wallet funds.</p>
+                    </div>
+                    <span className="text-[10px] font-semibold text-slate-500">{tokenLoading ? "Loading supported tokens…" : `${mainWalletTokenRows.length} assets shown`}</span>
+                  </div>
+                  {tokenLoading || (Object.keys(mainWalletBalances).length === 0 && tokens.length > 0) ? (
+                    <p className="mt-4 text-sm text-slate-400">Loading main wallet balances…</p>
+                  ) : (
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {mainWalletTokenRows.map((token) => {
+                        const balance = mainWalletBalances[token.address.toLowerCase()];
+                        return (
+                          <div key={token.address} className="rounded-xl border border-white/[0.08] bg-[#0B1525] p-4">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-sm font-bold text-white">{token.symbol}</p>
+                              <span className="text-[10px] text-slate-500">{token.name}</span>
+                            </div>
+                            <p className="mt-3 break-all text-lg font-bold tracking-tight text-[#E5C77E]">
+                              {balance === null || balance === undefined ? "Balance unavailable" : formatFullTokenAmount(balance, token.decimals)}
+                            </p>
+                            <p className="mt-1 text-[10px] text-slate-500">Main wallet · {shortAddress(token.address)}</p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {!tokenLoading && mainWalletTokenRows.length === 0 && (
+                    <p className="mt-4 text-sm text-slate-400">No non-zero supported token balances found. KUBO and STRK will still appear when their balance reads finish.</p>
+                  )}
                 </section>
 
                 <div className="mb-5 grid gap-3 sm:grid-cols-2">
