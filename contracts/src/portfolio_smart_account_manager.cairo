@@ -1,0 +1,209 @@
+use starknet::ContractAddress;
+
+const KUBOFUN_ADMIN: felt252 =
+    0x044d86a399a8c11f905c362a863bbe981bf7315c07d40e8f5784950b5f1f4066;
+const KUBO_TOKEN: felt252 =
+    0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4;
+const KUBO_THRESHOLD: u256 = 1_000_000_000_000_000_000_000_000;
+const FREE_WALLETS: u32 = 3;
+const MAX_WALLETS: u32 = 100;
+
+#[starknet::interface]
+pub trait IPortfolioSmartAccountManager<TContractState> {
+    fn create_wallet(
+        ref self: TContractState,
+        session_public_key: felt252,
+        session_expiry: u64,
+        max_per_trade: u128,
+        daily_limit: u128,
+    ) -> ContractAddress;
+    fn deposit(
+        ref self: TContractState,
+        wallet_id: u32,
+        token: ContractAddress,
+        amount: u128,
+    );
+    fn get_wallet(
+        self: @TContractState,
+        owner: ContractAddress,
+        wallet_id: u32,
+    ) -> ContractAddress;
+    fn get_wallet_count(self: @TContractState, owner: ContractAddress) -> u32;
+    fn is_eligible(self: @TContractState, owner: ContractAddress) -> bool;
+    fn get_child_account_class_hash(self: @TContractState) -> starknet::ClassHash;
+}
+
+#[starknet::contract]
+pub mod PortfolioSmartAccountManager {
+    use core::num::traits::Zero;
+    use core::traits::TryInto;
+    use starknet::{
+        ContractAddress, get_caller_address, get_contract_address, SyscallResultTrait,
+    };
+    use starknet::storage::{
+        Map, StorageMapReadAccess, StorageMapWriteAccess,
+        StoragePointerReadAccess, StoragePointerWriteAccess,
+    };
+    use starknet::syscalls::deploy_syscall;
+    use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
+    use super::{
+        KUBOFUN_ADMIN, KUBO_TOKEN, KUBO_THRESHOLD, FREE_WALLETS, MAX_WALLETS,
+    };
+
+    #[storage]
+    pub struct Storage {
+        child_account_class_hash: starknet::ClassHash,
+        wallets: Map<(ContractAddress, u32), ContractAddress>,
+        wallet_count: Map<ContractAddress, u32>,
+    }
+
+    #[event]
+    #[derive(Drop, starknet::Event)]
+    pub enum Event {
+        WalletCreated: WalletCreated,
+        Deposited: Deposited,
+    }
+
+    #[derive(Drop, starknet::Event)]
+    pub struct WalletCreated {
+        owner: ContractAddress,
+        wallet_id: u32,
+        wallet: ContractAddress,
+        session_public_key: felt252,
+        session_expiry: u64,
+    }
+
+    #[derive(Drop, starknet::Event)]
+    pub struct Deposited {
+        owner: ContractAddress,
+        wallet_id: u32,
+        token: ContractAddress,
+        amount: u128,
+    }
+
+    #[constructor]
+    fn constructor(ref self: ContractState, child_account_class_hash: starknet::ClassHash) {
+        assert(get_caller_address() == admin_address(), 'ONLY_PLATFORM_ADMIN');
+        assert(!child_account_class_hash.is_zero(), 'CHILD_CLASS_HASH_ZERO');
+        self.child_account_class_hash.write(child_account_class_hash);
+    }
+
+    fn admin_address() -> ContractAddress {
+        KUBOFUN_ADMIN.try_into().expect('ADMIN_ADDRESS')
+    }
+
+    fn kubo_address() -> ContractAddress {
+        KUBO_TOKEN.try_into().expect('KUBO_ADDRESS')
+    }
+
+    fn eligible(owner: ContractAddress) -> bool {
+        if owner == admin_address() {
+            return true;
+        };
+        IERC20Dispatcher { contract_address: kubo_address() }.balanceOf(owner) >= KUBO_THRESHOLD
+    }
+
+    fn owned_wallet(
+        self: @ContractState,
+        owner: ContractAddress,
+        wallet_id: u32,
+    ) -> ContractAddress {
+        assert(wallet_id > 0, 'WALLET_ID_ZERO');
+        let wallet = self.wallets.read((owner, wallet_id));
+        assert(!wallet.is_zero(), 'WALLET_NOT_FOUND');
+        wallet
+    }
+
+    #[abi(embed_v0)]
+    impl PortfolioSmartAccountManagerImpl of super::IPortfolioSmartAccountManager<ContractState> {
+        fn create_wallet(
+            ref self: ContractState,
+            session_public_key: felt252,
+            session_expiry: u64,
+            max_per_trade: u128,
+            daily_limit: u128,
+        ) -> ContractAddress {
+            let owner = get_caller_address();
+            assert(!owner.is_zero(), 'OWNER_ZERO');
+            assert(session_public_key != 0, 'SESSION_KEY_ZERO');
+            assert(session_expiry > starknet::get_block_timestamp(), 'SESSION_EXPIRY');
+            assert(max_per_trade > 0 && daily_limit >= max_per_trade, 'SESSION_LIMITS');
+
+            let next_id = self.wallet_count.read(owner) + 1;
+            if owner != admin_address() {
+                assert(next_id <= MAX_WALLETS, 'WALLET_LIMIT_REACHED');
+                if next_id > FREE_WALLETS {
+                    assert(eligible(owner), 'KUBO_THRESHOLD_REQUIRED');
+                };
+            };
+
+            let manager = get_contract_address();
+            let calldata = array![
+                owner.into(),
+                manager.into(),
+                next_id.into(),
+                session_public_key,
+                session_expiry.into(),
+                max_per_trade.into(),
+                daily_limit.into(),
+            ];
+            let (wallet, _) = deploy_syscall(
+                self.child_account_class_hash.read(),
+                next_id.into(),
+                calldata.span(),
+                false,
+            ).unwrap_syscall();
+            assert(!wallet.is_zero(), 'CHILD_DEPLOY_FAILED');
+
+            self.wallets.write((owner, next_id), wallet);
+            self.wallet_count.write(owner, next_id);
+            self.emit(WalletCreated {
+                owner,
+                wallet_id: next_id,
+                wallet,
+                session_public_key,
+                session_expiry,
+            });
+            wallet
+        }
+
+        fn deposit(
+            ref self: ContractState,
+            wallet_id: u32,
+            token: ContractAddress,
+            amount: u128,
+        ) {
+            let owner = get_caller_address();
+            assert(!token.is_zero(), 'TOKEN_ZERO');
+            assert(amount > 0, 'AMOUNT_ZERO');
+            let wallet = owned_wallet(@self, owner, wallet_id);
+            let dispatcher = IERC20Dispatcher { contract_address: token };
+            let before_balance = dispatcher.balanceOf(wallet);
+            assert(dispatcher.transferFrom(owner, wallet, amount.into()), 'DEPOSIT_TRANSFER_FAILED');
+            let after_balance = dispatcher.balanceOf(wallet);
+            assert(after_balance >= before_balance, 'DEPOSIT_BALANCE');
+            assert(after_balance - before_balance == amount.into(), 'DEPOSIT_AMOUNT_MISMATCH');
+            self.emit(Deposited { owner, wallet_id, token, amount });
+        }
+
+        fn get_wallet(
+            self: @ContractState,
+            owner: ContractAddress,
+            wallet_id: u32,
+        ) -> ContractAddress {
+            owned_wallet(self, owner, wallet_id)
+        }
+
+        fn get_wallet_count(self: @ContractState, owner: ContractAddress) -> u32 {
+            self.wallet_count.read(owner)
+        }
+
+        fn is_eligible(self: @ContractState, owner: ContractAddress) -> bool {
+            eligible(owner)
+        }
+
+        fn get_child_account_class_hash(self: @ContractState) -> starknet::ClassHash {
+            self.child_account_class_hash.read()
+        }
+    }
+}
