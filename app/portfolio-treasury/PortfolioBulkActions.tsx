@@ -141,17 +141,27 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
     }
   }
 
+  const allocationParseError = useMemo(() => {
+    if (!selectedToken) return false;
+    try {
+      for (const child of wallets) {
+        if (!selectedWalletIds.includes(child.id) || !allocations[child.id]?.trim()) continue;
+        parseAmount(allocations[child.id], decimalsFor(selectedToken));
+      }
+      return false;
+    } catch {
+      return true;
+    }
+  }, [wallets, selectedWalletIds, allocations, selectedToken]);
+
   const selectedAllocations = useMemo(() => {
-    if (!selectedToken) return [];
+    if (!selectedToken || allocationParseError) return [];
     const decimals = decimalsFor(selectedToken);
     return wallets
-      .filter((child) => selectedWalletIds.includes(child.id))
-      .map((child) => {
-        const raw = allocations[child.id]?.trim() ? parseAmount(allocations[child.id], decimals) : 0n;
-        return { child, raw };
-      })
+      .filter((child) => selectedWalletIds.includes(child.id) && allocations[child.id]?.trim())
+      .map((child) => ({ child, raw: parseAmount(allocations[child.id], decimals) }))
       .filter((row) => row.raw > 0n);
-  }, [wallets, selectedWalletIds, allocations, selectedToken]);
+  }, [wallets, selectedWalletIds, allocations, selectedToken, allocationParseError]);
 
   const allocationTotal = selectedAllocations.reduce((total, row) => total + row.raw, 0n);
 
@@ -164,6 +174,7 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
     try {
       if (!account?.address) throw new Error("Connect your Starknet wallet first.");
       if (!selectedToken) throw new Error("Choose a token to distribute.");
+      if (allocationParseError) throw new Error("One of the wallet amounts is invalid. Check the decimal places and try again.");
       if (!selectedAllocations.length) throw new Error("Enter an amount for at least one selected child wallet.");
       for (const row of selectedAllocations) {
         if (row.raw <= 0n || row.raw > MAX_U128) throw new Error(`Wallet ${row.child.id} amount must fit within u128.`);
