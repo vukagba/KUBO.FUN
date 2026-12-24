@@ -77,7 +77,7 @@ async function readEvents(
   for (let page = 0; page < MAX_PAGES_PER_CONTRACT; page++) {
     const result = await provider.getEvents({
       address: canonicalFelt(address, "contract address"),
-      from_block: { block_number: canonicalFelt(fromBlock, "starting block") },
+      from_block: { block_number: fromBlock },
       to_block: "latest",
       // Each selector is a canonical Starknet felt. The inner array means
       // any of the requested event selectors may match the first key.
