@@ -426,7 +426,7 @@ fn session_policy_enforces_daily_spend_without_overflow() {
     );
     assert(
         !crate::session_policy::daily_spend_is_within_limit(
-            u128::MAX, 1, u128::MAX,
+            340282366920938463463374607431768211455, 1, 340282366920938463463374607431768211455,
         ),
         'DAILY_SPEND_OVERFLOW_ACCEPTED',
     );
