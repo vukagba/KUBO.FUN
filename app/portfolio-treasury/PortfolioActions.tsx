@@ -393,12 +393,12 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
       }
 
       if (!/^\\d{1,2}(\\.\\d{1,2})?$/.test(slippage)) {
-        throw new Error("Enter slippage between 0.01% and 49%.");
+        throw new Error("Enter slippage between 0.01% and 5%.");
       }
       const [whole, fraction = ""] = slippage.split(".");
       const slippageBps = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
-      if (slippageBps < 1n || slippageBps > 4900n) {
-        throw new Error("Slippage must be between 0.01% and 49%.");
+      if (slippageBps < 1n || slippageBps > 500n) {
+        throw new Error("Slippage must be between 0.01% and 5%.");
       }
 
       const decimals = Math.max(0, Math.min(selectedToken.decimals ?? 18, 36));
