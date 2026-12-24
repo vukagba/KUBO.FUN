@@ -433,13 +433,7 @@ function TokenDetailsContent() {
           Number(kuboPoolData.currentPrice) > 0
             ? Number(kuboPoolData.currentPrice)
             : null;
-        const factoryPrice =
-          indexedKuboPrice ??
-          (ownLaunchMatch?.usd_price != null &&
-          Number.isFinite(Number(ownLaunchMatch.usd_price)) &&
-          Number(ownLaunchMatch.usd_price) > 0
-            ? Number(ownLaunchMatch.usd_price)
-            : null);
+        const factoryPrice = indexedKuboPrice;
 
         // External tokens use DEX, indexed Ekubo, then quote estimates.
         const quotePrice =
