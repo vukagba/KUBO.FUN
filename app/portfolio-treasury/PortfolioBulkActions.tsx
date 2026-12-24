@@ -169,8 +169,16 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
         if (raw > current) throw new Error("Wallet " + child.id + " balance changed. Review the withdrawal again.");
         return { child, raw };
       }));
-      await submit(rows.map(({ child, raw }) => recoverCall(child.id, selectedToken.address, raw)),
-        "Batch withdrawal confirmed. All selected tokens were returned to your main wallet.");
+      const calls: Call[] = [];
+      for (const { child, raw } of rows) {
+        let remaining = raw;
+        while (remaining > 0n) {
+          const part = remaining > MAX_U128 ? MAX_U128 : remaining;
+          calls.push(recoverCall(child.id, selectedToken.address, part));
+          remaining -= part;
+        }
+      }
+      await submit(calls, "Batch withdrawal confirmed. All selected tokens were returned to your main wallet.");
       setPreviewReady(false); setAllocations({});
     } catch (error) { setMessage(error instanceof Error ? error.message : "Batch withdrawal failed."); }
     finally { setBusy(false); }
@@ -340,11 +348,7 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
           <button className={buttonClass} disabled={busy || !selectedToken || !wallets.length} onClick={previewSweep}>
             {busy ? "Checking balances…" : "Check all child wallets"}
           </button>
-        ) : (
-          <button className={buttonClass} disabled={busy || !selectedToken || !wallets.length} onClick={previewDistribution}>
-            {busy ? "Checking amounts…" : "Review distribution"}
-          </button>
-        )}
+        ) : null}
       </div>
 
       {section === "Sweep" && previewReady && selectedToken && (
