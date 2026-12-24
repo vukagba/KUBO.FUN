@@ -479,5 +479,5 @@ fn session_account_enforces_token_trade_and_expiry_policy() {
 fn session_account_enforces_per_token_daily_spend_limit() {
     assert(daily_spend_is_within_limit(40, 50, 100), 'VALID_DAILY_SPEND_REJECTED');
     assert(!daily_spend_is_within_limit(60, 50, 100), 'DAILY_CAP_BYPASSED');
-    assert(!daily_spend_is_within_limit(0, 101, 100), 'REQUEST_ABOVE_DAILY_CAP_ACCEPTED');
+    assert(!daily_spend_is_within_limit(0, 101, 100), 'REQUEST_OVER_CAP');
 }
