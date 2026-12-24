@@ -303,24 +303,6 @@ export async function GET(request: Request) {
 
     const end = Math.floor(Date.now() / 1000);
 
-    // Ekubo currently rejects 5-minute candles over a 24-hour range.
-    // Its finest accepted interval for this range is 15 minutes.
-    const effectiveInterval = Math.max(intervalInput, 900);
-    // Fetch beyond the 24h boundary so the baseline candle is available
-    // even when Ekubo aligns candle starts to its 15-minute interval.
-    const historyRange =
-      Math.max(effectiveInterval * 96, 86_400) + effectiveInterval * 2;
-    const start = end - historyRange;
-
-    const ohlcUrl = new URL(
-      `https://prod-api.ekubo.org/price/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/ohlc`,
-    );
-    ohlcUrl.searchParams.set("interval", String(effectiveInterval));
-    ohlcUrl.searchParams.set("start", String(start));
-    ohlcUrl.searchParams.set("end", String(end));
-
-    // Historical candles are pair-level OHLC. Current price and pool
-    // verification above are from the exact KuboFun factory pool.
     let candles: Array<{
       time: number;
       open: number;
@@ -334,53 +316,6 @@ export async function GET(request: Request) {
       buys: number;
       sells: number;
     }> = [];
-
-    let historyError: string | null = null;
-
-    try {
-      const history = await getJson(
-        ohlcUrl.toString(),
-        "Ekubo pair OHLC history",
-      );
-
-      candles = (Array.isArray(history.data) ? history.data : [])
-        .map((item: any) => {
-          const time = toTimestamp(item.start);
-          const quoteVolumeRaw = BigInt(
-            item.volume_quote ?? "0",
-          );
-          const quoteVolume =
-            Number(quoteVolumeRaw) / 10 ** quoteDecimals;
-
-          return {
-            time,
-            open: Number(item.open) * priceScale,
-            high: Number(item.high) * priceScale,
-            low: Number(item.low) * priceScale,
-            close: Number(item.close) * priceScale,
-            volume: quoteVolume * quoteUsdPrice,
-            trades: Number(item.swap_count ?? 0),
-            buyVolume: 0,
-            sellVolume: 0,
-            buys: 0,
-            sells: 0,
-          };
-        })
-        .filter(
-          (item: any) =>
-            item.time > 0 &&
-            [item.open, item.high, item.low, item.close].every(
-              (value: number) =>
-                Number.isFinite(value) && value > 0,
-            ),
-        )
-        .sort((a: any, b: any) => a.time - b.time);
-    } catch (error) {
-      historyError =
-        error instanceof Error
-          ? error.message
-          : "Ekubo candle history is temporarily unavailable.";
-    }
 
     // Use the same exact pool filters as the working KuboFun trade-history API.
     // This keeps buy/sell statistics restricted to KuboFun's factory pool.
@@ -523,8 +458,8 @@ export async function GET(request: Request) {
         buys24h,
         sells24h,
         candles,
-        chartInterval: effectiveInterval,
-        historyError: exactPoolTrades.length ? null : historyError || "No exact factory-pool swap events are currently available.",
+        chartInterval: intervalInput,
+        historyError: exactPoolTrades.length ? null : "No exact factory-pool swap events are currently available.",
       },
       {
         headers: { "Cache-Control": "no-store" },
