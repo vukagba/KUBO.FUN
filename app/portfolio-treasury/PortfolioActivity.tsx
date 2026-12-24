@@ -29,7 +29,7 @@ function short(value?: string) {
   return value.length > 18 ? `${value.slice(0, 10)}…${value.slice(-6)}` : value;
 }
 
-export default function PortfolioActivity({ owner }: { owner: string }) {
+export default function PortfolioActivity({ owner, walletId }: { owner: string; walletId?: number }) {
   const [events, setEvents] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -71,23 +71,27 @@ export default function PortfolioActivity({ owner }: { owner: string }) {
     return () => { active = false; };
   }, [owner]);
 
+  const visibleEvents = walletId === undefined
+    ? events
+    : events.filter((event) => event.walletId === walletId);
+
   return (
     <div className="mt-5 space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-base font-semibold text-white">On-chain activity</h3>
+        <h3 className="text-base font-semibold text-white">{walletId === undefined ? "On-chain activity" : `Wallet #${walletId} activity`}</h3>
         <span className="text-xs text-slate-400">Starknet Mainnet</span>
       </div>
 
       {loading && <p className="text-sm text-slate-400">Loading confirmed activity…</p>}
       {error && <p className="rounded-xl border border-red-400/20 bg-red-400/5 p-4 text-sm text-red-200">{error}</p>}
 
-      {!loading && !error && events.length === 0 && (
+      {!loading && !error && visibleEvents.length === 0 && (
         <p className="rounded-xl border border-white/10 p-4 text-sm text-slate-400">
           No confirmed activity was found for this wallet yet.
         </p>
       )}
 
-      {events.map((event) => (
+      {visibleEvents.map((event) => (
         <article
           key={`${event.transactionHash}-${event.walletId}-${event.type}`}
           className="rounded-xl border border-white/10 bg-[#0B1525] p-4"
