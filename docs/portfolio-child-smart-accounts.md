@@ -189,13 +189,13 @@ The current feature branch now contains:
 - `contracts/src/restricted_child_account.cairo`: custom Starknet account validation/execution, session public-key verification, a single self-call trade entrypoint, owner-only token permissions/session management/recovery, Ekubo callback handling, 0.5% fee, per-token trade caps and UTC-day spend accounting.
 - `contracts/src/portfolio_smart_account_manager.cairo`: a separate manager for the new account class. It keeps legacy wallets untouched, deploys accounts under owner-scoped salts, preserves the three-free-wallet rule and 1,000,000 KUBO threshold for additional wallets, and exempts the platform admin.
 - Server session-key preparation, activation, revocation and rotation endpoints. The private key is encrypted with AES-256-GCM, bound to user/account/chain/public key, and never returned to the browser.
-- `app/api/portfolio-treasury/session-trades/route.ts`: authenticated, idempotent server-side signing for a restricted child-account trade.
+- `app/api/portfolio-treasury/session-trades/route.ts`: authenticated, idempotent server-side signing for a restricted child-account trade. If an RPC error occurs after broadcast begins, the execution record stays `processing` or `submitted` rather than being marked retryable, reducing duplicate-trade risk.
 - A dedicated Smart Accounts page for account creation, owner-funded deposits, token permissions, exact pool-key approval/revocation, spending limits, session-key trades, session rotation/revocation and owner recovery.
 - Supabase migrations `202612240001_portfolio_session_keys.sql` and `202612240002_portfolio_trade_executions.sql`.
 
 ### Current CI checkpoint
 
-Latest fully green workflow run before the pool-permission changes: `51659620054` on commit `e041cef475c78ae4193b2d6988e2132ba9fb299b`. The current branch has additional pool-approval UI and copy updates; their CI run is pending.
+Latest fully green workflow run: `51660350725` on commit `97e90d9edb67142ae539d00b70ead418ab430599`. This checkpoint includes exact owner-approved pool-key enforcement, pool approval/revocation UI, and safer handling of ambiguous transaction broadcasts.
 
 - Web unit tests: passed.
 - ESLint: passed.
