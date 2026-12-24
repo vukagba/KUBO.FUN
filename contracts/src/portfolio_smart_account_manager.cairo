@@ -9,6 +9,11 @@ const FREE_WALLETS: u32 = 3;
 const MAX_WALLETS: u32 = 100;
 
 #[starknet::interface]
+pub trait ILegacyPortfolioManager<TContractState> {
+    fn get_wallet_count(self: @TContractState, owner: ContractAddress) -> u32;
+}
+
+#[starknet::interface]
 pub trait IPortfolioSmartAccountManager<TContractState> {
     fn create_wallet(
         ref self: TContractState,
@@ -46,11 +51,13 @@ pub mod PortfolioSmartAccountManager {
     use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
     use super::{
         KUBOFUN_ADMIN, KUBO_TOKEN, KUBO_THRESHOLD, FREE_WALLETS, MAX_WALLETS,
+        ILegacyPortfolioManagerDispatcher, ILegacyPortfolioManagerDispatcherTrait,
     };
 
     #[storage]
     pub struct Storage {
         child_account_class_hash: starknet::ClassHash,
+        legacy_manager: ContractAddress,
         wallets: Map<(ContractAddress, u32), ContractAddress>,
         wallet_count: Map<ContractAddress, u32>,
     }
@@ -80,10 +87,12 @@ pub mod PortfolioSmartAccountManager {
     }
 
     #[constructor]
-    fn constructor(ref self: ContractState, child_account_class_hash: starknet::ClassHash) {
+    fn constructor(ref self: ContractState, child_account_class_hash: starknet::ClassHash, legacy_manager: ContractAddress) {
         assert(get_caller_address() == admin_address(), 'ONLY_PLATFORM_ADMIN');
         assert(!child_account_class_hash.is_zero(), 'CHILD_CLASS_HASH_ZERO');
+        assert(!legacy_manager.is_zero(), 'LEGACY_MANAGER_ZERO');
         self.child_account_class_hash.write(child_account_class_hash);
+        self.legacy_manager.write(legacy_manager);
     }
 
     fn admin_address() -> ContractAddress {
@@ -125,9 +134,11 @@ pub mod PortfolioSmartAccountManager {
             assert(session_expiry > starknet::get_block_timestamp(), 'SESSION_EXPIRY');
 
             let next_id = self.wallet_count.read(owner) + 1;
+            let legacy_count = ILegacyPortfolioManagerDispatcher { contract_address: self.legacy_manager.read() }.get_wallet_count(owner);
+            let global_wallet_id = legacy_count + next_id;
             if owner != admin_address() {
-                assert(next_id <= MAX_WALLETS, 'WALLET_LIMIT_REACHED');
-                if next_id > FREE_WALLETS {
+                assert(global_wallet_id <= MAX_WALLETS, 'WALLET_LIMIT_REACHED');
+                if global_wallet_id > FREE_WALLETS {
                     assert(eligible(owner), 'KUBO_THRESHOLD_REQUIRED');
                 };
             };
@@ -136,13 +147,13 @@ pub mod PortfolioSmartAccountManager {
             let calldata = array![
                 owner.into(),
                 manager.into(),
-                next_id.into(),
+                global_wallet_id.into(),
                 session_public_key,
                 session_expiry.into(),
             ];
             let (wallet, _) = deploy_syscall(
                 self.child_account_class_hash.read(),
-                next_id.into(),
+                global_wallet_id.into(),
                 calldata.span(),
                 false,
             ).unwrap_syscall();
@@ -152,7 +163,7 @@ pub mod PortfolioSmartAccountManager {
             self.wallet_count.write(owner, next_id);
             self.emit(WalletCreated {
                 owner,
-                wallet_id: next_id,
+                wallet_id: global_wallet_id,
                 wallet,
                 session_public_key,
                 session_expiry,
