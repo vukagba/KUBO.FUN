@@ -39,6 +39,7 @@ type ChartResponse = {
   tradeCount?: number;
   currentPrice?: number | null;
   volume24h?: number | null;
+  liquidityUsd?: number | null;
   priceChange24h?: number | null;
   buyVolume24h?: number;
   sellVolume24h?: number;
@@ -69,7 +70,7 @@ export default function TokenChart({
 }: {
   tokenAddress: string;
   quoteAsset?: "STRK" | "USDC" | null;
-  onMarketData?: (data: { currentPrice: number | null; volume24h: number | null; priceChange24h: number | null }) => void;
+  onMarketData?: (data: { currentPrice: number | null; volume24h: number | null; priceChange24h: number | null; liquidityUsd: number | null }) => void;
 }) {
   const [interval, setInterval] = useState<number>(300);
   const [candles, setCandles] = useState<Candle[]>([]);
@@ -137,6 +138,7 @@ export default function TokenChart({
           currentPrice: result.currentPrice != null && Number.isFinite(Number(result.currentPrice)) ? Number(result.currentPrice) : null,
           volume24h: result.volume24h == null || !Number.isFinite(Number(result.volume24h)) ? null : Number(result.volume24h),
           priceChange24h: result.priceChange24h == null || !Number.isFinite(Number(result.priceChange24h)) ? null : Number(result.priceChange24h),
+          liquidityUsd: result.liquidityUsd == null || !Number.isFinite(Number(result.liquidityUsd)) ? null : Number(result.liquidityUsd),
         });
         setBuyVolume24h(Number(result.buyVolume24h || 0));
         setSellVolume24h(Number(result.sellVolume24h || 0));
@@ -316,7 +318,7 @@ export default function TokenChart({
         </div>
         {isDirectToken && (
           <div className="text-right">
-            <p className="text-xs text-slate-400">Latest trade price</p>
+            <p className="text-xs text-slate-400">Latest pool price</p>
             <p className="mt-1 text-lg font-bold text-[#F4F0E6]">{latestLabel}</p>
           </div>
         )}
@@ -357,7 +359,7 @@ export default function TokenChart({
               ))}
             </div>
             <span className="text-[11px] text-slate-400">
-              {tradeCount.toLocaleString()} trades in chart window
+              {tradeCount.toLocaleString()} indexed pool trades
             </span>
           </div>
 
