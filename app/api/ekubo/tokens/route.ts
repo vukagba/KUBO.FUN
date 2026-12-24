@@ -45,6 +45,14 @@ export async function GET(request: Request) {
     const indexedTokens = getTokenArray(data);
     const kuboAddress = KUBO_ADDRESS;
     const kubo = indexedTokens.find((token) => token.address?.toLowerCase() === kuboAddress);
+    const seenAddresses = new Set<string>([kuboAddress]);
+    const uniqueIndexedTokens = indexedTokens.filter((token) => {
+      if (typeof token.address !== "string" || !/^0x[0-9a-f]+$/i.test(token.address)) return false;
+      const normalized = token.address.toLowerCase();
+      if (seenAddresses.has(normalized)) return false;
+      seenAddresses.add(normalized);
+      return true;
+    });
     const tokens = [
       {
         ...(kubo ?? {}),
@@ -53,7 +61,7 @@ export async function GET(request: Request) {
         address: kuboAddress,
         decimals: Number(kubo?.decimals ?? 18),
       },
-      ...indexedTokens.filter((token) => token.address?.toLowerCase() !== kuboAddress),
+      ...uniqueIndexedTokens,
     ];
 
     return Response.json({
