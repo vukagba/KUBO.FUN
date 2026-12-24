@@ -323,7 +323,6 @@ export async function GET(request: Request) {
     let sells24h = 0;
     let buyVolume24h = 0;
     let sellVolume24h = 0;
-    let exactPoolTradeCount24h = 0;
     const exactPoolTrades: Array<{ timestamp: number; price: number; volumeUsd: number; side: "buy" | "sell" }> = [];
 
     try {
@@ -378,7 +377,6 @@ export async function GET(request: Request) {
           exactPoolTrades.push({ timestamp, price: tradePrice, volumeUsd: quoteAmountUsd, side: deltaToken < 0n ? "buy" : "sell" });
 
           if (timestamp >= end - 86_400) {
-            exactPoolTradeCount24h++;
             if (deltaToken < 0n) {
               buys24h++;
               buyVolume24h += quoteAmountUsd;
