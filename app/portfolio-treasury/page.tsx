@@ -3,10 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import ThemeToggle from "../components/ThemeToggle";
 import { useWallet } from "../components/WalletProvider";
 import WalletConnect from "../components/WalletConnect";
 import { getPortfolioManagerAddress } from "@/lib/portfolio-treasury/client";
+import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
+
+const KUBO_TOKEN_ADDRESS = "0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4";
+const STRK_TOKEN_ADDRESS = KUBO_CHAIN_CONFIG.mainnet.strk;
 import PortfolioActions from "./PortfolioActions";
 import PortfolioActivity from "./PortfolioActivity";
 import {
@@ -61,6 +64,7 @@ export default function PortfolioTreasuryPage() {
   const [tokenLoading, setTokenLoading] = useState(true);
   const [portfolio, setPortfolio] = useState<PortfolioOverview | null>(null);
   const [childBalances, setChildBalances] = useState<Record<number, bigint>>({});
+  const [coreBalances, setCoreBalances] = useState<Record<number, { kubo: bigint | null; strk: bigint | null }>>({});
   const [portfolioLoading, setPortfolioLoading] = useState(false);
   const [portfolioError, setPortfolioError] = useState("");
   const [portfolioRefresh, setPortfolioRefresh] = useState(0);
@@ -132,6 +136,7 @@ export default function PortfolioTreasuryPage() {
 
     setPortfolio(null);
     setChildBalances({});
+    setCoreBalances({});
     setPortfolioError("");
 
     if (!account?.address || !managerAddress) {
@@ -149,27 +154,29 @@ export default function PortfolioTreasuryPage() {
         if (!selected) return;
 
         const balances: Record<number, bigint> = {};
+        const core: Record<number, { kubo: bigint | null; strk: bigint | null }> = {};
 
         // Limit RPC pressure and isolate individual wallet read failures.
         for (let offset = 0; offset < overview.wallets.length; offset += 8) {
           const batch = await Promise.all(
             overview.wallets.slice(offset, offset + 8).map(async (wallet) => {
-              try {
-                const balance = await readChildTokenBalance(
-                  wallet.address,
-                  selected.address,
-                );
-                return { id: wallet.id, balance };
-              } catch {
-                return { id: wallet.id, balance: null };
-              }
+              const [selectedResult, kuboResult, strkResult] = await Promise.allSettled([
+                readChildTokenBalance(wallet.address, selected.address),
+                readChildTokenBalance(wallet.address, KUBO_TOKEN_ADDRESS),
+                readChildTokenBalance(wallet.address, STRK_TOKEN_ADDRESS),
+              ]);
+              return {
+                id: wallet.id,
+                balance: selectedResult.status === "fulfilled" ? selectedResult.value : null,
+                kubo: kuboResult.status === "fulfilled" ? kuboResult.value : null,
+                strk: strkResult.status === "fulfilled" ? strkResult.value : null,
+              };
             }),
           );
 
           for (const result of batch) {
-            if (result.balance !== null) {
-              balances[result.id] = result.balance;
-            }
+            if (result.balance !== null) balances[result.id] = result.balance;
+            core[result.id] = { kubo: result.kubo, strk: result.strk };
           }
 
           if (!active) return;
@@ -177,6 +184,7 @@ export default function PortfolioTreasuryPage() {
 
         if (active) {
           setChildBalances(balances);
+          setCoreBalances(core);
         }
       })
       .catch((error) => {
@@ -211,6 +219,8 @@ export default function PortfolioTreasuryPage() {
     (total, balance) => total + balance,
     0n,
   );
+  const totalKuboBalance = Object.values(coreBalances).reduce((total, balance) => total + (balance.kubo ?? 0n), 0n);
+  const totalStrkBalance = Object.values(coreBalances).reduce((total, balance) => total + (balance.strk ?? 0n), 0n);
 
   return (
     <div className="portfolio-treasury min-h-screen bg-[#0B1220] text-[#F4F0E6]">
@@ -257,7 +267,7 @@ export default function PortfolioTreasuryPage() {
               <h1 className="text-lg font-bold sm:text-xl">{section}</h1>
               <p className="mt-0.5 text-xs text-slate-500">Your independent Starknet vault workspace</p>
             </div>
-            <div className="flex items-center gap-2"><ThemeToggle /><WalletConnect /></div>
+            <div className="flex items-center gap-2"><WalletConnect /></div>
           </header>
 
           <main className="mx-auto max-w-[1400px] px-4 py-7 sm:px-7 lg:px-10 lg:py-10">
@@ -312,6 +322,19 @@ export default function PortfolioTreasuryPage() {
                     <span className="rounded-full border border-emerald-500/20 bg-emerald-500/[0.08] px-3 py-1.5 text-[10px] font-semibold text-emerald-300">Wallet connected</span>
                   </div>
                 </section>
+
+                <div className="mb-5 grid gap-3 sm:grid-cols-2">
+                  <section className="rounded-2xl border border-[#C7A45A]/25 bg-gradient-to-br from-[#1B2A3F] to-[#101A2A] p-5 shadow-lg shadow-black/10">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#D6B66C]">Total KUBO across child wallets</p>
+                    <p className="mt-3 text-2xl font-extrabold tracking-tight text-white">{portfolioLoading ? "Loading…" : `${formatTokenAmount(totalKuboBalance, 18)} KUBO`}</p>
+                    <p className="mt-1 text-xs text-slate-400">Your featured KuboFun token</p>
+                  </section>
+                  <section className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#17263A] to-[#101A2A] p-5 shadow-lg shadow-black/10">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Total STRK across child wallets</p>
+                    <p className="mt-3 text-2xl font-extrabold tracking-tight text-white">{portfolioLoading ? "Loading…" : `${formatTokenAmount(totalStrkBalance, 18)} STRK`}</p>
+                    <p className="mt-1 text-xs text-slate-400">Starknet network token</p>
+                  </section>
+                </div>
 
                 <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
                   <section className="rounded-2xl border border-white/[0.09] bg-[#111D30] p-5 sm:p-7">
@@ -435,10 +458,15 @@ export default function PortfolioTreasuryPage() {
                                 aria-label={`View Wallet ${wallet.id} details`}
                               >
                                 <span className="text-sm font-semibold text-white">Wallet {wallet.id}</span>
-                                <span className="text-xs text-[#D6B66C]">
-                                  {selected && childBalances[wallet.id] !== undefined
-                                    ? `${formatTokenAmount(childBalances[wallet.id], selected.decimals)} ${selected.symbol}`
-                                    : selected ? "Balance unavailable" : "Select a token"}
+                                <span className="text-right text-[11px] font-semibold leading-5 text-[#D6B66C]">
+                                  {coreBalances[wallet.id]?.kubo !== null && coreBalances[wallet.id]?.kubo !== undefined
+                                    ? `${formatTokenAmount(coreBalances[wallet.id].kubo!, 18)} KUBO`
+                                    : "KUBO —"}
+                                  <span className="block text-slate-400">
+                                    {coreBalances[wallet.id]?.strk !== null && coreBalances[wallet.id]?.strk !== undefined
+                                      ? `${formatTokenAmount(coreBalances[wallet.id].strk!, 18)} STRK`
+                                      : "STRK —"}
+                                  </span>
                                 </span>
                               </button>
                               <button
@@ -494,12 +522,24 @@ export default function PortfolioTreasuryPage() {
                       </div>
                       <div className="mt-4 grid gap-3 sm:grid-cols-2">
                         <div className="rounded-xl border border-white/[0.07] p-3">
-                          <p className="text-[10px] uppercase tracking-wider text-slate-500">Selected token balance</p>
+                          <p className="text-[10px] uppercase tracking-wider text-slate-500">Wallet token balances</p>
                           <p className="mt-2 text-lg font-bold text-white">
-                            {selected && childBalances[detailWallet.id] !== undefined
-                              ? `${formatTokenAmount(childBalances[detailWallet.id], selected.decimals)} ${selected.symbol}`
-                              : selected ? "Balance unavailable" : "Choose a token above"}
+                            {coreBalances[detailWallet.id]?.kubo !== null && coreBalances[detailWallet.id]?.kubo !== undefined
+                              ? `${formatTokenAmount(coreBalances[detailWallet.id].kubo!, 18)} KUBO`
+                              : "KUBO balance unavailable"}
                           </p>
+                          <p className="mt-1 text-sm font-semibold text-slate-300">
+                            {coreBalances[detailWallet.id]?.strk !== null && coreBalances[detailWallet.id]?.strk !== undefined
+                              ? `${formatTokenAmount(coreBalances[detailWallet.id].strk!, 18)} STRK`
+                              : "STRK balance unavailable"}
+                          </p>
+                          {selected && selected.address !== KUBO_TOKEN_ADDRESS && selected.address !== STRK_TOKEN_ADDRESS && (
+                            <p className="mt-2 text-xs text-slate-400">
+                              {childBalances[detailWallet.id] !== undefined
+                                ? `${formatTokenAmount(childBalances[detailWallet.id], selected.decimals)} ${selected.symbol}`
+                                : `${selected.symbol} balance unavailable`}
+                            </p>
+                          )}
                         </div>
                         <div className="rounded-xl border border-white/[0.07] p-3">
                           <p className="text-[10px] uppercase tracking-wider text-slate-500">Wallet access</p>
