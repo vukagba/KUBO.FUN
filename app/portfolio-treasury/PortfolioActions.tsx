@@ -1,6 +1,7 @@
 "use client";
 
 import PortfolioActivity from "./PortfolioActivity";
+import TokenSelect from "./TokenSelect";
 
 import { useEffect, useMemo, useState } from "react";
 import type { Call } from "@starknet-io/types-js";
@@ -243,6 +244,18 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
     }
   }, [preferredWalletId, wallets]);
 
+  useEffect(() => {
+    if (!tokens.length) return;
+    if (!tokenAddress) {
+      const kubo = tokens.find((item) => item.symbol.toUpperCase() === "KUBO");
+      if (kubo) setTokenAddress(kubo.address);
+    }
+    if (!outputAddress) {
+      const strk = tokens.find((item) => item.symbol.toUpperCase() === "STRK");
+      if (strk) setOutputAddress(strk.address);
+    }
+  }, [tokens, tokenAddress, outputAddress]);
+
   const selectedWallet = useMemo(
     () => wallets.find((item) => String(item.id) === walletId) ?? null,
     [wallets, walletId],
@@ -258,18 +271,6 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
     [tokens, outputAddress],
   );
 
-  function tokenOptionLabel(token: Token) {
-    const duplicate = tokens.filter((item) =>
-      item.symbol.toLowerCase() === token.symbol.toLowerCase() &&
-      item.name.toLowerCase() === token.name.toLowerCase()
-    ).length > 1;
-    const short = token.address.length > 16
-      ? `${token.address.slice(0, 8)}…${token.address.slice(-6)}`
-      : token.address;
-    return duplicate
-      ? `${token.symbol} — ${token.name} (${short})`
-      : `${token.symbol} — ${token.name}`;
-  }
 
   async function submit(calls: Call[]) {
     if (!wallet || !account?.address) {
@@ -396,12 +397,12 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
       }
 
       if (!/^\\d{1,2}(\\.\\d{1,2})?$/.test(slippage)) {
-        throw new Error("Enter slippage between 0.01% and 49%.");
+        throw new Error("Enter slippage between 0.01% and 5%.");
       }
       const [whole, fraction = ""] = slippage.split(".");
       const slippageBps = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
-      if (slippageBps < 1n || slippageBps > 4900n) {
-        throw new Error("Slippage must be between 0.01% and 49%.");
+      if (slippageBps < 1n || slippageBps > 500n) {
+        throw new Error("Slippage must be between 0.01% and 5%.");
       }
 
       const decimals = Math.max(0, Math.min(selectedToken.decimals ?? 18, 36));
@@ -623,17 +624,7 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
               </div>
             </div>
           )}
-          <label className="text-xs font-semibold text-slate-400">
-            {section === "Trade" ? "Input token" : "Token"}
-            <select className={fieldClass} value={tokenAddress} onChange={(event) => { setTokenAddress(event.target.value); setPreparedBatch(null); }}>
-              <option value="">Choose token</option>
-              {tokens.map((item) => (
-                <option key={item.address} value={item.address}>
-                  {tokenOptionLabel(item)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <TokenSelect tokens={tokens} value={tokenAddress} onChange={(value) => { setTokenAddress(value); setPreparedBatch(null); }} label={section === "Trade" ? "Input token" : "Token"} disabled={busy} />
 
           {section === "Trade" && (
             <div className="sm:col-span-2 grid gap-3 sm:grid-cols-2">
@@ -654,17 +645,7 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
           )}
 
           {section === "Trade" && (
-            <label className="text-xs font-semibold text-slate-400">
-              Output token
-              <select className={fieldClass} value={outputAddress} onChange={(event) => { setOutputAddress(event.target.value); setPreparedBatch(null); }}>
-                <option value="">Choose output token</option>
-                {tokens.filter((item) => item.address.toLowerCase() !== tokenAddress.toLowerCase()).map((item) => (
-                  <option key={item.address} value={item.address}>
-                    {tokenOptionLabel(item)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <TokenSelect tokens={tokens} value={outputAddress} onChange={(value) => { setOutputAddress(value); setPreparedBatch(null); }} label="Output token" disabled={busy} excludeAddress={tokenAddress} />
           )}
 
           {section !== "Trade" && (
