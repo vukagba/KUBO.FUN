@@ -624,7 +624,15 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
               </div>
             </div>
           )}
-          <TokenSelect tokens={tokens} value={tokenAddress} onChange={(value) => { setTokenAddress(value); setPreparedBatch(null); }} label={section === "Trade" ? "Input token" : "Token"} disabled={busy} />
+          <TokenSelect tokens={tokens} value={tokenAddress} onChange={(value) => {
+            setTokenAddress(value);
+            if (value.toLowerCase() === outputAddress.toLowerCase()) {
+              const replacement = tokens.find((item) => item.symbol.toUpperCase() === "KUBO" && item.address.toLowerCase() !== value.toLowerCase())
+                ?? tokens.find((item) => item.address.toLowerCase() !== value.toLowerCase());
+              setOutputAddress(replacement?.address ?? "");
+            }
+            setPreparedBatch(null);
+          }} label={section === "Trade" ? "Input token" : "Token"} disabled={busy} />
 
           {section === "Trade" && (
             <div className="sm:col-span-2 grid gap-3 sm:grid-cols-2">
