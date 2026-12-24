@@ -1,3 +1,5 @@
+use core::hash::HashStateTrait;
+use core::pedersen::PedersenTrait;
 use starknet::ContractAddress;
 
 const KUBOFUN_ADMIN: felt252 =
@@ -7,6 +9,15 @@ const KUBO_TOKEN: felt252 =
 const KUBO_THRESHOLD: u256 = 1_000_000_000_000_000_000_000_000;
 const FREE_WALLETS: u32 = 3;
 const MAX_WALLETS: u32 = 100;
+
+// Hash owner + global wallet ID so different users never collide on deploy salt.
+fn wallet_deployment_salt(owner: ContractAddress, wallet_id: u32) -> felt252 {
+    let mut state = PedersenTrait::new(0);
+    state = state.update(owner.into());
+    state = state.update(wallet_id.into());
+    state = state.update(2);
+    state.finalize()
+}
 
 #[starknet::interface]
 pub trait ILegacyPortfolioManager<TContractState> {
@@ -52,6 +63,7 @@ pub mod PortfolioSmartAccountManager {
     use super::{
         KUBOFUN_ADMIN, KUBO_TOKEN, KUBO_THRESHOLD, FREE_WALLETS, MAX_WALLETS,
         ILegacyPortfolioManagerDispatcher, ILegacyPortfolioManagerDispatcherTrait,
+        wallet_deployment_salt,
     };
 
     #[storage]
@@ -153,13 +165,13 @@ pub mod PortfolioSmartAccountManager {
             ];
             let (wallet, _) = deploy_syscall(
                 self.child_account_class_hash.read(),
-                global_wallet_id.into(),
+                wallet_deployment_salt(owner, global_wallet_id),
                 calldata.span(),
                 false,
             ).unwrap_syscall();
             assert(!wallet.is_zero(), 'CHILD_DEPLOY_FAILED');
 
-            self.wallets.write((owner, next_id), wallet);
+            self.wallets.write((owner, global_wallet_id), wallet);
             self.wallet_count.write(owner, next_id);
             self.emit(WalletCreated {
                 owner,
