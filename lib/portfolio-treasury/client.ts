@@ -238,3 +238,45 @@ export function smartAccountTokenPolicyCall(
     ],
   };
 }
+
+export type SmartAccountPoolKey = {
+  token0: string;
+  token1: string;
+  fee: string;
+  tick_spacing: number | string;
+  extension: string;
+};
+
+function validatePoolAddress(value: string, label: string): string {
+  if (!ADDRESS_PATTERN.test(value)) throw new Error(`Invalid ${label} address.`);
+  const parsed = BigInt(value);
+  if (parsed < 0n || parsed >= (1n << 251n)) throw new Error(`Invalid ${label} address.`);
+  return parsed.toString();
+}
+
+export function smartAccountPoolPolicyCall(
+  accountAddress: string,
+  poolKey: SmartAccountPoolKey,
+  allowed: boolean,
+): Call {
+  const token0 = validateTokenAddress(poolKey.token0);
+  const token1 = validateTokenAddress(poolKey.token1);
+  if (BigInt(token0) >= BigInt(token1)) throw new Error("Ekubo pool tokens must be sorted.");
+  const fee = BigInt(poolKey.fee);
+  const spacing = BigInt(poolKey.tick_spacing);
+  if (fee < 0n || fee >= (1n << 128n) || spacing <= 0n || spacing >= (1n << 128n)) {
+    throw new Error("Invalid Ekubo pool fee or tick spacing.");
+  }
+  return {
+    contract_address: validateTokenAddress(accountAddress),
+    entry_point: "set_pool_allowed",
+    calldata: [
+      token0,
+      token1,
+      fee.toString(),
+      spacing.toString(),
+      validatePoolAddress(poolKey.extension, "pool extension"),
+      allowed ? "1" : "0",
+    ],
+  };
+}
