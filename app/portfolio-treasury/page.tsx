@@ -11,6 +11,7 @@ import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 
 const KUBO_TOKEN_ADDRESS = "0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4";
 const STRK_TOKEN_ADDRESS = KUBO_CHAIN_CONFIG.mainnet.strk;
+import TokenSelect from "./TokenSelect";
 import PortfolioActions from "./PortfolioActions";
 import PortfolioBulkActions from "./PortfolioBulkActions";
 import PortfolioActivity from "./PortfolioActivity";
