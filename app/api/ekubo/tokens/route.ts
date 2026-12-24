@@ -8,6 +8,12 @@ type EkuboToken = {
   usd_price?: number | null;
 };
 
+const KUBO_ADDRESS = "0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4";
+
+function featuredKubo(): EkuboToken {
+  return { name: "KuboFun", symbol: "KUBO", address: KUBO_ADDRESS, decimals: 18 };
+}
+
 function getTokenArray(data: any): EkuboToken[] {
   if (Array.isArray(data)) return data;
   if (Array.isArray(data?.tokens)) return data.tokens;
@@ -26,15 +32,18 @@ export async function GET(request: Request) {
     );
 
     if (!response.ok) {
-      return Response.json(
-        { success: false, error: "Could not retrieve Starknet tokens" },
-        { status: response.status }
-      );
+      return Response.json({
+        success: true,
+        network: "Starknet Mainnet",
+        count: 1,
+        tokens: [featuredKubo()],
+        warning: "Ekubo token index is temporarily unavailable; showing KUBO only.",
+      });
     }
 
     const data = await response.json();
     const indexedTokens = getTokenArray(data);
-    const kuboAddress = "0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4";
+    const kuboAddress = KUBO_ADDRESS;
     const kubo = indexedTokens.find((token) => token.address?.toLowerCase() === kuboAddress);
     const tokens = [
       {
@@ -56,15 +65,12 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error("Ekubo token API error:", error);
 
-    return Response.json(
-      {
-        success: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "Could not connect to Ekubo API",
-      },
-      { status: 500 }
-    );
+    return Response.json({
+      success: true,
+      network: "Starknet Mainnet",
+      count: 1,
+      tokens: [featuredKubo()],
+      warning: "Ekubo token index is temporarily unavailable; showing KUBO only.",
+    });
   }
 }
