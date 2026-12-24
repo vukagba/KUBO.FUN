@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useWallet } from "../components/WalletProvider";
 import WalletConnect from "../components/WalletConnect";
+import ThemeToggle from "../components/ThemeToggle";
 import { getPortfolioManagerAddress } from "@/lib/portfolio-treasury/client";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 
@@ -267,7 +268,7 @@ export default function PortfolioTreasuryPage() {
               <h1 className="text-lg font-bold sm:text-xl">{section}</h1>
               <p className="mt-0.5 text-xs text-slate-500">Your independent Starknet vault workspace</p>
             </div>
-            <div className="flex items-center gap-2"><WalletConnect /></div>
+            <div className="flex items-center gap-2"><ThemeToggle /><WalletConnect /></div>
           </header>
 
           <main className="mx-auto max-w-[1400px] px-4 py-7 sm:px-7 lg:px-10 lg:py-10">
