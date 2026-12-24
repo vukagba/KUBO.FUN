@@ -74,6 +74,7 @@ pub mod RestrictedChildAccount {
     use starknet::syscalls::call_contract_syscall;
     use starknet::SyscallResultTrait;
     use core::ecdsa::check_ecdsa_signature;
+    use crate::session_policy::{daily_spend_is_within_limit, is_only_self_trade_call, trade_is_within_policy};
     use super::{
         call_core_with_callback, consume_callback_data, get_block_timestamp,
         get_caller_address, get_contract_address, handle_delta, i129,
@@ -227,15 +228,31 @@ pub mod RestrictedChildAccount {
             };
             assert(self.session_public_key.read() != 0, 'SESSION_REVOKED');
             let now = get_block_timestamp();
-            assert(now < self.session_expiry.read(), 'SESSION_EXPIRED');
-            assert(self.allowed_tokens.read(input_token) && self.allowed_tokens.read(output_token), 'TOKEN_NOT_ALLOWED');
+            let input_allowed = self.allowed_tokens.read(input_token);
+            let output_allowed = self.allowed_tokens.read(output_token);
             let max_per_trade = self.max_per_trade.read(input_token);
             let daily_limit = self.daily_limit.read(input_token);
             assert(max_per_trade > 0 && daily_limit >= max_per_trade, 'TOKEN_LIMITS_NOT_SET');
-            assert(gross_input <= max_per_trade, 'TRADE_OVER_LIMIT');
+            assert(!input_token.is_zero() && !output_token.is_zero(), 'TOKEN_ZERO');
+            assert(
+                trade_is_within_policy(
+                    input_allowed,
+                    output_allowed,
+                    input_token,
+                    output_token,
+                    gross_input,
+                    min_output,
+                    deadline,
+                    now,
+                    self.session_expiry.read(),
+                    max_per_trade,
+                ),
+                'TRADE_POLICY',
+            );
+            assert(deadline <= now + 300, 'TRADE_DEADLINE_TOO_FAR');
             let day = now / 86_400;
             let spent = self.spent_today.read((input_token, day));
-            assert(spent <= daily_limit && gross_input <= daily_limit - spent, 'DAILY_LIMIT');
+            assert(daily_spend_is_within_limit(spent, gross_input, daily_limit), 'DAILY_LIMIT');
             self.spent_today.write((input_token, day), spent + gross_input);
             assert(!input_token.is_zero() && !output_token.is_zero(), 'TOKEN_ZERO');
             assert(input_token != output_token, 'SAME_TOKEN');
@@ -488,8 +505,16 @@ pub mod RestrictedChildAccount {
         fn __validate__(ref self: ContractState, calls: Array<Call>) -> felt252 {
             assert(calls.len() == 1, 'ONE_CALL_ONLY');
             let call = *calls.span().at(0);
-            assert(call.to == get_contract_address(), 'TARGET_NOT_SELF');
-            assert(call.selector == selector!("execute_trade"), 'TRADE_ONLY');
+            assert(
+                is_only_self_trade_call(
+                    calls.len(),
+                    call.to,
+                    get_contract_address(),
+                    call.selector,
+                    selector!("execute_trade"),
+                ),
+                'TRADE_ONLY',
+            );
 
             let now = get_block_timestamp();
             let public_key = self.session_public_key.read();
@@ -501,17 +526,28 @@ pub mod RestrictedChildAccount {
             let gross_input: u128 = Serde::deserialize(ref calldata).expect('GROSS_INPUT');
             let min_output: u128 = Serde::deserialize(ref calldata).expect('MIN_OUTPUT');
             let deadline: u64 = Serde::deserialize(ref calldata).expect('DEADLINE');
-            assert(self.allowed_tokens.read(input_token), 'INPUT_NOT_ALLOWED');
-            assert(self.allowed_tokens.read(output_token), 'OUTPUT_NOT_ALLOWED');
+            let input_allowed = self.allowed_tokens.read(input_token);
+            let output_allowed = self.allowed_tokens.read(output_token);
             let max_per_trade = self.max_per_trade.read(input_token);
             let daily_limit = self.daily_limit.read(input_token);
             assert(max_per_trade > 0 && daily_limit >= max_per_trade, 'TOKEN_LIMITS_NOT_SET');
-            assert(gross_input > 0 && gross_input <= max_per_trade, 'TRADE_OVER_LIMIT');
+            assert(!input_token.is_zero() && !output_token.is_zero(), 'TOKEN_ZERO');
             assert(
-                !input_token.is_zero() && !output_token.is_zero() && input_token != output_token,
-                'TOKEN_PAIR_INVALID',
+                trade_is_within_policy(
+                    input_allowed,
+                    output_allowed,
+                    input_token,
+                    output_token,
+                    gross_input,
+                    min_output,
+                    deadline,
+                    now,
+                    self.session_expiry.read(),
+                    max_per_trade,
+                ),
+                'TRADE_POLICY',
             );
-            assert(min_output > 0 && deadline >= now && deadline <= now + 300, 'TRADE_BOUNDS');
+            assert(deadline <= now + 300, 'TRADE_DEADLINE_TOO_FAR');
             let _: Array<Swap> = Serde::deserialize(ref calldata).expect('ROUTES');
             assert(calldata.len() == 0, 'TRAILING_CALLDATA');
 
