@@ -498,7 +498,13 @@ pub mod RestrictedChildAccount {
             let daily_limit = self.daily_limit.read(input_token);
             assert(max_per_trade > 0 && daily_limit >= max_per_trade, 'TOKEN_LIMITS_NOT_SET');
             assert(gross_input > 0 && gross_input <= max_per_trade, 'TRADE_OVER_LIMIT');
-            assert(min_output > 0 && deadline >= now, 'TRADE_BOUNDS');
+            assert(
+                !input_token.is_zero() && !output_token.is_zero() && input_token != output_token,
+                'TOKEN_PAIR_INVALID',
+            );
+            assert(min_output > 0 && deadline >= now && deadline <= now + 300, 'TRADE_BOUNDS');
+            let _: Array<Swap> = Serde::deserialize(ref calldata).expect('ROUTES');
+            assert(calldata.len() == 0, 'TRAILING_CALLDATA');
 
             let tx_info = starknet::get_tx_info().unbox();
             let tx_version: u256 = tx_info.version.into();
