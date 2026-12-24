@@ -127,7 +127,18 @@ export async function POST(request: NextRequest) {
       publicKey: record.session_public_key,
     });
 
+    // Retire any previous active signer for this child before activating its replacement.
+    // The on-chain public key was verified above, so the old key is already unusable.
     const now = new Date().toISOString();
+    const { error: retireError } = await admin
+      .from("portfolio_session_keys")
+      .update({ status: "revoked", updated_at: now })
+      .eq("user_id", user.id)
+      .eq("chain_id", STARKNET_MAINNET)
+      .eq("account_address", accountAddress)
+      .eq("status", "active");
+    if (retireError) throw retireError;
+
     const { data: activated, error: activateError } = await admin
       .from("portfolio_session_keys")
       .update({
