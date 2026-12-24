@@ -332,3 +332,102 @@ fn twap_noop_swap_never_creates_price_moving_observation() {
     assert(!is_price_moving_swap(10, current, current), 'CURRENT_PRICE_LIMIT_NOT_NOOP');
     assert(is_price_moving_swap(10, 1_001_u256, current), 'PRICE_MOVING_SWAP_IGNORED');
 }
+
+#[test]
+fn session_policy_accepts_only_one_self_trade_call() {
+    let account: ContractAddress = 100.try_into().unwrap();
+    let other: ContractAddress = 200.try_into().unwrap();
+    let trade_selector = 0x1234;
+
+    assert(
+        crate::session_policy::is_only_self_trade_call(
+            1, account, account, trade_selector, trade_selector,
+        ),
+        'VALID_SELF_TRADE_REJECTED',
+    );
+    assert(
+        !crate::session_policy::is_only_self_trade_call(
+            2, account, account, trade_selector, trade_selector,
+        ),
+        'BATCHED_CALLS_ACCEPTED',
+    );
+    assert(
+        !crate::session_policy::is_only_self_trade_call(
+            1, other, account, trade_selector, trade_selector,
+        ),
+        'EXTERNAL_TARGET_ACCEPTED',
+    );
+    assert(
+        !crate::session_policy::is_only_self_trade_call(
+            1, account, account, 0x9999, trade_selector,
+        ),
+        'NON_TRADE_SELECTOR_ACCEPTED',
+    );
+}
+
+#[test]
+fn session_policy_enforces_tokens_trade_cap_deadline_and_expiry() {
+    let token_a: ContractAddress = 10.try_into().unwrap();
+    let token_b: ContractAddress = 20.try_into().unwrap();
+
+    assert(
+        crate::session_policy::trade_is_within_policy(
+            true, true, token_a, token_b, 100, 1, 500, 400, 600, 100,
+        ),
+        'VALID_TRADE_REJECTED',
+    );
+    assert(
+        !crate::session_policy::trade_is_within_policy(
+            false, true, token_a, token_b, 100, 1, 500, 400, 600, 100,
+        ),
+        'UNAPPROVED_INPUT_ACCEPTED',
+    );
+    assert(
+        !crate::session_policy::trade_is_within_policy(
+            true, false, token_a, token_b, 100, 1, 500, 400, 600, 100,
+        ),
+        'UNAPPROVED_OUTPUT_ACCEPTED',
+    );
+    assert(
+        !crate::session_policy::trade_is_within_policy(
+            true, true, token_a, token_b, 101, 1, 500, 400, 600, 100,
+        ),
+        'OVER_CAP_TRADE_ACCEPTED',
+    );
+    assert(
+        !crate::session_policy::trade_is_within_policy(
+            true, true, token_a, token_b, 100, 1, 399, 400, 600, 100,
+        ),
+        'EXPIRED_DEADLINE_ACCEPTED',
+    );
+    assert(
+        !crate::session_policy::trade_is_within_policy(
+            true, true, token_a, token_b, 100, 1, 500, 600, 600, 100,
+        ),
+        'EXPIRED_SESSION_ACCEPTED',
+    );
+}
+
+#[test]
+fn session_policy_enforces_daily_spend_without_overflow() {
+    assert(
+        crate::session_policy::daily_spend_is_within_limit(40, 60, 100),
+        'EXACT_DAILY_CAP_REJECTED',
+    );
+    assert(
+        !crate::session_policy::daily_spend_is_within_limit(41, 60, 100),
+        'DAILY_CAP_EXCEEDED',
+    );
+    assert(
+        !crate::session_policy::daily_spend_is_within_limit(
+            0, 101, 100,
+        ),
+        'REQUEST_OVER_DAILY_CAP',
+    );
+    assert(
+        !crate::session_policy::daily_spend_is_within_limit(
+            u128::MAX, 1, u128::MAX,
+        ),
+        'DAILY_SPEND_OVERFLOW_ACCEPTED',
+    );
+}
