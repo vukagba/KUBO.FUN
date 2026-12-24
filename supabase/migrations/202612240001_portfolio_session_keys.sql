@@ -12,6 +12,7 @@ create table if not exists public.portfolio_session_keys (
   status text not null default 'pending'
     check (status in ('pending', 'active', 'revoked', 'disabled')),
   expires_at timestamptz not null,
+  setup_expires_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
