@@ -187,11 +187,11 @@ function buildRouterSwaps(quote: EkuboQuote, tokenIn: Token, tokenOut: Token, in
 
 function parseSlippage(value: string): bigint {
   if (!/^\d{1,2}(\.\d{1,2})?$/.test(value)) {
-    throw new Error("Slippage must be between 0.01% and 49%.");
+    throw new Error("Slippage must be between 0.01% and 5%.");
   }
   const [whole, fraction = ""] = value.split(".");
   const bps = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
-  if (bps < 1n || bps > 4900n) throw new Error("Slippage must be between 0.01% and 49%.");
+  if (bps < 1n || bps > 500n) throw new Error("Slippage must be between 0.01% and 5%.");
   return bps;
 }
 
@@ -235,6 +235,7 @@ export default function EkuboSwap({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [txHash, setTxHash] = useState("");
+  const [txConfirmed, setTxConfirmed] = useState(false);
   const [selectorOpen, setSelectorOpen] = useState<"in" | "out" | null>(null);
   const [tokenSearch, setTokenSearch] = useState("");
   const [resolvingToken, setResolvingToken] = useState(false);
@@ -424,6 +425,10 @@ export default function EkuboSwap({
         if (executionStatus === "REVERTED") {
           setMessage("The swap transaction was included but reverted. Open Voyager for the revert details.");
         } else {
+          setTxConfirmed(true);
+          setQuote(null);
+          setAmount("");
+          setBalanceRefreshTick(value => value + 1);
           setMessage("Swap confirmed on Starknet.");
         }
       })
@@ -488,6 +493,7 @@ export default function EkuboSwap({
   async function executeSwap() {
     setMessage("");
     setTxHash("");
+    setTxConfirmed(false);
     if (!wallet || !account?.address) { setMessage("Connect your Starknet wallet first."); return; }
     try {
       assertMainnetAccount(account);
@@ -905,7 +911,7 @@ export default function EkuboSwap({
             <div className="mt-6 rounded-xl border border-white/10 bg-[#202E40] p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-xs font-semibold">Slippage tolerance</span>
-                <span className="text-[10px] text-slate-400">Maximum 49%</span>
+                <span className="text-[10px] text-slate-400">Maximum 5%</span>
               </div>
               <div className="mt-3 grid grid-cols-4 gap-2">
                 {(["0.5", "1", "5", "custom"] as const).map(value => (
@@ -916,7 +922,7 @@ export default function EkuboSwap({
                 ))}
               </div>
               {slippageMode === "custom" && <input value={customSlippage} onChange={e => setCustomSlippage(e.target.value)}
-                inputMode="decimal" aria-label="Custom slippage percentage" placeholder="0.01–49%"
+                inputMode="decimal" aria-label="Custom slippage percentage" placeholder="0.01–5%"
                 className="mt-3 w-full rounded-lg border border-white/15 bg-[#182333] px-3 py-2 text-sm text-white outline-none focus:border-[#D6B66C]" />}
             </div>
 
@@ -927,7 +933,7 @@ export default function EkuboSwap({
             {!wallet ? <div className="mt-5"><WalletConnect /></div> : (
               <button onClick={executeSwap} disabled={busy || quoteLoading || !quote || !amount || !slippageBps}
                 className="kubo-primary-cta mt-5 w-full rounded-xl px-4 py-4 text-sm transition">
-                {busy ? "Confirm in wallet…" : quoteLoading ? "Getting best route…" : "Swap"}
+                {busy ? "Confirm in wallet…" : txConfirmed ? "Swap confirmed" : quoteLoading ? "Getting best route…" : "Swap"}
               </button>
             )}
             <p className="mt-3 text-center text-[10px] leading-5 text-slate-400">Ekubo routing, the on-chain minimum-output check and unused-input refund are submitted together in one wallet transaction.</p>
