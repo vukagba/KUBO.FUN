@@ -2,10 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useWallet } from "@/app/components/WalletProvider";
-import WalletConnect from "@/app/components/WalletConnect";
-import ThemeToggle from "@/app/components/ThemeToggle";
 import SmartAccountActions from "../SmartAccountActions";
 import { getPortfolioSmartAccountManagerAddress } from "@/lib/portfolio-treasury/client";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
@@ -62,24 +59,8 @@ export default function SmartAccountsPage() {
   }, []);
 
   return (
-    <main className="min-h-screen bg-[#0B1220] px-4 py-6 text-[#F4F0E6] sm:px-6 lg:px-10">
+    <main className="portfolio-treasury min-h-screen bg-[#0B1220] px-4 py-8 text-[#F4F0E6] sm:px-6 lg:px-10">
       <div className="mx-auto max-w-5xl">
-        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <Link href="/portfolio-treasury" className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-[#C7A45A]/40 bg-[#C7A45A]/10 p-1">
-              <Image src="/kubofun-logo-transparent.png" alt="KuboFun" width={88} height={88} unoptimized className="h-full w-full object-contain" />
-            </span>
-            <span>
-              <span className="block text-sm font-black tracking-wide">KUBOFUN</span>
-              <span className="block text-[10px] uppercase tracking-[0.18em] text-[#D6B66C]">Portfolio and Treasury Manager</span>
-            </span>
-          </Link>
-          <div className="flex items-center gap-3">
-            <ThemeToggle />
-            <WalletConnect />
-          </div>
-        </header>
-
         <div className="mb-6">
           <Link href="/portfolio-treasury" className="text-xs text-[#D6B66C] hover:text-[#E5C77E]">← Back to Portfolio and Treasury Manager</Link>
           <h1 className="mt-3 text-2xl font-black sm:text-3xl">Smart Accounts · 24/7 Trading</h1>
