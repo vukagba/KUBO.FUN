@@ -4,48 +4,42 @@
 
 Design and implementation gate. This document does not authorize a contract deployment, account deployment, transaction, or movement of funds.
 
-## Confirmed wallet roles
+## Confirmed owner and admin wallet
 
-- **Braavos / BravoOS KuboFun admin and deployment wallet:** `0x044d86a399a8c11f905c362a863bbe981bf7315c07d40e8f5784950b5f1f4066`.
-- The user confirmed this is the KuboFun dashboard admin wallet and the wallet that deployed the first vault.
-- Read-only values supplied by the user from the explorer:
-  - Account type: Braavos API account, Cairo v2+.
-  - Class hash: `0x03957f9f5a1cbfe918cedc2015c85200ca51a5f7506ecb6de98a5207b759bf8a`.
-  - Public key: `0x11da7589481fe28db7d8d33729d4903dbdc6fce9a4fca7ed9cc73b08fa73970`.
-  - Signers: one Stark signer with that public key; no secp256r1 or WebAuthn signers.
-  - Multisig threshold: `0x0` (reported explorer output; do not infer additional multisig semantics from this value).
-- **Separate Ready X master account:** `0x06Ea2057975f9d7f495EE70F5911fce1f402fD560CB29D575ff2a927EA013684`. The user confirmed this is the Ready X wallet they actively use on Starknet Mainnet.
-- These addresses have distinct roles. Do not treat the Braavos admin/deployer as the Ready X master, or vice versa.
+The user explicitly directs that the **Braavos / BravoOS wallet is both the owner and admin authority for the new child smart accounts**:
+
+- Wallet: `0x044d86a399a8c11f905c362a863bbe981bf7315c07d40e8f5784950b5f1f4066`.
+- Account type: Braavos API account, Cairo v2+.
+- Class hash: `0x03957f9f5a1cbfe918cedc2015c85200ca51a5f7506ecb6de98a5207b759bf8a`.
+- Public key: `0x11da7589481fe28db7d8d33729d4903dbdc6fce9a4fca7ed9cc73b08fa73970`.
+- Signers: one Stark signer with that public key; no secp256r1 or WebAuthn signers.
+- Multisig threshold: `0x0` (reported explorer output; do not infer additional multisig semantics from this value).
+
+The user separately identified Ready X wallet `0x06Ea2057975f9d7f495EE70F5911fce1f402fD560CB29D575ff2a927EA013684`, but explicitly says **not** to use it as owner or admin for this feature. Do not substitute Ready X into the ownership design.
 
 ## Product requirements
 
 - Every newly created child wallet must be a Starknet account contract so its address is the top-level transaction sender.
-- The existing PortfolioManager and UserTradingWallet contracts remain available for already-created wallets.
-- The Ready X master account is intended to retain owner authority over each new child account, subject to signer compatibility verification.
-- The Braavos admin/deployer wallet is the KuboFun administration/deployment identity; do not silently substitute it as the child owner.
+- The Braavos/BravoOS wallet above is the root owner and admin authority for each new child smart account.
+- Each child account must verify owner-authorized transactions using the confirmed Stark-curve public key, or a rigorously verified compatible owner-signature flow. Do not assume the Braavos account address itself is a signing key.
 - A separately generated session key may submit automated trades 24/7, but must not gain owner authority.
-- Owner authority must be able to revoke sessions and recover child balances at any time.
+- The Braavos owner/admin authority must be able to authorize and revoke sessions and recover child balances at any time.
+- The existing PortfolioManager and UserTradingWallet contracts remain available for already-created wallets.
 - No existing balances are migrated or swept automatically.
 - Preserve the existing 0.5% service fee, wallet tiers, continuous 1,000,000 KUBO eligibility for ordinary users' wallets 4-100, admin exemption, and unrestricted recovery.
 
 ## Required account model
 
 Each new child is an account contract with:
-1. An owner signer compatible with the verified signer configuration of the user's Ready X master account.
-2. A session-key registry controlled only by the child account owner.
+1. Owner authority rooted in the confirmed Braavos Stark signer.
+2. A session-key registry controlled only by the Braavos owner/admin authority.
 3. A restricted execution path for Ekubo swaps.
 4. On-chain spending limits and session expiry/revocation.
-5. A recovery path available only to the owner authority.
+5. A recovery path available only to the Braavos owner/admin authority.
 
 The account's own address must call Ekubo Core. A design that calls the existing UserTradingWallet from the account is insufficient because the downstream vault would remain the caller for the swap.
 
-## Critical Ready X owner-signer compatibility gate
-
-The Ready X master wallet is a ReadyAPI smart account. Its address alone is not enough to configure child accounts. Before writing or deploying account code, read-only verification must establish the ReadyAPI account's active owner signer type and public key (or the wallet's supported delegated-signature mechanism). The Braavos public key documented above belongs to the separate KuboFun admin/deployer account and must not be assumed to be the Ready X master signer.
-
-Do not infer a public key from an account address and do not request private keys, seed phrases, or signatures in chat.
-
-If the Ready X master uses a signer type that the proposed child account cannot verify natively, use a supported delegation/guardian flow or stop and present the compatibility limitation. Do not silently replace the master with the KuboFun dashboard admin address.
+Implementation must carefully distinguish validating the Braavos Stark public-key signature from validating a transaction submitted by the Braavos account contract. The Braavos account address is not interchangeable with its public key. Confirm the intended owner-signature handoff and Starknet account execution flow against the actual Braavos account behavior before finalizing the contract interface.
 
 ## Session-key policy
 
@@ -78,7 +72,7 @@ Session validation must reject malformed signatures, expired/revoked keys, unapp
 
 ## Test gates before any deployment proposal
 
-1. Owner signer accepts valid owner transactions and rejects invalid signatures.
+1. Owner signer accepts valid Braavos-owner authorization and rejects invalid signatures.
 2. Session signer can trade only within its exact permissions and limits.
 3. Session signer cannot withdraw, transfer, approve, rotate owner, change sessions, upgrade, or self-call.
 4. Revocation takes effect immediately on-chain.
@@ -87,7 +81,7 @@ Session validation must reject malformed signatures, expired/revoked keys, unapp
 7. Each swap's transaction sender is the child account address.
 8. 0.5% fee is charged exactly once per trade.
 9. KUBO eligibility and wallet limits match existing rules.
-10. Recovery works below the KUBO threshold and is owner-only.
+10. Recovery works below the KUBO threshold and is Braavos-owner-only.
 11. Existing vaults and balances remain untouched.
 12. Account deployment, funding, and migration require separate explicit approval.
 
