@@ -408,10 +408,10 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
       const decimals = Math.max(0, Math.min(selectedToken.decimals ?? 18, 36));
       const prepared = await Promise.all(selectedWallets.map(async (child) => {
         const amountText = (tradeAmounts[String(child.id)] ?? "").trim();
-        if (!amountText) throw new Error(`Enter a buy amount for Wallet ${child.id}.`);
+        if (!amountText) throw new Error(`Enter a trade amount for Wallet ${child.id}.`);
         const grossInput = parseAmount(amountText, decimals);
         if (grossInput <= 0n || grossInput > MAX_U128) {
-          throw new Error(`Wallet ${child.id}: buy amount must fit within u128.`);
+          throw new Error(`Wallet ${child.id}: trade amount must fit within u128.`);
         }
         const fee = grossInput * 50n / 10000n;
         if (fee <= 0n || fee >= grossInput) {
@@ -479,7 +479,7 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
       });
       setMessage("Quotes are ready. Review each wallet amount and minimum output, then confirm the single batch transaction.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Batch Buy failed.");
+      setMessage(error instanceof Error ? error.message : "Batch Trade failed.");
     } finally {
       setBusy(false);
     }
@@ -496,10 +496,10 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
         throw new Error("These Ekubo quotes have expired. Get a fresh batch quote before confirming.");
       }
       await submit(preparedBatch.calls);
-      setMessage(`Batch Buy confirmed: ${preparedBatch.rows.length} wallets bought ${preparedBatch.outputSymbol}. Total input: ${preparedBatch.totalInput} ${preparedBatch.inputSymbol}. Each wallet paid its own 0.5% service fee.`);
+      setMessage(`Batch Trade confirmed: ${preparedBatch.rows.length} wallets bought ${preparedBatch.outputSymbol}. Total input: ${preparedBatch.totalInput} ${preparedBatch.inputSymbol}. Each wallet paid its own 0.5% service fee.`);
       setPreparedBatch(null);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Batch Buy confirmation failed.");
+      setMessage(error instanceof Error ? error.message : "Batch Trade confirmation failed.");
     } finally {
       setBusy(false);
     }
@@ -578,8 +578,8 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
             <div className="sm:col-span-2 rounded-xl border border-[#C7A45A]/20 bg-[#0B1525] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-sm font-bold text-white">Select wallets for Batch Buy</p>
-                  <p className="mt-1 text-xs text-slate-400">Choose up to 10 wallets and enter a separate buy amount for each.</p>
+                  <p className="text-sm font-bold text-white">Select wallets for Batch Trade</p>
+                  <p className="mt-1 text-xs text-slate-400">Choose up to 10 wallets and enter a separate trade amount for each.</p>
                 </div>
                 <span className="text-xs font-semibold text-[#D6B66C]">{tradeWalletIds.length}/10 selected</span>
               </div>
@@ -607,7 +607,7 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
                       </label>
                       {checked && (
                         <label className="mt-3 block text-xs font-semibold text-slate-400">
-                          Buy amount ({selectedToken?.symbol ?? "input token"})
+                          Trade amount ({selectedToken?.symbol ?? "input token"})
                           <input
                             className={fieldClass}
                             inputMode="decimal"
@@ -665,7 +665,7 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
           {section === "Trade" && preparedBatch && (
             <div className="sm:col-span-2 rounded-xl border border-[#C7A45A]/30 bg-[#0B1525] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-bold text-white">Batch Buy review</p>
+                <p className="text-sm font-bold text-white">Batch Trade review</p>
                 <span className="text-xs text-[#D6B66C]">{preparedBatch.rows.length} wallet trades · one approval</span>
               </div>
               <div className="mt-3 space-y-2">
@@ -690,7 +690,7 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
               disabled={busy || !wallets.length || !tokens.length || (section === "Trade" && tradeWalletIds.length === 0)}
               onClick={section === "Deposit" ? deposit : section === "Withdraw" ? withdraw : preparedBatch ? confirmBatchTrade : trade}
             >
-              {busy ? "Preparing transaction..." : section === "Deposit" ? "Approve and deposit" : section === "Withdraw" ? "Withdraw to main wallet" : preparedBatch ? "Confirm Batch Buy (one approval)" : "Get batch quote"}
+              {busy ? "Preparing transaction..." : section === "Deposit" ? "Approve and deposit" : section === "Withdraw" ? "Withdraw to main wallet" : preparedBatch ? "Confirm Batch Trade (one approval)" : "Get batch quote"}
             </button>
           </div>
         </div>
