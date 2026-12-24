@@ -67,10 +67,12 @@ export type PortfolioOverview = {
   walletCount: number;
   eligible: boolean;
   wallets: ChildWallet[];
+  walletErrors: string[];
 };
 
 export async function readPortfolioOverview(
   owner: string,
+  onProgress?: (overview: PortfolioOverview) => void,
 ): Promise<PortfolioOverview> {
   const manager = getPortfolioManagerAddress();
 
@@ -105,27 +107,44 @@ export async function readPortfolioOverview(
   }
 
   const eligible = BigInt(eligibilityResult[0] ?? "0") !== 0n;
+  const overview: PortfolioOverview = {
+    walletCount,
+    eligible,
+    wallets: [],
+    walletErrors: [],
+  };
 
-  const wallets = await Promise.all(
-    Array.from({ length: walletCount }, async (_, index) => {
-      const id = index + 1;
+  // Publish the confirmed count immediately, then add each wallet as its
+  // address is read. One failed child read must not hide the other wallets.
+  onProgress?.({ ...overview });
+
+  for (let id = 1; id <= walletCount; id += 1) {
+    try {
       const result = await callRpc(() => rpc.callContract({
         contractAddress: manager,
         entrypoint: "get_wallet",
         calldata: [owner, String(id)],
       }));
-
       const address = result[0];
 
       if (!address || BigInt(address) === 0n) {
-        throw new Error(`Child wallet ${id} returned an invalid address.`);
+        throw new Error("The contract returned an empty address.");
       }
 
-      return { id, address };
-    }),
-  );
+      overview.wallets.push({ id, address });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      overview.walletErrors.push(`Wallet ${id}: ${message}`);
+    }
 
-  return { walletCount, eligible, wallets };
+    onProgress?.({
+      ...overview,
+      wallets: [...overview.wallets],
+      walletErrors: [...overview.walletErrors],
+    });
+  }
+
+  return overview;
 }
 
 export async function readChildTokenBalance(
