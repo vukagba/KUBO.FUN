@@ -472,7 +472,8 @@ pub mod RestrictedChildAccount {
     #[abi(embed_v0)]
     impl RestrictedAccountProtocolImpl of starknet::account::AccountContract<ContractState> {
         fn __validate_declare__(self: @ContractState, class_hash: felt252) -> felt252 {
-            0
+            assert(false, 'DECLARATIONS_DISABLED');
+            starknet::VALIDATED
         }
 
         fn __validate__(ref self: ContractState, calls: Array<Call>) -> felt252 {
