@@ -1,6 +1,6 @@
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
-import { getPortfolioManagerAddress } from "./client";
+import { getPortfolioManagerAddress, getPortfolioSmartAccountManagerAddress } from "./client";
 
 const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
 const ADDRESS_PATTERN = /^0x[0-9a-f]{1,64}$/i;
@@ -165,4 +165,79 @@ export async function readChildTokenBalance(
   const high = BigInt(result[1] ?? "0");
 
   return low + (high << 128n);
+}
+
+export type SmartAccountWallet = {
+  id: number;
+  address: string;
+};
+
+export type SmartAccountOverview = {
+  walletCount: number;
+  eligible: boolean;
+  wallets: SmartAccountWallet[];
+  walletErrors: string[];
+};
+
+export async function readSmartAccountOverview(
+  owner: string,
+  onProgress?: (overview: SmartAccountOverview) => void,
+): Promise<SmartAccountOverview> {
+  const manager = getPortfolioSmartAccountManagerAddress();
+  if (!manager) {
+    throw new Error("Portfolio smart-account manager deployment is not configured.");
+  }
+
+  requireAddress(owner, "connected wallet");
+  const rpc = getProvider();
+  const [countResult, eligibilityResult] = await Promise.all([
+    callRpc(() => rpc.callContract({
+      contractAddress: manager,
+      entrypoint: "get_wallet_count",
+      calldata: [owner],
+    })),
+    callRpc(() => rpc.callContract({
+      contractAddress: manager,
+      entrypoint: "is_eligible",
+      calldata: [owner],
+    })),
+  ]);
+
+  const walletCount = Number(BigInt(countResult[0] ?? "0"));
+  if (!Number.isSafeInteger(walletCount) || walletCount < 0 || walletCount > MAX_READABLE_WALLETS) {
+    throw new Error("The smart-account wallet count returned an unexpected value.");
+  }
+
+  const overview: SmartAccountOverview = {
+    walletCount,
+    eligible: BigInt(eligibilityResult[0] ?? "0") !== 0n,
+    wallets: [],
+    walletErrors: [],
+  };
+  onProgress?.({ ...overview });
+
+  for (let id = 1; id <= walletCount; id += 1) {
+    try {
+      const result = await callRpc(() => rpc.callContract({
+        contractAddress: manager,
+        entrypoint: "get_wallet",
+        calldata: [owner, String(id)],
+      }));
+      const address = result[0];
+      if (!address || BigInt(address) === 0n) {
+        throw new Error("The contract returned an empty address.");
+      }
+      overview.wallets.push({ id, address });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      overview.walletErrors.push(`Smart wallet ${id}: ${message}`);
+    }
+    onProgress?.({
+      ...overview,
+      wallets: [...overview.wallets],
+      walletErrors: [...overview.walletErrors],
+    });
+  }
+
+  return overview;
 }
