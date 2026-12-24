@@ -38,12 +38,16 @@ function shortAddress(value: string) {
   return `${value.slice(0, 8)}…${value.slice(-6)}`;
 }
 
+function eventKey(name: string) {
+  return `0x${BigInt(hash.starknetKeccak(name).toString()).toString(16)}`;
+}
+
 const selectors = {
-  WalletCreated: hash.starknetKeccak("WalletCreated").toString(),
-  Deposited: hash.starknetKeccak("Deposited").toString(),
-  Recovery: hash.starknetKeccak("Recovery").toString(),
-  Withdrawn: hash.starknetKeccak("Withdrawn").toString(),
-  TradeExecuted: hash.starknetKeccak("TradeExecuted").toString(),
+  WalletCreated: eventKey("WalletCreated"),
+  Deposited: eventKey("Deposited"),
+  Recovery: eventKey("Recovery"),
+  Withdrawn: eventKey("Withdrawn"),
+  TradeExecuted: eventKey("TradeExecuted"),
 };
 
 function normalizeSelector(value?: string) {
