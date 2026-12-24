@@ -198,35 +198,47 @@ export async function GET(request: Request) {
       );
     }
 
-    // Resolve the actual pool key hash. Position IDs are NFT IDs and must
-    // never be used as pool IDs for price history, volume, or TVL requests.
+    // Position records provide the live pool state and full pool key.
+    // The pair pools endpoint provides the actual pool_id hash required by
+    // Ekubo's pool-specific history, TVL and volume endpoints.
+    const positionsUrl = new URL(
+      `https://prod-api.ekubo.org/pair/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/positions`,
+    );
+    positionsUrl.searchParams.set("coreAddress", network.ekuboCore);
     const poolsUrl = new URL(
       `https://prod-api.ekubo.org/pair/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/pools`,
     );
-    poolsUrl.searchParams.set("coreAddress", network.ekuboCore);
-    const poolsResponse = await getJson(
-      poolsUrl.toString(),
-      "Ekubo KuboFun pool lookup",
-    );
-    const matchingPools = (Array.isArray(poolsResponse.topPools)
-      ? poolsResponse.topPools
-      : Array.isArray(poolsResponse.pools)
-        ? poolsResponse.pools
-        : []
-    ).filter((candidate: any) =>
+    const [positionsResponse, poolsResponse] = await Promise.all([
+      getJson(positionsUrl.toString(), "Ekubo KuboFun pool state lookup"),
+      getJson(poolsUrl.toString(), "Ekubo KuboFun pool ID lookup"),
+    ]);
+
+    const matchingPosition = (Array.isArray(positionsResponse.data)
+      ? positionsResponse.data
+      : []
+    ).find((position: any) =>
       isKuboPoolKey(
-        candidate.pool_key,
+        position.pool_key,
         tokenAddress,
         quoteAddress,
         extensionAddress,
       ) &&
-      candidate.pool_id != null &&
-      candidate.state?.sqrt_ratio &&
-      BigInt(candidate.state.sqrt_ratio) > 0n &&
-      BigInt(candidate.state.liquidity ?? "0") > 0n
+      position.pool_state?.sqrt_ratio &&
+      BigInt(position.pool_state.sqrt_ratio) > 0n &&
+      BigInt(position.pool_state.liquidity ?? "0") > 0n
     );
 
-    if (matchingPools.length === 0) {
+    const matchingPool = (Array.isArray(poolsResponse.topPools)
+      ? poolsResponse.topPools
+      : []
+    ).find((candidate: any) =>
+      BigInt(candidate.fee) === KUBO_POOL_FEE_1_PERCENT &&
+      Number(candidate.tick_spacing) === 1 &&
+      normalizeAddress(candidate.core_address) === normalizeAddress(network.ekuboCore) &&
+      BigInt(candidate.extension) === BigInt(extensionAddress)
+    );
+
+    if (!matchingPosition || !matchingPool?.pool_id) {
       return Response.json(
         {
           success: false,
@@ -237,7 +249,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const pool = matchingPools[0];
+    const pool = { ...matchingPosition, pool_id: matchingPool.pool_id };
     const sqrtRatio =
       Number(BigInt(pool.pool_state.sqrt_ratio)) / Q128;
 
@@ -502,7 +514,6 @@ export async function GET(request: Request) {
         network: "Starknet Mainnet",
         token: tokenAddress,
         quoteAsset: quoteSymbol,
-        poolId: null,
         poolId: String(pool.pool_id),
         twapExtension: extensionAddress,
         currentPrice,
