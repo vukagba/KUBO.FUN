@@ -168,15 +168,6 @@ export default function PortfolioTreasuryPage() {
     [tokens, selectedToken],
   );
 
-  function tokenOptionLabel(token: Token) {
-    const duplicate = tokens.filter((item) =>
-      item.symbol.toLowerCase() === token.symbol.toLowerCase() &&
-      item.name.toLowerCase() === token.name.toLowerCase()
-    ).length > 1;
-    return duplicate
-      ? `${token.symbol} — ${token.name} (${shortAddress(token.address)})`
-      : `${token.symbol} — ${token.name}`;
-  }
 
   useEffect(() => {
     let active = true;
@@ -489,14 +480,9 @@ export default function PortfolioTreasuryPage() {
                         <p className="text-xs text-slate-500">Default token</p>
                       </div>
                     </div>
-                    <label className="mt-5 block text-xs font-semibold text-slate-400" htmlFor="vault-token">Choose a supported token</label>
-                    <select id="vault-token" value={selectedToken} onChange={(event) => setSelectedToken(event.target.value)}
-                      className="mt-2 w-full rounded-xl border border-white/10 bg-[#0B1525] px-3 py-3 text-sm text-white outline-none focus:border-[#C7A45A]/60">
-                      <option value="">{tokenLoading ? "Loading tokens..." : "Choose a token"}</option>
-                      {tokens.map((token) => (
-                        <option key={token.address} value={token.address}>{tokenOptionLabel(token)}</option>
-                      ))}
-                    </select>
+                    <div className="mt-5">
+                      <TokenSelect tokens={tokens} value={selectedToken} onChange={setSelectedToken} label="Choose a supported token" disabled={tokenLoading} placeholder={tokenLoading ? "Loading tokens..." : "Choose a token"} />
+                    </div>
                     {selected && <p className="mt-2 break-all text-[10px] text-slate-500">{selected.address}</p>}
                     <p className="mt-3 text-[11px] leading-5 text-slate-500">Only tokens with a supported Ekubo route and compatible token contract can be traded.</p>
                   </section>
