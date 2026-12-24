@@ -212,6 +212,7 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [transactionHash, setTransactionHash] = useState("");
+  const [walletQuantity, setWalletQuantity] = useState("1");
 
   useEffect(() => {
     if (preferredWalletId && wallets.some((item) => String(item.id) === preferredWalletId)) {
@@ -270,8 +271,14 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
     setMessage("");
     setTransactionHash("");
     try {
-      await submit([createWalletCall()]);
-      setMessage("Child wallet created successfully. Your wallet list has been refreshed.");
+      const quantity = Number(walletQuantity);
+      const remaining = Math.max(0, 100 - wallets.length);
+      if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > Math.min(100, remaining)) {
+        throw new Error(`Choose between 1 and ${Math.min(100, remaining)} wallets.`);
+      }
+      const calls = Array.from({ length: quantity }, () => createWalletCall());
+      await submit(calls);
+      setMessage(`${quantity} child wallet${quantity === 1 ? "" : "s"} created successfully in one transaction. Your wallet list has been refreshed.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Wallet creation failed.");
     } finally {
@@ -472,13 +479,32 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
       </div>
 
       {section === "Overview" && (
-        <div className="mt-5">
-          <button className={buttonClass} disabled={busy} onClick={createWallet}>
-            {busy ? "Please wait..." : "Create child wallet"}
-          </button>
-          <p className="mt-3 text-xs leading-5 text-slate-500">
-            Wallet creation is an on-chain transaction. Your wallet will ask you to approve it.
-          </p>
+        <div className="mt-5 grid gap-4 sm:grid-cols-[minmax(0,220px)_1fr] sm:items-end">
+          <label className="text-xs font-semibold text-slate-400">
+            Number of wallets
+            <input
+              className={fieldClass}
+              type="number"
+              inputMode="numeric"
+              min="1"
+              max={Math.min(100, Math.max(0, 100 - wallets.length))}
+              step="1"
+              value={walletQuantity}
+              onChange={(event) => setWalletQuantity(event.target.value)}
+              disabled={busy || wallets.length >= 100}
+            />
+            <span className="mt-2 block text-[11px] font-normal text-slate-500">
+              {Math.max(0, 100 - wallets.length)} available wallet slots
+            </span>
+          </label>
+          <div>
+            <button className={buttonClass} disabled={busy || wallets.length >= 100} onClick={createWallet}>
+              {busy ? "Creating wallets…" : `Create ${Math.max(1, Number(walletQuantity) || 1)} child wallet${Number(walletQuantity) === 1 ? "" : "s"}`}
+            </button>
+            <p className="mt-3 text-xs leading-5 text-slate-500">
+              Choose a quantity. All wallets will be created in one on-chain transaction and one wallet approval.
+            </p>
+          </div>
         </div>
       )}
 
