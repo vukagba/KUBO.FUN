@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
     const minOutput = parseU128(body?.minOutput);
     const deadline = Number(body?.deadline);
     const routeCalldata = Array.isArray(body?.routeCalldata)
-      ? body.routeCalldata.map(normalizeFelt)
+      ? body.routeCalldata.map((item: unknown) => normalizeFelt(item))
       : null;
 
     if (
@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
       !grossInput || !minOutput || inputToken === outputToken ||
       !Number.isSafeInteger(deadline) || deadline <= 0 ||
       !routeCalldata || routeCalldata.length < 1 ||
-      routeCalldata.length > MAX_ROUTE_FELTS || routeCalldata.some((item) => item === null)
+      routeCalldata.length > MAX_ROUTE_FELTS || routeCalldata.some((item: string | null) => item === null)
     ) {
       return NextResponse.json({ error: "The trade request contains invalid fields." }, { status: 400 });
     }
@@ -254,7 +254,7 @@ export async function POST(request: NextRequest) {
       },
     );
 
-    const account = new Account(provider, accountAddress, privateKey);
+    const account = new Account({ provider, address: accountAddress, signer: privateKey });
     const calldata = [
       inputToken,
       outputToken,
