@@ -228,6 +228,24 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
     }
   }
 
+  async function removeToken() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!selectedWallet || !selectedToken) throw new Error("Choose a smart account and token.");
+      await submit([
+        smartAccountTokenPolicyCall(selectedWallet.address, selectedToken.address, false, 0n, 0n),
+      ]);
+      setMessage(`${selectedToken.symbol} was removed from Smart Account ${selectedWallet.id}'s session allowlist.`);
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Token permission removal failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function executeAutomatedTrade() {
     setBusy(true);
     setMessage("");
@@ -303,7 +321,10 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result?.error || "Automated trade submission failed.");
-      setTxHash(result.transactionHash || "");
+      if (result.status !== "confirmed" || !result.transactionHash) {
+        throw new Error(`Trade request status: ${result.status || "unknown"}. Do not resubmit with a new request until you check the execution record.`);
+      }
+      setTxHash(result.transactionHash);
       setMessage(`Trade confirmed from Smart Account ${selectedWallet.id}. Expected minimum: ${minOutput.toString()} raw ${tradeOutputToken.symbol}. The 0.5% KuboFun service fee was charged once.`);
       onConfirmed();
     } catch (error) {
@@ -488,6 +509,9 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
           <div className="mt-4 flex flex-wrap gap-3">
             <button className={buttonClass} disabled={busy || !selectedToken || !maxPerTrade || !dailyLimit} onClick={configureToken}>
               {busy ? "Saving…" : "Allow token and save limits"}
+            </button>
+            <button className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy || !selectedToken} onClick={removeToken}>
+              Remove selected token
             </button>
             <button className="rounded-xl border border-red-400/30 px-4 py-3 text-sm font-semibold text-red-200 disabled:opacity-40" disabled={busy} onClick={revokeSession}>
               Revoke 24/7 session
