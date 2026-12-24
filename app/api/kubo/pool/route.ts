@@ -435,7 +435,7 @@ export async function GET(request: Request) {
     return Response.json(
       {
         success: true,
-        source: "Ekubo verified KuboFun pool state and pair OHLC",
+        source: "Ekubo verified KuboFun pool state and exact-pool swaps",
         network: "Starknet Mainnet",
         token: tokenAddress,
         quoteAsset: quoteSymbol,
