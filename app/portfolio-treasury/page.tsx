@@ -408,9 +408,15 @@ export default function PortfolioTreasuryPage() {
                         const balance = mainWalletBalances[token.address.toLowerCase()];
                         return (
                           <div key={token.address} className="rounded-xl border border-white/[0.08] bg-[#0B1525] p-4">
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="text-sm font-bold text-white">{token.symbol}</p>
-                              <span className="text-[10px] text-slate-500">{token.name}</span>
+                            <div className="flex items-center gap-3">
+                              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-[#17263A] text-xs font-bold text-[#E5C77E]">
+                                <span>{token.symbol.slice(0, 3)}</span>
+                                {(token.logo_url || token.logoUrl) && <img src={token.logo_url || token.logoUrl || ""} alt={`${token.symbol} logo`} loading="lazy" className="absolute inset-0 h-full w-full rounded-full object-cover" onError={(event) => { event.currentTarget.style.display = "none"; }} />}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-white">{token.symbol}</p>
+                                <p className="text-[10px] text-slate-500">{token.name}</p>
+                              </div>
                             </div>
                             <p className="mt-3 break-all text-lg font-bold tracking-tight text-[#E5C77E]">
                               {balance === null || balance === undefined ? "Balance unavailable" : formatFullTokenAmount(balance, token.decimals)}
