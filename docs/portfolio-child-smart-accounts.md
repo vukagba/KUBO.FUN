@@ -41,6 +41,20 @@ This separation is required so the tool remains usable by everyone rather than o
 - The child owner can authorize/revoke sessions and recover their own balances at any time.
 - Preserve the existing 0.5% service fee, wallet tiers, continuous 1,000,000 KUBO eligibility for ordinary users' wallets 4-100, admin exemption for platform admin wallet limits, and unrestricted recovery.
 
+## User authorization and public wallet compatibility
+
+The preferred owner-control path is a SNIP-9-style outside-execution entrypoint on each child account:
+
+- At child creation, store the creating user's connected Starknet account address as the immutable child owner.
+- For owner actions (session creation/revocation, policy changes, and recovery), the user signs a typed outside-execution message in their own wallet. The signed message is bound to the child account, chain, permitted calls, nonce, and time window.
+- The child verifies that signature against the stored owner account's standard `is_valid_signature` interface during normal execution, not by making an external call from `__validate__`.
+- The child enforces a strict call allowlist for owner outside-execution calls and consumes a unique nonce before interactions. Prevent nested/reentrant outside execution.
+- The 24/7 session key uses the child account's own account-validation path and is limited to the trade entrypoint and on-chain spend policy.
+- At onboarding, detect whether the connected owner wallet exposes a compatible signature-verification interface and supports the required typed-data signing flow. If not, disable smart-account creation for that wallet with a clear explanation; do not silently weaken verification.
+- The Braavos platform admin account is not installed as the owner of public users' child accounts.
+
+SNIP-9 is the ecosystem's outside-execution mechanism for signed actions submitted by a relayer. SNIP-12 typed data binds the signed message to an account and chain. Use the exact interface/version supported by the chosen Cairo dependencies and test against Braavos and other supported wallets before enabling them.
+
 ## Required account model
 
 Each new child is an account contract with:
