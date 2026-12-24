@@ -55,6 +55,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
   const [selectedTokenAddress, setSelectedTokenAddress] = useState("");
   const [maxPerTrade, setMaxPerTrade] = useState("");
   const [dailyLimit, setDailyLimit] = useState("");
+  const [recoveryAmount, setRecoveryAmount] = useState("");
   const [tradeInputAddress, setTradeInputAddress] = useState("");
   const [tradeOutputAddress, setTradeOutputAddress] = useState("");
   const [tradeAmount, setTradeAmount] = useState("");
@@ -209,7 +210,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
     try {
       if (!selectedWallet || !selectedToken) throw new Error("Choose a smart account and token.");
       const decimals = Math.max(0, Math.min(selectedToken.decimals ?? 18, 36));
-      const amount = parseAmount(maxPerTrade, decimals);
+      const amount = parseAmount(recoveryAmount, decimals);
       if (amount <= 0n || amount > (1n << 128n) - 1n) {
         throw new Error("Recovery amount must be positive and fit within u128.");
       }
@@ -421,6 +422,10 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
               <input className={fieldClass} value={dailyLimit} onChange={(event) => setDailyLimit(event.target.value)} placeholder="e.g. 500" inputMode="decimal" />
             </label>
           </div>
+          <label className="mt-4 block text-xs font-semibold text-slate-400">
+            Owner recovery amount ({selectedToken?.symbol ?? "token"})
+            <input className={fieldClass} value={recoveryAmount} onChange={(event) => setRecoveryAmount(event.target.value)} placeholder="Amount to return to owner wallet" inputMode="decimal" />
+          </label>
           <div className="mt-4 flex flex-wrap gap-3">
             <button className={buttonClass} disabled={busy || !selectedToken || !maxPerTrade || !dailyLimit} onClick={configureToken}>
               {busy ? "Saving…" : "Allow token and save limits"}
@@ -428,11 +433,11 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
             <button className="rounded-xl border border-red-400/30 px-4 py-3 text-sm font-semibold text-red-200 disabled:opacity-40" disabled={busy} onClick={revokeSession}>
               Revoke 24/7 session
             </button>
-            <button className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy || !selectedToken || !maxPerTrade} onClick={recoverFunds}>
+            <button className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy || !selectedToken || !recoveryAmount} onClick={recoverFunds}>
               Recover amount to owner wallet
             </button>
           </div>
-          <p className="mt-2 text-[11px] text-slate-500">Recovery uses the connected owner wallet directly and remains available even if KUBO eligibility falls below the wallet-creation threshold. Enter the recovery amount in the same amount field above.</p>
+          <p className="mt-2 text-[11px] text-slate-500">Recovery uses the connected owner wallet directly and remains available even if KUBO eligibility falls below the wallet-creation threshold. Enter the recovery amount below.</p>
         </div>
       ) : null}
 
