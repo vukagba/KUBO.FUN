@@ -4,11 +4,25 @@
 
 Design and implementation gate. This document does not authorize a contract deployment, account deployment, transaction, or movement of funds.
 
+## Confirmed wallet roles
+
+- **Braavos / BravoOS KuboFun admin and deployment wallet:** `0x044d86a399a8c11f905c362a863bbe981bf7315c07d40e8f5784950b5f1f4066`.
+- The user confirmed this is the KuboFun dashboard admin wallet and the wallet that deployed the first vault.
+- Read-only values supplied by the user from the explorer:
+  - Account type: Braavos API account, Cairo v2+.
+  - Class hash: `0x03957f9f5a1cbfe918cedc2015c85200ca51a5f7506ecb6de98a5207b759bf8a`.
+  - Public key: `0x11da7589481fe28db7d8d33729d4903dbdc6fce9a4fca7ed9cc73b08fa73970`.
+  - Signers: one Stark signer with that public key; no secp256r1 or WebAuthn signers.
+  - Multisig threshold: `0x0` (reported explorer output; do not infer additional multisig semantics from this value).
+- **Separate Ready X master account:** `0x06Ea2057975f9d7f495EE70F5911fce1f402fD560CB29D575ff2a927EA013684`. The user confirmed this is the Ready X wallet they actively use on Starknet Mainnet.
+- These addresses have distinct roles. Do not treat the Braavos admin/deployer as the Ready X master, or vice versa.
+
 ## Product requirements
 
 - Every newly created child wallet must be a Starknet account contract so its address is the top-level transaction sender.
 - The existing PortfolioManager and UserTradingWallet contracts remain available for already-created wallets.
-- The master Ready X account must retain owner authority over each new child account.
+- The Ready X master account is intended to retain owner authority over each new child account, subject to signer compatibility verification.
+- The Braavos admin/deployer wallet is the KuboFun administration/deployment identity; do not silently substitute it as the child owner.
 - A separately generated session key may submit automated trades 24/7, but must not gain owner authority.
 - Owner authority must be able to revoke sessions and recover child balances at any time.
 - No existing balances are migrated or swept automatically.
@@ -25,11 +39,13 @@ Each new child is an account contract with:
 
 The account's own address must call Ekubo Core. A design that calls the existing UserTradingWallet from the account is insufficient because the downstream vault would remain the caller for the swap.
 
-## Critical owner-signer compatibility gate
+## Critical Ready X owner-signer compatibility gate
 
-The master wallet is a ReadyAPI smart account. Its address alone is not enough to configure child accounts. Before writing or deploying account code, read-only verification must establish the ReadyAPI account's active owner signer type and public key (or the wallet's supported delegated-signature mechanism). Do not infer a public key from the account address and do not request private keys, seed phrases, or signatures in chat.
+The Ready X master wallet is a ReadyAPI smart account. Its address alone is not enough to configure child accounts. Before writing or deploying account code, read-only verification must establish the ReadyAPI account's active owner signer type and public key (or the wallet's supported delegated-signature mechanism). The Braavos public key documented above belongs to the separate KuboFun admin/deployer account and must not be assumed to be the Ready X master signer.
 
-If the master uses a signer type that the proposed child account cannot verify natively, use a supported delegation/guardian flow or stop and present the compatibility limitation. Do not silently replace the master with the KuboFun dashboard admin address.
+Do not infer a public key from an account address and do not request private keys, seed phrases, or signatures in chat.
+
+If the Ready X master uses a signer type that the proposed child account cannot verify natively, use a supported delegation/guardian flow or stop and present the compatibility limitation. Do not silently replace the master with the KuboFun dashboard admin address.
 
 ## Session-key policy
 
