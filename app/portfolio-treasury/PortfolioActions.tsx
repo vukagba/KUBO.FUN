@@ -1,6 +1,7 @@
 "use client";
 
 import PortfolioActivity from "./PortfolioActivity";
+import Link from "next/link";
 import TokenSelect from "./TokenSelect";
 
 import { useEffect, useMemo, useState } from "react";
@@ -16,6 +17,7 @@ import {
   recoverCall,
   managerCall,
   getPortfolioManagerAddress,
+  getPortfolioSmartAccountManagerAddress,
 } from "@/lib/portfolio-treasury/client";
 import {
   readChildTokenBalance,
@@ -215,7 +217,8 @@ function formatAmount(value: bigint, decimals: number): string {
 export default function PortfolioActions({ section, tokens, wallets, preferredWalletId, onConfirmed }: Props) {
   const { wallet, account } = useWallet();
   const isAdmin = account?.address?.toLowerCase() === "0x044d86a399a8c11f905c362a863bbe981bf7315c07d40e8f5784950b5f1f4066";
-  const maxBatchWallets = isAdmin ? 10 : Math.min(10, Math.max(0, 100 - wallets.length));
+  const smartManagerConfigured = Boolean(getPortfolioSmartAccountManagerAddress());
+  const maxBatchWallets = smartManagerConfigured ? 0 : isAdmin ? 10 : Math.min(10, Math.max(0, 100 - wallets.length));
   const [walletId, setWalletId] = useState("");
   const [tokenAddress, setTokenAddress] = useState("");
   const [outputAddress, setOutputAddress] = useState("");
@@ -295,6 +298,7 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
     setMessage("");
     setTransactionHash("");
     try {
+      if (smartManagerConfigured) throw new Error("New wallets must be created as restricted Smart Accounts.");
       const quantity = Number(walletQuantity);
       if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > maxBatchWallets) {
         throw new Error(`Choose between 1 and ${maxBatchWallets} wallets for this batch.`);
@@ -528,7 +532,15 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
         </span>
       </div>
 
-      {section === "Overview" && (
+      {section === "Overview" && smartManagerConfigured && (
+        <div className="mt-5 rounded-xl border border-[#C7A45A]/20 bg-[#0B1525] p-4">
+          <p className="text-sm font-semibold text-white">New wallets use restricted Smart Accounts</p>
+          <p className="mt-1 text-xs leading-5 text-slate-400">The legacy manager remains available for your existing wallets, but new wallets must use the separate smart-account manager.</p>
+          <Link href="/portfolio-treasury/smart-accounts" className="mt-3 inline-flex rounded-xl bg-[#C7A45A] px-4 py-2.5 text-xs font-bold text-[#101A2A]">Open Smart Accounts</Link>
+        </div>
+      )}
+
+      {section === "Overview" && !smartManagerConfigured && (
         <div className="mt-5 grid gap-4 sm:grid-cols-[minmax(0,220px)_1fr] sm:items-end">
           <label className="text-xs font-semibold text-slate-400">
             Number of wallets
