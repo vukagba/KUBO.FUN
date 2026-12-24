@@ -42,6 +42,12 @@ next-env.d.ts
 
 # Kubo transfer exclusions
 /contracts/
+!/contracts/
+/contracts/*
+!/contracts/src/
+/contracts/src/*
+!/contracts/src/user_trading_wallet.cairo
+!/contracts/src/portfolio_manager.cairo
 /.redesign-backup-*/
 /gecko-removal-backup/
 **/*backup*

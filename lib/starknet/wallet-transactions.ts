@@ -47,9 +47,17 @@ export async function waitForSuccessfulTransaction(
     execution_status?: string;
     revert_reason?: unknown;
   };
+
   if (receipt.execution_status === "REVERTED") {
     const reason = typeof receipt.revert_reason === "string" ? `: ${receipt.revert_reason}` : "";
     throw new Error(`Transaction was included but reverted on Starknet${reason}`);
   }
+
+  if (receipt.execution_status !== "SUCCEEDED") {
+    throw new Error(
+      `Transaction confirmation returned an unexpected execution status: ${receipt.execution_status ?? "missing"}.`,
+    );
+  }
+
   return receipt;
 }

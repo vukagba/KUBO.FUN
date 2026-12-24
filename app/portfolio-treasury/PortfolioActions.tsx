@@ -1,0 +1,550 @@
+"use client";
+
+import PortfolioActivity from "./PortfolioActivity";
+
+import { useMemo, useState } from "react";
+import type { Call } from "@starknet-io/types-js";
+import type { WalletWithStarknetFeatures } from
+  "@starknet-io/get-starknet-wallet-standard/features";
+import { RpcProvider } from "starknet";
+import { useWallet } from "../components/WalletProvider";
+import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
+import {
+  createWalletCall,
+  depositCall,
+  recoverCall,
+  managerCall,
+  getPortfolioManagerAddress,
+} from "@/lib/portfolio-treasury/client";
+import {
+  readChildTokenBalance,
+  type ChildWallet,
+} from "@/lib/portfolio-treasury/read";
+import {
+  submitWalletTransaction,
+  waitForSuccessfulTransaction,
+} from "@/lib/starknet/wallet-transactions";
+
+type Token = {
+  address: string;
+  name: string;
+  symbol: string;
+  decimals?: number;
+};
+
+type Props = {
+  section: string;
+  tokens: Token[];
+  wallets: ChildWallet[];
+  onConfirmed: () => void;
+};
+
+type Quote = {
+  quote_timestamp?: number;
+  total_calculated: string;
+  splits: Array<{
+    amount_specified: string;
+    amount_calculated: string;
+    route: Array<{
+      pool_key: {
+        token0: string;
+        token1: string;
+        fee: string;
+        tick_spacing: number | string;
+        extension: string;
+      };
+      sqrt_ratio_limit: string;
+      skip_ahead: number | string;
+    }>;
+  }>;
+};
+
+const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
+const MAX_U128 = (1n << 128n) - 1n;
+const MAX_U256 = 1n << 256n;
+
+function normalizeAddress(value: string): string {
+  if (!/^0x[0-9a-f]{1,64}$/i.test(value)) {
+    throw new Error("Ekubo returned an invalid address.");
+  }
+  return "0x" + BigInt(value).toString(16);
+}
+
+function parseAmount(value: string, decimals: number): bigint {
+  if (!/^\d+(\.\d*)?$/.test(value.trim())) {
+    throw new Error("Enter a valid token amount.");
+  }
+  const [whole, fraction = ""] = value.trim().split(".");
+  if (fraction.length > decimals) {
+    throw new Error("Too many decimal places for this token.");
+  }
+  return BigInt(whole) * 10n ** BigInt(decimals) +
+    BigInt((fraction + "0".repeat(decimals)).slice(0, decimals) || "0");
+}
+
+function splitU256(value: bigint): [string, string] {
+  if (value < 0n || value >= MAX_U256) {
+    throw new Error("Amount is outside the supported u256 range.");
+  }
+  return [
+    (value & MAX_U128).toString(),
+    (value >> 128n).toString(),
+  ];
+}
+
+function encodeRoutes(
+  quote: Quote,
+  tokenIn: string,
+  tokenOut: string,
+  expectedInput: bigint,
+): string[] {
+  if (!Array.isArray(quote.splits) || quote.splits.length === 0) {
+    throw new Error("Ekubo returned no executable route.");
+  }
+
+  const inputAddress = normalizeAddress(tokenIn);
+  const outputAddress = normalizeAddress(tokenOut);
+  const calldata = [String(quote.splits.length)];
+  let inputTotal = 0n;
+  let outputTotal = 0n;
+
+  for (const split of quote.splits) {
+    const specified = BigInt(split.amount_specified);
+    const calculated = BigInt(split.amount_calculated);
+
+    if (
+      specified <= 0n || specified > MAX_U128 ||
+      calculated <= 0n ||
+      !Array.isArray(split.route) || split.route.length === 0
+    ) {
+      throw new Error("Ekubo returned an invalid route split.");
+    }
+
+    inputTotal += specified;
+    outputTotal += calculated;
+    calldata.push(String(split.route.length));
+
+    let current = inputAddress;
+
+    for (const node of split.route) {
+      const key = node.pool_key;
+      const token0 = normalizeAddress(key.token0);
+      const token1 = normalizeAddress(key.token1);
+
+      if (BigInt(token0) >= BigInt(token1)) {
+        throw new Error("Ekubo pool token ordering is invalid.");
+      }
+
+      const next = current === token0
+        ? token1
+        : current === token1
+          ? token0
+          : "";
+
+      if (!next) {
+        throw new Error("The quoted route does not connect to the input token.");
+      }
+
+      const fee = BigInt(key.fee);
+      const spacing = BigInt(key.tick_spacing);
+      const skip = BigInt(node.skip_ahead);
+      const sqrt = BigInt(node.sqrt_ratio_limit);
+
+      if (
+        fee < 0n || fee > MAX_U128 ||
+        spacing <= 0n || spacing > MAX_U128 ||
+        skip < 0n || skip > MAX_U128 ||
+        sqrt < 0n || sqrt >= MAX_U256
+      ) {
+        throw new Error("Ekubo returned invalid pool parameters.");
+      }
+
+      const [sqrtLow, sqrtHigh] = splitU256(sqrt);
+      calldata.push(
+        token0,
+        token1,
+        fee.toString(),
+        spacing.toString(),
+        normalizeAddress(key.extension),
+        sqrtLow,
+        sqrtHigh,
+        skip.toString(),
+      );
+      current = next;
+    }
+
+    if (current !== outputAddress) {
+      throw new Error("The quoted route does not reach the selected output token.");
+    }
+
+    // Swap.token_amount = { token, amount: { mag, sign } }
+    calldata.push(inputAddress, specified.toString(), "0");
+  }
+
+  if (inputTotal !== expectedInput) {
+    throw new Error("The quote input does not match the amount after the service fee.");
+  }
+  if (outputTotal !== BigInt(quote.total_calculated)) {
+    throw new Error("Ekubo's route output totals do not match its quote.");
+  }
+
+  return calldata;
+}
+
+function formatAmount(value: bigint, decimals: number): string {
+  const scale = 10n ** BigInt(decimals);
+  const whole = value / scale;
+  const fraction = (value % scale).toString()
+    .padStart(decimals, "0")
+    .slice(0, 6)
+    .replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : whole.toString();
+}
+
+export default function PortfolioActions({ section, tokens, wallets, onConfirmed }: Props) {
+  const { wallet, account } = useWallet();
+  const [walletId, setWalletId] = useState("");
+  const [tokenAddress, setTokenAddress] = useState("");
+  const [outputAddress, setOutputAddress] = useState("");
+  const [amount, setAmount] = useState("");
+  const [slippage, setSlippage] = useState("1");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [transactionHash, setTransactionHash] = useState("");
+
+  const selectedWallet = useMemo(
+    () => wallets.find((item) => String(item.id) === walletId) ?? null,
+    [wallets, walletId],
+  );
+
+  const selectedToken = useMemo(
+    () => tokens.find((item) => item.address.toLowerCase() === tokenAddress.toLowerCase()) ?? null,
+    [tokens, tokenAddress],
+  );
+
+  const outputToken = useMemo(
+    () => tokens.find((item) => item.address.toLowerCase() === outputAddress.toLowerCase()) ?? null,
+    [tokens, outputAddress],
+  );
+
+  async function submit(calls: Call[]) {
+    if (!wallet || !account?.address) {
+      throw new Error("Connect your Starknet wallet first.");
+    }
+    const hash = await submitWalletTransaction(
+      wallet as WalletWithStarknetFeatures,
+      calls,
+    );
+    setTransactionHash(hash);
+    setMessage("Transaction submitted. Waiting for Mainnet confirmation.");
+
+    const provider = new RpcProvider({ nodeUrl: RPC_URL });
+    await waitForSuccessfulTransaction(provider, hash);
+    onConfirmed();
+    setMessage("Transaction confirmed on Starknet Mainnet.");
+    return hash;
+  }
+
+  async function createWallet() {
+    setBusy(true);
+    setMessage("");
+    setTransactionHash("");
+    try {
+      await submit([createWalletCall()]);
+      setMessage("Child wallet created successfully. Your wallet list has been refreshed.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Wallet creation failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deposit() {
+    setBusy(true);
+    setMessage("");
+    setTransactionHash("");
+    try {
+      if (!selectedWallet || !selectedToken) {
+        throw new Error("Choose a child wallet and token.");
+      }
+
+      const decimals = Math.max(0, Math.min(selectedToken.decimals ?? 18, 36));
+      const rawAmount = parseAmount(amount, decimals);
+      if (rawAmount <= 0n || rawAmount > MAX_U128) {
+        throw new Error("Deposit amount must fit within u128.");
+      }
+
+      const manager = getPortfolioManagerAddress();
+      if (!manager) throw new Error("Portfolio Manager address is not configured.");
+
+      const [low, high] = splitU256(rawAmount);
+      const calls: Call[] = [
+        {
+          contract_address: selectedToken.address,
+          entry_point: "approve",
+          calldata: [manager, low, high],
+        },
+        depositCall(selectedWallet.id, selectedToken.address, rawAmount),
+      ];
+
+      await submit(calls);
+      setMessage("Deposit confirmed. Your child wallet has been funded.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Deposit failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function withdraw() {
+    setBusy(true);
+    setMessage("");
+    setTransactionHash("");
+    try {
+      if (!selectedWallet || !selectedToken) {
+        throw new Error("Choose a child wallet and token.");
+      }
+
+      const decimals = Math.max(0, Math.min(selectedToken.decimals ?? 18, 36));
+      const rawAmount = parseAmount(amount, decimals);
+      if (rawAmount <= 0n || rawAmount > MAX_U128) {
+        throw new Error("Withdrawal amount must fit within u128.");
+      }
+
+      const balance = await readChildTokenBalance(
+        selectedWallet.address,
+        selectedToken.address,
+      );
+      if (rawAmount > balance) {
+        throw new Error("The child wallet does not have enough of this token.");
+      }
+
+      await submit([recoverCall(selectedWallet.id, selectedToken.address, rawAmount)]);
+      setMessage("Withdrawal confirmed. Tokens were returned to your connected wallet.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Withdrawal failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function trade() {
+    setBusy(true);
+    setMessage("");
+    setTransactionHash("");
+    try {
+      if (!selectedWallet || !selectedToken || !outputToken) {
+        throw new Error("Choose a child wallet, input token and output token.");
+      }
+      if (selectedToken.address.toLowerCase() === outputToken.address.toLowerCase()) {
+        throw new Error("Choose two different tokens.");
+      }
+
+      const decimals = Math.max(0, Math.min(selectedToken.decimals ?? 18, 36));
+      const grossInput = parseAmount(amount, decimals);
+      if (grossInput <= 0n || grossInput > MAX_U128) {
+        throw new Error("Trade amount must fit within u128.");
+      }
+
+      if (!/^\d{1,2}(\.\d{1,2})?$/.test(slippage)) {
+        throw new Error("Enter slippage between 0.01% and 49%.");
+      }
+      const [whole, fraction = ""] = slippage.split(".");
+      const slippageBps = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
+      if (slippageBps < 1n || slippageBps > 4900n) {
+        throw new Error("Slippage must be between 0.01% and 49%.");
+      }
+
+      const fee = grossInput * 50n / 10000n;
+      if (fee <= 0n || fee >= grossInput) {
+        throw new Error("Trade amount is too small to cover the 0.5% service fee.");
+      }
+      const netInput = grossInput - fee;
+
+      const balance = await readChildTokenBalance(
+        selectedWallet.address,
+        selectedToken.address,
+      );
+      if (grossInput > balance) {
+        throw new Error("Insufficient input-token balance in this child wallet.");
+      }
+
+      const params = new URLSearchParams({
+        tokenIn: selectedToken.address,
+        tokenOut: outputToken.address,
+        amount: netInput.toString(),
+      });
+      const response = await fetch(`/api/ekubo/quote?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok || !data?.success || !data?.quote) {
+        throw new Error(data?.error || "Ekubo could not provide a trade quote.");
+      }
+
+      const quote = data.quote as Quote;
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      if (
+        !Number.isSafeInteger(quote.quote_timestamp) ||
+        !quote.quote_timestamp ||
+        quote.quote_timestamp < nowSeconds - 30 ||
+        quote.quote_timestamp > nowSeconds + 5
+      ) {
+        throw new Error("The Ekubo quote is stale, future-dated, or has no timestamp. Request a fresh quote.");
+      }
+
+      const output = BigInt(quote.total_calculated);
+      const minimumOutput = output * (10000n - slippageBps) / 10000n;
+      if (minimumOutput <= 0n || minimumOutput > MAX_U128) {
+        throw new Error("The minimum output is outside the supported range.");
+      }
+
+      const routes = encodeRoutes(
+        quote,
+        selectedToken.address,
+        outputToken.address,
+        netInput,
+      );
+
+      const deadline = BigInt(quote.quote_timestamp + 30);
+      const calls: Call[] = [
+        managerCall("execute_trade", [
+          String(selectedWallet.id),
+          selectedToken.address,
+          outputToken.address,
+          grossInput.toString(),
+          minimumOutput.toString(),
+          deadline.toString(),
+          ...routes,
+        ]),
+      ];
+
+      await submit(calls);
+      setMessage("Trade confirmed. The 0.5% service fee was handled by the child wallet.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Trade failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const fieldClass = "mt-2 w-full rounded-xl border border-white/10 bg-[#0B1525] px-3 py-3 text-sm text-white outline-none focus:border-[#C7A45A]/60";
+  const buttonClass = "rounded-xl bg-[#C7A45A] px-5 py-3 text-sm font-bold text-[#101A2A] disabled:cursor-not-allowed disabled:opacity-40";
+
+  if (!account?.address) return null;
+
+  return (
+    <section className="mt-5 rounded-2xl border border-white/[0.09] bg-[#111D30] p-5 sm:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="font-bold">
+            {section === "Overview" ? "Create a child wallet" : `${section} assets`}
+          </h3>
+          <p className="mt-1 text-xs text-slate-500">
+            {section === "Overview"
+              ? "Create an isolated wallet controlled by your connected account."
+              : "Transactions require your connected Starknet wallet signature."}
+          </p>
+        </div>
+        <span className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] text-slate-400">
+          Starknet Mainnet
+        </span>
+      </div>
+
+      {section === "Overview" && (
+        <div className="mt-5">
+          <button className={buttonClass} disabled={busy} onClick={createWallet}>
+            {busy ? "Please wait..." : "Create child wallet"}
+          </button>
+          <p className="mt-3 text-xs leading-5 text-slate-500">
+            Wallet creation is an on-chain transaction. Your wallet will ask you to approve it.
+          </p>
+        </div>
+      )}
+
+      {["Deposit", "Withdraw", "Trade"].includes(section) && (
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <label className="text-xs font-semibold text-slate-400">
+            Child wallet
+            <select className={fieldClass} value={walletId} onChange={(event) => setWalletId(event.target.value)}>
+              <option value="">Choose wallet</option>
+              {wallets.map((item) => (
+                <option key={item.id} value={String(item.id)}>
+                  Wallet {item.id} · {item.address.slice(0, 8)}…{item.address.slice(-6)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="text-xs font-semibold text-slate-400">
+            {section === "Trade" ? "Input token" : "Token"}
+            <select className={fieldClass} value={tokenAddress} onChange={(event) => setTokenAddress(event.target.value)}>
+              <option value="">Choose token</option>
+              {tokens.map((item) => (
+                <option key={item.address} value={item.address}>
+                  {item.symbol} — {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {section === "Trade" && (
+            <label className="text-xs font-semibold text-slate-400">
+              Output token
+              <select className={fieldClass} value={outputAddress} onChange={(event) => setOutputAddress(event.target.value)}>
+                <option value="">Choose output token</option>
+                {tokens.filter((item) => item.address.toLowerCase() !== tokenAddress.toLowerCase()).map((item) => (
+                  <option key={item.address} value={item.address}>
+                    {item.symbol} — {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <label className="text-xs font-semibold text-slate-400">
+            {section === "Trade" ? "Gross trade amount (includes 0.5% fee)" : "Amount"}
+            <input className={fieldClass} inputMode="decimal" placeholder="0.0" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          </label>
+
+          {section === "Trade" && (
+            <label className="text-xs font-semibold text-slate-400">
+              Slippage tolerance (%)
+              <input className={fieldClass} inputMode="decimal" value={slippage} onChange={(event) => setSlippage(event.target.value)} />
+            </label>
+          )}
+
+          <div className="sm:col-span-2">
+            <button
+              className={buttonClass}
+              disabled={busy || !wallets.length || !tokens.length}
+              onClick={section === "Deposit" ? deposit : section === "Withdraw" ? withdraw : trade}
+            >
+              {busy ? "Waiting for transaction..." : section === "Deposit" ? "Approve and deposit" : section === "Withdraw" ? "Withdraw to main wallet" : "Get quote and trade"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {section === "Activity" && (
+        <PortfolioActivity owner={account?.address ?? ""} />
+      )}
+
+      {message && (
+        <div className="mt-5 rounded-xl border border-white/10 bg-[#0B1525] p-4">
+          <p className="text-sm leading-6 text-slate-200">{message}</p>
+          {transactionHash && (
+            <a
+              className="mt-2 inline-block break-all text-xs font-semibold text-[#D6B66C] underline"
+              href={`https://voyager.online/tx/${transactionHash}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              View transaction on Voyager
+            </a>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

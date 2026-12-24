@@ -367,7 +367,7 @@ export default function HomepageRedesign() {
           <div className="relative">
             <p className="kubofun-ecosystem-eyebrow text-[10px] font-bold uppercase tracking-[0.22em] text-[#D8B66C]">The KuboFun ecosystem</p>
             <div className="mt-8 flex items-center gap-3">
-              <span className="kubofun-ecosystem-mark flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#C7A45A]/35 bg-white p-0.5"><Image src="/kubofun-logo.png" alt="KuboFun logo" width={96} height={96} unoptimized className="h-full w-full object-contain" /></span>
+              <span className="kubofun-ecosystem-mark flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#C7A45A]/35 p-0.5"><Image src="/kubofun-logo-transparent.png" alt="KuboFun logo" width={96} height={96} unoptimized className="h-full w-full object-contain" /></span>
               <div>
                 <p className="kubofun-ecosystem-wordmark text-2xl font-black tracking-tight">KUBO<span className="kubofun-ecosystem-fun text-[#E2C47D]">FUN</span></p>
                 <p className="kubofun-ecosystem-tagline mt-0.5 text-xs text-slate-300">Launch · Discover · Trade</p>

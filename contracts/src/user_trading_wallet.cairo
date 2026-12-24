@@ -1,0 +1,373 @@
+use starknet::{
+    ContractAddress, get_block_timestamp, get_caller_address, get_contract_address,
+};
+use ekubo::interfaces::core::{ICoreDispatcher, ICoreDispatcherTrait, ILocker, SwapParameters};
+use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
+use ekubo::interfaces::router::Swap;
+use ekubo::components::util::{
+    call_core_with_callback, consume_callback_data, handle_delta, serialize,
+};
+use ekubo::math::muldiv::muldiv;
+use ekubo::math::swap::is_price_increasing;
+use ekubo::math::ticks::{max_sqrt_ratio, min_sqrt_ratio};
+use ekubo::types::i129::i129;
+
+// Mainnet-only constants. Constructor callers cannot redirect fees or choose
+// a different Core contract.
+const KUBOFUN_TREASURY: felt252 =
+    0x01190c9b2a84d7cca6ff8acedccf05f9a3d0132cf550e752a3d3b857bab0f9aa;
+const EKUBO_CORE: felt252 =
+    0x00000005dd3D2F4429AF886cD1a3b08289DBcEa99A294197E9eB43b0e0325b4b;
+const SERVICE_FEE_BPS: u128 = 50;
+const BPS_DENOMINATOR: u256 = 10_000;
+
+#[derive(Drop, Serde)]
+struct VaultSwapRequest {
+    routes: Array<Swap>,
+    input_token: ContractAddress,
+    output_token: ContractAddress,
+    net_input: u128,
+}
+
+#[derive(Copy, Drop, Serde)]
+struct VaultSwapResult {
+    input_spent: u128,
+    output_received: u128,
+}
+
+#[starknet::interface]
+pub trait IUserTradingWallet<TContractState> {
+    fn withdraw(ref self: TContractState, token: ContractAddress, amount: u128);
+    fn execute_trade(
+        ref self: TContractState,
+        input_token: ContractAddress,
+        output_token: ContractAddress,
+        gross_input: u128,
+        min_output: u128,
+        deadline: u64,
+        routes: Array<Swap>,
+    ) -> u128;
+    fn get_owner(self: @TContractState) -> ContractAddress;
+    fn get_treasury(self: @TContractState) -> ContractAddress;
+    fn get_manager(self: @TContractState) -> ContractAddress;
+}
+
+#[starknet::contract]
+pub mod UserTradingWallet {
+    use core::num::traits::Zero;
+    use core::option::OptionTrait;
+    use core::traits::TryInto;
+    use starknet::storage::{StoragePointerReadAccess, StoragePointerWriteAccess};
+    use super::{
+        call_core_with_callback, consume_callback_data, get_block_timestamp,
+        get_caller_address, get_contract_address, handle_delta, i129,
+        is_price_increasing, max_sqrt_ratio, min_sqrt_ratio, muldiv,
+        serialize, ContractAddress, ICoreDispatcher, ICoreDispatcherTrait,
+        IERC20Dispatcher, IERC20DispatcherTrait, ILocker, Swap, SwapParameters,
+        VaultSwapRequest, VaultSwapResult, IUserTradingWallet,
+        BPS_DENOMINATOR, EKUBO_CORE, KUBOFUN_TREASURY, SERVICE_FEE_BPS,
+    };
+
+    #[storage]
+    pub struct Storage {
+        owner: ContractAddress,
+        manager: ContractAddress,
+        treasury: ContractAddress,
+        core: ICoreDispatcher,
+        entered: bool,
+    }
+
+    #[event]
+    #[derive(Drop, starknet::Event)]
+    pub enum Event {
+        Withdrawn: Withdrawn,
+        TradeExecuted: TradeExecuted,
+    }
+
+    #[derive(Drop, starknet::Event)]
+    pub struct Withdrawn {
+        token: ContractAddress,
+        amount: u128,
+    }
+
+    #[derive(Drop, starknet::Event)]
+    pub struct TradeExecuted {
+        input_token: ContractAddress,
+        output_token: ContractAddress,
+        gross_input: u128,
+        service_fee: u128,
+        net_input: u128,
+        output_received: u128,
+    }
+
+    #[constructor]
+    fn constructor(
+        ref self: ContractState,
+        owner: ContractAddress,
+        manager: ContractAddress,
+    ) {
+        assert(!owner.is_zero(), 'OWNER_ZERO');
+        assert(!manager.is_zero(), 'MANAGER_ZERO');
+        let treasury: ContractAddress =
+            KUBOFUN_TREASURY.try_into().expect('TREASURY_ADDRESS');
+        let core_address: ContractAddress =
+            EKUBO_CORE.try_into().expect('CORE_ADDRESS');
+        self.owner.write(owner);
+        self.manager.write(manager);
+        self.treasury.write(treasury);
+        self.core.write(ICoreDispatcher { contract_address: core_address });
+        self.entered.write(false);
+    }
+
+    fn only_manager(self: @ContractState) {
+        assert(get_caller_address() == self.manager.read(), 'ONLY_MANAGER');
+    }
+
+    fn enter(ref self: ContractState) {
+        assert(!self.entered.read(), 'REENTRANCY');
+        self.entered.write(true);
+    }
+
+    fn exit(ref self: ContractState) {
+        self.entered.write(false);
+    }
+
+    fn fee_for(gross_input: u128) -> u128 {
+        let fee = muldiv(
+            gross_input.into(), SERVICE_FEE_BPS.into(), BPS_DENOMINATOR, false,
+        ).expect('FEE_MATH');
+        fee.try_into().expect('FEE_OVERFLOW')
+    }
+
+    #[abi(embed_v0)]
+    impl TradingVaultImpl of IUserTradingWallet<ContractState> {
+        fn withdraw(ref self: ContractState, token: ContractAddress, amount: u128) {
+            only_manager(@self);
+            assert(!token.is_zero() && amount > 0, 'INVALID_WITHDRAWAL');
+            enter(ref self);
+
+            let dispatcher = IERC20Dispatcher { contract_address: token };
+            let vault = get_contract_address();
+            let owner = self.owner.read();
+            let vault_before = dispatcher.balanceOf(vault);
+            let owner_before = dispatcher.balanceOf(owner);
+            assert(vault_before >= amount.into(), 'INSUFFICIENT_BALANCE');
+            assert(dispatcher.transfer(owner, amount.into()), 'WITHDRAW_TRANSFER_FAILED');
+
+            let vault_after = dispatcher.balanceOf(vault);
+            let owner_after = dispatcher.balanceOf(owner);
+            assert(vault_before - vault_after == amount.into(), 'WITHDRAW_SPEND_MISMATCH');
+            assert(owner_after >= owner_before, 'WITHDRAW_RECEIVE_MISMATCH');
+            assert(
+                owner_after - owner_before == amount.into(),
+                'WITHDRAW_TAX_UNSUPPORTED',
+            );
+
+            self.emit(Withdrawn { token, amount });
+            exit(ref self);
+        }
+
+        fn execute_trade(
+            ref self: ContractState,
+            input_token: ContractAddress,
+            output_token: ContractAddress,
+            gross_input: u128,
+            min_output: u128,
+            deadline: u64,
+            routes: Array<Swap>,
+        ) -> u128 {
+            only_manager(@self);
+            assert(!input_token.is_zero() && !output_token.is_zero(), 'TOKEN_ZERO');
+            assert(input_token != output_token, 'SAME_TOKEN');
+            assert(gross_input > 0 && min_output > 0, 'TRADE_AMOUNT_ZERO');
+            assert(deadline >= get_block_timestamp(), 'TRADE_EXPIRED');
+            assert(routes.len() > 0, 'NO_ROUTES');
+            enter(ref self);
+
+            let service_fee = fee_for(gross_input);
+            // Floor rounding is intentional. A trade whose fee rounds to zero
+            // is rejected rather than silently trading without the service fee.
+            assert(service_fee > 0, 'TRADE_TOO_SMALL_FOR_FEE');
+            assert(service_fee < gross_input, 'FEE_EXCEEDS_INPUT');
+            let net_input = gross_input - service_fee;
+
+            let input_dispatcher = IERC20Dispatcher { contract_address: input_token };
+            let treasury_address = self.treasury.read();
+            let treasury_dispatcher = IERC20Dispatcher { contract_address: input_token };
+            let vault = get_contract_address();
+            let input_before_fee = input_dispatcher.balanceOf(vault);
+            let treasury_before_fee = treasury_dispatcher.balanceOf(treasury_address);
+            assert(input_before_fee >= gross_input.into(), 'INSUFFICIENT_INPUT_BALANCE');
+            assert(
+                input_dispatcher.transfer(treasury_address, service_fee.into()),
+                'FEE_TRANSFER_FAILED',
+            );
+
+            let input_after_fee = input_dispatcher.balanceOf(vault);
+            let treasury_after_fee = treasury_dispatcher.balanceOf(treasury_address);
+            assert(
+                input_before_fee - input_after_fee == service_fee.into(),
+                'FEE_SPEND_MISMATCH',
+            );
+            assert(treasury_after_fee >= treasury_before_fee, 'TREASURY_BALANCE');
+            assert(
+                treasury_after_fee - treasury_before_fee == service_fee.into(),
+                'FEE_RECEIPT_MISMATCH',
+            );
+
+            let output_dispatcher = IERC20Dispatcher { contract_address: output_token };
+            let output_before = output_dispatcher.balanceOf(vault);
+            let request = VaultSwapRequest {
+                routes,
+                input_token,
+                output_token,
+                net_input,
+            };
+            let result: VaultSwapResult =
+                call_core_with_callback(self.core.read(), @request);
+
+            assert(result.input_spent == net_input, 'INPUT_NOT_FULLY_SPENT');
+            assert(result.output_received >= min_output, 'MIN_OUTPUT_NOT_MET');
+
+            let input_after_swap = input_dispatcher.balanceOf(vault);
+            assert(input_after_fee >= input_after_swap, 'INPUT_BALANCE_INCREASED');
+            assert(
+                input_after_fee - input_after_swap == net_input.into(),
+                'INPUT_SPEND_MISMATCH',
+            );
+            let output_after = output_dispatcher.balanceOf(vault);
+            assert(output_after >= output_before, 'OUTPUT_BALANCE_DECREASED');
+            assert(
+                output_after - output_before >= min_output.into(),
+                'NET_OUTPUT_TOO_LOW',
+            );
+            assert(
+                output_after - output_before == result.output_received.into(),
+                'OUTPUT_ACCOUNTING',
+            );
+
+            self.emit(TradeExecuted {
+                input_token,
+                output_token,
+                gross_input,
+                service_fee,
+                net_input,
+                output_received: result.output_received,
+            });
+            exit(ref self);
+            result.output_received
+        }
+
+        fn get_owner(self: @ContractState) -> ContractAddress {
+            self.owner.read()
+        }
+
+        fn get_treasury(self: @ContractState) -> ContractAddress {
+            self.treasury.read()
+        }
+
+        fn get_manager(self: @ContractState) -> ContractAddress {
+            self.manager.read()
+        }
+    }
+
+    #[abi(embed_v0)]
+    impl ILockerImpl of ILocker<ContractState> {
+        fn locked(ref self: ContractState, id: u32, data: Span<felt252>) -> Span<felt252> {
+            // Accept callbacks only during an authorized trade.
+            assert(self.entered.read(), 'UNEXPECTED_CALLBACK');
+            let core = self.core.read();
+            let request: VaultSwapRequest = consume_callback_data(core, data);
+            let mut routes = request.routes;
+            let output_dispatcher =
+                IERC20Dispatcher { contract_address: request.output_token };
+            let output_before = output_dispatcher.balanceOf(get_contract_address());
+            let mut total_input: u256 = 0;
+
+            while let Option::Some(swap) = routes.pop_front() {
+                let mut route = swap.route;
+                assert(route.len() > 0, 'EMPTY_ROUTE');
+                assert(swap.token_amount.token == request.input_token, 'ROUTE_INPUT_TOKEN');
+                assert(!swap.token_amount.amount.sign, 'EXACT_INPUT_REQUIRED');
+                assert(swap.token_amount.amount.mag > 0, 'ROUTE_INPUT_ZERO');
+
+                let first_input = swap.token_amount.amount.mag;
+                let mut current_token = request.input_token;
+                let mut current_amount = swap.token_amount.amount;
+
+                while let Option::Some(node) = route.pop_front() {
+                    let is_token1 = if current_token == node.pool_key.token1 {
+                        true
+                    } else {
+                        assert(current_token == node.pool_key.token0, 'ROUTE_TOKEN_MISMATCH');
+                        false
+                    };
+
+                    let mut sqrt_ratio_limit = node.sqrt_ratio_limit;
+                    if sqrt_ratio_limit.is_zero() {
+                        sqrt_ratio_limit = if is_price_increasing(false, is_token1) {
+                            max_sqrt_ratio()
+                        } else {
+                            min_sqrt_ratio()
+                        };
+                    }
+
+                    let delta = core.swap(
+                        node.pool_key,
+                        SwapParameters {
+                            amount: current_amount,
+                            is_token1,
+                            sqrt_ratio_limit,
+                            skip_ahead: node.skip_ahead,
+                        },
+                    );
+
+                    let (input_delta, output_delta, next_token) = if is_token1 {
+                        (delta.amount1, delta.amount0, node.pool_key.token0)
+                    } else {
+                        (delta.amount0, delta.amount1, node.pool_key.token1)
+                    };
+
+                    assert(!input_delta.sign, 'NEGATIVE_INPUT_DELTA');
+                    assert(input_delta.mag == current_amount.mag, 'PARTIAL_HOP_INPUT');
+                    assert(output_delta.sign && output_delta.mag > 0, 'NO_HOP_OUTPUT');
+
+                    current_token = next_token;
+                    current_amount = -output_delta;
+                }
+
+                assert(current_token == request.output_token, 'ROUTE_OUTPUT_TOKEN');
+                assert(!current_amount.sign && current_amount.mag > 0, 'OUTPUT_DELTA_INVALID');
+
+                handle_delta(
+                    core,
+                    request.output_token,
+                    i129 { mag: current_amount.mag, sign: true },
+                    get_contract_address(),
+                );
+                handle_delta(
+                    core,
+                    request.input_token,
+                    i129 { mag: first_input, sign: false },
+                    get_contract_address(),
+                );
+                total_input += first_input.into();
+            }
+
+            assert(total_input == request.net_input.into(), 'SPLIT_INPUT_SUM');
+
+            // Measure the actual tokens received by the vault. This permits an
+            // output-side transfer tax only when net received still clears min_output.
+            let output_after = output_dispatcher.balanceOf(get_contract_address());
+            assert(output_after >= output_before, 'OUTPUT_BALANCE_DECREASED');
+            let actual_output: u128 =
+                (output_after - output_before).try_into().expect('OUTPUT_OVERFLOW');
+
+            let result = VaultSwapResult {
+                input_spent: total_input.try_into().expect('INPUT_SUM_OVERFLOW'),
+                output_received: actual_output,
+            };
+            serialize(@result).span()
+        }
+    }
+}

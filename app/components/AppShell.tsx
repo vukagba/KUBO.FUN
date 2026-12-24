@@ -61,7 +61,7 @@ function GlobalSidebar() {
       className="fixed left-0 top-0 z-[80] hidden h-screen w-[220px] flex-col border-r border-white/[0.08] bg-[#0D192A]/95 px-4 py-5 backdrop-blur-xl md:flex"
     >
       <Link href="/" title="KuboFun home" className="mb-8 flex h-12 shrink-0 items-center gap-3 px-1">
-        <span className="kubofun-brand-mark flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#C7A45A]/35 p-0.5"><Image src="/kubofun-logo-transparent.svg" alt="KuboFun logo" width={96} height={96} unoptimized className="h-full w-full object-contain" /></span>
+        <span className="kubofun-brand-mark flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#C7A45A]/35 p-0.5"><Image src="/kubofun-logo-transparent.png" alt="KuboFun logo" width={96} height={96} unoptimized className="h-full w-full object-contain" /></span>
         <span className="kubofun-brand-wordmark whitespace-nowrap px-2 py-1 text-lg font-extrabold tracking-tight text-[var(--foreground)]">KUBO<span className="text-[#B58A3B]">FUN</span></span>
       </Link>
 
@@ -109,6 +109,13 @@ function GlobalSidebar() {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
             <path d="M4 19V5m0 14h16" />
             <path d="m7 14 4-4 3 3 5-7" />
+          </svg>
+        </SidebarLink>
+
+        <SidebarLink href="/portfolio-treasury" label="Portfolio & Treasury" active={activeLink("/portfolio-treasury")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="M3 10h18M8 15h3" />
           </svg>
         </SidebarLink>
 
@@ -279,13 +286,20 @@ function GlobalSearch() {
 }
 
 function AppShellContent({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+
+  // The Portfolio and Treasury Manager is a separate application surface.
+  if (pathname === "/portfolio-treasury" || pathname.startsWith("/portfolio-treasury/")) {
+    return <>{children}</>;
+  }
+
   return (
     <>
       <GlobalSidebar />
 
       <div className="min-h-screen md:pl-[220px]">
         <header className="sticky top-0 z-[90] flex h-[68px] items-center justify-end gap-2 border-b border-[#A98743]/20 bg-[#101A2A]/90 px-4 backdrop-blur-xl sm:px-6">
-          <Link href="/" className="mr-auto flex items-center gap-1.5 md:hidden"><Image src="/kubofun-logo-transparent.svg" alt="" width={36} height={36} unoptimized className="kubofun-mobile-brand-mark h-9 w-9 shrink-0" /><span className="kubofun-mobile-brand-wordmark text-sm font-black text-[var(--foreground)] max-[359px]:hidden">KUBO<span className="text-[#B58A3B]">FUN</span></span></Link>
+          <Link href="/" className="mr-auto flex items-center gap-1.5 md:hidden"><Image src="/kubofun-logo-transparent.png" alt="" width={36} height={36} unoptimized className="kubofun-mobile-brand-mark h-9 w-9 shrink-0" /><span className="kubofun-mobile-brand-wordmark text-sm font-black text-[var(--foreground)] max-[359px]:hidden">KUBO<span className="text-[#B58A3B]">FUN</span></span></Link>
           <GlobalSearch />
           <ThemeToggle />
           <div className="relative z-[100] shrink-0">
