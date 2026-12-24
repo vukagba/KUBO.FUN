@@ -54,9 +54,10 @@ pub trait IRestrictedChildAccount<TContractState> {
     fn get_owner(self: @TContractState) -> ContractAddress;
     fn get_treasury(self: @TContractState) -> ContractAddress;
     fn get_manager(self: @TContractState) -> ContractAddress;
-    fn set_session(ref self: TContractState, public_key: felt252, expires_at: u64, max_per_trade: u128, daily_limit: u128);
+    fn set_session(ref self: TContractState, public_key: felt252, expires_at: u64);
     fn revoke_session(ref self: TContractState);
-    fn set_token_allowed(ref self: TContractState, token: ContractAddress, allowed: bool);
+    fn set_token_allowed(ref self: TContractState, token: ContractAddress, allowed: bool, max_per_trade: u128, daily_limit: u128);
+    fn get_token_policy(self: @TContractState, token: ContractAddress) -> (bool, u128, u128);
     fn get_session_public_key(self: @TContractState) -> felt252;
     fn get_session_expiry(self: @TContractState) -> u64;
     fn get_wallet_id(self: @TContractState) -> u32;
@@ -93,8 +94,8 @@ pub mod RestrictedChildAccount {
         wallet_id: u32,
         session_public_key: felt252,
         session_expiry: u64,
-        max_per_trade: u128,
-        daily_limit: u128,
+        max_per_trade: Map<ContractAddress, u128>,
+        daily_limit: Map<ContractAddress, u128>,
         spent_today: Map<(ContractAddress, u64), u128>,
         allowed_tokens: Map<ContractAddress, bool>,
     }
@@ -130,8 +131,6 @@ pub mod RestrictedChildAccount {
         wallet_id: u32,
         session_public_key: felt252,
         session_expiry: u64,
-        max_per_trade: u128,
-        daily_limit: u128,
     ) {
         assert(!owner.is_zero(), 'OWNER_ZERO');
         assert(!manager.is_zero(), 'MANAGER_ZERO');
@@ -145,12 +144,9 @@ pub mod RestrictedChildAccount {
         self.core.write(ICoreDispatcher { contract_address: core_address });
         assert(session_public_key != 0, 'SESSION_KEY_ZERO');
         assert(session_expiry > get_block_timestamp(), 'SESSION_EXPIRY');
-        assert(max_per_trade > 0 && daily_limit >= max_per_trade, 'SESSION_LIMITS');
         self.wallet_id.write(wallet_id);
         self.session_public_key.write(session_public_key);
         self.session_expiry.write(session_expiry);
-        self.max_per_trade.write(max_per_trade);
-        self.daily_limit.write(daily_limit);
         self.entered.write(false);
     }
 
@@ -228,10 +224,12 @@ pub mod RestrictedChildAccount {
             let now = get_block_timestamp();
             assert(now < self.session_expiry.read(), 'SESSION_EXPIRED');
             assert(self.allowed_tokens.read(input_token) && self.allowed_tokens.read(output_token), 'TOKEN_NOT_ALLOWED');
-            assert(gross_input <= self.max_per_trade.read(), 'TRADE_OVER_LIMIT');
+            let max_per_trade = self.max_per_trade.read(input_token);
+            let daily_limit = self.daily_limit.read(input_token);
+            assert(max_per_trade > 0 && daily_limit >= max_per_trade, 'TOKEN_LIMITS_NOT_SET');
+            assert(gross_input <= max_per_trade, 'TRADE_OVER_LIMIT');
             let day = now / 86_400;
             let spent = self.spent_today.read((input_token, day));
-            let daily_limit = self.daily_limit.read();
             assert(spent <= daily_limit && gross_input <= daily_limit - spent, 'DAILY_LIMIT');
             self.spent_today.write((input_token, day), spent + gross_input);
             assert(!input_token.is_zero() && !output_token.is_zero(), 'TOKEN_ZERO');
@@ -327,15 +325,13 @@ pub mod RestrictedChildAccount {
             self.manager.read()
         }
 
-        fn set_session(ref self: ContractState, public_key: felt252, expires_at: u64, max_per_trade: u128, daily_limit: u128) {
+        fn set_session(ref self: ContractState, public_key: felt252, expires_at: u64) {
             only_owner(@self);
             assert(public_key != 0, 'SESSION_KEY_ZERO');
             assert(expires_at > get_block_timestamp(), 'SESSION_EXPIRY');
             assert(max_per_trade > 0 && daily_limit >= max_per_trade, 'SESSION_LIMITS');
             self.session_public_key.write(public_key);
             self.session_expiry.write(expires_at);
-            self.max_per_trade.write(max_per_trade);
-            self.daily_limit.write(daily_limit);
         }
 
         fn revoke_session(ref self: ContractState) {
@@ -344,10 +340,22 @@ pub mod RestrictedChildAccount {
             self.session_expiry.write(0);
         }
 
-        fn set_token_allowed(ref self: ContractState, token: ContractAddress, allowed: bool) {
+        fn set_token_allowed(ref self: ContractState, token: ContractAddress, allowed: bool, max_per_trade: u128, daily_limit: u128) {
             only_owner(@self);
             assert(!token.is_zero(), 'TOKEN_ZERO');
+            if allowed {
+                assert(max_per_trade > 0 && daily_limit >= max_per_trade, 'TOKEN_LIMITS');
+                self.max_per_trade.write(token, max_per_trade);
+                self.daily_limit.write(token, daily_limit);
+            } else {
+                self.max_per_trade.write(token, 0);
+                self.daily_limit.write(token, 0);
+            };
             self.allowed_tokens.write(token, allowed);
+        }
+
+        fn get_token_policy(self: @ContractState, token: ContractAddress) -> (bool, u128, u128) {
+            (self.allowed_tokens.read(token), self.max_per_trade.read(token), self.daily_limit.read(token))
         }
 
         fn get_session_public_key(self: @ContractState) -> felt252 {
@@ -486,7 +494,10 @@ pub mod RestrictedChildAccount {
             let deadline: u64 = Serde::deserialize(ref calldata).expect('DEADLINE');
             assert(self.allowed_tokens.read(input_token), 'INPUT_NOT_ALLOWED');
             assert(self.allowed_tokens.read(output_token), 'OUTPUT_NOT_ALLOWED');
-            assert(gross_input > 0 && gross_input <= self.max_per_trade.read(), 'TRADE_OVER_LIMIT');
+            let max_per_trade = self.max_per_trade.read(input_token);
+            let daily_limit = self.daily_limit.read(input_token);
+            assert(max_per_trade > 0 && daily_limit >= max_per_trade, 'TOKEN_LIMITS_NOT_SET');
+            assert(gross_input > 0 && gross_input <= max_per_trade, 'TRADE_OVER_LIMIT');
             assert(min_output > 0 && deadline >= now, 'TRADE_BOUNDS');
 
             let tx_info = starknet::get_tx_info().unbox();
