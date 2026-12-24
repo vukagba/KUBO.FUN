@@ -823,14 +823,10 @@ function TokenDetailsContent() {
                     <span className="text-sm text-[#F4F0E6]">Price</span>
                     <strong className="text-sm">{displayedTokenPrice}</strong>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 gap-2">
                     <div className="rounded-lg bg-[#101A2A] p-3">
                       <p className="text-[10px] uppercase text-[#F4F0E6]">24h volume</p>
                       <p className="mt-1 text-sm font-bold">{displayedVolumeText}</p>
-                    </div>
-                    <div className="rounded-lg bg-[#101A2A] p-3">
-                      <p className="text-[10px] uppercase text-[#F4F0E6]">Liquidity</p>
-                      <p className="mt-1 text-sm font-bold">{compactUsd(ownLaunch ? token.liquidityUsd : dexLiquidity ?? token.liquidityUsd)}</p>
                     </div>
                   </div>
                   <ExternalTokenTrade
