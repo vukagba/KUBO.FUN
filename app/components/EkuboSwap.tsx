@@ -572,6 +572,9 @@ export default function EkuboSwap({
       ];
       const hash = await submitWalletTransaction(wallet, calls);
       setTxHash(hash);
+      setQuote(null);
+      setAmount("");
+      setQuoteLoading(false);
       setBalanceRefreshTick(value => value + 1);
       setMessage("Swap submitted. Waiting for Starknet confirmation.");
     } catch (error) {
@@ -841,7 +844,7 @@ export default function EkuboSwap({
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <input value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal" placeholder="0.0"
+                <input value={amount} onChange={e => { setAmount(e.target.value); setTxConfirmed(false); }} inputMode="decimal" placeholder="0.0"
                   className="min-w-0 flex-1 bg-transparent text-3xl font-medium outline-none placeholder:text-gray-300" />
                 {!inline ? renderTokenSelector("in") : (
                   <span className="rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold">{tokenInSymbol}</span>
