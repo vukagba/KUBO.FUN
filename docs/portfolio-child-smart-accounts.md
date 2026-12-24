@@ -43,17 +43,17 @@ This separation is required so the tool remains usable by everyone rather than o
 
 ## User authorization and public wallet compatibility
 
-The preferred owner-control path is a SNIP-9-style outside-execution entrypoint on each child account:
+The owner-control path is SNIP-9 outside execution, with a separate session-key transaction path:
 
 - At child creation, store the creating user's connected Starknet account address as the immutable child owner.
-- For owner actions (session creation/revocation, policy changes, and recovery), the user signs a typed outside-execution message in their own wallet. The signed message is bound to the child account, chain, permitted calls, nonce, and time window.
-- The child verifies that signature against the stored owner account's standard `is_valid_signature` interface during normal execution, not by making an external call from `__validate__`.
-- The child enforces a strict call allowlist for owner outside-execution calls and consumes a unique nonce before interactions. Prevent nested/reentrant outside execution.
-- The 24/7 session key uses the child account's own account-validation path and is limited to the trade entrypoint and on-chain spend policy.
-- At onboarding, detect whether the connected owner wallet exposes a compatible signature-verification interface and supports the required typed-data signing flow. If not, disable smart-account creation for that wallet with a clear explanation; do not silently weaken verification.
-- The Braavos platform admin account is not installed as the owner of public users' child accounts.
+- For owner actions (session creation/revocation, policy changes, and recovery), the user signs a SNIP-12 typed outside-execution message in their own wallet. The message binds the child account, chain, caller/relayer policy, calls, nonce, and execution time window.
+- The child account's `execute_from_outside_v2` entrypoint checks the typed-data hash and calls the stored owner's standard `is_valid_signature(hash, signature)` interface during normal execution. It must not make an external contract call from `__validate__`.
+- The child enforces a strict owner-call allowlist, consumes a unique outside-execution nonce, enforces the time window and caller restriction, and prevents nested/reentrant outside execution.
+- The 24/7 session key uses the child account's own account-validation path. It may call only the dedicated trade entrypoint, with route, token, amount, expiry, and rolling-spend checks enforced on-chain.
+- At onboarding, detect whether the connected owner wallet exposes compatible signature verification and typed-data signing. If not, disable smart-account creation for that wallet with a clear explanation; do not silently weaken verification.
+- Braavos is the platform owner/admin, but is not installed as every public user's child-account owner. It has no backdoor to user funds.
 
-SNIP-9 is the ecosystem's outside-execution mechanism for signed actions submitted by a relayer. SNIP-12 typed data binds the signed message to an account and chain. Use the exact interface/version supported by the chosen Cairo dependencies and test against Braavos and other supported wallets before enabling them.
+Important: SNIP-9 is the outside-execution mechanism; it is not itself a session-key system. SNIP-X remains a draft reference for restricted sessions. The account must implement and test the exact SNIP-9 revision and SNIP-12 typed-data encoding supported by the selected Cairo dependencies and wallet clients. Test with Braavos and at least one other supported public wallet before enabling creation.
 
 ## Required account model
 
