@@ -13,7 +13,6 @@ const KUBO_TOKEN_ADDRESS = "0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619
 const STRK_TOKEN_ADDRESS = KUBO_CHAIN_CONFIG.mainnet.strk;
 import TokenSelect from "./TokenSelect";
 import PortfolioActions from "./PortfolioActions";
-import SmartAccountActions from "./SmartAccountActions";
 import PortfolioBulkActions from "./PortfolioBulkActions";
 import PortfolioActivity from "./PortfolioActivity";
 import {
@@ -520,13 +519,6 @@ export default function PortfolioTreasuryPage() {
                     onConfirmed={() => setPortfolioRefresh((value) => value + 1)}
                   />
                 )}
-
-                {section === "Overview" ? (
-                  <SmartAccountActions
-                    tokens={tokens}
-                    onConfirmed={() => setPortfolioRefresh((value) => value + 1)}
-                  />
-                ) : null}
 
                 <section className="mt-5 rounded-2xl border border-white/[0.09] bg-[#111D30] p-5 sm:p-7">
                   <div className="flex flex-wrap items-center justify-between gap-3">
