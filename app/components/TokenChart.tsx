@@ -304,12 +304,12 @@ export default function TokenChart({
         <div>
           <h2 className="text-xl font-bold text-[#F4F0E6]">Price chart</h2>
           <p className="mt-1 text-xs text-slate-400">
-            {isKuboPool ? `Live KuboFun Ekubo pool history · ${quoteAsset} / USD` : "Trading chart powered by DEX Screener."}
+            {isKuboPool ? "Verified KuboFun pool · USD per token" : "Trading chart powered by DEX Screener."}
           </p>
         </div>
         {isDirectToken && (
           <div className="text-right">
-            <p className="text-xs text-slate-400">Latest trade price</p>
+            <p className="text-xs text-slate-400">Pool spot price</p>
             <p className="mt-1 text-lg font-bold text-[#F4F0E6]">{latestLabel}</p>
           </div>
         )}
