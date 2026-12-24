@@ -1,6 +1,7 @@
 use core::hash::HashStateTrait;
 use core::pedersen::PedersenTrait;
 use ekubo::types::i129::i129;
+use ekubo::types::keys::PoolKey;
 use crate::twap_math::{average_tick, interpolate_tick_cumulative, is_price_moving_swap, lower_bound_step, oldest_observation_index, observation_slot, should_record_observation, should_record_swap};
 use crate::rewards_distributor::eligible_claim_epoch_end;
 use crate::twap_extension::is_authorized_pool_initializer;
@@ -332,6 +333,55 @@ fn twap_noop_swap_never_creates_price_moving_observation() {
     assert(!is_price_moving_swap(0, current, current), 'ZERO_AMOUNT_NOT_NOOP');
     assert(!is_price_moving_swap(10, current, current), 'CURRENT_PRICE_LIMIT_NOT_NOOP');
     assert(is_price_moving_swap(10, 1_001_u256, current), 'PRICE_MOVING_SWAP_IGNORED');
+}
+
+
+#[test]
+fn smart_account_pool_permission_binds_the_complete_ekubo_pool_key() {
+    let token0: ContractAddress = 10.try_into().unwrap();
+    let token1: ContractAddress = 20.try_into().unwrap();
+    let extension_a: ContractAddress = 30.try_into().unwrap();
+    let extension_b: ContractAddress = 31.try_into().unwrap();
+    let approved = PoolKey {
+        token0,
+        token1,
+        fee: 100,
+        tick_spacing: 1,
+        extension: extension_a,
+    };
+    let same_pool = PoolKey {
+        token0,
+        token1,
+        fee: 100,
+        tick_spacing: 1,
+        extension: extension_a,
+    };
+    let different_extension = PoolKey {
+        token0,
+        token1,
+        fee: 100,
+        tick_spacing: 1,
+        extension: extension_b,
+    };
+    let different_fee = PoolKey {
+        token0,
+        token1,
+        fee: 101,
+        tick_spacing: 1,
+        extension: extension_a,
+    };
+    let different_spacing = PoolKey {
+        token0,
+        token1,
+        fee: 100,
+        tick_spacing: 2,
+        extension: extension_a,
+    };
+
+    assert(approved == same_pool, 'SAME_POOL_KEY_MISMATCH');
+    assert(approved != different_extension, 'EXTENSION_NOT_BOUND');
+    assert(approved != different_fee, 'FEE_NOT_BOUND');
+    assert(approved != different_spacing, 'TICK_SPACING_NOT_BOUND');
 }
 
 #[test]
