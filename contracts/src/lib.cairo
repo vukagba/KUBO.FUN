@@ -7,6 +7,7 @@ pub mod twap_extension;
 pub mod twap_math;
 pub mod user_trading_wallet;
 pub mod portfolio_manager;
+pub mod session_policy;
 
 #[cfg(test)]
 mod tests;
