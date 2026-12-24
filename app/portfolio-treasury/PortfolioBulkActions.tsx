@@ -335,7 +335,7 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
       </div>
 
       <div className="mt-5 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-        <TokenSelect tokens={tokens} value={tokenAddress} onChange={(value) => { setTokenAddress(value); setPreviewReady(false); setMessage(""); }} label="Token" disabled={busy} />
+        <TokenSelect tokens={tokens} value={tokenAddress} onChange={(value) => { setTokenAddress(value); setAllocations({}); setGasReserve(""); setPreviewReady(false); setMessage(""); }} label="Token" disabled={busy} />
         {section === "Sweep" ? (
           <button className={buttonClass} disabled={busy || !selectedToken || !wallets.length} onClick={previewSweep}>
             {busy ? "Checking balances…" : "Check all child wallets"}
@@ -410,7 +410,7 @@ export default function PortfolioBulkActions({ section, tokens, wallets, onConfi
               <p className="text-sm font-semibold text-emerald-300">Ready for wallet approval</p>
               {mainBalance !== null && <p className="mt-1 text-xs text-slate-400">Main wallet balance: {formatAmount(mainBalance, decimalsForToken(selectedToken))} {selectedToken.symbol}</p>}
               <div className="mt-3 space-y-1">
-                {selectedAllocations.map(({ child, raw }) => <p key={child.id} className="text-xs text-slate-300">Wallet {child.id}: {formatAmount(raw, decimalsForToken(selectedToken))} {selectedToken.symbol}</p>)}
+                {selectedAllocations.map(({ child, raw }) => <p key={child.id} className="text-xs text-slate-300">Wallet {child.id}: {formatAmount(raw, decimalsForToken(selectedToken))} {selectedToken.symbol}{section === "Withdraw" && balances[child.id] !== undefined ? " · Available " + formatAmount(balances[child.id], decimalsForToken(selectedToken)) : ""}</p>)}
               </div>
               <button className={`${buttonClass} mt-4`} disabled={busy} onClick={section === "Deposit" ? executeDeposit : section === "Withdraw" ? executeWithdrawal : executeDistribution}>
                 {busy ? "Waiting for wallet…" : section === "Deposit" ? "Approve and deposit to all" : section === "Withdraw" ? "Approve all withdrawals" : "Approve and distribute"}
