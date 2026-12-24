@@ -267,6 +267,40 @@ export async function GET(request: Request) {
       throw new Error("Ekubo returned an invalid current token price.");
     }
 
+    // Sum the principal token amounts represented by each position in this exact pool.
+    // Ekubo ticks use sqrt(1.000001^tick); bounds and liquidity are returned by
+    // the pair positions endpoint, so this is pool-specific rather than chain-wide TVL.
+    let exactPoolLiquidityUsd = 0;
+    let hasLiquidityAmounts = false;
+    for (const position of matchingPositions) {
+      const lowerTick = Number(position.bounds?.lower);
+      const upperTick = Number(position.bounds?.upper);
+      const positionLiquidity = Number(BigInt(position.liquidity ?? "0"));
+      if (!Number.isFinite(lowerTick) || !Number.isFinite(upperTick) ||
+          !Number.isFinite(positionLiquidity) || positionLiquidity <= 0 || lowerTick >= upperTick) continue;
+
+      const sqrtLower = Math.sqrt(Math.pow(1.000001, lowerTick));
+      const sqrtUpper = Math.sqrt(Math.pow(1.000001, upperTick));
+      let amount0Raw = 0;
+      let amount1Raw = 0;
+      if (sqrtRatio <= sqrtLower) {
+        amount0Raw = positionLiquidity * (sqrtUpper - sqrtLower) / (sqrtLower * sqrtUpper);
+      } else if (sqrtRatio >= sqrtUpper) {
+        amount1Raw = positionLiquidity * (sqrtUpper - sqrtLower);
+      } else {
+        amount0Raw = positionLiquidity * (sqrtUpper - sqrtRatio) / (sqrtRatio * sqrtUpper);
+        amount1Raw = positionLiquidity * (sqrtRatio - sqrtLower);
+      }
+      const amount0 = amount0Raw / 10 ** tokenDecimals;
+      const amount1 = amount1Raw / 10 ** quoteDecimals;
+      const positionValueUsd = amount0 * currentPrice + amount1 * quoteUsdPrice;
+      if (Number.isFinite(positionValueUsd) && positionValueUsd >= 0) {
+        exactPoolLiquidityUsd += positionValueUsd;
+        hasLiquidityAmounts = true;
+      }
+    }
+    if (!hasLiquidityAmounts || !Number.isFinite(exactPoolLiquidityUsd)) exactPoolLiquidityUsd = 0;
+
     const end = Math.floor(Date.now() / 1000);
 
     // Ekubo currently rejects 5-minute candles over a 24-hour range.
@@ -480,7 +514,7 @@ export async function GET(request: Request) {
           10 ** (tokenDecimals - quoteDecimals),
         quoteUsdPrice,
         priceCurrency: "USD",
-        liquidityUsd: null,
+        liquidityUsd: hasLiquidityAmounts ? exactPoolLiquidityUsd : null,
         volume24h,
         priceChange24h,
         tradeCount: exactPoolTradeCount24h,
