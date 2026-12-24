@@ -160,17 +160,33 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "This address is not a verified KuboFun child smart account." }, { status: 409 });
     }
 
-    const [ownerResult, publicKeyResult, expiryResult] = await Promise.all([
+    const managerAddress = normalizeAddress(process.env.NEXT_PUBLIC_PORTFOLIO_SMART_ACCOUNT_MANAGER_ADDRESS);
+    if (!managerAddress) {
+      return NextResponse.json({ error: "Smart-account manager is not configured yet." }, { status: 503 });
+    }
+
+    const [ownerResult, publicKeyResult, expiryResult, managerResult, walletIdResult] = await Promise.all([
       provider.callContract({ contractAddress: accountAddress, entrypoint: "get_owner", calldata: [] }),
       provider.callContract({ contractAddress: accountAddress, entrypoint: "get_session_public_key", calldata: [] }),
       provider.callContract({ contractAddress: accountAddress, entrypoint: "get_session_expiry", calldata: [] }),
+      provider.callContract({ contractAddress: accountAddress, entrypoint: "get_manager", calldata: [] }),
+      provider.callContract({ contractAddress: accountAddress, entrypoint: "get_wallet_id", calldata: [] }),
     ]);
+    const walletId = Number(BigInt(walletIdResult[0] ?? "0"));
+    const registeredWallet = await provider.callContract({
+      contractAddress: managerAddress,
+      entrypoint: "get_wallet",
+      calldata: [ownerAddress, String(walletId)],
+    });
 
     const onchainExpiry = BigInt(expiryResult[0] ?? "0");
     const expectedExpiry = BigInt(Math.floor(new Date(session.expires_at).getTime() / 1000));
     if (
       normalizeAddress(ownerResult[0]) !== ownerAddress ||
       normalizeFelt(publicKeyResult[0]) !== normalizeFelt(session.session_public_key) ||
+      normalizeAddress(managerResult[0]) !== managerAddress ||
+      !Number.isSafeInteger(walletId) || walletId < 1 ||
+      normalizeAddress(registeredWallet[0]) !== accountAddress ||
       onchainExpiry <= BigInt(nowSeconds) ||
       (onchainExpiry > expectedExpiry ? onchainExpiry - expectedExpiry : expectedExpiry - onchainExpiry) > 60n
     ) {
