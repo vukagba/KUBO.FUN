@@ -135,10 +135,12 @@ function TokenDetailsContent() {
   const [native24hChange, setNative24hChange] = useState<number | null>(null);
   const [kuboVolume24hUsd, setKuboVolume24hUsd] = useState<number | null>(null);
   const [kuboPoolPrice, setKuboPoolPrice] = useState<number | null>(null);
-  const handleKuboPoolMarketData = useCallback((data: { currentPrice: number | null; volume24h: number | null; priceChange24h: number | null }) => {
+  const [kuboPoolLiquidityUsd, setKuboPoolLiquidityUsd] = useState<number | null>(null);
+  const handleKuboPoolMarketData = useCallback((data: { currentPrice: number | null; volume24h: number | null; priceChange24h: number | null; liquidityUsd: number | null }) => {
     setKuboPoolPrice(data.currentPrice);
     setKuboVolume24hUsd(data.volume24h);
     setNative24hChange(data.priceChange24h);
+    setKuboPoolLiquidityUsd(data.liquidityUsd);
   }, []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -196,6 +198,7 @@ function TokenDetailsContent() {
       setNative24hChange(null);
       setKuboVolume24hUsd(null);
       setKuboPoolPrice(null);
+      setKuboPoolLiquidityUsd(null);
       return;
     }
 
@@ -226,12 +229,18 @@ function TokenDetailsContent() {
             ? Number(result.volume24h)
             : null
         );
+        setKuboPoolLiquidityUsd(
+          result?.liquidityUsd != null && Number.isFinite(Number(result.liquidityUsd))
+            ? Number(result.liquidityUsd)
+            : null
+        );
       })
       .catch(() => {
         if (!cancelled) {
           setNative24hChange(null);
           setKuboVolume24hUsd(null);
           setKuboPoolPrice(null);
+          setKuboPoolLiquidityUsd(null);
         }
       });
 
@@ -845,7 +854,7 @@ function TokenDetailsContent() {
                     </div>
                     <div className="rounded-lg bg-[#101A2A] p-3">
                       <p className="text-[10px] uppercase text-[#F4F0E6]">Liquidity</p>
-                      <p className="mt-1 text-sm font-bold">{compactUsd(ownLaunch ? token.liquidityUsd : dexLiquidity ?? token.liquidityUsd)}</p>
+                      <p className="mt-1 text-sm font-bold">{compactUsd(ownLaunch ? kuboPoolLiquidityUsd ?? token.liquidityUsd : dexLiquidity ?? token.liquidityUsd)}</p>
                     </div>
                   </div>
                   <ExternalTokenTrade
