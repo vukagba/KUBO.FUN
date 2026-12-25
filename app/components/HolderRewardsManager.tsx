@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { rpcFetch, friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import type { Call } from "@starknet-io/types-js";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
@@ -106,7 +107,7 @@ export default function HolderRewardsManager({
 
   const loadDistributorState = useCallback(async () => {
     if (!factoryAddress || !positionId) return;
-    const provider = new RpcProvider({ nodeUrl: RPC_URL });
+    const provider = new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch });
     const result = await provider.callContract({
       contractAddress: factoryAddress,
       entrypoint: "get_rewards_distributor",
@@ -168,7 +169,7 @@ export default function HolderRewardsManager({
     window.addEventListener("kubo-fee-allocation-updated", refresh);
     void loadDistributorState()
       .catch((error) => {
-        if (active) setMessage(error instanceof Error ? error.message : "Could not load holder reward status.");
+        if (active) setMessage(friendlyMessage(error, "Could not load holder reward status."));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -200,7 +201,7 @@ export default function HolderRewardsManager({
     setSaving(true);
     setMessage("");
     try {
-      const provider = new RpcProvider({ nodeUrl: RPC_URL });
+      const provider = new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch });
       const [pendingData, epochData] = await Promise.all([
         provider.callContract({
           contractAddress: distributor,
@@ -277,7 +278,7 @@ export default function HolderRewardsManager({
       window.dispatchEvent(new Event("kubo-holder-rewards-updated"));
       await loadDistributorState();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not submit holder distribution.");
+      setMessage(friendlyMessage(error, "Could not submit holder distribution.", true));
     } finally {
       setSaving(false);
     }

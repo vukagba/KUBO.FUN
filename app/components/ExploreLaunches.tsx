@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import VerifiedBadge from "@/app/components/VerifiedBadge";
 import Link from "next/link";
 type FactoryLaunch = {
@@ -67,7 +68,7 @@ export default function ExploreLaunches() {
       }
       setLaunches(data.launches);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load KuboFun launches.");
+      setError(friendlyMessage(err, "Unable to load KuboFun launches."));
     } finally {
       setLoading(false);
       setRefreshing(false);

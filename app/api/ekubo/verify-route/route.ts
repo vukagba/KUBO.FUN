@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { RpcProvider, transaction } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { getKuboLaunchQuote } from "@/lib/kubo/launch-quote";
@@ -174,7 +175,7 @@ export async function POST(request: Request) {
     }
 
     const encoded = encodeSwaps(quote, tokenIn, tokenOut, amountToSwap);
-    const provider = new RpcProvider({ nodeUrl: RPC_URL });
+    const provider = new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch });
     const routerCall = {
       contractAddress: ROUTER,
       entrypoint: "quote_multi_multihop_swap",
@@ -333,7 +334,7 @@ export async function GET(request: Request) {
     }
 
     const encoded = encodeSwaps(quote, tokenIn, tokenOut, BigInt(amount));
-    const provider = new RpcProvider({ nodeUrl: RPC_URL });
+    const provider = new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch });
     const call = { contractAddress: ROUTER, entrypoint: "quote_multi_multihop_swap", calldata: encoded.calldata };
     const [routerResult, latestResult, rpcBlockNumber] = await Promise.all([
       provider.callContract(call, quote.block_number),

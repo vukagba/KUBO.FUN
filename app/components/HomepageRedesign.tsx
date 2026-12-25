@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import VerifiedBadge from "@/app/components/VerifiedBadge";
 import Image from "next/image";
 import Link from "next/link";
@@ -284,7 +285,7 @@ export default function HomepageRedesign() {
         setRecentLoading(false);
       } catch (error) {
         if (!active || controller.signal.aborted) return;
-        setLaunchError(error instanceof Error ? error.message : "Could not load KuboFun homepage data.");
+        setLaunchError(friendlyMessage(error, "Could not load KuboFun homepage data."));
         setLaunchLoading(false);
         setStatsLoading(false);
         setRecentLoading(false);

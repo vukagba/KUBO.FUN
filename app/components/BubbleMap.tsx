@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 
 type Transfer = {
   fromAddress: string;
@@ -306,7 +307,7 @@ export default function BubbleMap({ tokenAddress, decimals, symbol }: Props) {
         setProgress(cacheIsFresh ? "Loaded saved holder history." : "Transfer-history scan finished.");
       } catch (err) {
         if (!controller.signal.aborted) {
-          setError(err instanceof Error ? err.message : "Could not build the holder list.");
+          setError(friendlyMessage(err, "Could not build the holder list."));
         }
       } finally {
         if (!controller.signal.aborted) setLoading(false);

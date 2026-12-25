@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { rpcFetch, friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { submitWalletTransaction, waitForSuccessfulTransaction } from "@/lib/starknet/wallet-transactions";
@@ -49,7 +50,7 @@ export default function HolderRewardsClaim({
       setClaimable(0n);
       return;
     }
-    const provider = new RpcProvider({ nodeUrl: RPC_URL });
+    const provider = new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch });
     const distributorResult = await provider.callContract({
       contractAddress: factoryAddress,
       entrypoint: "get_rewards_distributor",
@@ -77,7 +78,7 @@ export default function HolderRewardsClaim({
     window.addEventListener("kubo-holder-rewards-updated", refresh);
     void loadClaimable()
       .catch((error) => {
-        if (active) setMessage(error instanceof Error ? error.message : "Could not load holder rewards.");
+        if (active) setMessage(friendlyMessage(error, "Could not load holder rewards."));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -105,11 +106,11 @@ export default function HolderRewardsClaim({
         entry_point: "claim_next_batch",
         calldata: [rewardToken, "50"],
       }]);
-      await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: RPC_URL }), transactionHash);
+      await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch }), transactionHash);
       setMessage(`Claim batch confirmed: ${transactionHash}. If rewards remain, claim again to continue through older epochs.`);
       await loadClaimable();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not claim holder rewards.");
+      setMessage(friendlyMessage(error, "Could not claim holder rewards.", true));
     } finally {
       setClaiming(false);
     }

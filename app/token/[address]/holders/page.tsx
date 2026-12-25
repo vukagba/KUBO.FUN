@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -77,7 +78,7 @@ export default function TokenHoldersPage() {
       .then(setData)
       .catch((cause) => {
         if (!controller.signal.aborted) {
-          setError(cause instanceof Error ? cause.message : "Could not load holders.");
+          setError(friendlyMessage(cause, "Could not load holders."));
         }
       })
       .finally(() => {

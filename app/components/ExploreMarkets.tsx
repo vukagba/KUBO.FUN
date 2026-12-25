@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import VerifiedBadge from "@/app/components/VerifiedBadge";
 import Link from "next/link";
 
@@ -230,7 +231,7 @@ export default function ExploreMarkets({
         setSourceCount(activeMarketFeeds + (launchData?.success && launches.length > 0 ? 1 : 0));
         if (!marketData.success && !launchData?.success) setError("Market sources did not return token data.");
       } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "Could not load Starknet markets.");
+        if (active) setError(friendlyMessage(cause, "Could not load Starknet markets."));
       } finally {
         if (active) setLoading(false);
       }

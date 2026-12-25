@@ -1,4 +1,5 @@
 import { RpcProvider, hash } from "starknet";
+import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
 
@@ -214,7 +215,7 @@ export async function getKuboLaunchQuote(
     throw new Error("Trade amount is outside Ekubo's supported exact-input range.");
   }
 
-  const provider = new RpcProvider({ nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl });
+  const provider = new RpcProvider({ nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl, baseFetch: rpcFetch });
   const launches = await getFactoryLaunches(provider);
 
   const inputLaunch = launches.find((launch) => launch.token === tokenIn);

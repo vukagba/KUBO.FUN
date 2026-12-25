@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { RpcProvider, hash } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 
@@ -108,7 +109,7 @@ export async function GET() {
 
   try {
     const rpcUrl = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
-    const provider = new RpcProvider({ nodeUrl: rpcUrl });
+    const provider = new RpcProvider({ nodeUrl: rpcUrl, baseFetch: rpcFetch });
     const strkTokenAddress =
       "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
     const startBlockValue = process.env.KUBO_FACTORY_START_BLOCK;

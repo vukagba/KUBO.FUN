@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import VerifiedBadge from "@/app/components/VerifiedBadge";
 
 type Launch = {
@@ -56,7 +57,7 @@ export default function MetricsPage() {
         }));
         if (active) { setLaunches(rows); setPoolStats(stats); }
       } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "KuboFun metrics could not be loaded.");
+        if (active) setError(friendlyMessage(cause, "KuboFun metrics could not be loaded."));
       } finally {
         if (active) setLoading(false);
       }

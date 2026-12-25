@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { NextRequest, NextResponse } from "next/server";
 import { RpcProvider, type TypedData } from "starknet";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -193,7 +194,7 @@ export async function POST(request: NextRequest) {
 
       try {
         const provider = new RpcProvider({
-          nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl,
+          nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl, baseFetch: rpcFetch,
         });
         const valid = await provider.verifyMessageInStarknet(
           typedData,

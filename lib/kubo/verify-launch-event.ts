@@ -1,4 +1,5 @@
 import { RpcProvider, hash } from "starknet";
+import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 
 const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
@@ -48,7 +49,7 @@ export async function verifyKuboLaunchEvent(input: {
     throw new Error("KUBO_FACTORY_START_BLOCK is not configured correctly.");
   }
 
-  const provider = new RpcProvider({ nodeUrl: RPC_URL });
+  const provider = new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch });
   const receipt = await provider.getTransactionReceipt(transactionHash);
   const receiptData = receipt as unknown as {
     block_number?: number;

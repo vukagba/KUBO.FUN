@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import {
   CandlestickSeries,
   ColorType,
@@ -138,7 +139,7 @@ export default function TokenChart({
         setError("");
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Could not load Ekubo chart data.");
+          setError(friendlyMessage(err, "Could not load Ekubo chart data."));
         }
       } finally {
         if (!cancelled && firstLoad) {
@@ -149,7 +150,7 @@ export default function TokenChart({
     }
 
     void loadCandles();
-    const refresh = window.setInterval(() => void loadCandles(), 15000);
+    const refresh = window.setInterval(() => void loadCandles(), 60000);
 
     return () => {
       cancelled = true;

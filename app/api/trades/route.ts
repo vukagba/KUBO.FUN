@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
@@ -135,7 +136,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const provider = new RpcProvider({ nodeUrl: network.rpcUrl });
+    const provider = new RpcProvider({ nodeUrl: network.rpcUrl, baseFetch: rpcFetch });
 
     const [extensionResult, decimalsResult] = await Promise.all([
       provider.callContract({

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { NextRequest, NextResponse } from "next/server";
 import { RpcProvider, type TypedData } from "starknet";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -63,7 +64,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "This sign-in request belongs to a different app domain." }, { status: 401 });
     }
 
-    const provider = new RpcProvider({ nodeUrl: RPC_URL });
+    const provider = new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch });
     let signatureValid = false;
     try {
       signatureValid = await provider.verifyMessageInStarknet(

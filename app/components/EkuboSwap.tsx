@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { rpcFetch, friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import VerifiedBadge, { KUBO_TOKEN } from "@/app/components/VerifiedBadge";
 import { RpcProvider } from "starknet";
 import type { Call } from "@starknet-io/types-js";
@@ -406,7 +407,7 @@ export default function EkuboSwap({
       } catch (error) {
         if (!controller.signal.aborted) {
           setQuote(null);
-          setQuoteError(error instanceof Error ? error.message : "Quote failed.");
+          setQuoteError(friendlyMessage(error, "Quote failed."));
         }
       } finally {
         if (!controller.signal.aborted) setQuoteLoading(false);
@@ -418,7 +419,7 @@ export default function EkuboSwap({
   useEffect(() => {
     if (!txHash) return;
     let active = true;
-    const provider = new RpcProvider({ nodeUrl: RPC_URL });
+    const provider = new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch });
     provider.waitForTransaction(txHash, { retryInterval: 3000 })
       .then(receipt => {
         if (!active) return;
@@ -438,7 +439,7 @@ export default function EkuboSwap({
   useEffect(() => {
     if (!account?.address || !tokenIn) { setBalances({}); return; }
     let active = true;
-    const provider = new RpcProvider({ nodeUrl: RPC_URL });
+    const provider = new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch });
     const addresses = Array.from(new Set([tokenIn.address, tokenOut?.address ?? "", STRK].filter(Boolean)));
     Promise.all(addresses.map(async address => {
       const data = await provider.callContract({
@@ -454,7 +455,7 @@ export default function EkuboSwap({
   }, [account?.address, tokenIn, tokenOut, balanceRefreshTick]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setBalanceRefreshTick(value => value + 1), 15000);
+    const timer = window.setInterval(() => setBalanceRefreshTick(value => value + 1), 45000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -494,7 +495,7 @@ export default function EkuboSwap({
     try {
       assertMainnetAccount(account);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Switch your wallet to Starknet Mainnet before swapping.");
+      setMessage(friendlyMessage(error, "Switch your wallet to Starknet Mainnet before swapping.", true));
       return;
     }
     if (!tokenIn || !tokenOut || !quote || inputAmount <= 0n || outputAmount <= 0n) {
@@ -522,7 +523,7 @@ export default function EkuboSwap({
 
     setBusy(true);
     try {
-      const provider = new RpcProvider({ nodeUrl: RPC_URL });
+      const provider = new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch });
       const [inputDust, outputDust] = await Promise.all([
         provider.callContract({ contractAddress: tokenIn.address, entrypoint: "balance_of", calldata: [ROUTER] }),
         provider.callContract({ contractAddress: tokenOut.address, entrypoint: "balance_of", calldata: [ROUTER] }),
@@ -570,7 +571,7 @@ export default function EkuboSwap({
       setBalanceRefreshTick(value => value + 1);
       setMessage("Swap submitted. Waiting for Starknet confirmation.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Swap could not be submitted.");
+      setMessage(friendlyMessage(error, "Swap could not be submitted.", true));
     } finally {
       setBusy(false);
     }
@@ -657,7 +658,7 @@ export default function EkuboSwap({
       setTokenSearch("");
       setMessage(`Loaded ${resolved.name} (${resolved.symbol}). A live Ekubo route is still required to trade it.`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Token address could not be resolved.");
+      setMessage(friendlyMessage(error, "Token address could not be resolved."));
     } finally {
       setResolvingToken(false);
     }

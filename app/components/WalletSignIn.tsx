@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useMemo, useState } from "react";
+import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import { useRouter } from "next/navigation";
 import { walletV6, type TypedData } from "starknet";
 import { useWallet } from "./WalletProvider";
@@ -44,7 +45,7 @@ export default function WalletSignIn({ mode = "login", nextPath }: Props) {
     setMessage("");
     setConnectingWallet(selected.name);
     try { await connectWallet(selected); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to connect this wallet."); }
+    catch (cause) { setError(friendlyMessage(cause, "Unable to connect this wallet.")); }
     finally { setConnectingWallet(null); }
   }
 
@@ -102,7 +103,7 @@ export default function WalletSignIn({ mode = "login", nextPath }: Props) {
       router.replace(safeNextPath(nextPath ?? new URLSearchParams(window.location.search).get("next")));
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Wallet sign-in failed. Please try again.");
+      setError(friendlyMessage(cause, "Wallet sign-in failed. Please try again."));
       setMessage("");
     } finally {
       setBusy(false);

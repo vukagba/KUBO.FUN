@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useState } from "react";
+import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import Link from "next/link";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import WalletSignIn from "@/app/components/WalletSignIn";
@@ -32,7 +33,7 @@ export default function LoginPage() {
       if (signInError) throw signInError;
       setMessage("Check your inbox. We sent you a secure sign-in link.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to send the sign-in link.");
+      setError(friendlyMessage(err, "Unable to send the sign-in link."));
     } finally {
       setLoading(false);
     }

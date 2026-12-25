@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import VerifiedBadge from "@/app/components/VerifiedBadge";
 import Link from "next/link";
 import { useWallet } from "@/app/components/WalletProvider";
@@ -59,7 +60,7 @@ export default function CreatorDashboardPage() {
         const mine = (data.launches as Launch[]).filter((launch) => sameAddress(launch.creator, account.address));
         if (active) setLaunches(mine);
       } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "Creator launches could not be loaded.");
+        if (active) setError(friendlyMessage(cause, "Creator launches could not be loaded."));
       } finally {
         if (active) setLoading(false);
       }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import { CallData, byteArray, uint256, walletV6, type TypedData } from "starknet";
 import type { Call } from "@starknet-io/types-js";
 import { useWallet } from "./WalletProvider";
@@ -228,7 +229,7 @@ export default function CreateToken() {
         await connectWallet(wallets[0]);
         setError("Wallet connected. Click Launch Token again to continue.");
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not open your Starknet wallet.");
+        setError(friendlyMessage(err, "Could not open your Starknet wallet."));
       }
       return;
     }
@@ -295,7 +296,7 @@ export default function CreateToken() {
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Token launch failed.");
+      setError(friendlyMessage(err, "Token launch failed.", true));
     } finally {
       setLoading(false);
     }

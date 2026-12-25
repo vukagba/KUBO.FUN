@@ -1,4 +1,5 @@
 import { RpcProvider } from "starknet";
+import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 
 function normalizeAddress(value: string) {
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
     const address = normalizeAddress(url.searchParams.get("address") ?? "");
-    const provider = new RpcProvider({ nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl });
+    const provider = new RpcProvider({ nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl, baseFetch: rpcFetch });
 
     const [nameData, symbolData, decimalsData] = await Promise.all([
       provider.callContract({ contractAddress: address, entrypoint: "name", calldata: [] }, "latest"),

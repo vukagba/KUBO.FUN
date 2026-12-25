@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { rpcFetch, friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { submitWalletTransaction, waitForSuccessfulTransaction } from "@/lib/starknet/wallet-transactions";
@@ -72,7 +73,7 @@ export default function CreatorFeeSettings({
 
   const loadPendingBuyback = useCallback(async () => {
     if (!factoryAddress) return;
-    const provider = new RpcProvider({ nodeUrl: RPC_URL });
+    const provider = new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch });
     const routerResult = await provider.callContract({
       contractAddress: factoryAddress,
       entrypoint: "get_buyback_burner",
@@ -97,7 +98,7 @@ export default function CreatorFeeSettings({
   useEffect(() => {
     if (!factoryAddress || !positionId || !isCreator) return;
     let active = true;
-    const provider = new RpcProvider({ nodeUrl: RPC_URL });
+    const provider = new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch });
 
     async function loadSettings() {
       setLoading(true);
@@ -114,7 +115,7 @@ export default function CreatorFeeSettings({
         await loadPendingBuyback();
       } catch (error) {
         if (active) {
-          setMessage(error instanceof Error ? error.message : "Could not load creator fee settings.");
+          setMessage(friendlyMessage(error, "Could not load creator fee settings."));
         }
       } finally {
         if (active) setLoading(false);
@@ -159,12 +160,12 @@ export default function CreatorFeeSettings({
           String(burnBps),
         ],
       }]);
-      await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: RPC_URL }), transactionHash);
+      await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch }), transactionHash);
       setMessage(`Fee allocation confirmed: ${transactionHash}`);
       window.dispatchEvent(new Event("kubo-fee-allocation-updated"));
       await loadPendingBuyback();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not submit fee allocation.");
+      setMessage(friendlyMessage(error, "Could not submit fee allocation.", true));
     } finally {
       setSaving(false);
     }
@@ -183,12 +184,12 @@ export default function CreatorFeeSettings({
         entry_point: "collect_position_fees",
         calldata: [positionId],
       }]);
-      await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: RPC_URL }), transactionHash);
+      await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch }), transactionHash);
       setMessage(`LP fee collection confirmed: ${transactionHash}`);
       window.dispatchEvent(new Event("kubo-fee-allocation-updated"));
       await loadPendingBuyback();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not collect LP fees.");
+      setMessage(friendlyMessage(error, "Could not collect LP fees.", true));
     } finally {
       setCollecting(false);
     }
@@ -207,11 +208,11 @@ export default function CreatorFeeSettings({
         entry_point: "execute_buyback",
         calldata: [positionId],
       }]);
-      await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: RPC_URL }), transactionHash);
+      await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch }), transactionHash);
       setMessage(`Buyback-and-burn confirmed: ${transactionHash}`);
       await loadPendingBuyback();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not execute the pending buyback.");
+      setMessage(friendlyMessage(error, "Could not execute the pending buyback.", true));
     } finally {
       setBuyingBack(false);
     }
@@ -226,7 +227,7 @@ export default function CreatorFeeSettings({
     try {
       amount = parseRawAmount(buybackChunkAmount, quoteDecimals);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Invalid chunk amount.");
+      setMessage(friendlyMessage(error, "Invalid chunk amount."));
       return;
     }
     if (amount <= 0n || amount > pendingBuyback || amount > (1n << 128n) - 1n) {
@@ -241,11 +242,11 @@ export default function CreatorFeeSettings({
         entry_point: "execute_buyback_chunk",
         calldata: [positionId, amount.toString()],
       }]);
-      await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: RPC_URL }), transactionHash);
+      await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch }), transactionHash);
       setMessage(`Buyback chunk confirmed: ${transactionHash}`);
       await loadPendingBuyback();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not execute the buyback chunk.");
+      setMessage(friendlyMessage(error, "Could not execute the buyback chunk.", true));
     } finally {
       setBuyingBack(false);
     }

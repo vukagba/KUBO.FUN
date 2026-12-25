@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import { useWallet } from "./WalletProvider";
 
 type KuboTrade = {
@@ -80,7 +81,7 @@ export default function LaunchTradeHistory({
         setTrades(Array.isArray(result.trades) ? result.trades : []);
         setError("");
       } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "Could not load Ekubo trade history.");
+        if (active) setError(friendlyMessage(cause, "Could not load Ekubo trade history."));
       } finally {
         if (active && firstLoad) {
           setLoading(false);
@@ -90,7 +91,7 @@ export default function LaunchTradeHistory({
     }
 
     void loadTrades();
-    const timer = window.setInterval(() => void loadTrades(), 30_000);
+    const timer = window.setInterval(() => void loadTrades(), 60_000);
     return () => {
       active = false;
       window.clearInterval(timer);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { rpcFetch, friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import VerifiedBadge from "@/app/components/VerifiedBadge";
 import { RpcProvider } from "starknet";
 import { useWallet } from "../components/WalletProvider";
@@ -169,7 +170,7 @@ export default function PortfolioPage() {
         console.warn("Could not enrich portfolio USD prices:", priceError);
       }
 
-      const provider = new RpcProvider({ nodeUrl: RPC_URL });
+      const provider = new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch });
       const balances = await mapLimit<PortfolioToken, (PortfolioToken & { balance: bigint }) | null>(universe, 10, async (token) => {
         const result = await provider.callContract({
           contractAddress: token.address,
@@ -186,7 +187,7 @@ export default function PortfolioPage() {
       }));
       setLastUpdated(new Date());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load wallet balances.");
+      setError(friendlyMessage(err, "Could not load wallet balances."));
     } finally {
       setLoading(false);
     }

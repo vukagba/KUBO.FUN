@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -110,7 +111,7 @@ export default function AuthControl({ variant = "standalone" }: AuthControlProps
       if (error) throw error;
       setEmailMessage("Check your inbox. Your secure sign-in link is on its way.");
     } catch (error) {
-      setEmailError(error instanceof Error ? error.message : "Unable to send the sign-in link.");
+      setEmailError(friendlyMessage(error, "Unable to send the sign-in link."));
     } finally {
       setEmailLoading(false);
     }
@@ -128,7 +129,7 @@ export default function AuthControl({ variant = "standalone" }: AuthControlProps
       setModalOpen(false);
       router.refresh();
     } catch (error) {
-      setSignOutError(error instanceof Error ? error.message : "Unable to sign out.");
+      setSignOutError(friendlyMessage(error, "Unable to sign out."));
     } finally {
       setSigningOut(false);
     }

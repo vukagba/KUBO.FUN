@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import Link from "next/link";
 import { useWallet } from "@/app/components/WalletProvider";
 
@@ -26,7 +27,7 @@ export default function MyTradesPage() {
         if (!response.ok || !data?.success || !Array.isArray(data.launches)) throw new Error(data?.error || "KuboFun launch index is unavailable.");
         if (active) setLaunches(data.launches);
       } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "Could not load KuboFun activity.");
+        if (active) setError(friendlyMessage(cause, "Could not load KuboFun activity."));
       } finally {
         if (active) setLoading(false);
       }
