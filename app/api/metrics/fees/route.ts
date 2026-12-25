@@ -8,6 +8,7 @@ import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 
 type LaunchRow = {
   token_address: string;
+  token_decimals: number | string | null;
   token_symbol: string;
   quote_asset: string;
   quote_symbol: string;
@@ -103,7 +104,7 @@ export async function GET(request: NextRequest) {
       await Promise.all([
         supabase
           .from("kubo_factory_launches")
-          .select("token_address,token_symbol,quote_asset,quote_symbol,launch_fee_strk,current_price_usd,price_status,indexed_at")
+          .select("token_address,token_decimals,token_symbol,quote_asset,quote_symbol,launch_fee_strk,current_price_usd,price_status,indexed_at")
           .order("block_number", { ascending: true })
           .limit(10000),
         supabase
@@ -190,7 +191,14 @@ export async function GET(request: NextRequest) {
       const tokenIsToken0 = BigInt(tokenAddress) < BigInt(quoteAddress);
       const tokenRaw = rawBigInt(tokenIsToken0 ? row.token_fees_text : row.quote_fees_text);
       const quoteRaw = rawBigInt(tokenIsToken0 ? row.quote_fees_text : row.token_fees_text);
-      const tokenAmount = Number(tokenRaw) / 1e18;
+      const tokenDecimals = Number(launch.token_decimals);
+      if (!Number.isInteger(tokenDecimals) || tokenDecimals < 0 || tokenDecimals > 36) {
+        // Never silently assume 18 decimals: that would materially misstate
+        // token-denominated fees for tokens using another decimal scale.
+        missingCollectionPrices++;
+        continue;
+      }
+      const tokenAmount = Number(tokenRaw) / (10 ** tokenDecimals);
       const quoteDecimals = quoteAddress === usdcAddress ? 6 : 18;
       const quoteAmount = Number(quoteRaw) / (10 ** quoteDecimals);
       const tokenPrice = launch.price_status === "available"
