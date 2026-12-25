@@ -41,7 +41,7 @@ function retryDelay(response: Response, attempt: number): number {
 }
 
 export const isBusyError = (text: string) =>
-  /-32007|too many requests|method requested busy|\\b429\\b/i.test(text);
+  /-32007|too many requests|method requested busy|\b429\b/i.test(text);
 
 export async function rpcFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   let method = "";
