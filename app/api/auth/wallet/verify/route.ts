@@ -4,9 +4,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { RpcProvider, type TypedData } from "starknet";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isSameRequestOrigin } from "@/lib/security/request-origin";
+import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 
 const STARKNET_MAINNET = "SN_MAIN";
-const RPC_URL = "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
+const RPC_URL = process.env.STARKNET_RPC_URL || KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
 const ADDRESS_LIMIT = 1n << 251n;
 
 function normalizeAddress(value: unknown) {
