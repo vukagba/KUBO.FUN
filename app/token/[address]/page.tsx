@@ -198,6 +198,7 @@ function TokenDetailsContent() {
       token: address,
       quoteAsset: ownLaunch.quoteSymbol,
       interval: "300",
+      positionId: String(ownLaunch.positionId ?? ""),
     });
 
     fetch(`/api/kubo/pool?${query.toString()}`, { cache: "no-store" })
@@ -226,7 +227,7 @@ function TokenDetailsContent() {
     return () => {
       cancelled = true;
     };
-  }, [address, ownLaunch?.quoteSymbol]);
+  }, [address, ownLaunch?.quoteSymbol, ownLaunch?.positionId]);
 
   useEffect(() => {
     if (!address) {
@@ -341,7 +342,7 @@ function TokenDetailsContent() {
         let kuboPoolData: any = null;
         if (ownLaunchMatch?.quoteSymbol) {
           const poolResponse = await fetch(
-            `/api/kubo/pool?token=${encodeURIComponent(address)}&quoteAsset=${encodeURIComponent(ownLaunchMatch.quoteSymbol)}&interval=300`,
+            `/api/kubo/pool?token=${encodeURIComponent(address)}&quoteAsset=${encodeURIComponent(ownLaunchMatch.quoteSymbol)}&interval=300&positionId=${encodeURIComponent(String(ownLaunchMatch.positionId ?? ""))}`,
             { cache: "no-store", signal: AbortSignal.timeout(15000) },
           );
           kuboPoolData = await poolResponse.json().catch(() => null);
@@ -781,6 +782,7 @@ function TokenDetailsContent() {
                           tokenAddress={address}
                           tokenSymbol={token.symbol}
                           quoteAsset={ownLaunch.quoteSymbol}
+                          positionId={ownLaunch.positionId}
                         />
                       ) : (
                         <p className="py-8 text-center text-sm text-slate-400">
@@ -793,7 +795,7 @@ function TokenDetailsContent() {
                   {activeTab === "your-trades" && (
                     <div className="p-6">
                       {ownLaunch ? (
-                        <LaunchTradeHistory tokenAddress={address} tokenSymbol={token.symbol} quoteAsset={ownLaunch.quoteSymbol} view="wallet" />
+                        <LaunchTradeHistory tokenAddress={address} tokenSymbol={token.symbol} quoteAsset={ownLaunch.quoteSymbol} positionId={ownLaunch.positionId} view="wallet" />
                       ) : (
                         <p className="py-8 text-center text-sm text-slate-400">Wallet trade history is available for KuboFun launches.</p>
                       )}
@@ -803,7 +805,7 @@ function TokenDetailsContent() {
                   {activeTab === "top-traders" && (
                     <div className="p-6">
                       {ownLaunch ? (
-                        <LaunchTradeHistory tokenAddress={address} tokenSymbol={token.symbol} quoteAsset={ownLaunch.quoteSymbol} view="top-traders" />
+                        <LaunchTradeHistory tokenAddress={address} tokenSymbol={token.symbol} quoteAsset={ownLaunch.quoteSymbol} positionId={ownLaunch.positionId} view="top-traders" />
                       ) : (
                         <p className="py-8 text-center text-sm text-slate-400">Top trader rankings are available for KuboFun launches.</p>
                       )}
