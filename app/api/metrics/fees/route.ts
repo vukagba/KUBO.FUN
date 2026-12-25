@@ -48,6 +48,11 @@ function numeric(value: unknown): number | null {
  * integer string before conversion. Raw fee columns are integer base units.
  */
 function rawBigInt(value: string | number): bigint {
+  // JavaScript numbers cannot represent large integer base-unit values exactly.
+  // Refuse unsafe numeric inputs instead of silently publishing rounded fees.
+  if (typeof value === "number" && !Number.isSafeInteger(value)) {
+    throw new Error("Fee amount was returned as an imprecise number; refusing to report an inaccurate total.");
+  }
   const input = String(value).trim();
   if (/^[+-]?\d+$/.test(input)) return BigInt(input);
 
