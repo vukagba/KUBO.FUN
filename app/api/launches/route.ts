@@ -243,15 +243,14 @@ async function getLaunchesPayload() {
       );
     }
 
-    const visibleLaunches = launches.filter((launch) => normalizeAddress(launch.token) !== "0x3d81270cf581b79e34e0d30cc499d92a4c16bb47a6fa475416f068ddf3843cd");
     return {
       success: true,
       source: "kubo-direct-ekubo-factory-events",
       configured: true,
       network: "Starknet Mainnet",
-      count: visibleLaunches.length,
+      count: launches.length,
       skippedEvents,
-      launches: visibleLaunches,
+      launches,
       strk_usd_price: null,
     };
   } catch (error) {
