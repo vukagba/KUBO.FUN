@@ -123,8 +123,10 @@ function GlobalSearch() {
   const [search, setSearch] = useState("");
   const [tokens, setTokens] = useState<SearchToken[]>([]);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchLoaded, setSearchLoaded] = useState(false);
 
   useEffect(() => {
+    if (!searchOpen || searchLoaded) return;
     let active = true;
 
     Promise.allSettled([
@@ -158,12 +160,13 @@ function GlobalSearch() {
       }
 
       setTokens(Array.from(byAddress.values()));
+      setSearchLoaded(true);
     });
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [searchOpen, searchLoaded]);
 
   const matches = useMemo(() => {
     const query = search.trim().toLowerCase();
