@@ -92,7 +92,7 @@
             "string",
             "null"
           ],
-          "format": "uri"
+          "format": "uri-reference"
         },
         "description": {
           "type": [
@@ -195,4 +195,4 @@
       }
     }
   }
-}\n
+}
