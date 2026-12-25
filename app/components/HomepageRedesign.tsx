@@ -189,7 +189,7 @@ export default function HomepageRedesign() {
         // One lightweight verified pool-summary request supplies both the
         // market cards and the recent-trade strip. Full chart history stays
         // on the token detail page.
-        const statsResults = await mapWithConcurrency(factoryLaunches, 4, async (launch) => {
+        const statsResults = await mapWithConcurrency(factoryLaunches, 2, async (launch) => {
           try {
             const query = new URLSearchParams({
               token: launch.token,
