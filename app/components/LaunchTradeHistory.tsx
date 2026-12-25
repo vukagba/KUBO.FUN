@@ -52,11 +52,13 @@ export default function LaunchTradeHistory({
   tokenAddress,
   tokenSymbol,
   quoteAsset,
+  positionId,
   view = "trades",
 }: {
   tokenAddress: string;
   tokenSymbol: string;
   quoteAsset: "STRK" | "USDC";
+  positionId?: string | null;
   view?: TradeView;
 }) {
   const { account } = useWallet();
@@ -71,7 +73,7 @@ export default function LaunchTradeHistory({
     async function loadTrades() {
       try {
         if (firstLoad) setLoading(true);
-        const query = new URLSearchParams({ token: tokenAddress, quoteAsset });
+        const query = new URLSearchParams({ token: tokenAddress, quoteAsset, positionId: String(positionId ?? "") });
         const response = await fetch(`/api/trades?${query.toString()}`, { cache: "no-store" });
         const result = await response.json() as TradeResponse;
         if (!response.ok || !result.success) {
@@ -96,7 +98,7 @@ export default function LaunchTradeHistory({
       active = false;
       window.clearInterval(timer);
     };
-  }, [tokenAddress, quoteAsset]);
+  }, [tokenAddress, quoteAsset, positionId]);
 
   const walletTrades = account?.address
     ? trades.filter((trade) => trade.trader?.toLowerCase() === account.address.toLowerCase())
