@@ -21,8 +21,8 @@ type CollectionRow = {
   id: number;
   token_address: string;
   token_symbol: string | null;
-  token_fees: string;
-  quote_fees: string;
+  token_fees_text: string;
+  quote_fees_text: string;
   status: string;
   created_at: string;
   tx_hash: string | null;
@@ -108,7 +108,7 @@ export async function GET(request: NextRequest) {
           .limit(10000),
         supabase
           .from("kubo_fee_collection_history")
-          .select("id,position_id,token_address,token_symbol,token_fees::text,quote_fees::text,status,created_at,tx_hash")
+          .select("id,position_id,token_address,token_symbol,token_fees_text:token_fees::text,quote_fees_text:quote_fees::text,status,created_at,tx_hash")
           .eq("status", "confirmed")
           .order("created_at", { ascending: false })
           .limit(10000),
@@ -188,8 +188,8 @@ export async function GET(request: NextRequest) {
 
       const quoteAddress = normalizeAddress(launch.quote_asset);
       const tokenIsToken0 = BigInt(tokenAddress) < BigInt(quoteAddress);
-      const tokenRaw = rawBigInt(tokenIsToken0 ? row.token_fees : row.quote_fees);
-      const quoteRaw = rawBigInt(tokenIsToken0 ? row.quote_fees : row.token_fees);
+      const tokenRaw = rawBigInt(tokenIsToken0 ? row.token_fees_text : row.quote_fees_text);
+      const quoteRaw = rawBigInt(tokenIsToken0 ? row.quote_fees_text : row.token_fees_text);
       const tokenAmount = Number(tokenRaw) / 1e18;
       const quoteDecimals = quoteAddress === usdcAddress ? 6 : 18;
       const quoteAmount = Number(quoteRaw) / (10 ** quoteDecimals);
