@@ -130,8 +130,20 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error(
       "Kubofun scheduled trade indexing failed:",
-      error instanceof Error ? error.message : error,
+      error instanceof Error ? error.message : "Unknown indexer error",
     );
+
+    // Persist a failure marker so a silent scheduler/RPC failure is visible
+    // in the indexer state even when runtime log retention is limited.
+    if (lockUrl && key && owner) {
+      const failureUrl = new URL(lockUrl.toString());
+      failureUrl.searchParams.delete("or");
+      failureUrl.searchParams.set("lease_owner", `eq.${owner}`);
+      await patchState(failureUrl, key, {
+        last_error: "Trade indexer execution failed; inspect sanitized function logs.",
+        updated_at: new Date().toISOString(),
+      }).catch(() => null);
+    }
 
     return Response.json(
       {
