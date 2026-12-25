@@ -539,7 +539,6 @@ export default function CreateToken() {
                 </button>
               </div>
             ) : (
-            ) : (
               <div className="space-y-7 overflow-y-auto px-5 py-6 sm:px-7">
                 <button type="button" onClick={() => { setRecoveryMode(true); setError(""); setProfileSaved(false); }} className="w-full rounded-xl border border-[#D8B66C]/50 bg-white/5 px-4 py-3 text-left text-sm text-[#E5C47D] transition hover:bg-white/10">Already launched a token? <span className="font-medium">Recover its missing profile →</span></button>
                 <section className="space-y-4">
@@ -752,35 +751,7 @@ export default function CreateToken() {
                         {quoteAsset === "USDC" && <span className="ml-auto text-[#E5C47D]">✓</span>}
                       </button>
 
-                      <div
-                        aria-disabled="true"
-                        className="flex cursor-not-allowed items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] p-4 opacity-50"
-                      >
-                        <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-1">
-                          <img src="/tokens/sol.png" alt="Solana logo" className="h-full w-full rounded-full object-contain" />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block font-medium text-[#F4F0E6]">SOL</span>
-                          <span className="mt-1 block text-xs text-slate-400">Coming soon</span>
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                    <p className="mt-2 text-xs text-slate-400">
-                      STRK and native USDC launches use fixed quote-denominated opening values. The optional USD oracle never gates launches. SOL remains disabled until its Starknet token and Ekubo route are verified.
-                    </p>
-                    <p className="mt-2 text-xs leading-5 text-slate-300">
-                      STRK launch valuation: 50,000 STRK. USDC launch valuation: 2,300 USDC, using the 19 Dec 2026 reference rate of $0.046 per STRK.
-                    </p>
-                  </div>
 
-                  <div className="rounded-2xl border border-white/15 bg-white/5 p-4">
-                    <p className="text-sm text-slate-100">Fixed launch configuration</p>
-                    <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
-                      <div>
-                        <p className="text-xs text-slate-400">Total supply</p>
-                        <p className="mt-1 text-[#F4F0E6]">1,000,000,000</p>
-                      </div>
                       <div>
                         <p className="text-xs text-slate-400">Opening market cap</p>
                         <p className="mt-1 text-[#F4F0E6]">{quoteAsset === "STRK" ? "50,000 STRK" : "2,300 USDC"}</p>
