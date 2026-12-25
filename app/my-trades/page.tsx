@@ -28,14 +28,44 @@ export default function MyTradesPage() {
     if (!address) return;
     setLoading(true); setError(""); setData(null);
     try {
-      const [mine, list, launches] = await Promise.all(
-        [`/api/my-trades?wallet=${address}`, "/api/ekubo/tokens", "/api/launches"].map((url) => fetch(url, { cache: "no-store" }).then((r) => r.json())),
-      );
-      if (!mine.success) throw new Error(mine.error);
+      const get = async (query: string) => {
+        const body = await fetch(query, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+        if (!body?.success) throw new Error(body?.error || "Your trades could not be loaded. Please try again.");
+        return body;
+      };
+      const [list, launches] = await Promise.all(["/api/ekubo/tokens", "/api/launches"].map(get));
       const next: Record<string, Info> = {};
       for (const t of list.tokens ?? []) next[norm(t.address)] = { symbol: t.symbol, decimals: Number(t.decimals ?? 18), logo: t.logo_url, usd: Number(t.usd_price) || undefined };
       for (const l of launches.launches ?? []) next[norm(l.token)] = { ...next[norm(l.token)], symbol: l.symbol, decimals: 18, logo: l.logoUrl ?? next[norm(l.token)]?.logo };
-      setInfo(next); setData(mine);
+      setInfo(next);
+
+      // 1. Find the wallet's transactions, 2. read them a few at a time.
+      const base = `/api/my-trades?wallet=${address}`;
+      const found = new Map<string, number>();
+      let from = 0;
+      let incomplete = false;
+      for (const dir of ["out", "in"]) {
+        let cursor = "";
+        let pages = 0;
+        do {
+          const page = await get(`${base}&dir=${dir}&from=${from}&cursor=${encodeURIComponent(cursor)}`);
+          from = page.from;
+          for (const [tx, block] of page.found) found.set(tx, block);
+          cursor = page.cursor ?? "";
+        } while (cursor && ++pages < 40);
+        if (cursor) incomplete = true;
+      }
+      const hashes = [...found].sort((a, b) => b[1] - a[1]).map(([tx]) => tx);
+      if (hashes.length > 300) incomplete = true;
+      const trades: Trade[] = [];
+      for (let i = 0; i < Math.min(hashes.length, 300); i += 6) {
+        trades.push(...(await get(`${base}&tx=${hashes.slice(i, i + 6).join(",")}`)).trades);
+        trades.sort((a, b) => b.time - a.time);
+        setData({ trades: [...trades], balances: {}, incomplete });
+      }
+      const tokens = [...new Set(trades.map((t) => t.token))].slice(0, 20);
+      const { balances } = await get(`${base}&balances=${tokens.join(",")}`);
+      setData({ trades, balances, incomplete });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Your trades could not be loaded.");
     } finally {
@@ -87,13 +117,14 @@ export default function MyTradesPage() {
     <main className="kubofun-trade-page min-h-screen bg-[#101A2A] px-4 py-8 text-[#F4F0E6] sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl space-y-5">
         <header className="flex flex-wrap items-end justify-between gap-3">
-          <div><h1 className="text-3xl font-bold">My Trades</h1><p className="mt-1 text-sm text-slate-400">Your swaps, holdings and results since KuboFun’s first launch.</p></div>
+          <div><h1 className="text-3xl font-bold">My Trades</h1><p className="mt-1 text-sm text-slate-400">Your swaps, holdings and results from the last 30 days.</p></div>
           {address && <button className={button} onClick={() => void load()} disabled={loading}>{loading ? "Loading…" : "Refresh"}</button>}
         </header>
         {!address ? <p className={box}>Connect your wallet to see your trades.</p>
           : error ? <p className={box}>{error}</p>
-          : !data ? <p className={box}>Reading your wallet’s trades. This can take a minute…</p>
+          : !data ? <p className={box}>{loading ? "Reading your wallet’s trades. This can take a minute…" : "No trades found yet."}</p>
           : <>
+            {loading && <p className={box}>Still loading, so totals will change…</p>}
             {data.incomplete && <p className={box}>Your history is very long, so older trades are left out. Totals and results may be incomplete.</p>}
             <div className="grid gap-3 sm:grid-cols-3">
               <div className={box}><p className="text-xs text-slate-400">Trades</p><p className="text-2xl font-bold">{data.trades.length}</p></div>
@@ -128,7 +159,7 @@ export default function MyTradesPage() {
             <section className={`${box} overflow-x-auto`}>
               <div className="flex flex-wrap items-center gap-2">
                 {["ALL", "BUY", "SELL"].map((s) => <button key={s} onClick={() => setSide(s)} className={`${button} ${side === s ? "bg-[#D6B66C] text-[#101A2A]" : ""}`}>{s === "ALL" ? "All" : s === "BUY" ? "Buys" : "Sells"}</button>)}
-                <select value={days} onChange={(e) => setDays(Number(e.target.value))} className={`${button} bg-transparent`}><option value={0}>All time</option><option value={1}>Today (24h)</option><option value={7}>7 days</option><option value={30}>30 days</option></select>
+                <select value={days} onChange={(e) => setDays(Number(e.target.value))} className={`${button} bg-transparent`}><option value={0}>Last 30 days</option><option value={1}>Today (24h)</option><option value={7}>7 days</option></select>
                 <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search token" className={`${button} bg-transparent`} />
                 <button className={`${button} ml-auto`} onClick={download} disabled={!shown.length}>Download spreadsheet</button>
               </div>
