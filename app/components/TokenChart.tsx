@@ -66,9 +66,11 @@ function formatRelativeTime(timestamp: number) {
 export default function TokenChart({
   tokenAddress,
   quoteAsset,
+  positionId,
 }: {
   tokenAddress: string;
   quoteAsset?: "STRK" | "USDC" | null;
+  positionId?: string | null;
 }) {
   const [interval, setInterval] = useState<number>(300);
   const [candles, setCandles] = useState<Candle[]>([]);
@@ -111,6 +113,7 @@ export default function TokenChart({
           token: tokenAddress,
           quoteAsset: quoteAsset ?? "USDC",
           interval: String(interval),
+          positionId: String(positionId ?? ""),
         });
         const endpoint = "/api/kubo/pool";
         const response = await fetch(`${endpoint}?${query.toString()}`, {
@@ -156,7 +159,7 @@ export default function TokenChart({
       cancelled = true;
       window.clearInterval(refresh);
     };
-  }, [isDirectToken, isKuboPool, tokenAddress, quoteAsset, interval]);
+  }, [isDirectToken, isKuboPool, tokenAddress, quoteAsset, positionId, interval]);
 
   useEffect(() => {
     if (isDirectToken) return;
