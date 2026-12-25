@@ -46,6 +46,24 @@ type LayoutMode = "showcase" | "cards" | "list";
 const layoutOptions: Array<[LayoutMode, string]> = [["showcase", "Showcase"], ["cards", "Cards"], ["list", "List"]];
 const sortOptions = [["trending", "Trending"], ["volume", "Volume"], ["newest", "Newest"], ["mc", "MC"]] as const;
 
+async function mapWithConcurrency<T>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T) => Promise<void>,
+) {
+  let cursor = 0;
+  const workers = Array.from(
+    { length: Math.min(concurrency, items.length) },
+    async () => {
+      while (cursor < items.length) {
+        const index = cursor++;
+        await worker(items[index]);
+      }
+    },
+  );
+  await Promise.all(workers);
+}
+
 function Change({ value }: { value?: number | null }) {
   if (value == null) return <span className="text-slate-500">—</span>;
   return <span className={value < 0 ? "text-rose-500" : "text-emerald-500"}>{value > 0 ? "+" : ""}{value.toFixed(2)}%</span>;
@@ -198,13 +216,14 @@ export default function ExploreMarkets({
         }
 
         // Fill price and 24h volume for KuboFun launches from their own pools.
-        await Promise.all(launches.slice(0, 12).map(async (launch: any) => {
+        await mapWithConcurrency(launches.slice(0, 12), 3, async (launch: any) => {
           const row = merged.get(String(launch.token).toLowerCase());
           if (!row) return;
           const query = new URLSearchParams({
             token: row.address,
             quoteAsset: launch.quoteSymbol || "STRK",
             interval: "300",
+            summary: "1",
             positionId: String(launch.positionId ?? ""),
           });
           const stats = await fetch(`/api/kubo/pool?${query}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
@@ -227,7 +246,7 @@ export default function ExploreMarkets({
           if (typeof stats.priceChange24h === "number" && Number.isFinite(stats.priceChange24h)) {
             row.change24h = stats.priceChange24h;
           }
-        }));
+        });
 
         if (!active) return;
         const rows = Array.from(merged.values());
