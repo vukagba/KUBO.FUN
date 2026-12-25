@@ -109,7 +109,7 @@ function isKuboPoolKey(
   key: any,
   tokenAddress: string,
   quoteAddress: string,
-  extensionAddress: string,
+  extensionAddress: string | null,
 ) {
   try {
     return (
@@ -117,7 +117,7 @@ function isKuboPoolKey(
       normalizeAddress(key.token1) === normalizeAddress(quoteAddress) &&
       BigInt(key.fee) === KUBO_POOL_FEE_1_PERCENT &&
       Number(BigInt(key.tick_spacing)) === 1 &&
-      BigInt(key.extension) === BigInt(extensionAddress)
+      (!extensionAddress || BigInt(key.extension) === BigInt(extensionAddress))
     );
   } catch {
     return false;
@@ -176,6 +176,11 @@ export async function GET(request: Request) {
     );
     const quoteDecimals =
       quoteSymbol === "STRK" ? STRK_DECIMALS : USDC_DECIMALS;
+    const requestedPositionId = searchParams.get("positionId")?.trim() ?? "";
+
+    if (requestedPositionId && !/^(?:0x[0-9a-fA-F]+|[0-9]+)$/.test(requestedPositionId)) {
+      return Response.json({ success: false, error: "A valid KuboFun position ID is required." }, { status: 400 });
+    }
 
     const factoryAddress =
       process.env.KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
@@ -186,14 +191,12 @@ export async function GET(request: Request) {
       throw new Error("KuboFun factory address is not configured.");
     }
 
-    const extensionAddress = normalizeAddress(
-      await getFactoryTwapExtension(factoryAddress),
-    );
+    const expectedExtensionAddress = requestedPositionId
+      ? null
+      : normalizeAddress(await getFactoryTwapExtension(factoryAddress));
 
-    if (BigInt(extensionAddress) === 0n) {
-      throw new Error(
-        "KuboFun factory did not return a deployed TWAP extension.",
-      );
+    if (expectedExtensionAddress && BigInt(expectedExtensionAddress) === 0n) {
+      throw new Error("KuboFun factory did not return a deployed TWAP extension.");
     }
 
     const tokenDecimals = KUBO_LAUNCH_CONFIG.tokenDecimals;
@@ -225,12 +228,15 @@ export async function GET(request: Request) {
       : []
     ).filter((position: any) => {
       const state = position.pool_state;
+      const matchesPosition = !requestedPositionId ||
+        BigInt(position.id) === BigInt(requestedPositionId);
       return (
+        matchesPosition &&
         isKuboPoolKey(
           position.pool_key,
           tokenAddress,
           quoteAddress,
-          extensionAddress,
+          expectedExtensionAddress,
         ) &&
         state?.sqrt_ratio &&
         BigInt(state.sqrt_ratio) > 0n &&
@@ -250,6 +256,13 @@ export async function GET(request: Request) {
     }
 
     const pool = matchingPositions[0];
+    const extensionAddress = normalizeAddress(pool.pool_key.extension);
+    if (
+      expectedExtensionAddress &&
+      BigInt(extensionAddress) !== BigInt(expectedExtensionAddress)
+    ) {
+      throw new Error("The indexed KuboFun position does not match its factory extension.");
+    }
     const sqrtRatio =
       Number(BigInt(pool.pool_state.sqrt_ratio)) / Q128;
 
