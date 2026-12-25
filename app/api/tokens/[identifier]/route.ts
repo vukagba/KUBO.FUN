@@ -31,19 +31,15 @@ export async function GET(
     }
 
     const admin = createSupabaseAdminClient();
-    let query = admin
+    const launchQuery = admin
       .from("kubo_factory_launches")
       .select(
         "token_address,transaction_hash,block_number,creator_address,token_name,token_symbol,quote_asset,quote_symbol,position_id,token_decimals,price_status,initial_price_quote,initial_price_usd,current_price_quote,current_price_usd,indexed_at,updated_at",
       );
 
-    if (byAddress) {
-      query = query.eq("token_address", normalizeAddress(identifier));
-    } else {
-      query = query.ilike("token_symbol", identifier);
-    }
-
-    const { data, error } = await query.order("block_number", { ascending: false }).limit(2);
+    const { data, error } = byAddress
+      ? await launchQuery.eq("token_address", normalizeAddress(identifier)).order("block_number", { ascending: false }).limit(2)
+      : await launchQuery.eq("token_symbol", identifier.toUpperCase()).order("block_number", { ascending: false }).limit(2);
     if (error) throw error;
 
     if (!data?.length) {
