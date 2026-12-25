@@ -24,6 +24,17 @@ export default function MyTradesPage() {
   const [side, setSide] = useState("ALL");
   const [days, setDays] = useState(0);
   const [search, setSearch] = useState("");
+  const [nowSeconds, setNowSeconds] = useState(0);
+
+  useEffect(() => {
+    const updateNow = () => setNowSeconds(Date.now() / 1000);
+    const timeout = window.setTimeout(updateNow, 0);
+    const interval = window.setInterval(updateNow, 60_000);
+    return () => {
+      window.clearTimeout(timeout);
+      window.clearInterval(interval);
+    };
+  }, []);
 
   const load = useCallback(async () => {
     if (!address) return;
@@ -92,7 +103,7 @@ export default function MyTradesPage() {
 
   const meta = (token: string): Info => info[token] ?? { symbol: `${token.slice(0, 6)}…`, decimals: 18 };
   const units = (raw: string, token: string) => Number(raw) / 10 ** meta(token).decimals;
-  const since = days ? Date.now() / 1000 - days * 86_400 : 0;
+  const since = days ? nowSeconds - days * 86_400 : 0;
   const shown = (data?.trades ?? []).filter((t) => (side === "ALL" || t.side === side) && t.time >= since && meta(t.token).symbol.toLowerCase().includes(search.toLowerCase()));
 
   // Average-cost profit, per token and per money asset, oldest trade first.
