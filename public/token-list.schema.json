@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kubofun.app/token-list.schema.json",
+  "title": "KuboFun Starknet Token Registry",
+  "description": "Version 1 schema for token records verified from KuboFun factory launch events.",
+  "type": "object",
+  "required": [
+    "success",
+    "schema_version",
+    "chain",
+    "chain_id",
+    "count",
+    "limit",
+    "offset",
+    "tokens"
+  ],
+  "properties": {
+    "success": {
+      "const": true
+    },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "chain": {
+      "const": "starknet"
+    },
+    "chain_id": {
+      "const": "SN_MAIN"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "tokens": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/token"
+      }
+    }
+  },
+  "$defs": {
+    "token": {
+      "type": "object",
+      "required": [
+        "chain",
+        "chain_id",
+        "contract_address",
+        "name",
+        "symbol",
+        "decimals",
+        "metadata_version",
+        "metadata_updated_at",
+        "provenance",
+        "source"
+      ],
+      "properties": {
+        "chain": {
+          "const": "starknet"
+        },
+        "chain_id": {
+          "const": "SN_MAIN"
+        },
+        "contract_address": {
+          "type": "string",
+          "pattern": "^0x[0-9a-f]+$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "decimals": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 255
+        },
+        "logo_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "website": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "socials": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uri"
+            },
+            "telegram": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uri"
+            }
+          }
+        },
+        "metadata_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "metadata_updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "provenance": {
+          "type": "object",
+          "required": [
+            "verified",
+            "source",
+            "transaction_hash",
+            "block_number",
+            "creator_address"
+          ],
+          "properties": {
+            "verified": {
+              "const": true
+            },
+            "source": {
+              "type": "string"
+            },
+            "factory_address": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "transaction_hash": {
+              "type": "string"
+            },
+            "block_number": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "creator_address": {
+              "type": "string"
+            },
+            "quote_asset": {
+              "type": "string"
+            },
+            "quote_symbol": {
+              "type": "string"
+            },
+            "position_id": {
+              "type": "string"
+            },
+            "initial_tick": {
+              "type": "integer"
+            },
+            "token_supply_raw": {
+              "type": "string"
+            },
+            "token_amount_in_pool_raw": {
+              "type": "string"
+            },
+            "launch_fee_strk": {
+              "type": "string"
+            }
+          }
+        },
+        "source": {
+          "const": "KuboFun"
+        }
+      }
+    }
+  }
+}\n
