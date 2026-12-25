@@ -14,6 +14,7 @@ type FactoryLaunch = {
   creator: string;
   quoteAsset: string;
   quoteSymbol: "STRK" | "USDC";
+  positionId: string;
   transactionHash: string;
   blockNumber: number;
   logoUrl?: string | null;
@@ -196,6 +197,7 @@ export default function HomepageRedesign() {
               quoteAsset: launch.quoteSymbol || "USDC",
               interval: "300",
               summary: "1",
+              positionId: launch.positionId,
             });
             const response = await fetch(`/api/kubo/pool?${query.toString()}`, {
               cache: "no-store",
