@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kubofun.app/token-list.schema.json",
+  "title": "KuboFun Token Registry v1",
+  "type": "object",
+  "required": ["success", "registry", "registryVersion", "chainId", "count", "tokens"],
+  "properties": {
+    "success": { "const": true },
+    "registry": { "const": "KuboFun Token Registry" },
+    "registryVersion": { "const": 1 },
+    "chainId": { "const": "SN_MAIN" },
+    "count": { "type": "integer", "minimum": 0 },
+    "tokens": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["chainId", "address", "name", "symbol", "decimals", "provenance", "metadataVersion"],
+        "properties": {
+          "chainId": { "const": "SN_MAIN" },
+          "network": { "const": "Starknet Mainnet" },
+          "address": { "type": "string", "pattern": "^0x[0-9a-f]+$" },
+          "name": { "type": "string" },
+          "symbol": { "type": "string" },
+          "decimals": { "type": "integer", "minimum": 0, "maximum": 255 },
+          "logoURI": { "type": ["string", "null"], "format": "uri" },
+          "description": { "type": ["string", "null"] },
+          "website": { "type": ["string", "null"], "format": "uri" },
+          "socials": {
+            "type": "object",
+            "properties": {
+              "x": { "type": ["string", "null"], "format": "uri" },
+              "telegram": { "type": ["string", "null"], "format": "uri" }
+            }
+          },
+          "provenance": {
+            "type": "object",
+            "required": ["verified", "factoryLaunchTransaction", "blockNumber", "creator", "quoteAsset"],
+            "properties": {
+              "verified": { "const": true },
+              "factoryLaunchTransaction": { "type": "string" },
+              "blockNumber": { "type": "integer", "minimum": 0 },
+              "creator": { "type": "string" },
+              "quoteAsset": { "type": "string" },
+              "quoteSymbol": { "type": "string" },
+              "positionId": { "type": "string" }
+            }
+          },
+          "market": { "type": "object" },
+          "metadataVersion": { "type": "integer", "minimum": 1 },
+          "updatedAt": { "type": ["string", "null"], "format": "date-time" }
+        }
+      }
+    }
+  }
+}
