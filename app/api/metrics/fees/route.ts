@@ -21,8 +21,8 @@ type CollectionRow = {
   id: number;
   token_address: string;
   token_symbol: string | null;
-  token_fees: string | number;
-  quote_fees: string | number;
+  token_fees: string;
+  quote_fees: string;
   status: string;
   created_at: string;
   tx_hash: string | null;
@@ -108,7 +108,7 @@ export async function GET(request: NextRequest) {
           .limit(10000),
         supabase
           .from("kubo_fee_collection_history")
-          .select("id,position_id,token_address,token_symbol,token_fees,quote_fees,status,created_at,tx_hash")
+          .select("id,position_id,token_address,token_symbol,token_fees::text,quote_fees::text,status,created_at,tx_hash")
           .eq("status", "confirmed")
           .order("created_at", { ascending: false })
           .limit(10000),
