@@ -38,7 +38,7 @@ export async function GET() {
       if (batch.length === 0) continue;
       const { data, error } = await admin
         .from("token_metadata")
-        .select("token_address,logo_url,description,website_url,x_url,telegram_url,updated_at")
+        .select("token_address,logo_url,description,website_url,x_url,telegram_url,metadata_version,updated_at")
         .in("token_address", batch);
       if (error) throw error;
       for (const row of data ?? []) {
@@ -79,7 +79,7 @@ export async function GET() {
           currentPriceQuote: launch.current_price_quote,
           currentPriceUsd: launch.current_price_usd,
         },
-        metadataVersion: 1,
+        metadataVersion: metadata?.metadata_version ?? 1,
         updatedAt: metadata?.updated_at ?? launch.updated_at ?? launch.indexed_at,
       };
     });
