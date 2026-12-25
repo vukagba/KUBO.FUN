@@ -220,6 +220,7 @@ export default function HomepageRedesign() {
                 token: launch.token,
                 quoteAsset: launch.quoteSymbol || "USDC",
                 limit: "5",
+                includeTrader: "false",
               });
               const response = await fetch(`/api/trades?${query.toString()}`, {
                 cache: "no-store",
