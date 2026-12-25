@@ -4,6 +4,7 @@ import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
+import { getFactoryTwapExtension, getTokenDecimals } from "@/lib/kubo/pool-cache";
 
 const CHAIN_ID = "23448594291968334";
 const MAX_TRADES = 30;
@@ -63,24 +64,6 @@ async function getJson(url: string, stage: string) {
   return body;
 }
 
-
-async function getTradeContractData(rpcUrl: string, factoryAddress: string, tokenAddress: string) {
-  "use cache";
-  cacheLife({ stale: 15, revalidate: 15, expire: 60 });
-  const provider = new RpcProvider({ nodeUrl: rpcUrl, baseFetch: rpcFetch });
-  return Promise.all([
-    provider.callContract({
-      contractAddress: factoryAddress,
-      entrypoint: "get_twap_extension",
-      calldata: [],
-    }, "latest"),
-    provider.callContract({
-      contractAddress: tokenAddress,
-      entrypoint: "decimals",
-      calldata: [],
-    }, "latest"),
-  ]);
-}
 
 async function getTraderAddresses(rpcUrl: string, hashes: string[]) {
   "use cache";
@@ -160,19 +143,18 @@ export async function GET(request: Request) {
       );
     }
 
-    const [extensionResult, decimalsResult] = await getTradeContractData(
-      network.rpcUrl,
-      factoryAddress,
-      tokenAddress,
-    );
+    const [extensionValue, decimalsValue] = await Promise.all([
+      getFactoryTwapExtension(factoryAddress),
+      getTokenDecimals(tokenAddress),
+    ]);
 
-    const extensionAddress = normalizeAddress(extensionResult[0] ?? "0x0");
+    const extensionAddress = normalizeAddress(extensionValue);
 
     if (BigInt(extensionAddress) === 0n) {
       throw new Error("KuboFun factory returned no TWAP extension.");
     }
 
-    const tokenDecimals = Number(BigInt(decimalsResult[0] ?? "0"));
+    const tokenDecimals = Number(BigInt(decimalsValue));
 
     if (!Number.isInteger(tokenDecimals) || tokenDecimals < 0 || tokenDecimals > 36) {
       throw new Error("On-chain KuboFun token decimals are invalid or unavailable.");
