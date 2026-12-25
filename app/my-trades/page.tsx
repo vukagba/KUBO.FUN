@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useWallet } from "@/app/components/WalletProvider";
 import VerifiedBadge from "@/app/components/VerifiedBadge";
 import { norm, type Trade } from "@/lib/kubo/wallet-trades";
+import Extras, { type Info } from "./Extras";
 
-type Info = { symbol: string; decimals: number; logo?: string; usd?: number };
 type Data = { trades: Trade[]; balances: Record<string, string>; incomplete: boolean };
 
 const fmt = (v: number) => v.toLocaleString("en-US", { maximumSignificantDigits: 4 });
@@ -131,6 +131,7 @@ export default function MyTradesPage() {
               {["BUY", "SELL"].map((s) => <div key={s} className={box}><p className="text-xs text-slate-400">{s === "BUY" ? "Total spent" : "Total received"}</p>
                 {[...new Set(data.trades.filter((t) => t.side === s).map((t) => t.quote))].map((q) => <p key={q} className="text-lg font-bold">{fmt(data.trades.filter((t) => t.side === s && t.quote === q).reduce((sum, t) => sum + units(t.quoteAmount, q), 0))} {meta(q).symbol}</p>)}</div>)}
             </div>
+            <Extras trades={data.trades} balances={data.balances} info={info} />
             <section className={`${box} overflow-x-auto`}>
               <h2 className="font-semibold">Holdings and results</h2>
               <table className="mt-3 w-full min-w-[760px] text-sm">
@@ -154,7 +155,6 @@ export default function MyTradesPage() {
                 })}</tbody>
               </table>
               <p className="mt-2 text-xs text-slate-500">Estimates only. Network fees are not included.</p>
-              <button className={`${button} mt-3`} onClick={() => void navigator.clipboard.writeText(`I made ${data.trades.length} trades on KUBOFUN. https://kubo-fun.vercel.app`)}>Copy share message (trade count only)</button>
             </section>
             <section className={`${box} overflow-x-auto`}>
               <div className="flex flex-wrap items-center gap-2">
