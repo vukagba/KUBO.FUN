@@ -131,7 +131,7 @@ describe("Kubo launch configuration", () => {
 
   it("uses only verified Starknet Mainnet quote-token and Ekubo addresses", () => {
     expect(Object.keys(KUBO_CHAIN_CONFIG)).toEqual(["mainnet"]);
-    expect(KUBO_CHAIN_CONFIG.mainnet.rpcUrl).toBe("https://api.zan.top/public/starknet-mainnet/rpc/v0_10");
+    expect(KUBO_CHAIN_CONFIG.mainnet.rpcUrl).toBe(process.env.NEXT_PUBLIC_STARKNET_RPC_URL || "https://api.zan.top/public/starknet-mainnet/rpc/v0_10");
     expect(KUBO_CHAIN_CONFIG.mainnet.usdc).toBe("0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb");
     expect(KUBO_CHAIN_CONFIG.mainnet.ekuboCore).toBe("0x00000005dd3D2F4429AF886cD1a3b08289DBcEa99A294197E9eB43b0e0325b4b");
     expect(KUBO_CHAIN_CONFIG.mainnet.ekuboPositions).toBe("0x02e0af29598b407c8716b17f6d2795eca1b471413fa03fb145a5e33722184067");
