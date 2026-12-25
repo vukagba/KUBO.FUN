@@ -138,6 +138,7 @@ function tokenHref(address: string) {
 }
 
 export default function HomepageRedesign() {
+  const [showCreateToken, setShowCreateToken] = useState(false);
   const [launches, setLaunches] = useState<FactoryLaunch[]>([]);
   const [poolStats, setPoolStats] = useState<Record<string, PoolStats | null>>({});
   const [recentTrades, setRecentTrades] = useState<RecentTrade[]>([]);
@@ -332,7 +333,25 @@ export default function HomepageRedesign() {
             Create tokens on KuboFun and trade through Ekubo liquidity pools on Starknet. Everything you need to bring a token community to market, in one place.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
-            <div className="kubo-home-launch"><CreateToken /></div>
+            <div className="kubo-home-launch">
+              {showCreateToken ? (
+                <CreateToken />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCreateToken(true);
+                    window.location.hash = "create-token";
+                  }}
+                  onMouseEnter={() => { void import("./CreateToken"); }}
+                  onFocus={() => { void import("./CreateToken"); }}
+                  className="kubo-primary-cta rounded-xl px-6 py-3 text-sm transition"
+                >
+                  <span className="mr-2 text-[#F4F0E6]">+</span>
+                  Create a token
+                </button>
+              )}
+            </div>
             <Link href="/markets" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3 text-sm font-semibold text-[var(--foreground)] transition hover:border-[#B58A3B]/60 hover:text-[#B58A3B]">Explore markets <span className="ml-2" aria-hidden="true">→</span></Link>
           </div>
           <p className="mt-4 text-xs text-[var(--muted)]">Starknet Mainnet · Ekubo-powered markets</p>
