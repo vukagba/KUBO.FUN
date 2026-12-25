@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { cacheLife } from "next/cache";
 import { rpcFetch } from "@/lib/kubo/rpc-fetch";
-import { RpcProvider } from "starknet";
+import { getFactoryTwapExtension, getTokenDecimals } from "@/lib/kubo/pool-cache";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
 
@@ -74,22 +74,22 @@ async function getJson(url: string, stage: string): Promise<any> {
 }
 
 
-async function getPoolContractData(factoryAddress: string, tokenAddress: string) {
+
+async function getOptionalJson(url: string, stage: string): Promise<any | null> {
   "use cache";
   cacheLife({ stale: 60, revalidate: 60, expire: 300 });
-  const provider = new RpcProvider({ nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl, baseFetch: rpcFetch });
-  return Promise.all([
-    provider.callContract({
-      contractAddress: factoryAddress,
-      entrypoint: "get_twap_extension",
-      calldata: [],
-    }, "latest"),
-    provider.callContract({
-      contractAddress: tokenAddress,
-      entrypoint: "decimals",
-      calldata: [],
-    }, "latest"),
-  ]);
+  try {
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(20_000),
+      headers: { accept: "application/json" },
+    });
+    if (!response.ok) return null;
+    const body = await response.json().catch(() => null);
+    if (!body || body.status >= 400 || body.error) return null;
+    return body;
+  } catch {
+    return null;
+  }
 }
 
 function getUsdPrice(prices: Record<string, unknown>, address: string) {
@@ -186,11 +186,12 @@ export async function GET(request: Request) {
       throw new Error("KuboFun factory address is not configured.");
     }
 
-    const [extensionResult, decimalsResult] = await getPoolContractData(factoryAddress, tokenAddress);
+    const [extensionValue, decimalsValue] = await Promise.all([
+      getFactoryTwapExtension(factoryAddress),
+      getTokenDecimals(tokenAddress),
+    ]);
 
-    const extensionAddress = normalizeAddress(
-      extensionResult[0] ?? "0x0",
-    );
+    const extensionAddress = normalizeAddress(extensionValue);
 
     if (BigInt(extensionAddress) === 0n) {
       throw new Error(
@@ -198,7 +199,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const tokenDecimals = Number(BigInt(decimalsResult[0] ?? "0"));
+    const tokenDecimals = Number(BigInt(decimalsValue));
 
     if (
       !Number.isInteger(tokenDecimals) ||
@@ -261,7 +262,7 @@ export async function GET(request: Request) {
           `https://prod-api.ekubo.org/tokens/prices?chainId=${CHAIN_ID}`,
           "Ekubo token USD prices",
         ),
-        getJson(
+        getOptionalJson(
           `https://prod-api.ekubo.org/tokens/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/events`,
           "Ekubo KuboFun pool swap events",
         ),
@@ -402,9 +403,9 @@ export async function GET(request: Request) {
     // Independent market-data requests run together instead of serially.
     const [pricesResult, historyResult, eventsResult, olderResult] = await Promise.allSettled([
       getJson(pricesUrl, "Ekubo token USD prices"),
-      getJson(ohlcUrl.toString(), "Ekubo pair OHLC history"),
-      getJson(eventsUrl, "Ekubo KuboFun pool swap events"),
-      getJson(olderUrl.toString(), "Ekubo earlier price history"),
+      getOptionalJson(ohlcUrl.toString(), "Ekubo pair OHLC history"),
+      getOptionalJson(eventsUrl, "Ekubo KuboFun pool swap events"),
+      getOptionalJson(olderUrl.toString(), "Ekubo earlier price history"),
     ]);
 
     if (pricesResult.status === "rejected") throw pricesResult.reason;
@@ -442,6 +443,7 @@ export async function GET(request: Request) {
     try {
       if (historyResult.status === "rejected") throw historyResult.reason;
       const history = historyResult.value;
+      if (!history) throw new Error("Ekubo pair OHLC history is temporarily unavailable.");
 
       candles = (Array.isArray(history.data) ? history.data : [])
         .map((item: any) => {
@@ -493,6 +495,7 @@ export async function GET(request: Request) {
     try {
       if (eventsResult.status === "rejected") throw eventsResult.reason;
       const eventResponse = eventsResult.value;
+      if (!eventResponse) throw new Error("Ekubo KuboFun pool swap events are temporarily unavailable.");
 
       const events: EkuboEvent[] = Array.isArray(eventResponse.data)
         ? eventResponse.data
@@ -559,6 +562,7 @@ export async function GET(request: Request) {
     try {
       if (olderResult.status === "rejected") throw olderResult.reason;
       const older = olderResult.value;
+      if (!older) throw new Error("Ekubo earlier price history is temporarily unavailable.");
       const last = (Array.isArray(older.data) ? older.data : [])
         .map((item: any) => ({ time: toTimestamp(item.start), close: Number(item.close) * priceScale }))
         .filter((item: any) => item.time > 0 && item.time <= end - 86_400 && item.close > 0)
