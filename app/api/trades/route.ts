@@ -65,6 +65,37 @@ async function getJson(url: string, stage: string) {
 }
 
 
+async function getPositionExtension(
+  tokenAddress: string,
+  quoteAddress: string,
+  positionId: string,
+  coreAddress: string,
+) {
+  "use cache";
+  cacheLife({ stale: 60, revalidate: 60, expire: 300 });
+  const url = new URL(`https://prod-api.ekubo.org/pair/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/positions`);
+  url.searchParams.set("coreAddress", coreAddress);
+  const response = await getJson(url.toString(), "Ekubo KuboFun position lookup");
+  const position = (Array.isArray(response.data) ? response.data : []).find((item: any) => {
+    try {
+      return BigInt(item.id) === BigInt(positionId);
+    } catch {
+      return false;
+    }
+  });
+  const key = position?.pool_key;
+  if (
+    !key ||
+    normalizeAddress(key.token0) !== normalizeAddress(tokenAddress) ||
+    normalizeAddress(key.token1) !== normalizeAddress(quoteAddress) ||
+    BigInt(key.fee) !== KUBO_POOL_FEE_1_PERCENT ||
+    Number(BigInt(key.tick_spacing)) !== 1
+  ) {
+    throw new Error("The KuboFun launch position could not be verified against Ekubo.");
+  }
+  return normalizeAddress(key.extension);
+}
+
 async function getTraderAddresses(rpcUrl: string, hashes: string[]) {
   "use cache";
   cacheLife({ stale: 3600, revalidate: 3600, expire: 86400 });
@@ -143,9 +174,10 @@ export async function GET(request: Request) {
       );
     }
 
-    const extensionAddress = normalizeAddress(
-      await getFactoryTwapExtension(factoryAddress),
-    );
+    const positionId = searchParams.get("positionId")?.trim() ?? "";
+    const extensionAddress = positionId
+      ? await getPositionExtension(tokenAddress, quoteAddress, positionId, network.ekuboCore)
+      : normalizeAddress(await getFactoryTwapExtension(factoryAddress));
 
     if (BigInt(extensionAddress) === 0n) {
       throw new Error("KuboFun factory returned no TWAP extension.");
