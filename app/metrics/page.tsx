@@ -53,6 +53,7 @@ type FeeMetrics = {
     coverage: number;
     missingPriceRecords: number;
     valuationSource: string;
+    tokenFeeValuation: "estimate";
   };
 };
 
@@ -236,7 +237,9 @@ export default function MetricsPage() {
             }
             detail={
               metrics
-                ? `${metrics.traderAddressCoverage} of ${metrics.tradeCount} trades have resolved trader addresses`
+                ? metrics.traderAddressCoverage === metrics.tradeCount
+                  ? `${metrics.traderAddressCoverage} of ${metrics.tradeCount} trades have resolved trader addresses`
+                  : `${metrics.traderAddressCoverage} of ${metrics.tradeCount} trader addresses resolved; unique-trader total withheld`
                 : "Waiting for indexed trader addresses"
             }
           />
@@ -263,9 +266,9 @@ export default function MetricsPage() {
             detail="Estimated at 0.4% of fully USD-valued pool volume (40% of the 1% pool fee)."
           />
           <Stat
-            label="Confirmed collected pool fees"
+            label="Confirmed pool fees · USD estimate"
             value={feeMetrics ? money(feeMetrics.collectedPoolFees.totalUsd) : feeError ? "Unavailable" : "—"}
-            detail={feeMetrics ? `${feeMetrics.collectedPoolFees.coverage}/${feeMetrics.collectedPoolFees.count} priced · Token ${money(feeMetrics.collectedPoolFees.tokenFeesUsd)} · Quote ${money(feeMetrics.collectedPoolFees.quoteFeesUsd)}` : feeError || "Loading confirmed collection records"}
+            detail={feeMetrics ? `${feeMetrics.collectedPoolFees.coverage}/${feeMetrics.collectedPoolFees.count} collection records fully priced · Token portion uses latest indexed token price` : feeError || "Loading confirmed collection records"}
           />
         </section>
 
@@ -402,8 +405,8 @@ export default function MetricsPage() {
 
         <p className="mt-4 text-[11px] leading-5 text-slate-500">
           Trading-fee share is an estimate based on the published 1% pool-fee allocation: 40% creator, 40% Kubo treasury and 20% Ekubo protocol.
-          Confirmed collected pool fees are reported separately from the estimated treasury share to avoid double counting.
-          Token-denominated collected fees use the latest indexed token USD price; launch fees use the STRK/USD price near indexing time.
+          Confirmed collected pool fees are confirmed collection records, but their USD total is an estimate: token-denominated amounts use the latest indexed token USD price, not a historical price at collection time.
+          Collected pool fees are reported separately from the estimated treasury trading share to avoid double counting. Launch fees use the STRK/USD price near indexing time.
           {metrics?.updatedAt
             ? ` Last refreshed ${new Date(metrics.updatedAt).toLocaleString()}.`
             : ""}
