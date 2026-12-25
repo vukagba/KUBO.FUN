@@ -1,4 +1,4 @@
-import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 
 type TokenRecord = {
   name: string;
@@ -260,8 +260,6 @@ async function enrichWithDexScreener(map: Map<string, TokenRecord>) {
 }
 
 async function getTrendingPayload() {
-  "use cache";
-  cacheLife({ stale: 60, revalidate: 60, expire: 300 });
   try {
     const map = new Map<string, TokenRecord>();
     const sourceStatus: Record<string, string | number> = {};
@@ -346,6 +344,7 @@ async function getTrendingPayload() {
 }
 
 export async function GET() {
+  await connection();
   try {
     const payload = await getTrendingPayload();
     return Response.json(payload, {
