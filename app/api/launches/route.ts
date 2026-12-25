@@ -1,4 +1,4 @@
-import { connection } from "next/server";
+import { cacheLife } from "next/cache";
 import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { RpcProvider, hash } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
@@ -86,25 +86,23 @@ function decodeLaunch(event: StarknetEvent, strkTokenAddress: string) {
   };
 }
 
-export async function GET() {
-  await connection();
+async function getLaunchesPayload() {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 60, expire: 300 });
 
   const factoryAddress =
     process.env.KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
     process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
     "";
   if (!factoryAddress) {
-    return Response.json(
-      {
-        success: true,
-        source: "kubo-direct-ekubo",
-        configured: false,
-        count: 0,
-        launches: [],
-        strk_usd_price: null,
-      },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    return {
+      success: true,
+      source: "kubo-direct-ekubo",
+      configured: false,
+      count: 0,
+      launches: [],
+      strk_usd_price: null,
+    };
   }
 
   try {
@@ -207,7 +205,7 @@ export async function GET() {
               apikey: supabaseKey,
               Authorization: `Bearer ${supabaseKey}`,
             },
-            cache: "no-store",
+            next: { revalidate: 60 },
             signal: AbortSignal.timeout(8000),
           },
         );
@@ -246,27 +244,32 @@ export async function GET() {
     }
 
     const visibleLaunches = launches.filter((launch) => normalizeAddress(launch.token) !== "0x3d81270cf581b79e34e0d30cc499d92a4c16bb47a6fa475416f068ddf3843cd");
-    return Response.json(
-      {
-        success: true,
-        source: "kubo-direct-ekubo-factory-events",
-        configured: true,
-        network: "Starknet Mainnet",
-        count: visibleLaunches.length,
-        skippedEvents,
-        launches: visibleLaunches,
-        strk_usd_price: null,
-      },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    return {
+      success: true,
+      source: "kubo-direct-ekubo-factory-events",
+      configured: true,
+      network: "Starknet Mainnet",
+      count: visibleLaunches.length,
+      skippedEvents,
+      launches: visibleLaunches,
+      strk_usd_price: null,
+    };
   } catch (error) {
-    return Response.json(
-      {
-        success: false,
-        source: "kubo-direct-ekubo-factory-events",
-        error: error instanceof Error ? error.message : "Unable to read KuboFun factory events.",
-      },
-      { status: 502, headers: { "Cache-Control": "no-store" } },
-    );
+    throw error;
+  }
+}
+
+export async function GET() {
+  try {
+    const payload = await getLaunchesPayload();
+    return Response.json(payload, {
+      headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" },
+    });
+  } catch (error) {
+    return Response.json({
+      success: false,
+      source: "kubo-direct-ekubo-factory-events",
+      error: error instanceof Error ? error.message : "Unable to read KuboFun factory events.",
+    }, { status: 502, headers: { "Cache-Control": "no-store" } });
   }
 }
