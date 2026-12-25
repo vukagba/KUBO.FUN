@@ -432,14 +432,19 @@ export async function GET(request: NextRequest) {
         tradeCount: rows.length,
         uniqueTraders: knownTraders.size,
         traderAddressCoverage,
+        // An empty period is a valid zero, not missing USD-price coverage.
         usdVolume:
-          rows.length > 0 && usdVolumeCoverage === rows.length
-            ? usdVolume
-            : null,
+          rows.length === 0
+            ? 0
+            : usdVolumeCoverage === rows.length
+              ? usdVolume
+              : null,
         usdVolumeCoverage,
-        usdVolumeSource: usdVolumeCoverage === rows.length && rows.length > 0
-          ? "Stored trade values, historical STRK/USD market prices, and USDC at $1"
-          : "Historical quote USD prices are incomplete",
+        usdVolumeSource: rows.length === 0
+          ? "No indexed trades in the selected period"
+          : usdVolumeCoverage === rows.length
+            ? "Stored trade values, historical STRK/USD market prices, and USDC at $1"
+            : "Historical quote USD prices are incomplete",
         quoteAmountCoverage,
         quoteVolumes: displayedQuoteVolumes,
         chart,
