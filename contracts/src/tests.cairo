@@ -1,9 +1,23 @@
+use snforge_std::{
+    ContractClassTrait,
+    DeclareResultTrait,
+    declare,
+    start_cheat_caller_address,
+    stop_cheat_caller_address,
+};
+use crate::portfolio_smart_account_manager::{
+    IPortfolioSmartAccountManagerDispatcher,
+    IPortfolioSmartAccountManagerDispatcherTrait,
+};
+
 use core::hash::HashStateTrait;
 use core::pedersen::PedersenTrait;
 use ekubo::types::i129::i129;
+use ekubo::types::keys::PoolKey;
 use crate::twap_math::{average_tick, interpolate_tick_cumulative, is_price_moving_swap, lower_bound_step, oldest_observation_index, observation_slot, should_record_observation, should_record_swap};
 use crate::rewards_distributor::eligible_claim_epoch_end;
 use crate::twap_extension::is_authorized_pool_initializer;
+use crate::session_policy::{daily_spend_is_within_limit, is_only_self_trade_call, trade_is_within_policy};
 use crate::factory::{opening_sqrt_ratio, opening_tick, predict_deployed_address};
 use ekubo::math::ticks::{max_tick, tick_to_sqrt_ratio};
 use ekubo::math::max_liquidity::max_liquidity_for_token0;
@@ -331,4 +345,266 @@ fn twap_noop_swap_never_creates_price_moving_observation() {
     assert(!is_price_moving_swap(0, current, current), 'ZERO_AMOUNT_NOT_NOOP');
     assert(!is_price_moving_swap(10, current, current), 'CURRENT_PRICE_LIMIT_NOT_NOOP');
     assert(is_price_moving_swap(10, 1_001_u256, current), 'PRICE_MOVING_SWAP_IGNORED');
+}
+
+
+#[test]
+fn smart_account_pool_permission_binds_the_complete_ekubo_pool_key() {
+    let token0: ContractAddress = 10.try_into().unwrap();
+    let token1: ContractAddress = 20.try_into().unwrap();
+    let extension_a: ContractAddress = 30.try_into().unwrap();
+    let extension_b: ContractAddress = 31.try_into().unwrap();
+    let approved = PoolKey {
+        token0,
+        token1,
+        fee: 100,
+        tick_spacing: 1,
+        extension: extension_a,
+    };
+    let same_pool = PoolKey {
+        token0,
+        token1,
+        fee: 100,
+        tick_spacing: 1,
+        extension: extension_a,
+    };
+    let different_extension = PoolKey {
+        token0,
+        token1,
+        fee: 100,
+        tick_spacing: 1,
+        extension: extension_b,
+    };
+    let different_fee = PoolKey {
+        token0,
+        token1,
+        fee: 101,
+        tick_spacing: 1,
+        extension: extension_a,
+    };
+    let different_spacing = PoolKey {
+        token0,
+        token1,
+        fee: 100,
+        tick_spacing: 2,
+        extension: extension_a,
+    };
+
+    assert(approved == same_pool, 'SAME_POOL_KEY_MISMATCH');
+    assert(approved != different_extension, 'EXTENSION_NOT_BOUND');
+    assert(approved != different_fee, 'FEE_NOT_BOUND');
+    assert(approved != different_spacing, 'TICK_SPACING_NOT_BOUND');
+}
+
+#[test]
+fn session_policy_accepts_only_one_self_trade_call() {
+    let account: ContractAddress = 100.try_into().unwrap();
+    let other: ContractAddress = 200.try_into().unwrap();
+    let trade_selector = 0x1234;
+
+    assert(
+        crate::session_policy::is_only_self_trade_call(
+            1, account, account, trade_selector, trade_selector,
+        ),
+        'VALID_SELF_TRADE_REJECTED',
+    );
+    assert(
+        !crate::session_policy::is_only_self_trade_call(
+            2, account, account, trade_selector, trade_selector,
+        ),
+        'BATCHED_CALLS_ACCEPTED',
+    );
+    assert(
+        !crate::session_policy::is_only_self_trade_call(
+            1, other, account, trade_selector, trade_selector,
+        ),
+        'EXTERNAL_TARGET_ACCEPTED',
+    );
+    assert(
+        !crate::session_policy::is_only_self_trade_call(
+            1, account, account, 0x9999, trade_selector,
+        ),
+        'NON_TRADE_SELECTOR_ACCEPTED',
+    );
+}
+
+#[test]
+fn session_policy_enforces_tokens_trade_cap_deadline_and_expiry() {
+    let token_a: ContractAddress = 10.try_into().unwrap();
+    let token_b: ContractAddress = 20.try_into().unwrap();
+
+    assert(
+        crate::session_policy::trade_is_within_policy(
+            true, true, token_a, token_b, 100, 1, 500, 400, 600, 100,
+        ),
+        'VALID_TRADE_REJECTED',
+    );
+    assert(
+        !crate::session_policy::trade_is_within_policy(
+            false, true, token_a, token_b, 100, 1, 500, 400, 600, 100,
+        ),
+        'UNAPPROVED_INPUT_ACCEPTED',
+    );
+    assert(
+        !crate::session_policy::trade_is_within_policy(
+            true, false, token_a, token_b, 100, 1, 500, 400, 600, 100,
+        ),
+        'UNAPPROVED_OUTPUT_ACCEPTED',
+    );
+    assert(
+        !crate::session_policy::trade_is_within_policy(
+            true, true, token_a, token_b, 101, 1, 500, 400, 600, 100,
+        ),
+        'OVER_CAP_TRADE_ACCEPTED',
+    );
+    assert(
+        !crate::session_policy::trade_is_within_policy(
+            true, true, token_a, token_b, 100, 1, 399, 400, 600, 100,
+        ),
+        'EXPIRED_DEADLINE_ACCEPTED',
+    );
+    assert(
+        !crate::session_policy::trade_is_within_policy(
+            true, true, token_a, token_b, 100, 1, 500, 600, 600, 100,
+        ),
+        'EXPIRED_SESSION_ACCEPTED',
+    );
+}
+
+#[test]
+fn session_policy_enforces_daily_spend_without_overflow() {
+    assert(
+        crate::session_policy::daily_spend_is_within_limit(40, 60, 100),
+        'EXACT_DAILY_CAP_REJECTED',
+    );
+    assert(
+        !crate::session_policy::daily_spend_is_within_limit(41, 60, 100),
+        'DAILY_CAP_EXCEEDED',
+    );
+    assert(
+        !crate::session_policy::daily_spend_is_within_limit(
+            0, 101, 100,
+        ),
+        'REQUEST_OVER_DAILY_CAP',
+    );
+    assert(
+        !crate::session_policy::daily_spend_is_within_limit(
+            340282366920938463463374607431768211455, 1, 340282366920938463463374607431768211455,
+        ),
+        'DAILY_SPEND_OVERFLOW_ACCEPTED',
+    );
+}
+
+
+#[test]
+fn session_account_accepts_only_one_self_trade_call() {
+    let account: ContractAddress = 1.try_into().unwrap();
+    let other: ContractAddress = 2.try_into().unwrap();
+    assert(is_only_self_trade_call(1, account, account, 77, 77), 'VALID_TRADE_CALL_REJECTED');
+    assert(!is_only_self_trade_call(2, account, account, 77, 77), 'MULTIPLE_CALLS_ACCEPTED');
+    assert(!is_only_self_trade_call(1, other, account, 77, 77), 'FOREIGN_TARGET_ACCEPTED');
+    assert(!is_only_self_trade_call(1, account, account, 78, 77), 'FOREIGN_SELECTOR_ACCEPTED');
+}
+
+#[test]
+fn session_account_enforces_token_trade_and_expiry_policy() {
+    let input: ContractAddress = 1.try_into().unwrap();
+    let output: ContractAddress = 2.try_into().unwrap();
+
+    assert(
+        trade_is_within_policy(true, true, input, output, 50, 40, 150, 100, 200, 100),
+        'VALID_SESSION_TRADE_REJECTED',
+    );
+    assert(
+        !trade_is_within_policy(false, true, input, output, 50, 40, 150, 100, 200, 100),
+        'UNALLOWED_INPUT_ACCEPTED',
+    );
+    assert(
+        !trade_is_within_policy(true, false, input, output, 50, 40, 150, 100, 200, 100),
+        'UNALLOWED_OUTPUT_ACCEPTED',
+    );
+    assert(
+        !trade_is_within_policy(true, true, input, output, 101, 40, 150, 100, 200, 100),
+        'OVER_LIMIT_TRADE_ACCEPTED',
+    );
+    assert(
+        !trade_is_within_policy(true, true, input, output, 50, 40, 99, 100, 200, 100),
+        'EXPIRED_DEADLINE_ACCEPTED',
+    );
+    assert(
+        !trade_is_within_policy(true, true, input, output, 50, 40, 150, 100, 100, 100),
+        'EXPIRED_SESSION_ACCEPTED',
+    );
+}
+
+#[test]
+fn session_account_enforces_per_token_daily_spend_limit() {
+    assert(daily_spend_is_within_limit(40, 50, 100), 'VALID_DAILY_SPEND_REJECTED');
+    assert(!daily_spend_is_within_limit(60, 50, 100), 'DAILY_CAP_BYPASSED');
+    assert(!daily_spend_is_within_limit(0, 101, 100), 'REQUEST_OVER_CAP');
+}
+
+fn deploy_test_manager() -> (
+    IPortfolioSmartAccountManagerDispatcher,
+    ContractAddress,
+) {
+    let contract = declare("PortfolioSmartAccountManager")
+        .unwrap()
+        .contract_class();
+
+    let child_class_hash: ClassHash = 1.try_into().unwrap();
+    let legacy_manager: ContractAddress = 2.try_into().unwrap();
+    let calldata = array![child_class_hash.into(), legacy_manager.into()];
+    let (address, _) = contract.deploy(@calldata).unwrap();
+
+    (
+        IPortfolioSmartAccountManagerDispatcher {
+            contract_address: address,
+        },
+        address,
+    )
+}
+
+#[test]
+#[should_panic]
+fn manager_rejects_wallet_creation_before_initialization() {
+    let (manager, _) = deploy_test_manager();
+    manager.create_wallet(123, 1);
+}
+
+#[test]
+#[should_panic]
+fn manager_rejects_unauthorized_initialization() {
+    let (manager, address) = deploy_test_manager();
+    let attacker: ContractAddress = 3.try_into().unwrap();
+
+    start_cheat_caller_address(address, attacker);
+    manager.initialize();
+}
+
+#[test]
+fn manager_allows_admin_initialization() {
+    let (manager, address) = deploy_test_manager();
+    let admin: ContractAddress =
+        0x044d86a399a8c11f905c362a863bbe981bf7315c07d40e8f5784950b5f1f4066
+            .try_into()
+            .unwrap();
+
+    start_cheat_caller_address(address, admin);
+    manager.initialize();
+    stop_cheat_caller_address(address);
+}
+
+#[test]
+#[should_panic]
+fn manager_rejects_second_initialization() {
+    let (manager, address) = deploy_test_manager();
+    let admin: ContractAddress =
+        0x044d86a399a8c11f905c362a863bbe981bf7315c07d40e8f5784950b5f1f4066
+            .try_into()
+            .unwrap();
+
+    start_cheat_caller_address(address, admin);
+    manager.initialize();
+    manager.initialize();
 }

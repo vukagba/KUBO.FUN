@@ -1,0 +1,733 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { RpcProvider } from "starknet";
+import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
+import { encodeRoutes, type Quote } from "./PortfolioActions";
+import type { Call } from "@starknet-io/types-js";
+import type { WalletWithStarknetFeatures } from "@starknet-io/get-starknet-wallet-standard/features";
+import { useWallet } from "../components/WalletProvider";
+import {
+  createSmartAccountWalletCall,
+  smartAccountTokenPolicyCall,
+  smartAccountPoolPolicyCall,
+  type SmartAccountPoolKey,
+  smartAccountWithdrawCall,
+} from "@/lib/portfolio-treasury/client";
+import {
+  readChildTokenBalance,
+  readSmartAccountOverview,
+  readSmartAccountPoolAllowed,
+  type SmartAccountOverview,
+} from "@/lib/portfolio-treasury/read";
+import {
+  submitWalletTransaction,
+  waitForSuccessfulTransaction,
+} from "@/lib/starknet/wallet-transactions";
+
+type Token = {
+  address: string;
+  name: string;
+  symbol: string;
+  decimals?: number;
+};
+
+type Props = {
+  tokens: Token[];
+  onConfirmed: () => void;
+};
+
+type PreparedSession = {
+  sessionId: string;
+  sessionPublicKey: string;
+  sessionExpiresAt: string;
+  setupExpiresAt: string;
+  permissions: string[];
+};
+
+function parseAmount(value: string, decimals: number): bigint {
+  if (!/^\d+(\.\d*)?$/.test(value.trim())) {
+    throw new Error("Enter a valid token amount.");
+  }
+  const [whole, fraction = ""] = value.trim().split(".");
+  if (fraction.length > decimals) {
+    throw new Error("Too many decimal places for this token.");
+  }
+  return BigInt(whole) * 10n ** BigInt(decimals) +
+    BigInt((fraction + "0".repeat(decimals)).slice(0, decimals) || "0");
+}
+
+export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
+  const { wallet, account } = useWallet();
+  const [overview, setOverview] = useState<SmartAccountOverview | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [txHash, setTxHash] = useState("");
+  const [selectedWalletId, setSelectedWalletId] = useState("");
+  const [selectedTokenAddress, setSelectedTokenAddress] = useState("");
+  const [maxPerTrade, setMaxPerTrade] = useState("");
+  const [dailyLimit, setDailyLimit] = useState("");
+  const [tradeInputAddress, setTradeInputAddress] = useState("");
+  const [tradeOutputAddress, setTradeOutputAddress] = useState("");
+  const [tradeAmount, setTradeAmount] = useState("");
+  const [tradeSlippage, setTradeSlippage] = useState("1");
+  const [preparedSession, setPreparedSession] = useState<PreparedSession | null>(null);
+  const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [depositAmount, setDepositAmount] = useState("");
+  const [pendingPoolKeys, setPendingPoolKeys] = useState<SmartAccountPoolKey[]>([]);
+  const [pendingPoolAccountAddress, setPendingPoolAccountAddress] = useState("");
+  const [approvedPoolKeys, setApprovedPoolKeys] = useState<SmartAccountPoolKey[]>([]);
+  const [quotedPoolAccountAddress, setQuotedPoolAccountAddress] = useState("");
+
+  const selectedWallet = useMemo(
+    () => overview?.wallets.find((item) => String(item.id) === selectedWalletId) ?? null,
+    [overview, selectedWalletId],
+  );
+  const tradeInputToken = useMemo(() => tokens.find((item) => item.address.toLowerCase() === tradeInputAddress.toLowerCase()) ?? null, [tokens, tradeInputAddress]);
+  const tradeOutputToken = useMemo(() => tokens.find((item) => item.address.toLowerCase() === tradeOutputAddress.toLowerCase()) ?? null, [tokens, tradeOutputAddress]);
+  const selectedToken = useMemo(
+    () => tokens.find((item) => item.address.toLowerCase() === selectedTokenAddress.toLowerCase()) ?? null,
+    [tokens, selectedTokenAddress],
+  );
+
+  async function refresh() {
+    if (!account?.address) {
+      setOverview(null);
+      return;
+    }
+    setLoading(true);
+    try {
+      const result = await readSmartAccountOverview(account.address);
+      setOverview(result);
+      if (result.wallets.length) {
+        const stillExists = result.wallets.some((item) => String(item.id) === selectedWalletId);
+        if (!stillExists) setSelectedWalletId(String(result.wallets[result.wallets.length - 1].id));
+      } else {
+        setSelectedWalletId("");
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not read smart accounts.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void refresh();
+    // Wallet identity is the only input to this initial read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account?.address]);
+
+  useEffect(() => {
+    if (!tokens.length) return;
+    if (!tradeInputAddress) {
+      const kubo = tokens.find((item) => item.symbol.toUpperCase() === "KUBO");
+      setTradeInputAddress(kubo?.address ?? tokens[0].address);
+    }
+    if (!tradeOutputAddress) {
+      const strk = tokens.find((item) => item.symbol.toUpperCase() === "STRK");
+      const other = tokens.find((item) => item.address.toLowerCase() !== tradeInputAddress.toLowerCase());
+      setTradeOutputAddress(strk?.address ?? other?.address ?? "");
+    }
+  }, [tokens, tradeInputAddress, tradeOutputAddress]);
+
+  async function submit(calls: Call[]) {
+    if (!wallet || !account?.address) {
+      throw new Error("Connect your Starknet owner wallet first.");
+    }
+    const hash = await submitWalletTransaction(wallet as WalletWithStarknetFeatures, calls);
+    setTxHash(hash);
+    await waitForSuccessfulTransaction(
+      new RpcProvider({
+        nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl,
+      }),
+      hash,
+    );
+    return hash;
+  }
+
+  async function prepareSession() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!account?.address) throw new Error("Connect your owner wallet first.");
+      const response = await fetch("/api/portfolio-treasury/session-keys/prepare", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ownerAddress: account.address }),
+      });
+      const prepared = await response.json();
+      if (!response.ok || !prepared.sessionId || !prepared.sessionPublicKey || !prepared.sessionExpiresAt) {
+        throw new Error(prepared.error || "Secure session preparation failed.");
+      }
+      setPreparedSession(prepared as PreparedSession);
+      setMessage("Review the restricted permissions before authorizing the session on-chain.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Secure session preparation failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createSmartAccount() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!account?.address || !preparedSession) throw new Error("Prepare and review a session first.");
+      const setupExpiry = Math.floor(new Date(preparedSession.setupExpiresAt).getTime() / 1000);
+      if (!Number.isSafeInteger(setupExpiry) || setupExpiry <= Math.floor(Date.now() / 1000)) {
+        throw new Error("The prepared session setup has expired. Prepare a new session.");
+      }
+      const expiry = Math.floor(new Date(preparedSession.sessionExpiresAt).getTime() / 1000);
+      if (!Number.isSafeInteger(expiry) || expiry <= Math.floor(Date.now() / 1000)) {
+        throw new Error("The prepared session expiry is invalid. Prepare a new session.");
+      }
+
+      await submit([createSmartAccountWalletCall(preparedSession.sessionPublicKey, String(expiry))]);
+      const nextOverview = await readSmartAccountOverview(account.address);
+      const created = nextOverview.wallets[nextOverview.wallets.length - 1];
+      if (!created) throw new Error("The new smart account was not found after confirmation.");
+
+      const activationResponse = await fetch("/api/portfolio-treasury/session-keys/activate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          sessionId: preparedSession.sessionId,
+          accountAddress: created.address,
+        }),
+      });
+      const activation = await activationResponse.json();
+      if (!activationResponse.ok || activation.status !== "active") {
+        throw new Error(activation.error || "The on-chain account was created, but session activation needs attention.");
+      }
+
+      setOverview(nextOverview);
+      setSelectedWalletId(String(created.id));
+      setPreparedSession(null);
+      setMessage(`Smart Account ${created.id} created. Its restricted trading session is active. Allowlist tokens and set limits before trading.`);
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Smart-account creation failed.");
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function configureToken() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!selectedWallet || !selectedToken) throw new Error("Choose a smart account and token.");
+      const decimals = Math.max(0, Math.min(selectedToken.decimals ?? 18, 36));
+      const max = parseAmount(maxPerTrade, decimals);
+      const daily = parseAmount(dailyLimit, decimals);
+      if (max <= 0n || daily < max || max > (1n << 128n) - 1n || daily > (1n << 128n) - 1n) {
+        throw new Error("Limits must be positive u128 amounts, and the daily limit must be at least the per-trade limit.");
+      }
+      await submit([
+        smartAccountTokenPolicyCall(selectedWallet.address, selectedToken.address, true, max, daily),
+      ]);
+      setMessage(`${selectedToken.symbol} is allowlisted on Smart Account ${selectedWallet.id} with owner-set limits.`);
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Token permission update failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeToken() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!selectedWallet || !selectedToken) throw new Error("Choose a smart account and token.");
+      await submit([
+        smartAccountTokenPolicyCall(selectedWallet.address, selectedToken.address, false, 0n, 0n),
+      ]);
+      setMessage(`${selectedToken.symbol} was removed from Smart Account ${selectedWallet.id}'s session allowlist.`);
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Token permission removal failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function approvePendingPools() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!selectedWallet || !pendingPoolKeys.length || selectedWallet.address !== pendingPoolAccountAddress) {
+        throw new Error("Switch back to the smart account that requested these pool approvals, then retry.");
+      }
+      await submit(pendingPoolKeys.map((poolKey) =>
+        smartAccountPoolPolicyCall(selectedWallet.address, poolKey, true),
+      ));
+      setPendingPoolKeys([]);
+      setPendingPoolAccountAddress("");
+      setApprovedPoolKeys((current) => [...current, ...pendingPoolKeys]);
+      setMessage(`Approved ${pendingPoolKeys.length} exact Ekubo pool key(s) on Smart Account ${selectedWallet.id}. Retry the trade to request a fresh quote.`);
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Ekubo pool approval failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function revokeQuotedPools() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!selectedWallet || !approvedPoolKeys.length || selectedWallet.address !== quotedPoolAccountAddress) {
+        throw new Error("Switch back to the smart account that owns these pool permissions, then retry.");
+      }
+      await submit(approvedPoolKeys.map((poolKey) =>
+        smartAccountPoolPolicyCall(selectedWallet.address, poolKey, false),
+      ));
+      setApprovedPoolKeys([]);
+      setMessage(`Revoked ${approvedPoolKeys.length} exact Ekubo pool permission(s) on Smart Account ${selectedWallet.id}.`);
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Ekubo pool permission revocation failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function executeAutomatedTrade() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!selectedWallet || !account?.address || !tradeInputToken || !tradeOutputToken) {
+        throw new Error("Choose a smart account and two trade tokens.");
+      }
+      if (tradeInputToken.address.toLowerCase() === tradeOutputToken.address.toLowerCase()) {
+        throw new Error("Choose two different tokens.");
+      }
+      if (!/^\d{1,2}(\.\d{1,2})?$/.test(tradeSlippage)) {
+        throw new Error("Enter slippage between 0.01% and 49%.");
+      }
+      const [whole, fraction = ""] = tradeSlippage.split(".");
+      const slippageBps = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
+      if (slippageBps < 1n || slippageBps > 4900n) {
+        throw new Error("Slippage must be between 0.01% and 49%.");
+      }
+
+      const inputDecimals = Math.max(0, Math.min(tradeInputToken.decimals ?? 18, 36));
+      const grossInput = parseAmount(tradeAmount, inputDecimals);
+      if (grossInput <= 0n || grossInput > (1n << 128n) - 1n) {
+        throw new Error("Trade amount must be positive and fit within u128.");
+      }
+      const serviceFee = grossInput * 50n / 10_000n;
+      if (serviceFee <= 0n || serviceFee >= grossInput) {
+        throw new Error("Trade amount is too small for the 0.5% service fee.");
+      }
+      const netInput = grossInput - serviceFee;
+
+      const params = new URLSearchParams({
+        tokenIn: tradeInputToken.address,
+        tokenOut: tradeOutputToken.address,
+        amount: netInput.toString(),
+      });
+      const quoteResponse = await fetch(`/api/ekubo/quote?${params.toString()}`, { cache: "no-store" });
+      const quoteData = await quoteResponse.json();
+      if (!quoteResponse.ok || !quoteData?.success || !quoteData?.quote) {
+        throw new Error(quoteData?.error || "Ekubo could not quote this trade.");
+      }
+      const quote = quoteData.quote as Quote;
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      if (
+        !Number.isSafeInteger(quote.quote_timestamp) ||
+        !quote.quote_timestamp ||
+        quote.quote_timestamp < nowSeconds - 30 ||
+        quote.quote_timestamp > nowSeconds + 5
+      ) {
+        throw new Error("The Ekubo quote is stale. Try again.");
+      }
+
+      const uniquePoolKeys = Array.from(new Map(
+        quote.splits.flatMap((split) => split.route.map((node) => node.pool_key)).map((poolKey) => [
+          [poolKey.token0, poolKey.token1, poolKey.fee, poolKey.tick_spacing, poolKey.extension].map(String).join(":"),
+          poolKey,
+        ]),
+      ).values());
+      const poolsNeedingApproval: SmartAccountPoolKey[] = [];
+      const poolsAlreadyApproved: SmartAccountPoolKey[] = [];
+      setQuotedPoolAccountAddress(selectedWallet.address);
+      for (const poolKey of uniquePoolKeys) {
+        if (await readSmartAccountPoolAllowed(selectedWallet.address, poolKey)) {
+          poolsAlreadyApproved.push(poolKey);
+        } else {
+          poolsNeedingApproval.push(poolKey);
+        }
+      }
+      setApprovedPoolKeys(poolsAlreadyApproved);
+      if (poolsNeedingApproval.length) {
+        setPendingPoolKeys(poolsNeedingApproval);
+        setPendingPoolAccountAddress(selectedWallet.address);
+        setMessage(`${poolsNeedingApproval.length} exact Ekubo pool key(s) need approval from your owner wallet. Review them below, approve them, then retry the trade.`);
+        return;
+      }
+      setPendingPoolKeys([]);
+      setPendingPoolAccountAddress("");
+
+      const expectedOutput = BigInt(quote.total_calculated);
+      const minOutput = expectedOutput * (10_000n - slippageBps) / 10_000n;
+      if (minOutput <= 0n || minOutput > (1n << 128n) - 1n) {
+        throw new Error("Minimum output is outside the supported range.");
+      }
+      const routeCalldata = encodeRoutes(quote, tradeInputToken.address, tradeOutputToken.address, netInput);
+      const response = await fetch("/api/portfolio-treasury/session-trades", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          requestId: crypto.randomUUID(),
+          ownerAddress: account.address,
+          accountAddress: selectedWallet.address,
+          inputToken: tradeInputToken.address,
+          outputToken: tradeOutputToken.address,
+          grossInput: grossInput.toString(),
+          minOutput: minOutput.toString(),
+          deadline: quote.quote_timestamp + 30,
+          routeCalldata,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result?.error || "Automated trade submission failed.");
+      if (result.status !== "confirmed" || !result.transactionHash) {
+        throw new Error(`Trade request status: ${result.status || "unknown"}. Do not resubmit with a new request until you check the execution record.`);
+      }
+      setTxHash(result.transactionHash);
+      setMessage(`Trade confirmed from Smart Account ${selectedWallet.id}. Expected minimum: ${minOutput.toString()} raw ${tradeOutputToken.symbol}. The 0.5% KuboFun service fee was charged once.`);
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Automated trade failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function rotateSession() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!account?.address || !selectedWallet || !preparedSession) {
+        throw new Error("Choose a smart account and prepare a new session first.");
+      }
+      const setupExpiry = Math.floor(new Date(preparedSession.setupExpiresAt).getTime() / 1000);
+      if (!Number.isSafeInteger(setupExpiry) || setupExpiry <= Math.floor(Date.now() / 1000)) {
+        throw new Error("The prepared session setup has expired. Prepare a new session.");
+      }
+      const expiry = Math.floor(new Date(preparedSession.sessionExpiresAt).getTime() / 1000);
+      if (!Number.isSafeInteger(expiry) || expiry <= Math.floor(Date.now() / 1000)) {
+        throw new Error("The prepared session expiry is invalid. Prepare a new session.");
+      }
+
+      const hash = await submit([{
+        contract_address: selectedWallet.address,
+        entry_point: "set_session",
+        calldata: [preparedSession.sessionPublicKey, String(expiry)],
+      }]);
+      const activationResponse = await fetch("/api/portfolio-treasury/session-keys/activate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          sessionId: preparedSession.sessionId,
+          accountAddress: selectedWallet.address,
+        }),
+      });
+      const activation = await activationResponse.json();
+      if (!activationResponse.ok || activation.status !== "active") {
+        throw new Error(activation.error || "The on-chain session changed, but server activation needs attention.");
+      }
+
+      setPreparedSession(null);
+      setTxHash(hash);
+      setMessage(`The trading session for Smart Account ${selectedWallet.id} has been rotated and re-encrypted on the server.`);
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Session rotation failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function revokeSession() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!selectedWallet) throw new Error("Choose a smart account.");
+      await submit([{
+        contract_address: selectedWallet.address,
+        entry_point: "revoke_session",
+        calldata: [],
+      }]);
+      const sync = await fetch("/api/portfolio-treasury/session-keys/revoke", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ accountAddress: selectedWallet.address }),
+      });
+      const syncData = await sync.json();
+      if (!sync.ok) throw new Error(syncData.error || "On-chain revocation succeeded, but server status sync failed.");
+      setMessage(`Automated session revoked on Smart Account ${selectedWallet.id}. Owner recovery remains available.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Session revocation failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function depositTokens() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!selectedWallet || !selectedToken) throw new Error("Choose a smart account and deposit token.");
+      const decimals = Math.max(0, Math.min(selectedToken.decimals ?? 18, 36));
+      const amount = parseAmount(depositAmount, decimals);
+      if (amount <= 0n || amount > (1n << 128n) - 1n) {
+        throw new Error("Deposit amount must be positive and fit within u128.");
+      }
+      const low = amount & ((1n << 128n) - 1n);
+      const high = amount >> 128n;
+      await submit([{
+        contract_address: selectedToken.address,
+        entry_point: "transfer",
+        calldata: [selectedWallet.address, low.toString(), high.toString()],
+      }]);
+      setDepositAmount("");
+      setMessage(`Deposited ${selectedToken.symbol} into Smart Account ${selectedWallet.id}. The owner wallet paid for this transfer.`);
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Smart-account deposit failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function recoverTokens() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!selectedWallet || !selectedToken) throw new Error("Choose a smart account and recovery token.");
+      const decimals = Math.max(0, Math.min(selectedToken.decimals ?? 18, 36));
+      const amount = parseAmount(withdrawAmount, decimals);
+      if (amount <= 0n || amount > (1n << 128n) - 1n) throw new Error("Recovery amount must fit within u128.");
+      const balance = await readChildTokenBalance(selectedWallet.address, selectedToken.address);
+      if (amount > balance) throw new Error("The smart account does not hold enough of this token.");
+      await submit([smartAccountWithdrawCall(selectedWallet.address, selectedToken.address, amount)]);
+      setWithdrawAmount("");
+      setMessage(`Recovered ${selectedToken.symbol} to your owner wallet. Recovery remains available even below the KUBO eligibility threshold.`);
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Token recovery failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const fieldClass = "mt-2 w-full rounded-xl border border-white/10 bg-[#0B1525] px-3 py-3 text-sm text-white outline-none focus:border-[#C7A45A]/60";
+  const buttonClass = "rounded-xl bg-[#C7A45A] px-4 py-3 text-sm font-bold text-[#101A2A] disabled:cursor-not-allowed disabled:opacity-40";
+
+  if (!account?.address) return null;
+
+  return (
+    <section className="mt-5 rounded-2xl border border-[#C7A45A]/20 bg-[#111D30] p-5 sm:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="font-bold text-white">Smart Accounts · Session-key Trading</h3>
+          <p className="mt-1 text-xs leading-5 text-slate-400">
+            Separate Starknet accounts with owner-controlled token and pool permissions and revocable session keys. Trades can be signed without a fresh wallet prompt, but an always-on strategy scheduler is not enabled yet.
+          </p>
+        </div>
+        <span className="rounded-full border border-[#C7A45A]/30 px-3 py-1.5 text-[10px] text-[#E5C77E]">Owner controlled</span>
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        {!preparedSession ? (
+          <button className={buttonClass} disabled={busy} onClick={prepareSession}>
+            {busy ? "Preparing…" : "Prepare trading session"}
+          </button>
+        ) : (
+          <div className="w-full rounded-xl border border-[#C7A45A]/30 bg-[#0B1525] p-4">
+            <p className="text-xs font-semibold text-[#E5C77E]">Review the permissions before authorizing</p>
+            <p className="mt-1 text-[10px] text-slate-500">Session expires: {new Date(preparedSession.sessionExpiresAt).toLocaleString()} · Setup expires: {new Date(preparedSession.setupExpiresAt).toLocaleString()}</p>
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-5 text-slate-300">
+              {preparedSession.permissions.map((permission) => <li key={permission}>{permission}</li>)}
+            </ul>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button className={buttonClass} disabled={busy} onClick={createSmartAccount}>
+                {busy ? "Creating and verifying…" : "Create account and authorize"}
+              </button>
+              {selectedWallet ? (
+                <button className="rounded-xl border border-[#C7A45A]/30 px-4 py-3 text-sm font-semibold text-[#E5C77E] disabled:opacity-40" disabled={busy} onClick={rotateSession}>
+                  Rotate selected account session
+                </button>
+              ) : null}
+              <button className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy} onClick={() => setPreparedSession(null)}>Cancel</button>
+            </div>
+          </div>
+        )}
+        <button className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy || loading} onClick={() => void refresh()}>
+          {loading ? "Refreshing…" : "Refresh"}
+        </button>
+        <span className="text-xs text-slate-500">
+          {overview ? `${overview.walletCount} smart account${overview.walletCount === 1 ? "" : "s"}` : "Loading smart accounts…"}
+        </span>
+      </div>
+
+      {overview?.wallets.length ? (
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <label className="text-xs font-semibold text-slate-400">
+            Smart account
+            <select className={fieldClass} value={selectedWalletId} onChange={(event) => setSelectedWalletId(event.target.value)}>
+              {overview.wallets.map((item) => (
+                <option key={item.id} value={String(item.id)}>Smart Account {item.id} · {item.address.slice(0, 8)}…{item.address.slice(-6)}</option>
+              ))}
+            </select>
+          </label>
+          <div className="flex items-end">
+            {selectedWallet ? <p className="break-all text-xs text-slate-400">{selectedWallet.address}</p> : null}
+          </div>
+        </div>
+      ) : null}
+
+      {selectedWallet ? (
+        <>
+        <div className="mt-5 rounded-xl border border-white/10 bg-[#0B1525] p-4">
+          <h4 className="text-sm font-bold text-white">automated automated trade</h4>
+          <p className="mt-1 text-xs leading-5 text-slate-500">This submits a real Mainnet trade using the restricted session key. Both tokens must be allowlisted and the input amount must fit the owner-set limits.</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <label className="text-xs font-semibold text-slate-400">Input token
+              <select className={fieldClass} value={tradeInputAddress} onChange={(event) => setTradeInputAddress(event.target.value)}>
+                {tokens.map((token) => <option key={token.address} value={token.address}>{token.symbol}</option>)}
+              </select>
+            </label>
+            <label className="text-xs font-semibold text-slate-400">Output token
+              <select className={fieldClass} value={tradeOutputAddress} onChange={(event) => setTradeOutputAddress(event.target.value)}>
+                {tokens.filter((token) => token.address.toLowerCase() !== tradeInputAddress.toLowerCase()).map((token) => <option key={token.address} value={token.address}>{token.symbol}</option>)}
+              </select>
+            </label>
+            <label className="text-xs font-semibold text-slate-400">Input amount
+              <input className={fieldClass} value={tradeAmount} onChange={(event) => setTradeAmount(event.target.value)} placeholder="Amount" inputMode="decimal" />
+            </label>
+            <label className="text-xs font-semibold text-slate-400">Slippage (%)
+              <input className={fieldClass} value={tradeSlippage} onChange={(event) => setTradeSlippage(event.target.value)} inputMode="decimal" />
+            </label>
+          </div>
+          <button className={buttonClass + " mt-4"} disabled={busy || !tradeInputToken || !tradeOutputToken || !tradeAmount} onClick={executeAutomatedTrade}>
+            {busy ? "Submitting trade…" : "Execute trade with session key"}
+          </button>
+
+          {approvedPoolKeys.length && quotedPoolAccountAddress === selectedWallet.address ? (
+            <div className="mt-4 rounded-xl border border-white/10 bg-[#111D30] p-4">
+              <p className="text-xs font-semibold text-slate-200">Owner-approved pools in the latest quote</p>
+              <ul className="mt-2 space-y-1 text-[10px] text-slate-400">
+                {approvedPoolKeys.map((poolKey) => (
+                  <li key={`${poolKey.token0}:${poolKey.token1}:${poolKey.fee}:${poolKey.tick_spacing}:${poolKey.extension}`} className="break-all">
+                    {poolKey.token0} / {poolKey.token1} · fee {poolKey.fee} · spacing {poolKey.tick_spacing} · extension {poolKey.extension}
+                  </li>
+                ))}
+              </ul>
+              <button className="mt-3 rounded-xl border border-red-400/30 px-4 py-3 text-xs font-semibold text-red-200 disabled:opacity-40" disabled={busy} onClick={revokeQuotedPools}>
+                Revoke these pool permissions
+              </button>
+            </div>
+          ) : null}
+          {pendingPoolKeys.length && pendingPoolAccountAddress === selectedWallet.address ? (
+            <div className="mt-4 rounded-xl border border-[#C7A45A]/30 bg-[#111D30] p-4">
+              <p className="text-xs font-semibold text-[#E5C77E]">Owner approval required for these exact Ekubo pools</p>
+              <p className="mt-1 text-[11px] leading-5 text-slate-400">Approval is specific to the complete pool key: token pair, fee, tick spacing and extension. The session key cannot add or change pool permissions.</p>
+              <ul className="mt-3 space-y-2 text-[10px] text-slate-300">
+                {pendingPoolKeys.map((poolKey, index) => (
+                  <li key={`${poolKey.token0}:${poolKey.token1}:${poolKey.fee}:${poolKey.tick_spacing}:${poolKey.extension}`} className="break-all rounded-lg bg-[#0B1525] p-2">
+                    Pool {index + 1}: {poolKey.token0} / {poolKey.token1}<br />
+                    Fee: {poolKey.fee} · Tick spacing: {poolKey.tick_spacing}<br />
+                    Extension: {poolKey.extension}
+                  </li>
+                ))}
+              </ul>
+              <button className={buttonClass + " mt-3"} disabled={busy} onClick={approvePendingPools}>
+                {busy ? "Approving…" : "Approve exact pools with owner wallet"}
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="mt-5 rounded-xl border border-white/10 bg-[#0B1525] p-4">
+          <h4 className="text-sm font-bold text-white">Owner recovery</h4>
+          <p className="mt-1 text-xs leading-5 text-slate-500">Withdraw directly to the connected owner wallet. This remains available regardless of KUBO eligibility.</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+            <select className={fieldClass} value={selectedTokenAddress} onChange={(event) => setSelectedTokenAddress(event.target.value)}>
+              <option value="">Choose token</option>
+              {tokens.map((token) => <option key={token.address} value={token.address}>{token.symbol}</option>)}
+            </select>
+            <input className={fieldClass} value={withdrawAmount} onChange={(event) => setWithdrawAmount(event.target.value)} placeholder="Amount to recover" inputMode="decimal" />
+            <button className={buttonClass} disabled={busy || !selectedToken || !withdrawAmount} onClick={recoverTokens}>Recover</button>
+          </div>
+        </div>
+
+        <div className="mt-5 rounded-xl border border-white/10 bg-[#0B1525] p-4">
+          <h4 className="text-sm font-bold text-white">Owner token permissions</h4>
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            Configure each token separately. The input token’s limits are enforced on-chain for every automated trade.
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <label className="text-xs font-semibold text-slate-400">
+              Token
+              <select className={fieldClass} value={selectedTokenAddress} onChange={(event) => setSelectedTokenAddress(event.target.value)}>
+                <option value="">Choose token</option>
+                {tokens.map((token) => <option key={token.address} value={token.address}>{token.symbol}</option>)}
+              </select>
+            </label>
+            <label className="text-xs font-semibold text-slate-400">
+              Max per trade
+              <input className={fieldClass} value={maxPerTrade} onChange={(event) => setMaxPerTrade(event.target.value)} placeholder="e.g. 100" inputMode="decimal" />
+            </label>
+            <label className="text-xs font-semibold text-slate-400">
+              Daily input limit
+              <input className={fieldClass} value={dailyLimit} onChange={(event) => setDailyLimit(event.target.value)} placeholder="e.g. 500" inputMode="decimal" />
+            </label>
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <label className="text-xs font-semibold text-slate-400">
+              Deposit amount ({selectedToken?.symbol ?? "token"})
+              <input className={fieldClass} value={depositAmount} onChange={(event) => setDepositAmount(event.target.value)} placeholder="Amount to fund account" inputMode="decimal" />
+            </label>
+            <p className="text-[11px] leading-5 text-slate-500">Send tokens directly from your connected owner wallet. Fund STRK separately if this account needs to pay its own transaction fees.</p>
+            <button className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy || !selectedToken || !depositAmount} onClick={depositTokens}>Deposit token</button>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <button className={buttonClass} disabled={busy || !selectedToken || !maxPerTrade || !dailyLimit} onClick={configureToken}>
+              {busy ? "Saving…" : "Allow token and save limits"}
+            </button>
+            <button className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy || !selectedToken} onClick={removeToken}>
+              Remove selected token
+            </button>
+            <button className="rounded-xl border border-red-400/30 px-4 py-3 text-sm font-semibold text-red-200 disabled:opacity-40" disabled={busy} onClick={revokeSession}>
+              Revoke trading session
+            </button>
+          </div>
+        </div>
+        </>
+      ) : null}
+
+      {message ? <p className="mt-4 break-words text-sm text-slate-300">{message}</p> : null}
+      {txHash ? <p className="mt-2 break-all text-xs text-slate-500">Transaction: {txHash}</p> : null}
+      {overview?.walletErrors.length ? <p className="mt-2 text-xs text-amber-200">{overview.walletErrors.join(" · ")}</p> : null}
+    </section>
+  );
+}
