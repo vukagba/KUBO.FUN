@@ -15,6 +15,10 @@ export function normalizeRegistryAddress(value: unknown): string | null {
   }
 }
 
+export function registryLogoPath(address: string): string {
+  return `/api/tokens/${address}/logo`;
+}
+
 const LAUNCH_COLUMNS =
   "token_address,transaction_hash,block_number,creator_address,token_name,token_symbol,quote_asset,quote_symbol,position_id,initial_tick,token_supply_raw,token_amount_in_pool_raw,token_decimals,launch_fee_strk,indexed_at";
 
@@ -23,7 +27,7 @@ export type RegistryLookup =
   | { kind: "address"; address: string }
   | { kind: "symbol"; symbol: string };
 
-export async function loadTokenRegistry(lookup: RegistryLookup, publicOrigin: string) {
+export async function loadTokenRegistry(lookup: RegistryLookup) {
   const admin = createSupabaseAdminClient();
   let query = admin
     .from("kubo_factory_launches")
@@ -75,9 +79,7 @@ export async function loadTokenRegistry(lookup: RegistryLookup, publicOrigin: st
     if (!address) return [];
 
     const metadata = metadataByAddress.get(address);
-    const logoUrl = metadata?.logo_url
-      ? new URL(`/api/tokens/${address}/logo`, publicOrigin).toString()
-      : null;
+    const logoUrl = metadata?.logo_url ? registryLogoPath(address) : null;
 
     return [{
       chain: "starknet",
