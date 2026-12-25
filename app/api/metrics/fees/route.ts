@@ -124,8 +124,10 @@ export async function GET(request: NextRequest) {
     const strkAddress = normalizeAddress(KUBO_CHAIN_CONFIG.mainnet.strk);
     const usdcAddress = normalizeAddress(KUBO_CHAIN_CONFIG.mainnet.usdc);
 
+    // Price every indexed launch so the table retains historical USD values
+    // when headline totals are filtered to a shorter reporting period.
     const priceTimes = [
-      ...periodLaunches.map((row) => Date.parse(row.indexed_at)),
+      ...launches.map((row) => Date.parse(row.indexed_at)),
       ...collections.map((row) => Date.parse(row.created_at)),
     ].filter((value) => Number.isFinite(value) && value > 0);
     const strkPrices = priceTimes.length
@@ -137,16 +139,24 @@ export async function GET(request: NextRequest) {
     let launchFeeCoverage = 0;
     const launchFeesByToken: Record<string, number | null> = {};
 
-    for (const launch of periodLaunches) {
+    const periodLaunchAddresses = new Set(
+      periodLaunches.map((row) => normalizeAddress(row.token_address)),
+    );
+
+    for (const launch of launches) {
       const feeStrk = numeric(launch.launch_fee_strk) ?? 0;
-      launchFeeStrk += feeStrk;
       const timestamp = Date.parse(launch.indexed_at);
       const price = getPriceAtTimestamp(strkPrices, timestamp);
       const usd = price == null ? null : feeStrk * price;
       launchFeesByToken[launch.token_address.toLowerCase()] = usd;
-      if (usd != null && Number.isFinite(usd)) {
-        launchFeeUsd += usd;
-        launchFeeCoverage++;
+
+      // Only selected-period launches contribute to headline totals.
+      if (periodLaunchAddresses.has(normalizeAddress(launch.token_address))) {
+        launchFeeStrk += feeStrk;
+        if (usd != null && Number.isFinite(usd)) {
+          launchFeeUsd += usd;
+          launchFeeCoverage++;
+        }
       }
     }
 
@@ -223,7 +233,8 @@ export async function GET(request: NextRequest) {
         count: collections.length,
         coverage: collectionCoverage,
         missingPriceRecords: missingCollectionPrices,
-        valuationSource: "Latest indexed token USD price and historical quote-asset USD price at collection time",
+        valuationSource: "Estimated: latest indexed token USD price for token-denominated fees; historical quote-asset USD price at collection time",
+        tokenFeeValuation: "estimate",
       },
       updatedAt: new Date().toISOString(),
     }, { headers: { "Cache-Control": "no-store" } });
