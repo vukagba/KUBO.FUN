@@ -43,7 +43,7 @@ function toTimestamp(value: string | number): number {
 
 async function getJson(url: string, stage: string): Promise<any> {
   "use cache";
-  cacheLife({ stale: 15, revalidate: 15, expire: 60 });
+  cacheLife({ stale: 60, revalidate: 60, expire: 300 });
   const response = await fetch(url, {
     signal: AbortSignal.timeout(20_000),
     headers: { accept: "application/json" },
@@ -67,7 +67,7 @@ async function getJson(url: string, stage: string): Promise<any> {
 
 async function getPoolContractData(factoryAddress: string, tokenAddress: string) {
   "use cache";
-  cacheLife({ stale: 15, revalidate: 15, expire: 60 });
+  cacheLife({ stale: 60, revalidate: 60, expire: 300 });
   const provider = new RpcProvider({ nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl, baseFetch: rpcFetch });
   return Promise.all([
     provider.callContract({
@@ -246,37 +246,11 @@ export async function GET(request: Request) {
     const sqrtRatio =
       Number(BigInt(pool.pool_state.sqrt_ratio)) / Q128;
 
-    // Get the current USD price of the quote asset from Ekubo's live price feed.
-    const prices = await getJson(
-      `https://prod-api.ekubo.org/tokens/prices?chainId=${CHAIN_ID}`,
-      "Ekubo token USD prices",
-    );
-
-    const quoteUsdPrice = getUsdPrice(prices, quoteAddress);
-
-    if (!quoteUsdPrice) {
-      throw new Error(
-        `${quoteSymbol}/USD price is unavailable from Ekubo market data.`,
-      );
-    }
-
-    const priceScale =
-      10 ** (tokenDecimals - quoteDecimals) * quoteUsdPrice;
-
-    const currentPrice =
-      sqrtRatio * sqrtRatio * priceScale;
-
-    if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
-      throw new Error("Ekubo returned an invalid current token price.");
-    }
-
     const end = Math.floor(Date.now() / 60) * 60;
 
     // Ekubo currently rejects 5-minute candles over a 24-hour range.
     // Its finest accepted interval for this range is 15 minutes.
     const effectiveInterval = Math.max(intervalInput, 900);
-    // Fetch beyond the 24h boundary so the baseline candle is available
-    // even when Ekubo aligns candle starts to its 15-minute interval.
     const historyRange =
       Math.max(effectiveInterval * 96, 86_400) + effectiveInterval * 2;
     const start = end - historyRange;
@@ -287,6 +261,35 @@ export async function GET(request: Request) {
     ohlcUrl.searchParams.set("interval", String(effectiveInterval));
     ohlcUrl.searchParams.set("start", String(start));
     ohlcUrl.searchParams.set("end", String(end));
+
+    const pricesUrl = `https://prod-api.ekubo.org/tokens/prices?chainId=${CHAIN_ID}`;
+    const eventsUrl = `https://prod-api.ekubo.org/tokens/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/events`;
+    const olderUrl = new URL(ohlcUrl.toString());
+    olderUrl.searchParams.set("interval", "3600");
+    olderUrl.searchParams.set("start", String(end - 96 * 3600 - 2 * 3600));
+    olderUrl.searchParams.set("end", String(end));
+
+    // Independent market-data requests run together instead of serially.
+    const [pricesResult, historyResult, eventsResult, olderResult] = await Promise.allSettled([
+      getJson(pricesUrl, "Ekubo token USD prices"),
+      getJson(ohlcUrl.toString(), "Ekubo pair OHLC history"),
+      getJson(eventsUrl, "Ekubo KuboFun pool swap events"),
+      getJson(olderUrl.toString(), "Ekubo earlier price history"),
+    ]);
+
+    if (pricesResult.status === "rejected") throw pricesResult.reason;
+    const quoteUsdPrice = getUsdPrice(pricesResult.value, quoteAddress);
+    if (!quoteUsdPrice) {
+      throw new Error(
+        `${quoteSymbol}/USD price is unavailable from Ekubo market data.`,
+      );
+    }
+
+    const priceScale = 10 ** (tokenDecimals - quoteDecimals) * quoteUsdPrice;
+    const currentPrice = sqrtRatio * sqrtRatio * priceScale;
+    if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
+      throw new Error("Ekubo returned an invalid current token price.");
+    }
 
     // Historical candles are pair-level OHLC. Current price and pool
     // verification above are from the exact KuboFun factory pool.
@@ -307,10 +310,8 @@ export async function GET(request: Request) {
     let historyError: string | null = null;
 
     try {
-      const history = await getJson(
-        ohlcUrl.toString(),
-        "Ekubo pair OHLC history",
-      );
+      if (historyResult.status === "rejected") throw historyResult.reason;
+      const history = historyResult.value;
 
       candles = (Array.isArray(history.data) ? history.data : [])
         .map((item: any) => {
@@ -360,14 +361,8 @@ export async function GET(request: Request) {
     let exactPoolTradeCount24h = 0;
 
     try {
-      const eventsUrl = new URL(
-        `https://prod-api.ekubo.org/tokens/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/events`,
-      );
-
-      const eventResponse = await getJson(
-        eventsUrl.toString(),
-        "Ekubo KuboFun pool swap events",
-      );
+      if (eventsResult.status === "rejected") throw eventsResult.reason;
+      const eventResponse = eventsResult.value;
 
       const events: EkuboEvent[] = Array.isArray(eventResponse.data)
         ? eventResponse.data
@@ -432,11 +427,8 @@ export async function GET(request: Request) {
     // which needs older history than the chart window holds.
     let baseline: { close: number } | null = null;
     try {
-      const olderUrl = new URL(ohlcUrl.toString());
-      olderUrl.searchParams.set("interval", "3600");
-      olderUrl.searchParams.set("start", String(end - 96 * 3600 - 2 * 3600));
-      olderUrl.searchParams.set("end", String(end));
-      const older = await getJson(olderUrl.toString(), "Ekubo earlier price history");
+      if (olderResult.status === "rejected") throw olderResult.reason;
+      const older = olderResult.value;
       const last = (Array.isArray(older.data) ? older.data : [])
         .map((item: any) => ({ time: toTimestamp(item.start), close: Number(item.close) * priceScale }))
         .filter((item: any) => item.time > 0 && item.time <= end - 86_400 && item.close > 0)
