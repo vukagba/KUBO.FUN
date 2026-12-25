@@ -3,8 +3,8 @@ import { cacheLife } from "next/cache";
 import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
-import { KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
-import { getFactoryTwapExtension, getTokenDecimals } from "@/lib/kubo/pool-cache";
+import { KUBO_LAUNCH_CONFIG, KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
+import { getFactoryTwapExtension } from "@/lib/kubo/pool-cache";
 
 const CHAIN_ID = "23448594291968334";
 const MAX_TRADES = 30;
@@ -143,18 +143,15 @@ export async function GET(request: Request) {
       );
     }
 
-    const [extensionValue, decimalsValue] = await Promise.all([
-      getFactoryTwapExtension(factoryAddress),
-      getTokenDecimals(tokenAddress),
-    ]);
-
-    const extensionAddress = normalizeAddress(extensionValue);
+    const extensionAddress = normalizeAddress(
+      await getFactoryTwapExtension(factoryAddress),
+    );
 
     if (BigInt(extensionAddress) === 0n) {
       throw new Error("KuboFun factory returned no TWAP extension.");
     }
 
-    const tokenDecimals = Number(BigInt(decimalsValue));
+    const tokenDecimals = KUBO_LAUNCH_CONFIG.tokenDecimals;
 
     if (!Number.isInteger(tokenDecimals) || tokenDecimals < 0 || tokenDecimals > 36) {
       throw new Error("On-chain KuboFun token decimals are invalid or unavailable.");
