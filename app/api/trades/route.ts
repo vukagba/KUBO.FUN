@@ -63,6 +63,25 @@ async function getJson(url: string, stage: string) {
   return body;
 }
 
+
+async function getTradeContractData(rpcUrl: string, factoryAddress: string, tokenAddress: string) {
+  "use cache";
+  cacheLife({ stale: 15, revalidate: 15, expire: 60 });
+  const provider = new RpcProvider({ nodeUrl: rpcUrl, baseFetch: rpcFetch });
+  return Promise.all([
+    provider.callContract({
+      contractAddress: factoryAddress,
+      entrypoint: "get_twap_extension",
+      calldata: [],
+    }, "latest"),
+    provider.callContract({
+      contractAddress: tokenAddress,
+      entrypoint: "decimals",
+      calldata: [],
+    }, "latest"),
+  ]);
+}
+
 async function getTraderAddresses(rpcUrl: string, hashes: string[]) {
   "use cache";
   cacheLife({ stale: 3600, revalidate: 3600, expire: 86400 });
@@ -141,18 +160,11 @@ export async function GET(request: Request) {
       );
     }
 
-    const [extensionResult, decimalsResult] = await Promise.all([
-      provider.callContract({
-        contractAddress: factoryAddress,
-        entrypoint: "get_twap_extension",
-        calldata: [],
-      }, "latest"),
-      provider.callContract({
-        contractAddress: tokenAddress,
-        entrypoint: "decimals",
-        calldata: [],
-      }, "latest"),
-    ]);
+    const [extensionResult, decimalsResult] = await getTradeContractData(
+      network.rpcUrl,
+      factoryAddress,
+      tokenAddress,
+    );
 
     const extensionAddress = normalizeAddress(extensionResult[0] ?? "0x0");
 
