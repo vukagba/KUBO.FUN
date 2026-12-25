@@ -48,7 +48,7 @@ function parseTimestamp(value: string): number {
 
 async function getJson(url: string, stage: string) {
   "use cache";
-  cacheLife({ stale: 15, revalidate: 15, expire: 60 });
+  cacheLife({ stale: 60, revalidate: 60, expire: 300 });
   const response = await fetch(url, {
     signal: AbortSignal.timeout(15000),
     headers: { accept: "application/json" },
@@ -251,10 +251,13 @@ export async function GET(request: Request) {
       .sort((a, b) => b.timestamp - a.timestamp)
       .slice(0, tradeLimit);
 
-    const traderByHash = await getTraderAddresses(
-      network.rpcUrl,
-      [...new Set(swaps.map((trade) => trade.transactionHash))],
-    );
+    const includeTrader = searchParams.get("includeTrader") !== "false";
+    const traderByHash = includeTrader
+      ? await getTraderAddresses(
+          network.rpcUrl,
+          [...new Set(swaps.map((trade) => trade.transactionHash))],
+        )
+      : new Map<string, string | null>();
 
     const trades = swaps.map((trade) => ({
       ...trade,
