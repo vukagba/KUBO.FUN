@@ -47,13 +47,13 @@ function numeric(value: unknown): number | null {
  * strings (or numbers). BigInt rejects exponent notation, so expand it to an
  * integer string before conversion. Raw fee columns are integer base units.
  */
-function rawBigInt(value: string | number): bigint {
-  // JavaScript numbers cannot represent large integer base-unit values exactly.
-  // Refuse unsafe numeric inputs instead of silently publishing rounded fees.
-  if (typeof value === "number" && !Number.isSafeInteger(value)) {
-    throw new Error("Fee amount was returned as an imprecise number; refusing to report an inaccurate total.");
+function rawBigInt(value: unknown): bigint {
+  // Fee base units must arrive as exact decimal text. Never recover them from
+  // a JavaScript number because values above 2^53 may already be rounded.
+  if (typeof value !== "string") {
+    throw new Error("Fee amount was not returned as exact text; refusing to report an inaccurate total.");
   }
-  const input = String(value).trim();
+  const input = value.trim();
   if (/^[+-]?\d+$/.test(input)) return BigInt(input);
 
   const match = input.match(/^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/);
