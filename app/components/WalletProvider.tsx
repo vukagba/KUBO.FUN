@@ -9,10 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  createStore,
-  type Store,
-} from "@starknet-io/get-starknet-discovery";
+import type { Store } from "@starknet-io/get-starknet-discovery";
 import type {
   WalletWithStarknetFeatures,
 } from "@starknet-io/get-starknet-wallet-standard/features";
@@ -21,10 +18,24 @@ import type {
 } from "@starknet-io/get-starknet-wallet-standard";
 
 let browserStore: Store | null = null;
+let browserStorePromise: Promise<Store> | null = null;
 
-function getBrowserStore() {
-  if (!browserStore) browserStore = createStore();
-  return browserStore;
+// Keep wallet discovery out of the initial app bundle. Load it only after the
+// first page paint, or immediately when a visitor opens the wallet selector.
+function getBrowserStore(): Promise<Store> {
+  if (browserStore) return Promise.resolve(browserStore);
+  if (!browserStorePromise) {
+    browserStorePromise = import("@starknet-io/get-starknet-discovery")
+      .then(({ createStore }) => {
+        browserStore = createStore();
+        return browserStore;
+      })
+      .catch((error: unknown) => {
+        browserStorePromise = null;
+        throw error;
+      });
+  }
+  return browserStorePromise;
 }
 
 type WalletContextValue = {
@@ -47,7 +58,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<StarknetWalletAccount | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState("");
-  const [store, setStore] = useState<Store | null>(null);
   const autoReconnectAttempted = useRef(false);
   const SAVED_WALLET_KEY = "kubo-connected-wallet";
 const MAINNET_CHAIN = "starknet:0x534e5f4d41494e";
@@ -60,17 +70,30 @@ function assertMainnetAccount(account: StarknetWalletAccount) {
 }
 
   useEffect(() => {
-    const discovery = getBrowserStore();
-    setStore(discovery);
-    setWallets(discovery.getWallets());
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
 
-    const unsubscribe = discovery.subscribe((foundWallets) => {
-      setWallets([...foundWallets]);
-    });
+    // Give the page time to render before downloading wallet discovery code.
+    const timer = window.setTimeout(() => {
+      void getBrowserStore()
+        .then((discovery) => {
+          if (cancelled) return;
+          setWallets(discovery.getWallets());
+          unsubscribe = discovery.subscribe((foundWallets) => {
+            setWallets([...foundWallets]);
+          });
+          discovery._refreshInjectedWallets();
+        })
+        .catch(() => {
+          // Wallet discovery is optional until the visitor chooses to connect.
+        });
+    }, 1200);
 
-    discovery._refreshInjectedWallets();
-
-    return unsubscribe;
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      unsubscribe?.();
+    };
   }, []);
 
   useEffect(() => {
@@ -96,10 +119,15 @@ function assertMainnetAccount(account: StarknetWalletAccount) {
   }, [wallet]);
 
   const refreshWallets = useCallback(() => {
-    if (!store) return;
-    store._refreshInjectedWallets();
-    setWallets(store.getWallets());
-  }, [store]);
+    void getBrowserStore()
+      .then((discovery) => {
+        setWallets(discovery.getWallets());
+        discovery._refreshInjectedWallets();
+      })
+      .catch(() => {
+        setError("Could not load wallet providers. Please try again.");
+      });
+  }, []);
 
   const connectWallet = useCallback(
     async (selectedWallet: WalletWithStarknetFeatures, silent = false) => {
