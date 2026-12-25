@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { normalizeRegistryAddress } from "@/lib/kubo/token-registry";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 type RouteContext = { params: Promise<{ identifier: string }> };
 
