@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { rpcFetch, friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import VerifiedBadge, { KUBO_TOKEN } from "@/app/components/VerifiedBadge";
 import { RpcProvider } from "starknet";
@@ -458,6 +458,30 @@ export default function EkuboSwap({
     const timer = window.setInterval(() => setBalanceRefreshTick(value => value + 1), 45000);
     return () => window.clearInterval(timer);
   }, []);
+
+  // Quick sell links open the Swap page as /swap?sell=<token>&pct=<25|50|100>.
+  const quickSell = useRef<number | null>(null);
+  useEffect(() => {
+    if (inline) return;
+    const query = new URLSearchParams(window.location.search);
+    const sell = query.get("sell");
+    const pct = Number(query.get("pct"));
+    if (!sell || ![25, 50, 100].includes(pct)) return;
+    try {
+      setTokenInAddress(normalizeAddress(sell));
+      setTokenOutAddress(STRK);
+      setAmount("");
+      quickSell.current = pct;
+    } catch {
+      // Ignore a badly formed link.
+    }
+  }, [inline]);
+  useEffect(() => {
+    const pct = quickSell.current;
+    if (!pct || !tokenIn || !account?.address || balances[tokenIn.address.toLowerCase()] === undefined) return;
+    quickSell.current = null;
+    setInputPercentage(pct as 25 | 50 | 100);
+  }, [tokenIn, account?.address, balances]);
 
   function setInputPercentage(percentage: 25 | 50 | 75 | 100) {
     if (!tokenIn || !account?.address) {

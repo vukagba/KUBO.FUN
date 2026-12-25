@@ -1,64 +1,199 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useWallet } from "@/app/components/WalletProvider";
+import VerifiedBadge from "@/app/components/VerifiedBadge";
+import { norm, type Trade } from "@/lib/kubo/wallet-trades";
+import Extras, { type Info } from "./Extras";
 
-type Launch = { token: string; name: string; symbol: string; creator: string; blockNumber: number };
+type Data = { trades: Trade[]; balances: Record<string, string>; incomplete: boolean };
+
+const fmt = (v: number) => v.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+const box = "rounded-2xl border border-white/10 bg-[#17263A] p-4";
+const button = "rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold";
 
 export default function MyTradesPage() {
   const { account } = useWallet();
-  const [launches, setLaunches] = useState<Launch[]>([]);
-  const [loading, setLoading] = useState(true);
+  const address = account?.address;
+  const [data, setData] = useState<Data | null>(null);
+  const [info, setInfo] = useState<Record<string, Info>>({});
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState("");
+  const [side, setSide] = useState("ALL");
+  const [days, setDays] = useState(0);
+  const [search, setSearch] = useState("");
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      await Promise.resolve();
-      if (!account?.address) {
-        if (active) { setLaunches([]); setLoading(false); }
-        return;
+  const load = useCallback(async () => {
+    if (!address) return;
+    setLoading(true); setError(""); setData(null);
+    try {
+      const get = async (query: string) => {
+        const body = await fetch(query, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+        if (!body?.success) throw new Error(body?.error || "Your trades could not be loaded. Please try again.");
+        return body;
+      };
+      const [list, launches] = await Promise.all(["/api/ekubo/tokens", "/api/launches"].map(get));
+      const next: Record<string, Info> = {};
+      for (const t of list.tokens ?? []) next[norm(t.address)] = { symbol: t.symbol, decimals: Number(t.decimals ?? 18), logo: t.logo_url, usd: Number(t.usd_price) || undefined };
+      for (const l of launches.launches ?? []) next[norm(l.token)] = { ...next[norm(l.token)], symbol: l.symbol, decimals: 18, logo: l.logoUrl ?? next[norm(l.token)]?.logo };
+      setInfo(next);
+
+      // 1. Find the wallet's transactions, 2. read them a few at a time.
+      const base = `/api/my-trades?wallet=${address}`;
+      // Trades read on earlier visits are shown straight away.
+      const storageKey = `kubofun:trades:${norm(address)}`;
+      let seen: Record<string, Trade | null> = {};
+      try { seen = JSON.parse(localStorage.getItem(storageKey) || "{}"); } catch { /* start fresh */ }
+      const remember = (value: typeof seen) => {
+        try { localStorage.setItem(storageKey, JSON.stringify(value)); } catch { /* storage full or blocked */ }
+      };
+      const saved = Object.values(seen).filter((t): t is Trade => !!t).sort((a, b) => b.time - a.time);
+      if (saved.length) setData({ trades: saved, balances: {}, incomplete: false });
+      const found = new Map<string, number>();
+      let incomplete = false;
+      setProgress("Finding your transactions…");
+      await Promise.all(["out", "in"].map(async (dir) => {
+        let cursor = "";
+        let pages = 0;
+        do {
+          const page = await get(`${base}&dir=${dir}&cursor=${encodeURIComponent(cursor)}`);
+          for (const [tx, block] of page.found) found.set(tx, block);
+          cursor = page.cursor ?? "";
+        } while (cursor && ++pages < 40);
+        if (cursor) incomplete = true;
+      }));
+      const hashes = [...found].sort((a, b) => b[1] - a[1]).map(([tx]) => tx);
+      if (hashes.length > 300) incomplete = true;
+      const wanted = hashes.slice(0, 300);
+      // Only transactions this browser has not read before are fetched.
+      const unread = wanted.filter((tx) => !(tx in seen));
+      const current = () => wanted.map((tx) => seen[tx]).filter((t): t is Trade => !!t).sort((a, b) => b.time - a.time);
+      for (let i = 0; i < unread.length; i += 6) {
+        setProgress(`Reading new transaction ${i + 1} of ${unread.length}…`);
+        const batch = unread.slice(i, i + 6);
+        const read: Trade[] = (await get(`${base}&tx=${batch.join(",")}`)).trades;
+        for (const tx of batch) seen[tx] = read.find((t) => t.hash === tx) ?? null;
+        remember(seen);
+        setData({ trades: current(), balances: {}, incomplete });
       }
-      try {
-        const response = await fetch("/api/launches", { cache: "no-store" });
-        const data = await response.json();
-        if (!response.ok || !data?.success || !Array.isArray(data.launches)) throw new Error(data?.error || "KuboFun launch index is unavailable.");
-        if (active) setLaunches(data.launches);
-      } catch (cause) {
-        if (active) setError(friendlyMessage(cause, "Could not load KuboFun activity."));
-      } finally {
-        if (active) setLoading(false);
-      }
+      const trades = current();
+      const tokens = [...new Set(trades.map((t) => t.token))].slice(0, 20);
+      const { balances } = await get(`${base}&balances=${tokens.join(",")}`);
+      setData({ trades, balances, incomplete });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Your trades could not be loaded.");
+    } finally {
+      setLoading(false);
     }
-    void load();
-    return () => { active = false; };
-  }, [account?.address]);
+  }, [address]);
+  useEffect(() => { void load(); }, [load]);
+
+  const meta = (token: string): Info => info[token] ?? { symbol: `${token.slice(0, 6)}…`, decimals: 18 };
+  const units = (raw: string, token: string) => Number(raw) / 10 ** meta(token).decimals;
+  const since = days ? Date.now() / 1000 - days * 86_400 : 0;
+  const shown = (data?.trades ?? []).filter((t) => (side === "ALL" || t.side === side) && t.time >= since && meta(t.token).symbol.toLowerCase().includes(search.toLowerCase()));
+
+  // Average-cost profit, per token and per money asset, oldest trade first.
+  const positions = new Map<string, { token: string; quote: string; held: number; cost: number; realized: number; unknown: boolean }>();
+  for (const t of [...(data?.trades ?? [])].reverse()) {
+    const key = `${t.token}|${t.quote}`;
+    const p = positions.get(key) ?? { token: t.token, quote: t.quote, held: 0, cost: 0, realized: 0, unknown: false };
+    const amount = units(t.tokenAmount, t.token);
+    const money = units(t.quoteAmount, t.quote);
+    if (t.side === "BUY") { p.held += amount; p.cost += money; }
+    else {
+      const sold = Math.min(amount, p.held);
+      const average = p.held ? p.cost / p.held : 0;
+      if (amount > p.held * 1.000001) p.unknown = true;
+      if (sold) p.realized += money * (sold / amount) - average * sold;
+      p.held -= sold; p.cost -= average * sold;
+    }
+    positions.set(key, p);
+  }
+
+  function download() {
+    const rows = [["Date", "Side", "Token", "Token amount", "Paid or received", "Currency", "Transaction"],
+      ...shown.map((t) => [new Date(t.time * 1000).toISOString(), t.side, meta(t.token).symbol.replace(/[^\w ]/g, ""), units(t.tokenAmount, t.token), units(t.quoteAmount, t.quote), meta(t.quote).symbol, t.hash])];
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv" }));
+    link.download = "kubofun-trades.csv";
+    link.click();
+  }
+
+  const name = (token: string) => (
+    <span className="inline-flex items-center gap-2 font-semibold">
+      {meta(token).logo ? <img src={meta(token).logo} alt="" className="h-6 w-6 rounded-full object-cover" /> : null}
+      {meta(token).symbol}<VerifiedBadge address={token} />
+    </span>
+  );
 
   return (
     <main className="kubofun-trade-page min-h-screen bg-[#101A2A] px-4 py-8 text-[#F4F0E6] sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-6xl">
-        <header className="border-b border-white/10 pb-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400"><span className="font-black text-current">KUBO</span><span className="font-black text-[#B58A3B]">FUN</span><span className="mx-2">·</span>Wallet activity</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight">My Trades</h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400">Your future trade history will be indexed from Ekubo swap events. KuboFun does not use bonding-curve sale contracts.</p>
+      <div className="mx-auto max-w-6xl space-y-5">
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div><h1 className="text-3xl font-bold">My Trades</h1><p className="mt-1 text-sm text-slate-400">Your swaps, holdings and results since KuboFun’s first launch.</p></div>
+          {address && <button className={button} onClick={() => void load()} disabled={loading}>{loading ? "Loading…" : "Refresh"}</button>}
         </header>
-        {!account?.address ? (
-          <section className="mt-8 rounded-2xl border border-white/10 bg-[#17263A] p-8 text-center">
-            <h2 className="text-lg font-semibold">Connect your Starknet wallet</h2>
-            <p className="mt-2 text-sm text-slate-400">Connect your wallet to view KUBOFUN activity.</p>
-          </section>
-        ) : loading ? <p className="mt-8 text-sm text-slate-400">Checking KUBOFUN Mainnet activity…</p> : error ? (
-          <p className="mt-8 rounded-xl border border-red-400/20 bg-red-400/5 p-4 text-sm text-red-200">{error}</p>
-        ) : (
-          <section className="mt-8 rounded-2xl border border-white/10 bg-[#17263A] p-8">
-            <h2 className="text-lg font-semibold">Ekubo trade indexing is not enabled yet</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">The old sale-contract trade feed has been disconnected. This page will show confirmed buys and sells only after the KUBOFUN Ekubo swap-event indexer is connected; it will not substitute trades from the previous project.</p>
-            {launches.length > 0 && <p className="mt-4 text-xs text-slate-500">{launches.length} KUBOFUN launches are currently indexed.</p>}
-            <Link href="/markets" className="mt-5 inline-flex rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold hover:border-[#D6B66C]">Explore markets</Link>
-          </section>
-        )}
+        {!address ? <p className={box}>Connect your wallet to see your trades.</p>
+          : error ? <p className={box}>{error}</p>
+          : !data ? <p className={box}>{loading ? progress || "Loading…" : "No trades found yet."}</p>
+          : <>
+            {loading && <p className={box}>{progress} Totals will change until it finishes.</p>}
+            {data.incomplete && <p className={box}>Your history is very long, so older trades are left out. Totals and results may be incomplete.</p>}
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className={box}><p className="text-xs text-slate-400">Trades</p><p className="text-2xl font-bold">{data.trades.length}</p></div>
+              {["BUY", "SELL"].map((s) => <div key={s} className={box}><p className="text-xs text-slate-400">{s === "BUY" ? "Total spent" : "Total received"}</p>
+                {[...new Set(data.trades.filter((t) => t.side === s).map((t) => t.quote))].map((q) => <p key={q} className="text-lg font-bold">{fmt(data.trades.filter((t) => t.side === s && t.quote === q).reduce((sum, t) => sum + units(t.quoteAmount, q), 0))} {meta(q).symbol}</p>)}</div>)}
+            </div>
+            <Extras trades={data.trades} balances={data.balances} info={info} />
+            <section className={`${box} overflow-x-auto`}>
+              <h2 className="font-semibold">Holdings and results</h2>
+              <table className="mt-3 w-full min-w-[760px] text-sm">
+                <thead className="text-left text-xs text-slate-400"><tr>{["Token", "You hold", "Value now", "Average buy", "Sold profit / loss", "Unsold profit / loss", ""].map((h, i) => <th key={i} className="py-2">{h}</th>)}</tr></thead>
+                <tbody>{[...positions.values()].map((p) => {
+                  const held = units(data.balances[p.token] ?? "0", p.token);
+                  const usd = meta(p.token).usd;
+                  const quoteUsd = meta(p.quote).usd;
+                  // Tokens sent in or out by transfer have no known price.
+                  const matches = p.held > 0 && Math.abs(held - p.held) <= p.held * 0.001;
+                  const unsold = matches && usd && quoteUsd ? (held * usd) / quoteUsd - p.cost : null;
+                  return <tr key={p.token + p.quote} className="border-t border-white/10">
+                    <td className="py-3">{name(p.token)}</td>
+                    <td>{fmt(held)}</td>
+                    <td>{usd ? `$${fmt(held * usd)}` : "—"}</td>
+                    <td>{p.held > 0 ? `${fmt(p.cost / p.held)} ${meta(p.quote).symbol}` : "—"}</td>
+                    <td>{p.unknown ? "Unknown" : `${fmt(p.realized)} ${meta(p.quote).symbol}`}</td>
+                    <td>{unsold == null ? "—" : `${fmt(unsold)} ${meta(p.quote).symbol}`}</td>
+                    <td><Link className={button} href={`/token/${p.token}`}>Buy / Sell</Link></td>
+                  </tr>;
+                })}</tbody>
+              </table>
+              <p className="mt-2 text-xs text-slate-500">Estimates only. Network fees are not included.</p>
+            </section>
+            <section className={`${box} overflow-x-auto`}>
+              <div className="flex flex-wrap items-center gap-2">
+                {["ALL", "BUY", "SELL"].map((s) => <button key={s} onClick={() => setSide(s)} className={`${button} ${side === s ? "bg-[#D6B66C] text-[#101A2A]" : ""}`}>{s === "ALL" ? "All" : s === "BUY" ? "Buys" : "Sells"}</button>)}
+                <select value={days} onChange={(e) => setDays(Number(e.target.value))} className={`${button} bg-transparent`}><option value={0}>All shown</option><option value={30}>30 days</option><option value={1}>Today (24h)</option><option value={7}>7 days</option></select>
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search token" className={`${button} bg-transparent`} />
+                <button className={`${button} ml-auto`} onClick={download} disabled={!shown.length}>Download spreadsheet</button>
+              </div>
+              {shown.length === 0 ? <p className="mt-4 text-sm text-slate-400">No trades to show. <Link className="underline" href="/swap">Trade KUBO</Link></p> :
+                <table className="mt-3 w-full min-w-[760px] text-sm">
+                  <thead className="text-left text-xs text-slate-400"><tr>{["Token", "Type", "Amount", "Paid / received", "Price", "Time", "Status"].map((h) => <th key={h} className="py-2">{h}</th>)}</tr></thead>
+                  <tbody>{shown.map((t) => <tr key={t.hash} className="border-t border-white/10">
+                    <td className="py-3">{name(t.token)}</td>
+                    <td className={t.side === "BUY" ? "font-bold text-emerald-500" : "font-bold text-rose-500"}>{t.side}</td>
+                    <td>{fmt(units(t.tokenAmount, t.token))}</td>
+                    <td>{fmt(units(t.quoteAmount, t.quote))} {meta(t.quote).symbol}</td>
+                    <td>{fmt(units(t.quoteAmount, t.quote) / units(t.tokenAmount, t.token))} {meta(t.quote).symbol}</td>
+                    <td>{new Date(t.time * 1000).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</td>
+                    <td><a className="underline" target="_blank" rel="noreferrer" href={`https://voyager.online/tx/${t.hash}`}>Confirmed ↗</a></td>
+                  </tr>)}</tbody>
+                </table>}
+            </section>
+          </>}
       </div>
     </main>
   );
