@@ -52,7 +52,7 @@ export async function loadTokenRegistry(lookup: RegistryLookup, publicOrigin: st
   if (addresses.length > 0) {
     const { data: metadata, error: metadataError } = await admin
       .from("token_metadata")
-      .select("token_address,logo_url,description,website_url,x_url,telegram_url,updated_at")
+      .select("token_address,logo_url,description,website_url,x_url,telegram_url,metadata_version,updated_at")
       .in("token_address", addresses);
 
     if (metadataError) {
@@ -93,7 +93,7 @@ export async function loadTokenRegistry(lookup: RegistryLookup, publicOrigin: st
         x: metadata?.x_url ?? null,
         telegram: metadata?.telegram_url ?? null,
       },
-      metadata_version: 1,
+      metadata_version: Number(metadata?.metadata_version ?? 1),
       metadata_updated_at: metadata?.updated_at ?? launch.indexed_at,
       provenance: {
         verified: true,
