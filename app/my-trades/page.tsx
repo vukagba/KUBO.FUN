@@ -42,6 +42,15 @@ export default function MyTradesPage() {
 
       // 1. Find the wallet's transactions, 2. read them a few at a time.
       const base = `/api/my-trades?wallet=${address}`;
+      // Trades read on earlier visits are shown straight away.
+      const storageKey = `kubofun:trades:${norm(address)}`;
+      let seen: Record<string, Trade | null> = {};
+      try { seen = JSON.parse(localStorage.getItem(storageKey) || "{}"); } catch { /* start fresh */ }
+      const remember = (value: typeof seen) => {
+        try { localStorage.setItem(storageKey, JSON.stringify(value)); } catch { /* storage full or blocked */ }
+      };
+      const saved = Object.values(seen).filter((t): t is Trade => !!t).sort((a, b) => b.time - a.time);
+      if (saved.length) setData({ trades: saved, balances: {}, incomplete: false });
       const found = new Map<string, number>();
       let incomplete = false;
       setProgress("Finding your transactions…");
@@ -57,13 +66,19 @@ export default function MyTradesPage() {
       }));
       const hashes = [...found].sort((a, b) => b[1] - a[1]).map(([tx]) => tx);
       if (hashes.length > 300) incomplete = true;
-      const trades: Trade[] = [];
-      for (let i = 0; i < Math.min(hashes.length, 300); i += 6) {
-        setProgress(`Reading transaction ${i + 1} of ${Math.min(hashes.length, 300)}…`);
-        trades.push(...(await get(`${base}&tx=${hashes.slice(i, i + 6).join(",")}`)).trades);
-        trades.sort((a, b) => b.time - a.time);
-        setData({ trades: [...trades], balances: {}, incomplete });
+      const wanted = hashes.slice(0, 300);
+      // Only transactions this browser has not read before are fetched.
+      const unread = wanted.filter((tx) => !(tx in seen));
+      const current = () => wanted.map((tx) => seen[tx]).filter((t): t is Trade => !!t).sort((a, b) => b.time - a.time);
+      for (let i = 0; i < unread.length; i += 6) {
+        setProgress(`Reading new transaction ${i + 1} of ${unread.length}…`);
+        const batch = unread.slice(i, i + 6);
+        const read: Trade[] = (await get(`${base}&tx=${batch.join(",")}`)).trades;
+        for (const tx of batch) seen[tx] = read.find((t) => t.hash === tx) ?? null;
+        remember(seen);
+        setData({ trades: current(), balances: {}, incomplete });
       }
+      const trades = current();
       const tokens = [...new Set(trades.map((t) => t.token))].slice(0, 20);
       const { balances } = await get(`${base}&balances=${tokens.join(",")}`);
       setData({ trades, balances, incomplete });
