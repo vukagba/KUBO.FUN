@@ -8,6 +8,7 @@ import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 
 type LaunchRow = {
   token_address: string;
+  token_decimals: number | string | null;
   token_symbol: string;
   quote_asset: string;
   quote_symbol: string;
@@ -21,8 +22,8 @@ type CollectionRow = {
   id: number;
   token_address: string;
   token_symbol: string | null;
-  token_fees: string;
-  quote_fees: string;
+  token_fees_text: string;
+  quote_fees_text: string;
   status: string;
   created_at: string;
   tx_hash: string | null;
@@ -47,13 +48,13 @@ function numeric(value: unknown): number | null {
  * strings (or numbers). BigInt rejects exponent notation, so expand it to an
  * integer string before conversion. Raw fee columns are integer base units.
  */
-function rawBigInt(value: string | number): bigint {
-  // JavaScript numbers cannot represent large integer base-unit values exactly.
-  // Refuse unsafe numeric inputs instead of silently publishing rounded fees.
-  if (typeof value === "number" && !Number.isSafeInteger(value)) {
-    throw new Error("Fee amount was returned as an imprecise number; refusing to report an inaccurate total.");
+function rawBigInt(value: unknown): bigint {
+  // Fee base units must arrive as exact decimal text. Never recover them from
+  // a JavaScript number because values above 2^53 may already be rounded.
+  if (typeof value !== "string") {
+    throw new Error("Fee amount was not returned as exact text; refusing to report an inaccurate total.");
   }
-  const input = String(value).trim();
+  const input = value.trim();
   if (/^[+-]?\d+$/.test(input)) return BigInt(input);
 
   const match = input.match(/^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/);
@@ -103,12 +104,12 @@ export async function GET(request: NextRequest) {
       await Promise.all([
         supabase
           .from("kubo_factory_launches")
-          .select("token_address,token_symbol,quote_asset,quote_symbol,launch_fee_strk,current_price_usd,price_status,indexed_at")
+          .select("token_address,token_decimals,token_symbol,quote_asset,quote_symbol,launch_fee_strk,current_price_usd,price_status,indexed_at")
           .order("block_number", { ascending: true })
           .limit(10000),
         supabase
           .from("kubo_fee_collection_history")
-          .select("id,position_id,token_address,token_symbol,token_fees::text,quote_fees::text,status,created_at,tx_hash")
+          .select("id,position_id,token_address,token_symbol,token_fees_text:token_fees::text,quote_fees_text:quote_fees::text,status,created_at,tx_hash")
           .eq("status", "confirmed")
           .order("created_at", { ascending: false })
           .limit(10000),
@@ -188,9 +189,16 @@ export async function GET(request: NextRequest) {
 
       const quoteAddress = normalizeAddress(launch.quote_asset);
       const tokenIsToken0 = BigInt(tokenAddress) < BigInt(quoteAddress);
-      const tokenRaw = rawBigInt(tokenIsToken0 ? row.token_fees : row.quote_fees);
-      const quoteRaw = rawBigInt(tokenIsToken0 ? row.quote_fees : row.token_fees);
-      const tokenAmount = Number(tokenRaw) / 1e18;
+      const tokenRaw = rawBigInt(tokenIsToken0 ? row.token_fees_text : row.quote_fees_text);
+      const quoteRaw = rawBigInt(tokenIsToken0 ? row.quote_fees_text : row.token_fees_text);
+      const tokenDecimals = Number(launch.token_decimals);
+      if (!Number.isInteger(tokenDecimals) || tokenDecimals < 0 || tokenDecimals > 36) {
+        // Never silently assume 18 decimals: that would materially misstate
+        // token-denominated fees for tokens using another decimal scale.
+        missingCollectionPrices++;
+        continue;
+      }
+      const tokenAmount = Number(tokenRaw) / (10 ** tokenDecimals);
       const quoteDecimals = quoteAddress === usdcAddress ? 6 : 18;
       const quoteAmount = Number(quoteRaw) / (10 ** quoteDecimals);
       const tokenPrice = launch.price_status === "available"

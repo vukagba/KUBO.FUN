@@ -7,7 +7,9 @@ const network = KUBO_CHAIN_CONFIG.mainnet;
 const SWAPPED_SELECTOR =
   "0x157717768aca88da4ac4279765f09f4d0151823d573537fbbeb950cdbd9a870";
 
-const BLOCK_WINDOW = 200;
+// One scheduled run covers up to 1,000 blocks so the indexer can keep up
+// within the monthly execution allowance of the Vercel Hobby Schedules plan.
+const BLOCK_WINDOW = 1000;
 const RPC_PAGE_SIZE = 100;
 const MAX_PAGES = 100;
 
@@ -393,6 +395,13 @@ export async function runKuboTradeIndexer(
   let pages = 0;
   const blockCache = new Map<number, Promise<any>>();
   const receiptCache = new Map<string, Promise<any>>();
+  let rpcEventsReturned = 0;
+  let swappedEventsMatched = 0;
+  let poolFeeEventsMatched = 0;
+  let launchPairEventsMatched = 0;
+  let extensionEventsMatched = 0;
+  let validSwapEvents = 0;
+  let malformedEvents = 0;
   const transactionCache = new Map<string, Promise<string | null>>();
 
   do {
@@ -414,6 +423,7 @@ export async function runKuboTradeIndexer(
     }
 
     const events = (page.events ?? []) as RpcEvent[];
+    rpcEventsReturned += events.length;
 
     for (const event of events) {
       if (
@@ -423,12 +433,16 @@ export async function runKuboTradeIndexer(
         continue;
       }
 
+      swappedEventsMatched += 1;
       const data = event.data ?? [];
 
       // Ekubo Swapped layout:
       // locker[0], pool key[1..5], params[6..11],
       // delta0[12..13], delta1[14..15], remaining state[16..20].
-      if (data.length < 21) continue;
+      if (data.length < 21) {
+        malformedEvents += 1;
+        continue;
+      }
 
       const token0 = normalize(data[1]);
       const token1 = normalize(data[2]);
@@ -442,6 +456,7 @@ export async function runKuboTradeIndexer(
       ) {
         continue;
       }
+      poolFeeEventsMatched += 1;
 
       const delta0 = parseI129(data, 12);
       const delta1 = parseI129(data, 14);
@@ -462,8 +477,11 @@ export async function runKuboTradeIndexer(
           continue;
         }
 
+        launchPairEventsMatched += 1;
+
         // Only index the exact factory-configured Ekubo extension.
         if (extension !== factoryExtension) continue;
+        extensionEventsMatched += 1;
 
         const tokenIsToken0 = token0 === token;
         const deltaToken = tokenIsToken0 ? delta0 : delta1;
@@ -476,6 +494,8 @@ export async function runKuboTradeIndexer(
         ) {
           continue;
         }
+
+        validSwapEvents += 1;
 
         const decimalsKey = token;
         let decimals = tokenDecimals.get(decimalsKey);
@@ -598,5 +618,17 @@ export async function runKuboTradeIndexer(
     backfill,
     fromBlock,
     toBlock,
+    chainTip: latestBlock,
+    backlogBlocks: Math.max(0, latestBlock - toBlock),
+    diagnostics: {
+      rpcEventsReturned,
+      swappedEventsMatched,
+      poolFeeEventsMatched,
+      launchPairEventsMatched,
+      extensionEventsMatched,
+      validSwapEvents,
+      malformedEvents,
+      rowsPrepared: rows.length,
+    },
   };
 }
