@@ -32,6 +32,7 @@ type PoolStats = {
   volume24h: number;
   liquidityUsd: number | null;
   currentPrice: number | null;
+  trades: RecentTrade[];
 };
 
 type RecentTrade = {
@@ -185,67 +186,51 @@ export default function HomepageRedesign() {
           return;
         }
 
-        // Stats and the latest trade strip are independent. Load them together
-        // so visitors do not wait for every pool before recent activity starts.
-        const activityMarkets = factoryLaunches.slice(0, 12);
-        const [statsResults, tradeResults] = await Promise.all([
-          mapWithConcurrency(factoryLaunches, 4, async (launch) => {
-            try {
-              const query = new URLSearchParams({
-                token: launch.token,
-                quoteAsset: launch.quoteSymbol || "USDC",
-                interval: "300",
-              });
-              const response = await fetch(`/api/kubo/pool?${query.toString()}`, {
-                cache: "no-store",
-                signal: controller.signal,
-              });
-              const data: any = await response.json().catch(() => null);
-              if (!response.ok || !data?.success || !Number.isFinite(Number(data.tradeCount))) {
-                return [launch.token.toLowerCase(), null] as const;
-              }
-              return [launch.token.toLowerCase(), {
-                tradeCount: Math.max(0, Number(data.tradeCount)),
-                volume24h: Number.isFinite(Number(data.volume24h)) ? Math.max(0, Number(data.volume24h)) : 0,
-                liquidityUsd: data.liquidityUsd == null ? null : Number(data.liquidityUsd),
-                currentPrice: data.currentPrice == null ? null : Number(data.currentPrice),
-              }] as const;
-            } catch {
+        // One lightweight verified pool-summary request supplies both the
+        // market cards and the recent-trade strip. Full chart history stays
+        // on the token detail page.
+        const statsResults = await mapWithConcurrency(factoryLaunches, 4, async (launch) => {
+          try {
+            const query = new URLSearchParams({
+              token: launch.token,
+              quoteAsset: launch.quoteSymbol || "USDC",
+              interval: "300",
+              summary: "1",
+            });
+            const response = await fetch(`/api/kubo/pool?${query.toString()}`, {
+              cache: "no-store",
+              signal: controller.signal,
+            });
+            const data: any = await response.json().catch(() => null);
+            if (!response.ok || !data?.success || !Number.isFinite(Number(data.tradeCount))) {
               return [launch.token.toLowerCase(), null] as const;
             }
-          }),
-          mapWithConcurrency(activityMarkets, 4, async (launch) => {
-            try {
-              const query = new URLSearchParams({
-                token: launch.token,
-                quoteAsset: launch.quoteSymbol || "USDC",
-                limit: "5",
-                includeTrader: "false",
-              });
-              const response = await fetch(`/api/trades?${query.toString()}`, {
-                cache: "no-store",
-                signal: controller.signal,
-              });
-              const data = (await response.json().catch(() => null)) as TradeResponse | null;
-              if (!response.ok || !data?.success || !Array.isArray(data.trades)) {
-                return { ok: false, trades: [] as RecentTrade[] };
-              }
-              return {
-                ok: true,
-                trades: data.trades.map((trade) => ({
-                  ...trade,
+            const trades: RecentTrade[] = Array.isArray(data.trades)
+              ? data.trades.map((trade: any) => ({
+                  side: trade.side,
+                  tokenAmount: String(trade.tokenAmount ?? "0"),
+                  quoteAmount: String(trade.quoteAmount ?? "0"),
+                  timestamp: Number(trade.timestamp ?? 0),
+                  transactionHash: String(trade.transactionHash ?? ""),
+                  trader: null,
                   token: launch.token,
                   tokenName: launch.name,
                   tokenSymbol: launch.symbol,
                   logoUrl: launch.logoUrl ?? null,
                   quoteSymbol: launch.quoteSymbol || "USDC",
-                })),
-              };
-            } catch {
-              return { ok: false, trades: [] as RecentTrade[] };
-            }
-          }),
-        ]);
+                }))
+              : [];
+            return [launch.token.toLowerCase(), {
+              tradeCount: Math.max(0, Number(data.tradeCount)),
+              volume24h: Number.isFinite(Number(data.volume24h)) ? Math.max(0, Number(data.volume24h)) : 0,
+              liquidityUsd: data.liquidityUsd == null ? null : Number(data.liquidityUsd),
+              currentPrice: data.currentPrice == null ? null : Number(data.currentPrice),
+              trades,
+            }] as const;
+          } catch {
+            return [launch.token.toLowerCase(), null] as const;
+          }
+        });
 
         if (!active) return;
         const nextStats: Record<string, PoolStats | null> = {};
@@ -257,13 +242,13 @@ export default function HomepageRedesign() {
         setPoolStats(nextStats);
         setStatsCoverage(successfulStats);
         setStatsLoading(false);
+        setRecentMarketsChecked(successfulStats);
 
-        const successfulFeeds = tradeResults.filter((result) => result.ok).length;
-        const mergedTrades = tradeResults
-          .flatMap((result) => result.trades)
+        const mergedTrades = Object.values(nextStats)
+          .flatMap((stats) => stats?.trades ?? [])
           .sort((left, right) => right.timestamp - left.timestamp)
           .slice(0, 7);
-        setRecentFeedAvailable(activityMarkets.length === 0 || successfulFeeds > 0);
+        setRecentFeedAvailable(factoryLaunches.length === 0 || successfulStats > 0);
         setRecentTrades(mergedTrades);
         setRecentLoading(false);
       } catch (error) {
