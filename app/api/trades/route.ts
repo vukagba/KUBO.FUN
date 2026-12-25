@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { cacheLife } from "next/cache";
 import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
@@ -46,8 +47,9 @@ function parseTimestamp(value: string): number {
 }
 
 async function getJson(url: string, stage: string) {
+  "use cache";
+  cacheLife({ stale: 15, revalidate: 15, expire: 60 });
   const response = await fetch(url, {
-    cache: "no-store",
     signal: AbortSignal.timeout(15000),
     headers: { accept: "application/json" },
   });
@@ -61,7 +63,10 @@ async function getJson(url: string, stage: string) {
   return body;
 }
 
-async function getTraderAddresses(provider: RpcProvider, hashes: string[]) {
+async function getTraderAddresses(rpcUrl: string, hashes: string[]) {
+  "use cache";
+  cacheLife({ stale: 3600, revalidate: 3600, expire: 86400 });
+  const provider = new RpcProvider({ nodeUrl: rpcUrl, baseFetch: rpcFetch });
   const result = new Map<string, string | null>();
 
   for (let index = 0; index < hashes.length; index += 5) {
@@ -136,8 +141,6 @@ export async function GET(request: Request) {
       );
     }
 
-    const provider = new RpcProvider({ nodeUrl: network.rpcUrl, baseFetch: rpcFetch });
-
     const [extensionResult, decimalsResult] = await Promise.all([
       provider.callContract({
         contractAddress: factoryAddress,
@@ -179,6 +182,9 @@ export async function GET(request: Request) {
     const events = Array.isArray(eventResponse.data)
       ? eventResponse.data as EkuboPairEvent[]
       : [];
+
+    const requestedLimit = Number(searchParams.get("limit") ?? MAX_TRADES);
+    const tradeLimit = Number.isInteger(requestedLimit) ? Math.min(MAX_TRADES, Math.max(1, requestedLimit)) : MAX_TRADES;
 
     const swaps = events
       .filter((event) => {
@@ -231,10 +237,10 @@ export async function GET(request: Request) {
       .filter((trade): trade is NonNullable<typeof trade> => trade !== null)
       .filter((trade) => trade.timestamp > 0 && Boolean(trade.transactionHash))
       .sort((a, b) => b.timestamp - a.timestamp)
-      .slice(0, MAX_TRADES);
+      .slice(0, tradeLimit);
 
     const traderByHash = await getTraderAddresses(
-      provider,
+      network.rpcUrl,
       [...new Set(swaps.map((trade) => trade.transactionHash))],
     );
 
