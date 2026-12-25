@@ -1,3 +1,5 @@
+import { cacheLife } from "next/cache";
+
 type TokenRecord = {
   name: string;
   symbol: string;
@@ -257,7 +259,9 @@ async function enrichWithDexScreener(map: Map<string, TokenRecord>) {
   }
 }
 
-export async function GET() {
+async function getTrendingPayload() {
+  "use cache";
+  cacheLife({ stale: 60, revalidate: 60, expire: 300 });
   try {
     const map = new Map<string, TokenRecord>();
     const sourceStatus: Record<string, string | number> = {};
@@ -292,7 +296,7 @@ export async function GET() {
               "Content-Type": "application/json",
             },
             body: JSON.stringify({}),
-            cache: "no-store",
+            next: { revalidate: 60 },
           }
         );
         if (response.ok) {
@@ -326,7 +330,7 @@ export async function GET() {
         return score(b) - score(a);
       });
 
-    return Response.json({
+    return {
       success: true,
       network: "Starknet",
       source: "Ekubo + Launchy + DEX Screener",
@@ -335,11 +339,22 @@ export async function GET() {
       viewCountsAvailable,
       sourceStatus,
       tokens: output,
+    };
+  } catch (error) {
+    throw error;
+  }
+}
+
+export async function GET() {
+  try {
+    const payload = await getTrendingPayload();
+    return Response.json(payload, {
+      headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" },
     });
   } catch (error) {
     return Response.json({
       success: false,
       error: error instanceof Error ? error.message : "Unable to load Starknet token activity.",
-    }, { status: 502 });
+    }, { status: 502, headers: { "Cache-Control": "no-store" } });
   }
 }
