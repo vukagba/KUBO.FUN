@@ -20,6 +20,7 @@ export default function MyTradesPage() {
   const [info, setInfo] = useState<Record<string, Info>>({});
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState("");
   const [side, setSide] = useState("ALL");
   const [days, setDays] = useState(0);
   const [search, setSearch] = useState("");
@@ -42,23 +43,23 @@ export default function MyTradesPage() {
       // 1. Find the wallet's transactions, 2. read them a few at a time.
       const base = `/api/my-trades?wallet=${address}`;
       const found = new Map<string, number>();
-      let from = 0;
       let incomplete = false;
-      for (const dir of ["out", "in"]) {
+      setProgress("Finding your transactions…");
+      await Promise.all(["out", "in"].map(async (dir) => {
         let cursor = "";
         let pages = 0;
         do {
-          const page = await get(`${base}&dir=${dir}&from=${from}&cursor=${encodeURIComponent(cursor)}`);
-          from = page.from;
+          const page = await get(`${base}&dir=${dir}&cursor=${encodeURIComponent(cursor)}`);
           for (const [tx, block] of page.found) found.set(tx, block);
           cursor = page.cursor ?? "";
         } while (cursor && ++pages < 40);
         if (cursor) incomplete = true;
-      }
+      }));
       const hashes = [...found].sort((a, b) => b[1] - a[1]).map(([tx]) => tx);
       if (hashes.length > 300) incomplete = true;
       const trades: Trade[] = [];
       for (let i = 0; i < Math.min(hashes.length, 300); i += 6) {
+        setProgress(`Reading transaction ${i + 1} of ${Math.min(hashes.length, 300)}…`);
         trades.push(...(await get(`${base}&tx=${hashes.slice(i, i + 6).join(",")}`)).trades);
         trades.sort((a, b) => b.time - a.time);
         setData({ trades: [...trades], balances: {}, incomplete });
@@ -117,14 +118,14 @@ export default function MyTradesPage() {
     <main className="kubofun-trade-page min-h-screen bg-[#101A2A] px-4 py-8 text-[#F4F0E6] sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl space-y-5">
         <header className="flex flex-wrap items-end justify-between gap-3">
-          <div><h1 className="text-3xl font-bold">My Trades</h1><p className="mt-1 text-sm text-slate-400">Your swaps, holdings and results from the last 30 days.</p></div>
+          <div><h1 className="text-3xl font-bold">My Trades</h1><p className="mt-1 text-sm text-slate-400">Your swaps, holdings and results since KuboFun’s first launch.</p></div>
           {address && <button className={button} onClick={() => void load()} disabled={loading}>{loading ? "Loading…" : "Refresh"}</button>}
         </header>
         {!address ? <p className={box}>Connect your wallet to see your trades.</p>
           : error ? <p className={box}>{error}</p>
-          : !data ? <p className={box}>{loading ? "Reading your wallet’s trades. This can take a minute…" : "No trades found yet."}</p>
+          : !data ? <p className={box}>{loading ? progress || "Loading…" : "No trades found yet."}</p>
           : <>
-            {loading && <p className={box}>Still loading, so totals will change…</p>}
+            {loading && <p className={box}>{progress} Totals will change until it finishes.</p>}
             {data.incomplete && <p className={box}>Your history is very long, so older trades are left out. Totals and results may be incomplete.</p>}
             <div className="grid gap-3 sm:grid-cols-3">
               <div className={box}><p className="text-xs text-slate-400">Trades</p><p className="text-2xl font-bold">{data.trades.length}</p></div>
@@ -159,7 +160,7 @@ export default function MyTradesPage() {
             <section className={`${box} overflow-x-auto`}>
               <div className="flex flex-wrap items-center gap-2">
                 {["ALL", "BUY", "SELL"].map((s) => <button key={s} onClick={() => setSide(s)} className={`${button} ${side === s ? "bg-[#D6B66C] text-[#101A2A]" : ""}`}>{s === "ALL" ? "All" : s === "BUY" ? "Buys" : "Sells"}</button>)}
-                <select value={days} onChange={(e) => setDays(Number(e.target.value))} className={`${button} bg-transparent`}><option value={0}>Last 30 days</option><option value={1}>Today (24h)</option><option value={7}>7 days</option></select>
+                <select value={days} onChange={(e) => setDays(Number(e.target.value))} className={`${button} bg-transparent`}><option value={0}>All shown</option><option value={30}>30 days</option><option value={1}>Today (24h)</option><option value={7}>7 days</option></select>
                 <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search token" className={`${button} bg-transparent`} />
                 <button className={`${button} ml-auto`} onClick={download} disabled={!shown.length}>Download spreadsheet</button>
               </div>
