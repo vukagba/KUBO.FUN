@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import VerifiedBadge from "@/app/components/VerifiedBadge";
 import Image from "next/image";
 import Link from "next/link";
-import CreateToken from "./CreateToken";
+const CreateToken = dynamic(() => import("./CreateToken"), {
+  ssr: false,
+  loading: () => <div className="h-11 w-36 animate-pulse rounded-xl border border-[#B58A3B]/30 bg-[#B58A3B]/10" aria-label="Loading token launch form" />,
+});
 
 type FactoryLaunch = {
   token: string;
