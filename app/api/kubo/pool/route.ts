@@ -17,12 +17,21 @@ type EkuboEvent = {
   fee: string;
   tick_spacing: number | string;
   timestamp: string;
+  transaction_hash?: string;
   delta0: string;
   delta1: string;
 };
 
 function normalizeAddress(value: string) {
   return `0x${BigInt(value).toString(16)}`;
+}
+
+
+function formatUnits(raw: bigint, decimals: number): string {
+  const scale = 10n ** BigInt(decimals);
+  const whole = raw / scale;
+  const fraction = (raw % scale).toString().padStart(decimals, "0").replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : whole.toString();
 }
 
 function toTimestamp(value: string | number): number {
@@ -245,6 +254,127 @@ export async function GET(request: Request) {
     const pool = matchingPositions[0];
     const sqrtRatio =
       Number(BigInt(pool.pool_state.sqrt_ratio)) / Q128;
+
+    if (searchParams.get("summary") === "1") {
+      const [pricesResult, eventsResult] = await Promise.allSettled([
+        getJson(
+          `https://prod-api.ekubo.org/tokens/prices?chainId=${CHAIN_ID}`,
+          "Ekubo token USD prices",
+        ),
+        getJson(
+          `https://prod-api.ekubo.org/tokens/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/events`,
+          "Ekubo KuboFun pool swap events",
+        ),
+      ]);
+
+      if (pricesResult.status === "rejected") throw pricesResult.reason;
+      const quoteUsdPrice = getUsdPrice(pricesResult.value, quoteAddress);
+      if (!quoteUsdPrice) {
+        throw new Error(`${quoteSymbol}/USD price is unavailable from Ekubo market data.`);
+      }
+
+      const end = Math.floor(Date.now() / 60) * 60;
+      const currentPriceQuote = sqrtRatio * sqrtRatio * 10 ** (tokenDecimals - quoteDecimals);
+      const currentPrice = currentPriceQuote * quoteUsdPrice;
+      if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
+        throw new Error("Ekubo returned an invalid current token price.");
+      }
+
+      const events = eventsResult.status === "fulfilled" && Array.isArray(eventsResult.value.data)
+        ? eventsResult.value.data as EkuboEvent[]
+        : [];
+      const historyError = eventsResult.status === "rejected"
+        ? eventsResult.reason instanceof Error ? eventsResult.reason.message : "Ekubo swap events are temporarily unavailable."
+        : null;
+      let buys24h = 0;
+      let sells24h = 0;
+      let buyVolume24h = 0;
+      let sellVolume24h = 0;
+      const recentTrades: Array<{
+        side: "BUY" | "SELL";
+        tokenAmount: string;
+        quoteAmount: string;
+        timestamp: number;
+        transactionHash: string;
+        trader: null;
+      }> = [];
+
+      for (const event of events) {
+        if (event.type !== 0) continue;
+        try {
+          const exactPool =
+            normalizeAddress(event.core_address) === normalizeAddress(network.ekuboCore) &&
+            BigInt(event.extension) === BigInt(extensionAddress) &&
+            BigInt(event.fee) === KUBO_POOL_FEE_1_PERCENT &&
+            Number(BigInt(event.tick_spacing)) === 1;
+          if (!exactPool) continue;
+
+          const timestamp = toTimestamp(event.timestamp);
+          if (timestamp < end - 86_400 || timestamp > end) continue;
+
+          const deltaToken = BigInt(event.delta0);
+          const deltaQuote = BigInt(event.delta1);
+          if (
+            deltaToken === 0n ||
+            deltaQuote === 0n ||
+            (deltaToken < 0n) === (deltaQuote < 0n)
+          ) continue;
+
+          const tokenAmountRaw = deltaToken < 0n ? -deltaToken : deltaToken;
+          const quoteAmountRaw = deltaQuote < 0n ? -deltaQuote : deltaQuote;
+          const quoteAmountUsd = Number(quoteAmountRaw) / 10 ** quoteDecimals * quoteUsdPrice;
+
+          if (deltaToken < 0n) {
+            buys24h++;
+            buyVolume24h += quoteAmountUsd;
+          } else {
+            sells24h++;
+            sellVolume24h += quoteAmountUsd;
+          }
+
+          if (event.transaction_hash) {
+            recentTrades.push({
+              side: deltaToken < 0n ? "BUY" : "SELL",
+              tokenAmount: formatUnits(tokenAmountRaw, tokenDecimals),
+              quoteAmount: formatUnits(quoteAmountRaw, quoteDecimals),
+              timestamp,
+              transactionHash: normalizeAddress(event.transaction_hash),
+              trader: null,
+            });
+          }
+        } catch {
+          // Ignore malformed or unrelated indexed events.
+        }
+      }
+
+      recentTrades.sort((a, b) => b.timestamp - a.timestamp);
+      return Response.json({
+        success: true,
+        source: "Ekubo verified KuboFun pool summary",
+        network: "Starknet Mainnet",
+        token: tokenAddress,
+        quoteAsset: quoteSymbol,
+        positionId: pool.id ?? null,
+        twapExtension: extensionAddress,
+        currentPrice,
+        currentPriceQuote,
+        quoteUsdPrice,
+        priceCurrency: "USD",
+        liquidityUsd: null,
+        volume24h: buyVolume24h + sellVolume24h,
+        priceChange24h: null,
+        tradeCount: buys24h + sells24h,
+        buyVolume24h,
+        sellVolume24h,
+        buys24h,
+        sells24h,
+        trades: recentTrades.slice(0, 5),
+        candles: [],
+        historyError,
+      }, {
+        headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" },
+      });
+    }
 
     const end = Math.floor(Date.now() / 60) * 60;
 
