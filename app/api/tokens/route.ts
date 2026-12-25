@@ -23,7 +23,6 @@ export async function GET(request: NextRequest) {
   try {
     const tokens = await loadTokenRegistry(
       { kind: "all", limit: rawLimit, offset: rawOffset },
-      request.nextUrl.origin,
     );
 
     return NextResponse.json({
