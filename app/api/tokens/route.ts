@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { loadTokenRegistry } from "@/lib/kubo/token-registry";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const rawLimit = Number(request.nextUrl.searchParams.get("limit") ?? "100");
