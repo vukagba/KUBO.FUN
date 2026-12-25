@@ -781,6 +781,7 @@ export default function CreateToken() {
                   <p className="text-xs leading-5 text-slate-400">
                     Creator first buy is not available yet.
                   </p>
+                  </div>
                 </section>
 
                 <section className="space-y-4">
