@@ -201,7 +201,12 @@ export default function ExploreMarkets({
         await Promise.all(launches.slice(0, 12).map(async (launch: any) => {
           const row = merged.get(String(launch.token).toLowerCase());
           if (!row) return;
-          const query = new URLSearchParams({ token: row.address, quoteAsset: launch.quoteSymbol || "STRK", interval: "300" });
+          const query = new URLSearchParams({
+            token: row.address,
+            quoteAsset: launch.quoteSymbol || "STRK",
+            interval: "300",
+            positionId: String(launch.positionId ?? ""),
+          });
           const stats = await fetch(`/api/kubo/pool?${query}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
           if (!stats?.success) return;
           if (Number(stats.currentPrice) > 0) {
