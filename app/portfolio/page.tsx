@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { rpcFetch, friendlyMessage } from "@/lib/kubo/rpc-fetch";
+import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import VerifiedBadge from "@/app/components/VerifiedBadge";
 import { RpcProvider } from "starknet";
 import { useWallet } from "../components/WalletProvider";
 import WalletConnect from "../components/WalletConnect";
 
-const RPC_URL = "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
+const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
 const STRK = "0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
 const ETH = "0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7";
 
