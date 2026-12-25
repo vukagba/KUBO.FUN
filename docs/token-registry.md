@@ -8,7 +8,9 @@ KuboFun exposes a public, machine-readable directory of tokens launched through 
 - `GET https://kubofun.app/api/tokens?limit=100&offset=0` — paginated list (limit 1–200).
 - `GET https://kubofun.app/api/tokens/{contract-address}` — canonical lookup by Starknet contract address.
 - `GET https://kubofun.app/api/tokens/{symbol}` — convenience lookup by symbol. If a symbol is duplicated, the API returns HTTP 409 and contract-address matches; integrations should use addresses.
-- `GET https://kubofun.app/api/tokens/{contract-address}/logo` — stable KuboFun-hosted logo URL that redirects to the verified token-media object.
+- `GET https://kubofun.app/api/tokens/{contract-address}/logo` — stable KuboFun-hosted logo path that redirects to the verified token-media object.
+
+The `logo_url` field is a relative path (for example, `/api/tokens/0x…/logo`). Resolve it against the registry URL you fetched. This avoids trusting the incoming request's Host header.
 
 The API is read-only and public. No API key is required.
 
