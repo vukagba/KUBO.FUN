@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { cacheLife } from "next/cache";
 import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
@@ -41,8 +42,9 @@ function toTimestamp(value: string | number): number {
 }
 
 async function getJson(url: string, stage: string): Promise<any> {
+  "use cache";
+  cacheLife({ stale: 15, revalidate: 15, expire: 60 });
   const response = await fetch(url, {
-    cache: "no-store",
     signal: AbortSignal.timeout(20_000),
     headers: { accept: "application/json" },
   });
@@ -60,6 +62,25 @@ async function getJson(url: string, stage: string): Promise<any> {
   }
 
   return body;
+}
+
+
+async function getPoolContractData(factoryAddress: string, tokenAddress: string) {
+  "use cache";
+  cacheLife({ stale: 15, revalidate: 15, expire: 60 });
+  const provider = new RpcProvider({ nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl, baseFetch: rpcFetch });
+  return Promise.all([
+    provider.callContract({
+      contractAddress: factoryAddress,
+      entrypoint: "get_twap_extension",
+      calldata: [],
+    }, "latest"),
+    provider.callContract({
+      contractAddress: tokenAddress,
+      entrypoint: "decimals",
+      calldata: [],
+    }, "latest"),
+  ]);
 }
 
 function getUsdPrice(prices: Record<string, unknown>, address: string) {
@@ -156,26 +177,7 @@ export async function GET(request: Request) {
       throw new Error("KuboFun factory address is not configured.");
     }
 
-    const provider = new RpcProvider({ nodeUrl: network.rpcUrl, baseFetch: rpcFetch });
-
-    const [extensionResult, decimalsResult] = await Promise.all([
-      provider.callContract(
-        {
-          contractAddress: factoryAddress,
-          entrypoint: "get_twap_extension",
-          calldata: [],
-        },
-        "latest",
-      ),
-      provider.callContract(
-        {
-          contractAddress: tokenAddress,
-          entrypoint: "decimals",
-          calldata: [],
-        },
-        "latest",
-      ),
-    ]);
+    const [extensionResult, decimalsResult] = await getPoolContractData(factoryAddress, tokenAddress);
 
     const extensionAddress = normalizeAddress(
       extensionResult[0] ?? "0x0",
@@ -268,7 +270,7 @@ export async function GET(request: Request) {
       throw new Error("Ekubo returned an invalid current token price.");
     }
 
-    const end = Math.floor(Date.now() / 1000);
+    const end = Math.floor(Date.now() / 60) * 60;
 
     // Ekubo currently rejects 5-minute candles over a 24-hour range.
     // Its finest accepted interval for this range is 15 minutes.
