@@ -1,17 +1,36 @@
 
 "use client";
 
-import LaunchTradeHistory from "@/app/components/LaunchTradeHistory";
+import dynamic from "next/dynamic";
 import VerifiedBadge from "@/app/components/VerifiedBadge";
-import CreatorFeeSettings from "@/app/components/CreatorFeeSettings";
-import HolderRewardsManager from "@/app/components/HolderRewardsManager";
-import HolderRewardsClaim from "@/app/components/HolderRewardsClaim";
+const LaunchTradeHistory = dynamic(() => import("@/app/components/LaunchTradeHistory"), {
+  ssr: false,
+  loading: () => <div className="min-h-32 animate-pulse rounded-xl bg-white/5" />,
+});
+const CreatorFeeSettings = dynamic(() => import("@/app/components/CreatorFeeSettings"), {
+  ssr: false,
+  loading: () => <div className="min-h-24 animate-pulse rounded-xl bg-white/5" />,
+});
+const HolderRewardsManager = dynamic(() => import("@/app/components/HolderRewardsManager"), {
+  ssr: false,
+  loading: () => <div className="min-h-24 animate-pulse rounded-xl bg-white/5" />,
+});
+const HolderRewardsClaim = dynamic(() => import("@/app/components/HolderRewardsClaim"), {
+  ssr: false,
+  loading: () => <div className="min-h-24 animate-pulse rounded-xl bg-white/5" />,
+});
 
 import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import TokenChart from "@/app/components/TokenChart";
-import ExternalTokenTrade from "@/app/components/ExternalTokenTrade";
+const TokenChart = dynamic(() => import("@/app/components/TokenChart"), {
+  ssr: false,
+  loading: () => <div className="min-h-[320px] animate-pulse rounded-xl bg-white/5" />,
+});
+const ExternalTokenTrade = dynamic(() => import("@/app/components/ExternalTokenTrade"), {
+  ssr: false,
+  loading: () => <div className="min-h-[360px] animate-pulse rounded-xl bg-white/5" />,
+});
 
 type Token = {
   name: string;
