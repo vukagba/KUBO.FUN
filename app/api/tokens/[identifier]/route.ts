@@ -4,8 +4,6 @@ import {
   normalizeRegistryAddress,
 } from "@/lib/kubo/token-registry";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 type RouteContext = { params: Promise<{ identifier: string }> };
 
