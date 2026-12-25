@@ -1,9 +1,9 @@
 import { connection } from "next/server";
 import { cacheLife } from "next/cache";
 import { rpcFetch } from "@/lib/kubo/rpc-fetch";
-import { getFactoryTwapExtension, getTokenDecimals } from "@/lib/kubo/pool-cache";
+import { getFactoryTwapExtension } from "@/lib/kubo/pool-cache";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
-import { KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
+import { KUBO_LAUNCH_CONFIG, KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
 
 const CHAIN_ID = "23448594291968334";
 const Q128 = 2 ** 128;
@@ -186,12 +186,9 @@ export async function GET(request: Request) {
       throw new Error("KuboFun factory address is not configured.");
     }
 
-    const [extensionValue, decimalsValue] = await Promise.all([
-      getFactoryTwapExtension(factoryAddress),
-      getTokenDecimals(tokenAddress),
-    ]);
-
-    const extensionAddress = normalizeAddress(extensionValue);
+    const extensionAddress = normalizeAddress(
+      await getFactoryTwapExtension(factoryAddress),
+    );
 
     if (BigInt(extensionAddress) === 0n) {
       throw new Error(
@@ -199,7 +196,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const tokenDecimals = Number(BigInt(decimalsValue));
+    const tokenDecimals = KUBO_LAUNCH_CONFIG.tokenDecimals;
 
     if (
       !Number.isInteger(tokenDecimals) ||
