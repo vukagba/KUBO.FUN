@@ -7,7 +7,7 @@ import {
 
 type RouteContext = { params: Promise<{ identifier: string }> };
 
-export async function GET(request: NextRequest, context: RouteContext) {
+export async function GET(_request: NextRequest, context: RouteContext) {
   const { identifier: rawIdentifier } = await context.params;
   const address = normalizeRegistryAddress(rawIdentifier);
   const symbol = rawIdentifier.trim();
@@ -22,7 +22,6 @@ export async function GET(request: NextRequest, context: RouteContext) {
   try {
     const tokens = await loadTokenRegistry(
       address ? { kind: "address", address } : { kind: "symbol", symbol },
-      request.nextUrl.origin,
     );
 
     if (tokens.length === 0) {
