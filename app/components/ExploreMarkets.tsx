@@ -215,6 +215,15 @@ export default function ExploreMarkets({
           });
         }
 
+        // Render the base market list immediately. Pool summaries enrich it
+        // in the background, so slow external market data never blocks the page.
+        if (!active) return;
+        setTokens(Array.from(merged.values()));
+        const activeMarketFeeds = Object.values(marketData.sourceStatus || {}).filter((count) => Number(count) > 0).length;
+        setSourceCount(activeMarketFeeds + (launchData?.success && launches.length > 0 ? 1 : 0));
+        if (!marketData.success && !launchData?.success) setError("Market sources did not return token data.");
+        setLoading(false);
+
         // Fill price and 24h volume for KuboFun launches from their own pools.
         await mapWithConcurrency(launches.slice(0, 12), 3, async (launch: any) => {
           const row = merged.get(String(launch.token).toLowerCase());
@@ -249,11 +258,7 @@ export default function ExploreMarkets({
         });
 
         if (!active) return;
-        const rows = Array.from(merged.values());
-        setTokens(rows);
-        const activeMarketFeeds = Object.values(marketData.sourceStatus || {}).filter((count) => Number(count) > 0).length;
-        setSourceCount(activeMarketFeeds + (launchData?.success && launches.length > 0 ? 1 : 0));
-        if (!marketData.success && !launchData?.success) setError("Market sources did not return token data.");
+        setTokens(Array.from(merged.values()));
       } catch (cause) {
         if (active) setError(friendlyMessage(cause, "Could not load Starknet markets."));
       } finally {
