@@ -744,6 +744,7 @@ function TokenDetailsContent() {
                   key={normalizeAddress(address)}
                   tokenAddress={address}
                   quoteAsset={ownLaunch?.quoteSymbol ?? null}
+                  positionId={ownLaunch?.positionId ?? null}
                 />
                 {ownLaunch && (
                   <CreatorFeeSettings
