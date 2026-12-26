@@ -71,7 +71,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
   const [tradeInputAddress, setTradeInputAddress] = useState("");
   const [tradeOutputAddress, setTradeOutputAddress] = useState("");
   const [tradeAmount, setTradeAmount] = useState("");
-  const [tradeSlippage, setTradeSlippage] = useState("1");
+  const [tradeSlippage, setTradeSlippage] = useState("49");
   const [preparedSession, setPreparedSession] = useState<PreparedSession | null>(null);
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [depositAmount, setDepositAmount] = useState("");
