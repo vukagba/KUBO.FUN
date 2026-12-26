@@ -1237,3 +1237,100 @@ main a[class*="rounded-"]:active, main button[class*="rounded-"]:active:not(:dis
   main .kubofun-ecosystem-mark { animation: kubofun-turn 5s ease-in-out infinite; }
 }
 @keyframes kubofun-turn { 0%,100% { transform: perspective(400px) rotateY(-18deg) translateY(0); } 50% { transform: perspective(400px) rotateY(18deg) translateY(-6px); } }
+
+
+/* Portfolio & Treasury: shared KuboFun theme tokens, cards and controls. */
+.portfolio-treasury {
+  color: var(--foreground);
+  background:
+    radial-gradient(ellipse at 82% 0%, rgba(214,182,108,.10), transparent 38%),
+    linear-gradient(145deg, #142238 0%, #101A2A 58%, #17263A 100%) !important;
+}
+.portfolio-treasury section,
+.portfolio-treasury article,
+.portfolio-treasury .rounded-2xl,
+.portfolio-treasury .rounded-xl {
+  border-color: rgba(216,182,108,.18);
+  box-shadow: 0 14px 34px -24px rgba(0,0,0,.52), 0 5px 18px -14px rgba(216,182,108,.32);
+}
+.portfolio-treasury button,
+.portfolio-treasury a {
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background-color .18s ease;
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .portfolio-treasury section.rounded-2xl:hover,
+  .portfolio-treasury article.rounded-xl:hover,
+  .portfolio-treasury .grid > div.rounded-xl:hover {
+    transform: perspective(1000px) translateY(-3px) rotateX(1deg);
+    box-shadow: 0 22px 42px -24px rgba(0,0,0,.55), 0 8px 24px -14px rgba(216,182,108,.42);
+  }
+}
+.portfolio-treasury button:active:not(:disabled) { transform: translateY(1px) scale(.985); }
+.portfolio-treasury input,
+.portfolio-treasury select,
+.portfolio-treasury textarea {
+  border-color: rgba(216,182,108,.22);
+  background-color: #142238;
+  color: #F4F0E6;
+}
+
+/* Light mode is applied to the entire Treasury and Smart Accounts workspace. */
+html[data-theme="light"] .portfolio-treasury,
+html.light .portfolio-treasury {
+  color: #202938 !important;
+  background:
+    radial-gradient(ellipse at 82% 0%, rgba(181,138,59,.10), transparent 38%),
+    linear-gradient(145deg, #FAF9F6 0%, #F2F0EA 60%, #F8F7F3 100%) !important;
+}
+html[data-theme="light"] .portfolio-treasury [class*="bg-[#0B1220"],
+html[data-theme="light"] .portfolio-treasury [class*="bg-[#111D30"],
+html[data-theme="light"] .portfolio-treasury [class*="bg-[#0B1525"],
+html[data-theme="light"] .portfolio-treasury [class*="bg-[#101A2A"],
+html[data-theme="light"] .portfolio-treasury [class*="bg-[#142238"],
+html[data-theme="light"] .portfolio-treasury [class*="bg-[#17263A"],
+html.light .portfolio-treasury [class*="bg-[#0B1220"],
+html.light .portfolio-treasury [class*="bg-[#111D30"],
+html.light .portfolio-treasury [class*="bg-[#0B1525"],
+html.light .portfolio-treasury [class*="bg-[#101A2A"],
+html.light .portfolio-treasury [class*="bg-[#142238"],
+html.light .portfolio-treasury [class*="bg-[#17263A"] {
+  background: #FFFFFF !important;
+}
+html[data-theme="light"] .portfolio-treasury [class*="text-white"],
+html[data-theme="light"] .portfolio-treasury [class*="text-[#F4F0E6"],
+html[data-theme="light"] .portfolio-treasury [class*="text-[#F5F0E5"],
+html.light .portfolio-treasury [class*="text-white"],
+html.light .portfolio-treasury [class*="text-[#F4F0E6"],
+html.light .portfolio-treasury [class*="text-[#F5F0E5"] {
+  color: #202938 !important;
+}
+html[data-theme="light"] .portfolio-treasury [class*="text-slate-"],
+html.light .portfolio-treasury [class*="text-slate-"] {
+  color: #667085 !important;
+}
+html[data-theme="light"] .portfolio-treasury [class*="border-white/"],
+html.light .portfolio-treasury [class*="border-white/"] {
+  border-color: #DDE2E8 !important;
+}
+html[data-theme="light"] .portfolio-treasury input,
+html[data-theme="light"] .portfolio-treasury select,
+html[data-theme="light"] .portfolio-treasury textarea,
+html.light .portfolio-treasury input,
+html.light .portfolio-treasury select,
+html.light .portfolio-treasury textarea {
+  color: #202938 !important;
+  background: #FFFFFF !important;
+  border-color: #D8DDE5 !important;
+  color-scheme: light;
+}
+html[data-theme="light"] .portfolio-treasury button:not(.kubo-primary-cta),
+html.light .portfolio-treasury button:not(.kubo-primary-cta) {
+  color: inherit;
+}
+html[data-theme="light"] .portfolio-treasury section,
+html[data-theme="light"] .portfolio-treasury article,
+html.light .portfolio-treasury section,
+html.light .portfolio-treasury article {
+  border-color: #DDE2E8 !important;
+  box-shadow: 0 12px 30px -22px rgba(32,41,56,.20), 0 3px 12px -9px rgba(181,138,59,.20);
+}
