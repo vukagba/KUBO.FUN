@@ -11,6 +11,14 @@ export function normalizeRegistryAddress(value: unknown): string | null {
   }
 }
 
+/**
+ * Escape SQL LIKE wildcards while retaining case-insensitive symbol lookup.
+ * The API validates symbols before this value reaches the query.
+ */
+export function registrySymbolPattern(symbol: string): string {
+  return symbol.replace(/[_%\\]/g, "\\$&");
+}
+
 export function registryLogoPath(address: string): string {
   return `/api/tokens/${address}/logo`;
 }
