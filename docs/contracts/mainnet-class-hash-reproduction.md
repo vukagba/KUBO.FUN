@@ -42,12 +42,12 @@ This record does **not** claim:
 - that the three additional contracts are deployed;
 - that any contract was redeployed or changed on-chain.
 
-## Starkscan preparation blocker
+## Recovered dependency lockfile
 
-The repository snapshot inspected at source commit `431a6322f92febf98d3c31a15323c0ea2dfacfa8` contains `contracts/Scarb.toml` and the Cairo source files, but **does not contain `contracts/Scarb.lock`**. A root-level `Scarb.lock` is also absent. The December 19 local build used a lockfile, and Starkscan's exact-verification workflow requires that exact root lockfile for Git/registry dependencies.
+The exact December 19 `contracts/Scarb.lock` has now been restored on this PR branch. Its original local SHA-256 is `b175d58f79f06ab3c3d328327877224899a7155d98a2e698113b3b3222cf8713`. The GitHub copy is 4,236 characters and was fetched successfully from this branch. The original source snapshot commit `431a6322f92febf98d3c31a15323c0ea2dfacfa8` did not contain this lockfile; this PR adds it alongside the reproduction record without changing that historical source commit.
 
-Therefore, do not create or submit a Starkscan verification package from this GitHub snapshot yet. The next required action is to recover the exact lockfile used in the successful December 19 build and add it to the GitHub source branch, after confirming it is the same file (previously recorded SHA-256: `b175d58f79f06ab3c3d328327877224899a7155d98a2e698113b3b3222cf8713`). Do not regenerate a substitute lockfile or alter dependency versions to make the verification package pass.
+Do not regenerate a substitute lockfile or alter dependency versions to make a verification package pass.
 
-## Next step
+## Remaining verification work
 
-Recover and commit the exact December 19 `contracts/Scarb.lock`, then inspect the precise Scarb target selectors and run Starkscan's local `verify prepare --list` and `verify package-check` workflow. Hosted submission remains a separate step. Source publication requires separate explicit consent.
+The class-hash reproduction is documented and the exact dependency lockfile has been recovered. The remaining preparation work is to confirm the precise Scarb target selectors and run the appropriate local Starkscan preparation/package checks against the December 19 source snapshot plus this lockfile. Those checks have not yet been run. Hosted submission and source publication remain separate steps and require explicit consent.
