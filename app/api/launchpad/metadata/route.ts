@@ -274,8 +274,8 @@ export async function POST(request: NextRequest) {
         if (existing) {
           const creatorProfile = readPartialOwnerProfile(form);
           if (uploaded) creatorProfile.logo_url = uploaded.url;
-          if (Object.keys(creatorProfile).length === 0) {
-            return jsonError("Choose one missing profile field to save.", 400);
+          if (Object.keys(creatorProfile).length === 0 || Object.values(creatorProfile).some((value) => value === null)) {
+            return jsonError("Enter a value for the missing profile field before saving.", 400);
           }
 
           const { error: updateError } = await admin.rpc(
