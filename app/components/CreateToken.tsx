@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { estimateTokens, firstBuyCalls, parseAmount, predictToken } from "@/lib/kubo/first-buy";
 import TiltCard from "@/app/creator/TiltCard";
 import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import { CallData, byteArray, uint256, walletV6, type TypedData } from "starknet";
 import type { Call } from "@starknet-io/types-js";
 import { useWallet } from "./WalletProvider";
+import { RpcProvider, hash as chainHash } from "starknet";
+import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { isKuboQuoteAssetEnabled } from "@/lib/kubo/launch-config";
@@ -98,6 +101,7 @@ export default function CreateToken() {
   const [recoveryTokenAddress, setRecoveryTokenAddress] = useState("");
   const [recoveryTransactionHash, setRecoveryTransactionHash] = useState("");
   const [logo, setLogo] = useState<ImageFile | null>(null);
+  const [firstBuy, setFirstBuy] = useState("");
   const [imageError, setImageError] = useState("");
   const previewUrls = useRef<string[]>([]);
 
@@ -217,6 +221,17 @@ export default function CreateToken() {
     );
   }
 
+  function firstBuyNote() {
+    try {
+      const spend = parseAmount(firstBuy, quoteAsset === "STRK" ? 18 : 6);
+      if (spend === 0n) return "You buy in the same transaction as the launch, before anyone else.";
+      const tokens = Number(estimateTokens(spend, quoteAsset) / 10n ** 18n);
+      return `About ${tokens.toLocaleString("en-US")} tokens (${(tokens / 10_000_000).toFixed(2)}% of supply). Paid on top of the 50 STRK fee.`;
+    } catch (error) {
+      return error instanceof Error ? error.message : "Check the amount.";
+    }
+  }
+
   async function launchToken() {
     setError("");
     setTxHash("");
@@ -270,11 +285,13 @@ export default function CreateToken() {
         FACTORY,
         uint256.bnToUint256(LAUNCH_FEE),
       ]);
+      const salt = createLaunchSalt();
+      const spend = parseAmount(firstBuy, quoteAsset === "STRK" ? 18 : 6);
       const launchCalldata = CallData.compile([
         byteArray.byteArrayFromString(name.trim()),
         byteArray.byteArrayFromString(symbol.trim()),
         quoteAddress,
-        createLaunchSalt(),
+        salt,
       ]);
 
       const calls: Call[] = [
@@ -289,6 +306,20 @@ export default function CreateToken() {
           calldata: launchCalldata,
         },
       ];
+
+      if (spend > 0n) {
+        if (!account) throw new Error("Connect your wallet again, then retry.");
+        const provider = new RpcProvider({ nodeUrl: NETWORK_CONFIG.rpcUrl, baseFetch: rpcFetch });
+        const [classHash, custody, extension] = await Promise.all([
+          provider.getStorageAt(FACTORY, chainHash.getSelectorFromName("token_class_hash")),
+          provider.getStorageAt(FACTORY, chainHash.getSelectorFromName("position_custody")),
+          provider.callContract({ contractAddress: FACTORY, entrypoint: "get_twap_extension" }),
+        ]);
+        const token = predictToken({ factory: FACTORY, classHash: String(classHash), custody: String(custody), name: name.trim(), symbol: symbol.trim(), salt, quoteAddress });
+        // Accept at most 2% less than the estimate, otherwise nothing happens.
+        const minimum = (estimateTokens(spend, quoteAsset) * 98n) / 100n;
+        calls.push(...firstBuyCalls({ token, quoteAddress, extension: extension[0], spend, minimum, recipient: account.address }));
+      }
 
       const hash = await submitWalletTransaction(wallet, calls);
       setTxHash(hash);
@@ -656,67 +687,13 @@ export default function CreateToken() {
                     <div className="h-px flex-1 bg-white/10" />
                   </div>
 
-                  <details className="rounded-xl border border-white/15 p-3">
-                    <summary className="cursor-pointer text-sm text-slate-300">1% trade fee: 40% you, 40% KuboFun, 20% Ekubo. See how it works</summary>
-                    <div className="mt-3">
-                  <div className="rounded-2xl border border-[#D8B66C]/30 bg-[#0D1929] p-4 sm:p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="text-sm font-medium text-[#F4F0E6]">Fixed trading fee</p>
-                        <p className="mt-1 text-xs leading-5 text-slate-400">
-                          Every swap pays a 1% pool fee. This is fixed by the current KuboFun contract.
-                        </p>
-                      </div>
-                      <span className="rounded-full border border-[#D8B66C]/40 px-3 py-1 text-sm font-semibold text-[#E5C47D]">
-                        1%
-                      </span>
-                    </div>
+                  <p className="text-sm text-slate-300">Trading fee 1%: you get 40%, KuboFun 40%, Ekubo 20%.</p>
 
-                    <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                        <p className="text-lg font-semibold text-[#F4F0E6]">20%</p>
-                        <p className="mt-1 text-[11px] text-slate-400">Ekubo</p>
-                      </div>
-                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                        <p className="text-lg font-semibold text-[#F4F0E6]">40%</p>
-                        <p className="mt-1 text-[11px] text-slate-400">KuboFun treasury</p>
-                      </div>
-                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                        <p className="text-lg font-semibold text-[#F4F0E6]">40%</p>
-                        <p className="mt-1 text-[11px] text-slate-400">Creator side</p>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                      <p className="text-xs font-medium text-slate-200">Creator-side split</p>
-                      <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
-                        <div>
-                          <p className="text-base font-semibold text-[#F4F0E6]">100%</p>
-                          <p className="text-[11px] text-slate-400">Creator wallet</p>
-                        </div>
-                        <div>
-                          <p className="text-base font-semibold text-[#F4F0E6]">0%</p>
-                          <p className="text-[11px] text-slate-400">Holders</p>
-                        </div>
-                        <div>
-                          <p className="text-base font-semibold text-[#F4F0E6]">0%</p>
-                          <p className="text-[11px] text-slate-400">Burn / buyback</p>
-                        </div>
-                      </div>
-                      <p className="mt-3 text-xs leading-5 text-slate-400">
-                        These are the current default settings. After launch, the token creator can change this split from the token page. Holder rewards need the creator to assign holder amounts.
-                      </p>
-                    </div>
-
-                    <div className="mt-4 rounded-xl bg-[#D8B66C]/10 p-3">
-                      <p className="text-xs font-medium text-[#E5C47D]">Fee example</p>
-                      <p className="mt-1 text-xs leading-5 text-slate-300">
-                        On a 1,000 STRK trade, a 1% fee is 10 STRK: 2 STRK to Ekubo, 4 STRK to the KuboFun treasury and 4 STRK to the creator side. With the default split, the creator wallet receives all 4 STRK.
-                      </p>
-                    </div>
-                  </div>
-                    </div>
-                  </details>
+                  <label className={labelClass}>
+                    Your first buy (optional)
+                    <input className={inputClass} inputMode="decimal" placeholder={`Amount in ${quoteAsset}, e.g. 100`} value={firstBuy} onChange={(event) => setFirstBuy(event.target.value)} />
+                    <span className="mt-1 block text-xs text-slate-400">{firstBuyNote()}</span>
+                  </label>
                 </section>
 
                 <section className="space-y-4">
@@ -785,23 +762,10 @@ export default function CreateToken() {
                         <p className="text-xs text-slate-400">Quote capital at launch</p>
                         <p className="mt-1 text-[#F4F0E6]">$0</p>
                       </div>
-                      <div>
-                        <p className="text-xs text-slate-400">Initial token allocation</p>
-                        <p className="mt-1 text-[#F4F0E6]">100% target · 95% minimum</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-slate-400">Ekubo pool fee</p>
-                        <p className="mt-1 text-[#F4F0E6]">1% · 40/40/20</p>
-                      </div>
                     </div>
                   </div>
 
-                  <p className="text-xs leading-5 text-slate-400">
-                    KuboFun and the creator deposit no STRK or USDC. The token-only concentrated position starts at the selected fixed quote-asset valuation; buyers bring the quote asset when they trade.
-                  </p>
-                  <p className="text-xs leading-5 text-slate-400">
-                    Creator first buy is not available yet.
-                  </p>
+                  <p className="text-xs text-slate-400">No liquidity deposit needed. Buyers bring the STRK or USDC.</p>
                   </div>
                 </section>
 
