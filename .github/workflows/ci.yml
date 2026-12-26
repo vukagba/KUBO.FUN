@@ -14,6 +14,7 @@ on:
       - feat/kubo-direct-ekubo-foundation
       - feat/kubo-zero-capital-4000-mcap
       - feat/kubo-independent-product-cleanup
+      - integration/portfolio-treasury-production
   workflow_dispatch:
 
 permissions:
