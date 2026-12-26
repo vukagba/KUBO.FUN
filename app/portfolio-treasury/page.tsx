@@ -298,7 +298,7 @@ export default function PortfolioTreasuryPage() {
   return (
     <div className="portfolio-treasury min-h-screen bg-[#0B1220] text-[#F4F0E6]">
       <div className="flex min-h-screen">
-        <aside className="hidden w-64 shrink-0 flex-col border-r border-white/[0.08] bg-[#101A2A]/70 p-5 lg:flex">
+        <aside className="hidden w-64 shrink-0 flex-col border-r border-white/[0.08] bg-[#101A2A]/70 p-5 lg:sticky lg:top-[68px] lg:h-[calc(100vh-68px)] lg:overflow-y-auto lg:flex">
           <Link href="/portfolio-treasury" className="mb-10 flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-[#C7A45A]/40 bg-[#C7A45A]/10 p-1"><Image src="/kubofun-logo-transparent.svg" alt="KuboFun" width={88} height={88} unoptimized className="h-full w-full object-contain" /></span>
             <span>
