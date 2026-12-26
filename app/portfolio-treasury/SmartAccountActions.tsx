@@ -71,7 +71,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
   const [tradeInputAddress, setTradeInputAddress] = useState("");
   const [tradeOutputAddress, setTradeOutputAddress] = useState("");
   const [tradeAmount, setTradeAmount] = useState("");
-  const [tradeSlippage, setTradeSlippage] = useState("49");
+  const [tradeSlippage, setTradeSlippage] = useState("1");
   const [preparedSession, setPreparedSession] = useState<PreparedSession | null>(null);
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [depositAmount, setDepositAmount] = useState("");
@@ -315,11 +315,11 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
         throw new Error("Choose two different tokens.");
       }
       if (!/^\d{1,2}(\.\d{1,2})?$/.test(tradeSlippage)) {
-        throw new Error("Enter slippage between 0.01% and 49%.");
+        throw new Error("Enter slippage between 0.5% and 49%.");
       }
       const [whole, fraction = ""] = tradeSlippage.split(".");
       const slippageBps = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
-      if (slippageBps < 1n || slippageBps > 4900n) {
+      if (slippageBps < 50n || slippageBps > 4900n) {
         throw new Error("Slippage must be between 0.01% and 49%.");
       }
 
