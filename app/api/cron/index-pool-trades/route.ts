@@ -118,8 +118,15 @@ export async function GET(request: Request) {
       });
     }
 
+    // Keep the high-volume historical event indexer off the app's primary
+    // RPC provider. This is independently configurable without changing
+    // wallet, quote, or other KuboFun traffic.
+    const indexerRpcUrl =
+      process.env.KUBO_INDEXER_RPC_URL ||
+      "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
+
     const provider = new RpcProvider({
-      nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl,
+      nodeUrl: indexerRpcUrl,
       baseFetch: rpcFetch,
     });
 
