@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
         address,
       );
     } catch (error) {
-      console.error("Starknet signature verification RPC error:", error);
+      console.error("Starknet signature verification failed:", error instanceof Error ? error.name : "UnknownError");
       return NextResponse.json({ error: "Could not verify the signature on Starknet. Please try again." }, { status: 503 });
     }
     if (!signatureValid) {
