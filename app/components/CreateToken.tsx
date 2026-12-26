@@ -540,7 +540,7 @@ export default function CreateToken() {
               </div>
             ) : (
               <div className="space-y-7 overflow-y-auto px-5 py-6 sm:px-7">
-                <button type="button" onClick={() => { setRecoveryMode(true); setError(""); setProfileSaved(false); }} className="w-full rounded-xl border border-[#D8B66C]/50 bg-white/5 px-4 py-3 text-left text-sm text-[#E5C47D] transition hover:bg-white/10">Already launched a token? <span className="font-medium">Recover its missing profile →</span></button>
+                
                 <section className="space-y-4">
                   <div className="flex items-center gap-3">
                     <span className="text-xs tracking-[0.18em] text-[#D8B66C]">01</span>
