@@ -110,7 +110,8 @@ jobs:
           test -n "${STARKSCAN_API_KEY:-}" || { echo "STARKSCAN_API_KEY repository secret is missing"; exit 1; }
           mkdir -p receipts
           SOURCE="$GITHUB_WORKSPACE/historical/contracts"
-          SCARB="$(command -v scarb)"
+          SCARB="$(readlink -f "$(command -v scarb)")"
+          test -f "$SCARB" && test -x "$SCARB"
 
           prepare_package() {
             local name="$1" artifact="$2" module="$3" class_hash="$4"
