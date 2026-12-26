@@ -1226,3 +1226,14 @@ html.light .kubofun-wallet-panel [class*="text-[#F3F0E8]"],
 html[data-theme="light"] .kubofun-wallet-panel [class*="text-[#F3F0E8]"] {
   color: #202938 !important;
 }
+
+/* Depth and gentle movement across the site. */
+main .rounded-2xl { box-shadow: 0 18px 40px -24px rgba(0,0,0,.45), 0 4px 14px -8px rgba(214,182,108,.35); }
+main a[class*="rounded-"], main button[class*="rounded-"] { transition: transform .15s ease, box-shadow .15s ease, background-color .15s ease, border-color .15s ease; }
+main a[class*="rounded-"]:active, main button[class*="rounded-"]:active:not(:disabled) { transform: translateY(1px) scale(.98); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  main .grid > .rounded-2xl:not(:has(button, input, select)):hover,
+  main .grid > a[class*="rounded-"]:hover { transform: perspective(900px) translateY(-5px) rotateX(2deg); box-shadow: 0 26px 44px -22px rgba(0,0,0,.5), 0 8px 22px -10px rgba(214,182,108,.55); }
+  main .kubofun-ecosystem-mark { animation: kubofun-turn 5s ease-in-out infinite; }
+}
+@keyframes kubofun-turn { 0%,100% { transform: perspective(400px) rotateY(-18deg) translateY(0); } 50% { transform: perspective(400px) rotateY(18deg) translateY(-6px); } }
