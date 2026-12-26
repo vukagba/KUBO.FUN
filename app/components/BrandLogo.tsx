@@ -12,7 +12,7 @@ type BrandLogoProps = {
 export default function BrandLogo({ width = 96, height = 96, className = "" }: BrandLogoProps) {
   return (
     <Image
-      src="/kubofun-logo-transparent.svg"
+      src="/kubofun-logo-clear.png"
       alt="KuboFun logo"
       width={width}
       height={height}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import TiltCard from "@/app/creator/TiltCard";
 import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import { CallData, byteArray, uint256, walletV6, type TypedData } from "starknet";
 import type { Call } from "@starknet-io/types-js";
@@ -411,14 +412,15 @@ export default function CreateToken() {
 
       {open && (
         <div
-          className="kubofun-create-modal-backdrop fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#07111F]/90 p-3 backdrop-blur-sm sm:p-6"
+          className="kubofun-create-modal-backdrop fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-[#07111F]/90 p-3 backdrop-blur-sm sm:p-6"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !loading) closeCreateToken();
           }}
         >
           <div className="kubofun-create-modal my-auto flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#D8B66C]/40 bg-[#142238] shadow-[0_24px_90px_rgba(0,0,0,0.18)]">
-            <div className="flex items-center justify-between border-b border-white/15 px-5 py-5 sm:px-7">
-              <div>
+            <div className="flex items-center justify-between gap-4 border-b border-white/15 px-5 py-4 sm:px-7">
+              <img src="/kubofun-logo-clear.png" alt="" className="kubofun-launch-logo h-12 w-12" />
+              <div className="mr-auto">
                 <p className="text-[10px] uppercase tracking-[0.22em] text-[#D8B66C]">
                   {NETWORK_LABEL}
                 </p>
@@ -541,6 +543,15 @@ export default function CreateToken() {
             ) : (
               <div className="space-y-7 overflow-y-auto px-5 py-6 sm:px-7">
                 
+                <TiltCard className="flex items-center gap-4 p-4">
+                  {logo ? <img src={logo.preview} alt="" className="h-14 w-14 rounded-full object-cover shadow-lg" /> : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[#D8B66C]/40 text-xl font-bold text-[#D8B66C]">{symbol.slice(0, 1).toUpperCase() || "?"}</span>}
+                  <div className="min-w-0">
+                    <p className="text-[10px] uppercase tracking-[0.18em] text-slate-400">Live preview</p>
+                    <p className="truncate text-lg font-bold text-[#F4F0E6]">{name.trim() || "Your token name"}</p>
+                    <p className="text-xs text-slate-400">{symbol.trim().toUpperCase() || "SYMBOL"} / {quoteAsset} · 50 STRK launch fee</p>
+                  </div>
+                </TiltCard>
+
                 <section className="space-y-4">
                   <div className="flex items-center gap-3">
                     <span className="text-xs tracking-[0.18em] text-[#D8B66C]">01</span>
@@ -585,6 +596,9 @@ export default function CreateToken() {
                     <span className="mt-1 block text-right text-[11px] text-slate-400">{description.length}/500</span>
                   </label>
 
+                  <details className="rounded-xl border border-white/15 p-3">
+                    <summary className="cursor-pointer text-sm text-slate-300">Add website, X and Telegram (optional)</summary>
+                    <div className="mt-3 space-y-4">
                   <label className={labelClass}>
                     Website URL
                     <input
@@ -620,6 +634,8 @@ export default function CreateToken() {
                       className={inputClass}
                     />
                   </label>
+                    </div>
+                  </details>
 
                   <ImagePicker
                     title="Token logo"
@@ -640,6 +656,9 @@ export default function CreateToken() {
                     <div className="h-px flex-1 bg-white/10" />
                   </div>
 
+                  <details className="rounded-xl border border-white/15 p-3">
+                    <summary className="cursor-pointer text-sm text-slate-300">1% trade fee: 40% you, 40% KuboFun, 20% Ekubo. See how it works</summary>
+                    <div className="mt-3">
                   <div className="rounded-2xl border border-[#D8B66C]/30 bg-[#0D1929] p-4 sm:p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
@@ -696,6 +715,8 @@ export default function CreateToken() {
                       </p>
                     </div>
                   </div>
+                    </div>
+                  </details>
                 </section>
 
                 <section className="space-y-4">

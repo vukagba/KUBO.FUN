@@ -1398,3 +1398,15 @@ html[data-theme="light"] .portfolio-treasury button.bg-\[\#C7A45A\] {
   background-color: #C7A45A !important;
   color: #101A2A !important;
 }
+
+/* Launch form: depth that matches the rest of the site. */
+.kubofun-create-modal { box-shadow: 0 40px 90px -30px rgba(0,0,0,.6), 0 12px 40px -18px rgba(214,182,108,.55) !important; }
+.kubofun-create-modal input:not([type="file"]):focus, .kubofun-create-modal textarea:focus { box-shadow: 0 8px 20px -10px rgba(214,182,108,.8); transform: translateY(-1px); }
+.kubofun-create-modal button { transition: transform .15s ease, box-shadow .15s ease; }
+.kubofun-create-modal button[aria-pressed="true"] { transform: translateY(-3px); box-shadow: 0 16px 26px -14px rgba(214,182,108,.8); }
+.kubofun-create-modal button:active:not(:disabled) { transform: translateY(1px) scale(.98); }
+@media (prefers-reduced-motion: no-preference) {
+  .kubofun-create-modal { animation: kubofun-rise .35s ease-out; }
+  .kubofun-launch-logo { animation: kubofun-turn 5s ease-in-out infinite; }
+}
+@keyframes kubofun-rise { from { opacity: 0; transform: perspective(900px) rotateX(7deg) translateY(24px); } to { opacity: 1; transform: none; } }
