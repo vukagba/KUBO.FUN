@@ -126,8 +126,20 @@ jobs:
           scarb --version
           scarb --version | grep -F '2.22.0'
 
+      - name: Install Starknet Foundry 0.65.0
+        uses: foundry-rs/setup-snfoundry@v4
+        with:
+          starknet-foundry-version: "0.65.0"
+
+      - name: Verify Starknet Foundry version
+        run: snforge --version | grep -F '0.65.0'
+
       - name: Build Cairo contracts
         run: scarb --release build
 
       - name: Run Cairo contract tests
-        run: scarb test
+        shell: bash
+        run: |
+          set -euo pipefail
+          scarb test 2>&1 | tee /tmp/kubofun-cairo-tests.log
+          grep -Eq 'Collected [1-9][0-9]* test\(s\)' /tmp/kubofun-cairo-tests.log
