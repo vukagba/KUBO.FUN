@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import TiltCard from "@/app/creator/TiltCard";
 
 type Launch = {
   token: string;
@@ -16,6 +17,7 @@ type ChartBucket = {
   key: string;
   label: string;
   quoteVolumes: Record<string, number>;
+  usdVolume?: number;
 };
 
 type Metrics = {
@@ -81,20 +83,34 @@ function amount(value: number, maximumFractionDigits = 2) {
   }).format(value);
 }
 
-function Stat({
-  label,
-  value,
-  detail,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-}) {
+function Stat({ label, value, detail, big = false }: { label: string; value: string; detail: string; big?: boolean }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-[#17263A] p-4">
+    <TiltCard className="p-5">
       <p className="text-xs text-slate-400">{label}</p>
-      <p className="mt-2 break-words text-xl font-bold text-[#F4F0E6]">{value}</p>
+      <p className={`mt-2 break-words font-extrabold tabular-nums ${big ? "text-4xl text-[#B58A3B]" : "text-2xl"}`}>{value}</p>
       <p className="mt-1 text-[11px] leading-4 text-slate-500">{detail}</p>
+    </TiltCard>
+  );
+}
+
+// Raised bars with a lit top and a shaded side.
+function VolumeChart({ points, format }: { points: { key: string; label: string; value: number }[]; format: (v: number) => string }) {
+  const max = Math.max(...points.map((p) => p.value), 0);
+  const [active, setActive] = useState<string | null>(null);
+  const shown = points.find((p) => p.key === active);
+  return (
+    <div className="mt-4">
+      <p className="h-5 text-sm font-semibold">{shown ? `${shown.label}: ${format(shown.value)}` : `Highest: ${format(max)}`}</p>
+      <div className="mt-4 flex h-56 items-end justify-center gap-1.5 overflow-x-auto border-b-4 border-[#D6B66D]/30 px-2 pt-3">
+        {points.map((p) => (
+          <button key={p.key} type="button" aria-label={`${p.label}: ${format(p.value)}`} onMouseEnter={() => setActive(p.key)} onFocus={() => setActive(p.key)} className="relative flex h-full min-w-[8px] max-w-[64px] flex-1 items-end">
+            <span className="relative block w-full bg-gradient-to-t from-[#8A6A28] to-[#E3C57E] transition-[filter] hover:brightness-110" style={{ height: max ? `${(p.value / max) * 100}%` : 0, minHeight: p.value ? 4 : 0 }}>
+              {p.value > 0 && <><span className="absolute -top-1.5 left-0 h-1.5 w-full origin-bottom -skew-x-[45deg] bg-[#F3DFA8]" /><span className="absolute -right-1.5 top-0 h-full w-1.5 origin-left -skew-y-[45deg] bg-[#6F531D]" /></>}
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-2 flex justify-between text-[10px] text-slate-500"><span>{points[0]?.label}</span><span>{points[points.length - 1]?.label}</span></div>
     </div>
   );
 }
@@ -107,6 +123,25 @@ export default function MetricsPage() {
   const [period, setPeriod] = useState<Period>("24h");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [unit, setUnit] = useState<"USD" | "STRK">("USD");
+  const [allTime, setAllTime] = useState<{ volume: number | null; launch: number | null; pool: number | null } | null>(null);
+
+  // All-time totals are loaded on their own, so the period buttons never change them.
+  useEffect(() => {
+    let active = true;
+    async function loadAll() {
+      const [trades, fees] = await Promise.all(["/api/metrics?period=all", "/api/metrics/fees?period=all"].map((u) => fetch(u, { cache: "no-store" }).then((r) => r.json()).catch(() => null)));
+      if (!active || (!trades?.success && !fees?.success)) return;
+      setAllTime({
+        volume: trades?.success && trades.usdVolumeCoverage === trades.tradeCount ? trades.usdVolume : null,
+        launch: fees?.success ? fees.launchFees.totalUsd : null,
+        pool: fees?.success && fees.collectedPoolFees.totalUsd != null ? fees.collectedPoolFees.totalUsd * 0.5 : null,
+      });
+    }
+    void loadAll();
+    const timer = window.setInterval(() => void loadAll(), 60_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
 
   const load = useCallback(async (selectedPeriod: Period) => {
     setLoading(true);
@@ -161,22 +196,16 @@ export default function MetricsPage() {
     return () => window.clearInterval(timer);
   }, [load, period]);
 
-  const quoteSeries = useMemo(() => {
-    if (!metrics) return [];
-
-    const symbols = new Set<string>();
-    Object.keys(metrics.quoteVolumes).forEach((symbol) => symbols.add(symbol));
-    metrics.chart.forEach((bucket) => {
-      Object.keys(bucket.quoteVolumes).forEach((symbol) => symbols.add(symbol));
-    });
-
-    return [...symbols].sort();
-  }, [metrics]);
+  const points = (metrics?.chart ?? []).map((b) => ({ key: b.key, label: b.label, value: unit === "USD" ? b.usdVolume ?? 0 : b.quoteVolumes.STRK ?? 0 }));
+  const format = (v: number) => (unit === "USD" ? money(v) : `${amount(v)} STRK`);
+  const total = unit === "USD" ? metrics?.usdVolume ?? null : metrics ? metrics.quoteVolumes.STRK ?? 0 : null;
+  const revenue = allTime?.launch == null || allTime.pool == null ? null : allTime.launch + allTime.pool;
+  const pill = (on: boolean) => `rounded-md px-3 py-2 text-xs font-semibold transition ${on ? "bg-[#D6B66D] text-[#101A2A]" : "text-slate-400"}`;
 
   return (
     <main className="kubofun-theme-page min-h-screen bg-[#101A2A] px-4 py-7 text-[#F4F0E6] sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
-        <header className="border-b border-white/10 pb-5">
+        <header className="!bg-transparent border-b border-white/10 pb-5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
             KuboFun · Mainnet analytics
           </p>
@@ -212,195 +241,42 @@ export default function MetricsPage() {
           </p>
         )}
 
-        <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <Stat
-            label="KuboFun launches"
-            value={loading && launches.length === 0 ? "—" : launches.length.toLocaleString()}
-            detail="Confirmed factory TokenLaunched events"
-          />
-          <Stat
-            label="Launch fees · USD"
-            value={feeMetrics ? money(feeMetrics.launchFees.totalUsd) : feeError ? "Unavailable" : "—"}
-            detail={feeMetrics ? `${amount(feeMetrics.launchFees.totalStrk, 4)} STRK launch fees · ${feeMetrics.launchFees.coverage} of ${feeMetrics.launchFees.count} launches priced in USD` : feeError || "Loading historical USD values"}
-          />
-          <Stat
-            label={`${period.toUpperCase()} indexed trades`}
-            value={metrics ? metrics.tradeCount.toLocaleString() : "—"}
-            detail="Trades in the selected period"
-          />
-          <Stat
-            label="Unique traders"
-            value={
-              metrics && metrics.traderAddressCoverage === metrics.tradeCount
-                ? metrics.uniqueTraders.toLocaleString()
-                : "Unavailable"
-            }
-            detail={
-              metrics
-                ? metrics.traderAddressCoverage === metrics.tradeCount
-                  ? `${metrics.traderAddressCoverage} of ${metrics.tradeCount} trades have resolved trader addresses`
-                  : `${metrics.traderAddressCoverage} of ${metrics.tradeCount} trader addresses resolved; unique-trader total withheld`
-                : "Waiting for indexed trader addresses"
-            }
-          />
-          <Stat
-            label={`${period.toUpperCase()} USD volume`}
-            value={metrics ? money(metrics.usdVolume) : "—"}
-            detail={
-              metrics
-                ? `${metrics.usdVolumeCoverage} of ${metrics.tradeCount} trades have reliable USD price coverage`
-                : "Waiting for historical quote USD prices"
-            }
-          />
+        <section className="mt-5 rounded-2xl border border-[#D6B66D]/40 p-4">
+          <h2 className="text-base font-semibold">All time</h2>
+          <p className="text-xs text-slate-400">Since launch. The period buttons do not change these.</p>
+          <div className="mt-3 grid gap-4 md:grid-cols-2">
+            <Stat big label="All-time trading volume · USD" value={allTime ? money(allTime.volume) : "Loading…"} detail="Every indexed KuboFun pool trade" />
+            <Stat big label="All-time launchpad revenue · USD" value={allTime ? money(revenue) : "Loading…"} detail={allTime ? `Launch fees ${money(allTime.launch)} + Kubo’s share of collected pool fees ${money(allTime.pool)}` : "Launch fees and collected pool fees"} />
+          </div>
         </section>
 
-        <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <Stat
-            label="Total estimated Kubo fees"
-            value={metrics?.usdVolume == null || feeMetrics?.launchFees.totalUsd == null ? "Unavailable" : money(metrics.usdVolume * 0.004 + feeMetrics.launchFees.totalUsd)}
-            detail="Estimated treasury trading share plus USD-valued launch fees; excludes creator and protocol allocations."
-          />
-          <Stat
-            label={`${period.toUpperCase()} estimated treasury trading fees`}
-            value={metrics?.usdVolume == null ? "Unavailable" : money(metrics.usdVolume * 0.004)}
-            detail="Estimated at 0.4% of fully USD-valued pool volume (40% of the 1% pool fee)."
-          />
-          <Stat
-            label="Confirmed pool fees · USD estimate"
-            value={feeMetrics ? money(feeMetrics.collectedPoolFees.totalUsd) : feeError ? "Unavailable" : "—"}
-            detail={feeMetrics ? `${feeMetrics.collectedPoolFees.coverage}/${feeMetrics.collectedPoolFees.count} collection records fully priced · Token portion uses latest indexed token price` : feeError || "Loading confirmed collection records"}
-          />
+        <h2 className="mt-7 text-base font-semibold">Selected period: {period.toUpperCase()}</h2>
+        <section className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Stat label="Total launches" value={loading && launches.length === 0 ? "—" : launches.length.toLocaleString()} detail="Tokens launched on KuboFun, all time" />
+          <Stat label="Trades" value={metrics ? metrics.tradeCount.toLocaleString() : "—"} detail={`${metrics?.buyCount ?? 0} buys · ${metrics?.sellCount ?? 0} sells`} />
+          <Stat label="Unique traders" value={metrics && metrics.traderAddressCoverage === metrics.tradeCount ? metrics.uniqueTraders.toLocaleString() : "—"} detail="Wallets that traded" />
+          <Stat label="USD volume" value={metrics ? money(metrics.usdVolume) : "—"} detail="In the selected period" />
         </section>
 
-        <section className="mt-5 rounded-xl border border-white/10 bg-[#17263A] p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+        <TiltCard className="mt-5 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold">Historical trading volume</h2>
-              <p className="mt-1 text-xs text-slate-400">
-                Actual quote-token amounts from indexed KuboFun pool trades.
-              </p>
+              <p className="text-2xl font-extrabold">{total == null ? "—" : format(total)}</p>
+              <p className="text-[11px] text-slate-500">{period === "24h" ? "Hourly" : "Daily"} bars{unit === "STRK" ? " · STRK-paired trades only" : ""}</p>
             </div>
-            <span className="text-[11px] text-slate-500">
-              {period === "24h" ? "Hourly" : period === "all" ? "Monthly" : "Daily"} view
-            </span>
+            <div className="flex gap-1 rounded-lg border border-white/10 p-1">
+              {(["USD", "STRK"] as const).map((u) => <button key={u} type="button" onClick={() => setUnit(u)} className={pill(unit === u)}>{u}</button>)}
+            </div>
           </div>
+          {!metrics ? <p className="py-12 text-center text-sm text-slate-400">{loading ? "Loading trade history…" : "Trade history is not available."}</p>
+            : points.every((p) => !p.value) ? <p className="py-12 text-center text-sm text-slate-400">No trades in this period.</p>
+            : <VolumeChart key={`${period}-${unit}`} points={points} format={format} />}
+        </TiltCard>
 
-          {loading && !metrics ? (
-            <p className="py-12 text-center text-sm text-slate-400">Loading trade history…</p>
-          ) : !metrics || metrics.chart.length === 0 || quoteSeries.length === 0 ? (
-            <p className="py-12 text-center text-sm text-slate-400">
-              No quote-volume history is available for this period.
-            </p>
-          ) : (
-            <div className="mt-6 space-y-7">
-              {quoteSeries.map((symbol) => {
-                const values = metrics.chart.map(
-                  (bucket) => bucket.quoteVolumes[symbol] ?? 0,
-                );
-                const max = Math.max(...values, 0);
-
-                return (
-                  <div key={symbol}>
-                    <div className="mb-3 flex items-center justify-between">
-                      <p className="text-sm font-semibold">{symbol} volume</p>
-                      <p className="text-sm font-semibold tabular-nums">
-                        {amount(metrics.quoteVolumes[symbol] ?? 0, 4)} {symbol}
-                      </p>
-                    </div>
-                    <div className="flex h-36 items-end gap-[3px] border-b border-white/10 px-1">
-                      {metrics.chart.map((bucket, index) => {
-                        const value = values[index];
-                        const height = max > 0 ? Math.max((value / max) * 100, value > 0 ? 3 : 0) : 0;
-
-                        return (
-                          <div
-                            key={bucket.key}
-                            title={`${bucket.label}: ${amount(value, 6)} ${symbol}`}
-                            className="group relative flex h-full min-w-0 flex-1 items-end"
-                          >
-                            <div
-                              className="w-full rounded-t-sm bg-[#D6B66D] opacity-80 transition-opacity group-hover:opacity-100"
-                              style={{ height: `${height}%`, minHeight: value > 0 ? "3px" : "0px" }}
-                            />
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <div className="mt-2 flex justify-between gap-2 text-[10px] text-slate-500">
-                      <span>{metrics.chart[0]?.label}</span>
-                      <span>{metrics.chart[Math.floor(metrics.chart.length / 2)]?.label}</span>
-                      <span>{metrics.chart[metrics.chart.length - 1]?.label}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          <p className="mt-5 border-t border-white/10 pt-3 text-[11px] leading-5 text-slate-500">
-            STRK and USDC are displayed separately and are not combined. Quote-token volume is not USD volume.
-            USD volume uses historical STRK/USD market prices and values USDC quotes at $1. Incomplete price coverage is not presented as a full-period total.
-          </p>
-        </section>
-
-        <section className="mt-5 overflow-hidden rounded-xl border border-white/10 bg-[#17263A]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
-            <div>
-              <h2 className="text-sm font-semibold">KuboFun launches</h2>
-              <p className="mt-1 text-[11px] text-slate-500">
-                Confirmed factory launches and their recorded creation fees.
-              </p>
-            </div>
-            <p className="text-xs text-slate-400">
-              {launches.length} total
-            </p>
-          </div>
-
-          {loading && launches.length === 0 ? (
-            <p className="p-5 text-sm text-slate-400">Loading launches…</p>
-          ) : launches.length === 0 ? (
-            <p className="p-5 text-sm text-slate-400">No launches indexed.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[520px] text-left text-xs">
-                <thead className="bg-[#101A2A] text-[10px] uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <th className="px-4 py-2.5">Token</th>
-                    <th className="px-4 py-2.5">Pair</th>
-                    <th className="px-4 py-2.5">Launch fee · STRK</th>
-                    <th className="px-4 py-2.5">Launch fee · USD</th>
-                    <th className="px-4 py-2.5">Block</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {launches.map((launch) => (
-                    <tr key={launch.token}>
-                      <td className="px-4 py-2.5 font-semibold">
-                        {launch.name}
-                        <span className="ml-2 text-[10px] font-normal text-slate-500">
-                          ${launch.symbol}
-                        </span>
-                      </td>
-                      <td className="px-4 py-2.5 text-slate-300">
-                        {launch.quoteSymbol}
-                      </td>
-                      <td className="px-4 py-2.5 text-slate-300">
-                        {amount(Number(launch.launchFeeStrk), 4)} STRK
-                      </td>
-                      <td className="px-4 py-2.5 text-slate-300">
-                        {feeMetrics
-                          ? money(feeMetrics.launchFees.byToken[launch.token.toLowerCase()] ?? null)
-                          : feeError ? "Unavailable" : "—"}
-                      </td>
-                      <td className="px-4 py-2.5 text-slate-400">
-                        {launch.blockNumber.toLocaleString()}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+        <section className="mt-5 grid gap-4 sm:grid-cols-2">
+          <Stat label={`${period.toUpperCase()} estimated treasury trading fees`} value={metrics?.usdVolume == null ? "—" : money(metrics.usdVolume * 0.004)} detail="Estimate: 0.4% of pool volume. Not all of it may be collected yet." />
+          <Stat label={`${period.toUpperCase()} collected pool fees · USD estimate`} value={feeMetrics ? money(feeMetrics.collectedPoolFees.totalUsd) : "—"} detail="Total of confirmed collections, before the creator and treasury split" />
         </section>
 
         <p className="mt-4 text-[11px] leading-5 text-slate-500">

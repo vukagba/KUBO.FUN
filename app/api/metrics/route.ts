@@ -128,21 +128,11 @@ function getBucket(timestamp: number, period: string): string {
     return date.toISOString();
   }
 
-  if (period === "all") {
-    return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
-  }
-
   date.setUTCHours(0, 0, 0, 0);
   return date.toISOString();
 }
 
 function getLabel(key: string, period: string): string {
-  if (period === "all") {
-    const [year, month] = key.split("-");
-    return new Date(Date.UTC(Number(year), Number(month) - 1, 1))
-      .toLocaleDateString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" });
-  }
-
   const date = new Date(key);
 
   if (period === "24h") {
@@ -174,19 +164,10 @@ function createBuckets(
     }
   } else if (period === "all") {
     if (rows.length === 0) return [];
-
-    const firstTimestamp = Date.parse(rows[0].event_timestamp);
-    const first = new Date(firstTimestamp);
-    let cursor = Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1);
-    const current = new Date(now);
-    const last = Date.UTC(current.getUTCFullYear(), current.getUTCMonth(), 1);
-
-    while (cursor <= last && keys.length < 120) {
-      const date = new Date(cursor);
-      keys.push(
-        `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`,
-      );
-      cursor = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
+    const first = new Date(Date.parse(rows[0].event_timestamp)).setUTCHours(0, 0, 0, 0);
+    const last = new Date(now).setUTCHours(0, 0, 0, 0);
+    for (let day = Math.max(first, last - 399 * 86_400_000); day <= last; day += 86_400_000) {
+      keys.push(new Date(day).toISOString());
     }
   } else {
     const today = new Date(now);
@@ -338,6 +319,7 @@ export async function GET(request: NextRequest) {
       : [];
 
     let traderAddressCoverage = 0;
+    const usdByBucket = new Map<string, number>();
 
     for (const row of rows) {
       const amount = numeric(row.quote_amount);
@@ -362,6 +344,11 @@ export async function GET(request: NextRequest) {
       if (usd !== null) {
         usdVolume += usd;
         usdVolumeCoverage++;
+        const timestamp = Date.parse(row.event_timestamp);
+        if (Number.isFinite(timestamp)) {
+          const key = getBucket(timestamp, period);
+          usdByBucket.set(key, (usdByBucket.get(key) ?? 0) + usd);
+        }
       }
 
       const trader = row.trader_address || transactionTraders.get(row.transaction_hash) || null;
@@ -410,6 +397,7 @@ export async function GET(request: NextRequest) {
 
     const chart = createBuckets(period, rows, now).map((bucket) => ({
       ...bucket,
+      usdVolume: usdByBucket.get(bucket.key) ?? 0,
       quoteVolumes: Object.fromEntries(
         Object.entries(bucket.quoteVolumes).map(([asset, value]) => [
           quoteSymbols[normalizeAddress(asset)] ?? asset,
