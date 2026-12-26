@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://kubofun.app/token-list.schema.json",
+  "$id": "https://kubo-fun.vercel.app/token-list.schema.json",
   "title": "KuboFun Starknet Token Registry",
   "description": "Version 1 schema for token records verified from KuboFun factory launch events.",
   "type": "object",
