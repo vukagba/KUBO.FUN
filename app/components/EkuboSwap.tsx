@@ -393,7 +393,7 @@ export default function EkuboSwap({
 
   useEffect(() => {
     if (!pageVisible) return;
-    const refreshTimer = window.setInterval(() => setQuoteRefreshTick(value => value + 1), 15000);
+    const refreshTimer = window.setInterval(() => setQuoteRefreshTick(value => value + 1), 30000);
     return () => window.clearInterval(refreshTimer);
   }, [pageVisible]);
 
