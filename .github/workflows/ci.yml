@@ -62,7 +62,8 @@ jobs:
           ]);
           const selector = hash.getSelectorFromName("get_child_account_class_hash");
           const childClass = await call("starknet_call", [{ contract_address: manager, entry_point_selector: selector, calldata: [] }, "latest"]);
-          const slot = hash.getStorageVarAddress("initialized");
+          const storageHash = hash.computePedersenHash("0x696e697469616c697a6564", "0x0");
+          const slot = "0x" + (BigInt(storageHash) % ((1n << 251n) - 256n)).toString(16);
           const initialized = BigInt(await call("starknet_getStorageAt", [manager, slot, "latest"])) !== 0n;
           console.log("chain_id=" + chainId);
           console.log("manager_class_hash=" + managerClass);
