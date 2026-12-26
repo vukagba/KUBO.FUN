@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import TiltCard from "@/app/creator/TiltCard";
 import { useWallet } from "@/app/components/WalletProvider";
 import VerifiedBadge from "@/app/components/VerifiedBadge";
 import { norm, type Trade } from "@/lib/kubo/wallet-trades";
@@ -22,6 +24,7 @@ export default function MyTradesPage() {
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState("");
   const [side, setSide] = useState("ALL");
+  const [tab, setTab] = useState<"overview" | "holdings" | "history">("overview");
   const [days, setDays] = useState(0);
   const [search, setSearch] = useState("");
   const [nowSeconds, setNowSeconds] = useState(0);
@@ -143,9 +146,11 @@ export default function MyTradesPage() {
   return (
     <main className="kubofun-trade-page min-h-screen bg-[#101A2A] px-4 py-8 text-[#F4F0E6] sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl space-y-5">
-        <header className="flex flex-wrap items-end justify-between gap-3">
-          <div><h1 className="text-3xl font-bold">My Trades</h1><p className="mt-1 text-sm text-slate-400">Your swaps, holdings and results since KuboFun’s first launch.</p></div>
+        <header className="!bg-transparent flex flex-wrap items-center gap-4 border-b border-white/10 pb-5">
+          <Image src="/kubofun-logo-clear.png" alt="" width={64} height={64} unoptimized className="drop-shadow-[0_14px_14px_rgba(214,182,108,0.45)] motion-safe:animate-[trades-float_5s_ease-in-out_infinite]" />
+          <div className="mr-auto"><h1 className="text-3xl font-bold tracking-tight">My Trades</h1><p className="mt-1 text-sm text-slate-400">Your swaps, holdings and results since KuboFun’s first launch.</p></div>
           {address && <button className={button} onClick={() => void load()} disabled={loading}>{loading ? "Loading…" : "Refresh"}</button>}
+          <style>{`@keyframes trades-float { 0%,100% { transform: perspective(400px) rotateY(-14deg) translateY(0) } 50% { transform: perspective(400px) rotateY(14deg) translateY(-6px) } }`}</style>
         </header>
         {!address ? <p className={box}>Connect your wallet to see your trades.</p>
           : error ? <p className={box}>{error}</p>
@@ -153,13 +158,18 @@ export default function MyTradesPage() {
           : <>
             {loading && <p className={box}>{progress} Totals will change until it finishes.</p>}
             {data.incomplete && <p className={box}>Your history is very long, so older trades are left out. Totals and results may be incomplete.</p>}
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className={box}><p className="text-xs text-slate-400">Trades</p><p className="text-2xl font-bold">{data.trades.length}</p></div>
-              {["BUY", "SELL"].map((s) => <div key={s} className={box}><p className="text-xs text-slate-400">{s === "BUY" ? "Total spent" : "Total received"}</p>
-                {[...new Set(data.trades.filter((t) => t.side === s).map((t) => t.quote))].map((q) => <p key={q} className="text-lg font-bold">{fmt(data.trades.filter((t) => t.side === s && t.quote === q).reduce((sum, t) => sum + units(t.quoteAmount, q), 0))} {meta(q).symbol}</p>)}</div>)}
+            <div className="flex w-fit gap-1 rounded-xl border border-white/10 p-1">
+              {([["overview", "Overview"], ["holdings", "Holdings"], ["history", "History"]] as const).map(([key, label]) => (
+                <button key={key} type="button" onClick={() => setTab(key)} className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${tab === key ? "bg-[#D6B66C] text-[#101A2A] shadow-lg" : "text-slate-400"}`}>{label}</button>
+              ))}
             </div>
-            <Extras trades={data.trades} balances={data.balances} info={info} />
-            <section className={`${box} overflow-x-auto`}>
+            <div className={tab === "overview" ? "grid gap-4 sm:grid-cols-3" : "hidden"}>
+              <TiltCard className="p-4"><p className="text-xs text-slate-400">Trades</p><p className="text-2xl font-bold">{data.trades.length}</p></TiltCard>
+              {["BUY", "SELL"].map((s) => <TiltCard key={s} className="p-4"><p className="text-xs text-slate-400">{s === "BUY" ? "Total spent" : "Total received"}</p>
+                {[...new Set(data.trades.filter((t) => t.side === s).map((t) => t.quote))].map((q) => <p key={q} className="text-lg font-bold">{fmt(data.trades.filter((t) => t.side === s && t.quote === q).reduce((sum, t) => sum + units(t.quoteAmount, q), 0))} {meta(q).symbol}</p>)}{!data.trades.some((t) => t.side === s) && <p className="text-lg font-bold">—</p>}</TiltCard>)}
+            </div>
+            <Extras trades={data.trades} balances={data.balances} info={info} tab={tab} />
+            <section className={tab === "holdings" ? `${box} overflow-x-auto` : "hidden"}>
               <h2 className="font-semibold">Holdings and results</h2>
               <table className="mt-3 w-full min-w-[760px] text-sm">
                 <thead className="text-left text-xs text-slate-400"><tr>{["Token", "You hold", "Value now", "Average buy", "Sold profit / loss", "Unsold profit / loss", ""].map((h, i) => <th key={i} className="py-2">{h}</th>)}</tr></thead>
@@ -183,7 +193,7 @@ export default function MyTradesPage() {
               </table>
               <p className="mt-2 text-xs text-slate-500">Estimates only. Network fees are not included.</p>
             </section>
-            <section className={`${box} overflow-x-auto`}>
+            <section className={tab === "history" ? `${box} overflow-x-auto` : "hidden"}>
               <div className="flex flex-wrap items-center gap-2">
                 {["ALL", "BUY", "SELL"].map((s) => <button key={s} onClick={() => setSide(s)} className={`${button} ${side === s ? "bg-[#D6B66C] text-[#101A2A]" : ""}`}>{s === "ALL" ? "All" : s === "BUY" ? "Buys" : "Sells"}</button>)}
                 <select value={days} onChange={(e) => setDays(Number(e.target.value))} className={`${button} bg-transparent`}><option value={0}>All shown</option><option value={30}>30 days</option><option value={1}>Today (24h)</option><option value={7}>7 days</option></select>

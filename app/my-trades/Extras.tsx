@@ -6,7 +6,7 @@ import VerifiedBadge from "@/app/components/VerifiedBadge";
 import { norm, type Trade } from "@/lib/kubo/wallet-trades";
 
 export type Info = { symbol: string; decimals: number; logo?: string; usd?: number };
-type Props = { trades: Trade[]; balances: Record<string, string>; info: Record<string, Info> };
+type Props = { trades: Trade[]; balances: Record<string, string>; info: Record<string, Info>; tab: "overview" | "holdings" | "history" };
 type Market = { price?: number; change?: number | null; latest: { side: string; quoteAmount: string; quoteSymbol?: string; timestamp: number; transactionHash: string }[] };
 
 const fmt = (v: number) => v.toLocaleString("en-US", { maximumSignificantDigits: 4 });
@@ -14,7 +14,8 @@ const box = "rounded-2xl border border-white/10 bg-[#17263A] p-4";
 const button = "rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold";
 const WATCH_KEY = "kubofun:watchlist";
 
-export default function Extras({ trades, balances, info }: Props) {
+export default function Extras({ trades, balances, info, tab }: Props) {
+  const only = (name: Props["tab"]) => (tab === name ? box : "hidden");
   const meta = (t: string): Info => info[t] ?? { symbol: `${t.slice(0, 6)}…`, decimals: 18 };
   const units = (raw: string, t: string) => Number(raw) / 10 ** meta(t).decimals;
   const [watch, setWatch] = useState<string[]>([]);
@@ -120,28 +121,28 @@ export default function Extras({ trades, balances, info }: Props) {
     <div className="space-y-5">
       {alerts.map((a, i) => <p key={i} className="rounded-xl border border-[#D6B66C] p-3 text-sm font-semibold">🔔 {a} since you opened this page</p>)}
       <div className="grid gap-3 md:grid-cols-2">
-        <div className={box}>
+        <div className={only("overview")}>
           <p className="text-xs text-slate-400">Portfolio value (tokens traded here)</p>
-          <p className="text-3xl font-bold">${fmt(total)}</p>
+          <p className="text-5xl font-extrabold tracking-tight text-[#B58A3B]">${fmt(total)}</p>
           <p className={today < 0 ? "text-rose-500" : "text-emerald-500"}>{covered ? `${today >= 0 ? "+" : "−"}$${fmt(Math.abs(today))} in 24h (${covered} of ${held.length} tokens)` : "24h change not available yet"}</p>
         </div>
-        <div className={box}>
+        <div className={only("overview")}>
           <p className="text-xs text-slate-400">Profit from sales over time (STRK)</p>
           {sales.length ? <><svg viewBox="0 0 300 80" className="mt-2 w-full"><polyline points={points} fill="none" stroke="#D6B66C" strokeWidth="2.5" /></svg><p className="text-sm font-bold">{fmt(running)} STRK</p></> : <p className="mt-3 text-sm text-slate-400">Appears after your first sale.</p>}
         </div>
-        <div className={box}>
+        <div className={only("holdings")}>
           <p className="font-semibold">Quick sell</p>
           {held.length === 0 && <p className="text-sm text-slate-400">Nothing to sell yet.</p>}
           {held.map((t) => <div key={t} className="mt-2 flex items-center gap-2 text-sm"><span className="mr-auto">{name(t)}</span>{[25, 50, 100].map((p) => <Link key={p} className={button} href={`/swap?sell=${t}&pct=${p}`}>{p}%</Link>)}</div>)}
         </div>
-        <div className={box}>
+        <div className={only("overview")}>
           <p className="font-semibold">Your record</p>
           <p className="mt-2 text-sm">Best sale: {ranked.length ? <>{name(ranked[0].token)} {fmt(ranked[0].profit)} STRK</> : "—"}</p>
           <p className="text-sm">Worst sale: {ranked.length ? <>{name(ranked[ranked.length - 1].token)} {fmt(ranked[ranked.length - 1].profit)} STRK</> : "—"}</p>
           <p className="text-sm">Total trades: {trades.length}</p>
           <div className="mt-2 flex flex-wrap gap-2">{badges.map((b) => <span key={String(b)} className="rounded-full border border-[#D6B66C] px-2 py-0.5 text-xs">🏅 {b}</span>)}</div>
         </div>
-        <div className={box}>
+        <div className={only("holdings")}>
           <p className="font-semibold">Watchlist and live trades</p>
           <select value="" onChange={(e) => e.target.value && toggle(e.target.value)} className={`${button} mt-2 bg-transparent`}>
             <option value="">+ Watch or remove a token</option>
@@ -150,7 +151,7 @@ export default function Extras({ trades, balances, info }: Props) {
           {followed.map((t) => <div key={t} className="mt-3 text-sm"><Link href={`/token/${norm(t)}`} className="font-semibold">{name(t)}</Link> {markets[t]?.price ? `$${fmt(markets[t].price!)}` : ""}
             {markets[t]?.latest.map((x) => <p key={x.transactionHash} className="text-xs text-slate-400">{x.side} · {x.quoteAmount} {x.quoteSymbol ?? "STRK"} · {new Date(x.timestamp * 1000).toLocaleTimeString("en-GB", { timeStyle: "short" })}</p>)}</div>)}
         </div>
-        <div className={box}>
+        <div className={only("overview")}>
           <p className="font-semibold">Share card</p>
           <select value={pick} onChange={(e) => setPick(e.target.value)} className={`${button} mt-2 bg-transparent`}>{choices.map((t) => <option key={t} value={t}>{meta(t).symbol}</option>)}</select>
           <label className="mt-2 block text-sm"><input type="checkbox" checked={showAmount} onChange={(e) => setShowAmount(e.target.checked)} /> Show STRK amount</label>
