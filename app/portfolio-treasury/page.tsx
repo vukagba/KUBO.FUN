@@ -32,6 +32,11 @@ type Section = "Overview" | "Deposit" | "Withdraw" | "Trade" | "Sweep" | "Distri
 
 const sections: Section[] = ["Overview", "Deposit", "Withdraw", "Trade", "Sweep", "Distribute", "Activity"];
 
+const mainNavigation = [
+  ["Home", "/"], ["Explore", "/markets"], ["Swap", "/swap"],
+  ["My Trades", "/my-trades"], ["Creator Dashboard", "/creator"], ["Metrics", "/metrics"],
+] as const;
+
 function shortAddress(value: string) {
   return value.length > 16 ? `${value.slice(0, 8)}...${value.slice(-6)}` : value;
 }
