@@ -1410,3 +1410,13 @@ html[data-theme="light"] .portfolio-treasury button.bg-\[\#C7A45A\] {
   .kubofun-launch-logo { animation: kubofun-turn 5s ease-in-out infinite; }
 }
 @keyframes kubofun-rise { from { opacity: 0; transform: perspective(900px) rotateX(7deg) translateY(24px); } to { opacity: 1; transform: none; } }
+
+/* Launch form fee split: follow the light theme. */
+html.light .kubofun-create-modal details [class*="bg-"],
+html[data-theme="light"] .kubofun-create-modal details [class*="bg-"] { background: #F5F6F8 !important; border-color: #E1E5EB !important; }
+html.light .kubofun-create-modal details :is(summary, p, span, h3),
+html[data-theme="light"] .kubofun-create-modal details :is(summary, p, span, h3) { color: #202938 !important; }
+html.light .kubofun-create-modal details [class*="text-slate-4"],
+html[data-theme="light"] .kubofun-create-modal details [class*="text-slate-4"] { color: #5B6475 !important; }
+html.light .kubofun-create-modal details [class*="text-[#E5C47D]"],
+html[data-theme="light"] .kubofun-create-modal details [class*="text-[#E5C47D]"] { color: #8A6418 !important; }
