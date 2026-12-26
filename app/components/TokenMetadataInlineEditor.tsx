@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { walletV6, type TypedData } from "starknet";
+import { useWallet } from "@/app/components/WalletProvider";
 
 type Profile = {
   description?: string | null;
@@ -23,12 +25,19 @@ export default function TokenMetadataInlineEditor({
   tokenAddress,
   profile,
   onSaved,
+  creatorAddress,
+  transactionHash,
 }: {
   tokenAddress: string;
   profile: Profile;
+  creatorAddress?: string;
+  transactionHash?: string;
   onSaved: (next: Profile) => void;
 }) {
+  const { wallet, wallets, account, connectWallet, refreshWallets } = useWallet();
   const [canEdit, setCanEdit] = useState(false);
+  const [savedProfile, setSavedProfile] = useState<Profile>(profile);
+  const [connecting, setConnecting] = useState(false);
   const [ready, setReady] = useState(false);
   const [editing, setEditing] = useState<FieldKey | null>(null);
   const [value, setValue] = useState("");
@@ -40,7 +49,10 @@ export default function TokenMetadataInlineEditor({
     fetch(`/api/launchpad/metadata?tokenAddress=${encodeURIComponent(tokenAddress)}`, { cache: "no-store" })
       .then((response) => response.json())
       .then((data) => {
-        if (active) setCanEdit(Boolean(data?.success && data?.canEdit));
+        if (active) {
+          setCanEdit(Boolean(data?.success && data?.canEdit));
+          setSavedProfile(data?.metadata ?? {});
+        }
       })
       .catch(() => {
         if (active) setCanEdit(false);
@@ -51,9 +63,14 @@ export default function TokenMetadataInlineEditor({
     return () => { active = false; };
   }, [tokenAddress]);
 
+  const isCreator = Boolean(
+    account?.address && creatorAddress &&
+    BigInt(account.address) === BigInt(creatorAddress)
+  );
+
   function startEdit(field: Field) {
     setEditing(field.key);
-    setValue(profile[field.key] ?? "");
+    setValue(savedProfile[field.key] ?? "");
     setMessage("");
   }
 
@@ -62,7 +79,37 @@ export default function TokenMetadataInlineEditor({
     setMessage("");
     try {
       const form = new FormData();
-      form.set("mode", "owner_update");
+      if (canEdit) {
+        form.set("mode", "owner_update");
+      } else {
+        if (!isCreator || !wallet || !account || !transactionHash) {
+          throw new Error("Connect the wallet that launched this token to fill its missing profile fields.");
+        }
+        const challengeResponse = await fetch("/api/launchpad/metadata/challenge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            address: account.address,
+            chainId: "SN_MAIN",
+            tokenAddress,
+            transactionHash,
+          }),
+          cache: "no-store",
+        });
+        const challenge = await challengeResponse.json();
+        if (!challengeResponse.ok || !challenge?.typedData || !challenge?.nonce) {
+          throw new Error(challenge?.error || "Could not verify the token creator.");
+        }
+        const signature = await walletV6.signMessage(
+          wallet as unknown as Parameters<typeof walletV6.signMessage>[0],
+          challenge.typedData as TypedData,
+        );
+        form.set("mode", "creator");
+        form.set("address", account.address);
+        form.set("transactionHash", transactionHash);
+        form.set("nonce", challenge.nonce);
+        form.set("signature", JSON.stringify(signature));
+      }
       form.set("tokenAddress", tokenAddress);
       form.set(field.formKey, value);
       const response = await fetch("/api/launchpad/metadata", { method: "POST", body: form });
@@ -70,7 +117,8 @@ export default function TokenMetadataInlineEditor({
       if (!response.ok || !result?.success) {
         throw new Error(result?.error || "Could not save this token detail.");
       }
-      const next = { ...profile, [field.key]: value.trim() || null };
+      const next = { ...savedProfile, [field.key]: value.trim() || null };
+      setSavedProfile(next);
       onSaved(next);
       setEditing(null);
       setMessage(`${field.label} saved.`);
@@ -81,10 +129,32 @@ export default function TokenMetadataInlineEditor({
     }
   }
 
+  async function requestCreatorEdit(field: Field) {
+    if (!account || !wallet) {
+      if (wallets.length === 0) refreshWallets();
+      const selected = wallets[0];
+      if (!selected) {
+        setMessage("No Starknet wallet detected. Install or unlock your creator wallet, then try again.");
+        return;
+      }
+      setConnecting(true);
+      try {
+        await connectWallet(selected);
+        setMessage("Wallet connected. Select Add again to continue.");
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "Could not connect wallet.");
+      } finally {
+        setConnecting(false);
+      }
+      return;
+    }
+    startEdit(field);
+  }
+
   return (
     <div className="mt-3 space-y-2">
       {fields.map((field) => {
-        const current = profile[field.key] ?? "";
+        const current = savedProfile[field.key] ?? "";
         const isEditing = editing === field.key;
         return (
           <div key={field.key} className="flex flex-wrap items-start gap-2 text-sm">
@@ -109,7 +179,16 @@ export default function TokenMetadataInlineEditor({
                     /^https?:\/\//i.test(current) ? <a href={current} target="_blank" rel="noopener noreferrer" className="break-all text-[#E5C47D] hover:underline">{current}</a> :
                     <span className="break-all text-slate-300">{current}</span>
                   ) : <span className="text-xs italic text-slate-500">Not added</span>}
-                  {ready && canEdit && <button type="button" onClick={() => startEdit(field)} className="shrink-0 rounded-md border border-[#D8B66C]/40 px-2 py-1 text-[11px] text-[#E5C47D] hover:bg-white/5">Edit</button>}
+                  {ready && (canEdit || (isCreator && !current)) && (
+                    <button
+                      type="button"
+                      onClick={() => canEdit ? startEdit(field) : void requestCreatorEdit(field)}
+                      disabled={connecting}
+                      className="shrink-0 rounded-md border border-[#D8B66C]/40 px-2 py-1 text-[11px] text-[#E5C47D] hover:bg-white/5 disabled:opacity-50"
+                    >
+                      {connecting ? "Connecting…" : current ? "Edit" : "Add"}
+                    </button>
+                  )}
                 </div>
               )}
             </div>
