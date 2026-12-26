@@ -32,11 +32,6 @@ type Section = "Overview" | "Deposit" | "Withdraw" | "Trade" | "Sweep" | "Distri
 
 const sections: Section[] = ["Overview", "Deposit", "Withdraw", "Trade", "Sweep", "Distribute", "Activity"];
 
-const mainNavigation = [
-  ["Home", "/"], ["Explore", "/markets"], ["Swap", "/swap"],
-  ["My Trades", "/my-trades"], ["Creator Dashboard", "/creator"], ["Metrics", "/metrics"],
-] as const;
-
 function shortAddress(value: string) {
   return value.length > 16 ? `${value.slice(0, 8)}...${value.slice(-6)}` : value;
 }
@@ -299,18 +294,6 @@ export default function PortfolioTreasuryPage() {
     <div className="portfolio-treasury min-h-screen bg-[#0B1220] text-[#F4F0E6]">
       <div className="flex min-h-screen">
         <aside className="hidden w-64 shrink-0 flex-col border-r border-white/[0.08] bg-[#101A2A]/70 p-5 lg:sticky lg:top-[68px] lg:h-[calc(100vh-68px)] lg:overflow-y-auto lg:flex">
-          <Link href="/portfolio-treasury" className="mb-10 flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-[#C7A45A]/40 bg-[#C7A45A]/10 p-1"><Image src="/kubofun-logo-transparent.svg" alt="KuboFun" width={88} height={88} unoptimized className="h-full w-full object-contain" /></span>
-            <span>
-              <span className="block text-sm font-black tracking-wide">KUBOFUN</span>
-              <span className="block text-[10px] uppercase tracking-[0.18em] text-[#D6B66C]">Portfolio & Treasury</span>
-            </span>
-          </Link>
-
-          <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">KuboFun</p>
-          <nav className="mb-7 flex flex-col gap-1 border-b border-white/[0.08] pb-5">
-            {mainNavigation.map(([label, href]) => <Link key={href} href={href} className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-white/[0.05] hover:text-[#E5C77E]">{label}</Link>)}
-          </nav>
           <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">Workspace</p>
           <Link href="/portfolio-treasury/smart-accounts" className="mb-3 flex h-12 items-center rounded-xl border border-[#C7A45A]/25 bg-[#C7A45A]/[0.06] px-3 text-sm font-semibold text-[#E5C77E] hover:bg-[#C7A45A]/10">Smart Accounts</Link>
           <nav className="flex flex-col gap-2">
