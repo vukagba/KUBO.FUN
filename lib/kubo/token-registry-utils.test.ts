@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { normalizeRegistryAddress, registryLogoPath } from "./token-registry-utils";
+import {
+  normalizeRegistryAddress,
+  registryLogoPath,
+  registrySymbolPattern,
+} from "./token-registry-utils";
 
 describe("token registry utilities", () => {
   it("normalizes Starknet addresses to lowercase without leading zeroes", () => {
@@ -10,6 +14,12 @@ describe("token registry utilities", () => {
     expect(normalizeRegistryAddress("abc")).toBeNull();
     expect(normalizeRegistryAddress("0x0")).toBeNull();
     expect(normalizeRegistryAddress(`0x${(1n << 251n).toString(16)}`)).toBeNull();
+  });
+
+  it("escapes LIKE wildcards so symbols are matched literally", () => {
+    expect(registrySymbolPattern("FOO_BAR")).toBe("FOO\\_BAR");
+    expect(registrySymbolPattern("FOO%BAR")).toBe("FOO\\%BAR");
+    expect(registrySymbolPattern("FOO\\BAR")).toBe("FOO\\\\BAR");
   });
 
   it("returns a relative logo path that cannot be influenced by the request Host header", () => {
