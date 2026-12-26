@@ -46,6 +46,8 @@ export default function SmartAccountsPage() {
         if (!list.some((item) => item.address.toLowerCase() === STRK_TOKEN.toLowerCase())) {
           list.push({ address: STRK_TOKEN, name: "Starknet", symbol: "STRK", decimals: 18 });
         }
+        const uniqueList = Array.from(new Map(list.map((item) => [item.address.toLowerCase(), item])).values());
+        list.splice(0, list.length, ...uniqueList);
         list.sort((a, b) => a.symbol === "KUBO" ? -1 : b.symbol === "KUBO" ? 1 : a.symbol.localeCompare(b.symbol));
         setTokens(list);
       })
