@@ -24,6 +24,31 @@ const FIXED_SUPPLY = "1,000,000,000";
 const MAX_IMAGE_SIZE = 8 * 1024 * 1024;
 const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
+function rpcFelt(value: unknown, label: string): string {
+  let current = value;
+  for (let depth = 0; depth < 5; depth++) {
+    if (typeof current === "bigint" || typeof current === "string" || typeof current === "number") {
+      const text = String(current).trim();
+      if (/^(0x[0-9a-f]+|[0-9]+)$/i.test(text)) return text;
+      break;
+    }
+    if (Array.isArray(current)) {
+      if (current.length === 0) break;
+      current = current[0];
+      continue;
+    }
+    if (current && typeof current === "object") {
+      const record = current as Record<string, unknown>;
+      const next = record.value ?? record.result ?? record.data ?? record.res ?? record.felt;
+      if (next === undefined) break;
+      current = next;
+      continue;
+    }
+    break;
+  }
+  throw new Error(`Could not read the ${label} from the Starknet RPC response.`);
+}
+
 type ImageFile = {
   file: File;
   preview: string;
@@ -315,10 +340,25 @@ export default function CreateToken() {
           provider.getStorageAt(FACTORY, chainHash.getSelectorFromName("position_custody")),
           provider.callContract({ contractAddress: FACTORY, entrypoint: "get_twap_extension" }),
         ]);
-        const token = predictToken({ factory: FACTORY, classHash: String(classHash), custody: String(custody), name: name.trim(), symbol: symbol.trim(), salt, quoteAddress });
+        const token = predictToken({
+          factory: FACTORY,
+          classHash: rpcFelt(classHash, "factory token class hash"),
+          custody: rpcFelt(custody, "factory position custody"),
+          name: name.trim(),
+          symbol: symbol.trim(),
+          salt,
+          quoteAddress,
+        });
         // Accept at most 2% less than the estimate, otherwise nothing happens.
         const minimum = (estimateTokens(spend, quoteAsset) * 98n) / 100n;
-        calls.push(...firstBuyCalls({ token, quoteAddress, extension: extension[0], spend, minimum, recipient: account.address }));
+        calls.push(...firstBuyCalls({
+          token,
+          quoteAddress,
+          extension: rpcFelt(extension, "TWAP extension address"),
+          spend,
+          minimum,
+          recipient: account.address,
+        }));
       }
 
       const hash = await submitWalletTransaction(wallet, calls);
