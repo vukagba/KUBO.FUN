@@ -1,0 +1,140 @@
+name: Starkscan class-hash package preview
+
+on:
+  push:
+    branches:
+      - docs/verify-mainnet-contract-class-hashes
+    paths:
+      - .github/workflows/starkscan-class-hash-preview.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: starkscan-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    name: Preview three mainnet verification packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SCARB_NO_PROC_MACROS: "true"
+      STARKSCAN_API_KEY: ${{ secrets.STARKSCAN_API_KEY }}
+    steps:
+      - name: Checkout PR branch (includes recovered lockfile)
+        uses: actions/checkout@v4
+
+      - name: Checkout exact historical source snapshot
+        uses: actions/checkout@v4
+        with:
+          ref: 431a6322f92febf98d3c31a15323c0ea2dfacfa8
+          path: historical
+
+      - name: Restore recovered December 19 lockfile into historical source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f contracts/Scarb.lock
+          cp contracts/Scarb.lock historical/contracts/Scarb.lock
+          echo "Recovered lockfile SHA-256:"
+          sha256sum historical/contracts/Scarb.lock
+          echo "b175d58f79f06ab3c3d328327877224899a7155d98a2e698113b3b3222cf8713  historical/contracts/Scarb.lock" | sha256sum --check
+
+      - name: Install Scarb 2.22.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -sSf https://docs.swmansion.com/scarb/install.sh | sh -s -- -v 2.22.0
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          scarb --version
+          scarb --version | grep -F '2.22.0'
+
+      - name: Rebuild exact historical release and verify selectors
+        working-directory: historical/contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          scarb --profile release build
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          index = json.loads(Path("target/release/kubo_contracts.starknet_artifacts.json").read_text())
+          expected = {
+              "KuboFactory": ("tqos4u9ktiuks", "kubo_contracts::factory::KuboFactory", "kubo_contracts_KuboFactory.contract_class.json"),
+              "KuboTwapExtension": ("hcq3mn8mljbt2", "kubo_contracts::twap_extension::KuboTwapExtension", "kubo_contracts_KuboTwapExtension.contract_class.json"),
+              "KuboToken": ("u5p8qoshj6o9g", "kubo_contracts::token::KuboToken", "kubo_contracts_KuboToken.contract_class.json"),
+          }
+          rows = {row["contract_name"]: row for row in index["contracts"]}
+          for name, (artifact_id, module_path, sierra) in expected.items():
+              row = rows[name]
+              assert row["id"] == artifact_id, (name, row["id"], artifact_id)
+              assert row["module_path"] == module_path, (name, row["module_path"], module_path)
+              assert row["artifacts"]["sierra"] == sierra, (name, row["artifacts"]["sierra"], sierra)
+              assert (Path("target/release") / sierra).is_file(), sierra
+              print(f"{name}: selector confirmed ({artifact_id}; {module_path})")
+          PY
+
+      - name: Preview KuboFactory package (no files written or submitted)
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes @starkscan/cli@0.7.2 --chain SN_MAIN --output-format json verify prepare \
+            --source "$GITHUB_WORKSPACE/historical/contracts" \
+            --output /tmp/KuboFactory.package.json \
+            --archive /tmp/KuboFactory.source.tar.gz \
+            --package kubo_contracts \
+            --target-name kubo_contracts \
+            --artifact-id tqos4u9ktiuks \
+            --module-path kubo_contracts::factory::KuboFactory \
+            --profile release \
+            --class-hash 0x06dd726fa1a5e8c5fe8d17b2eded9e3ad5d777aa33ca740ccd2a3d19fe0aa589 \
+            --toolchain-policy-id starkscan-exact-v27 \
+            --retention-policy-id private-24h-v1 \
+            --source-visibility private \
+            --scarb "$(command -v scarb)" \
+            --list
+
+      - name: Preview KuboTwapExtension package (no files written or submitted)
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes @starkscan/cli@0.7.2 --chain SN_MAIN --output-format json verify prepare \
+            --source "$GITHUB_WORKSPACE/historical/contracts" \
+            --output /tmp/KuboTwapExtension.package.json \
+            --archive /tmp/KuboTwapExtension.source.tar.gz \
+            --package kubo_contracts \
+            --target-name kubo_contracts \
+            --artifact-id hcq3mn8mljbt2 \
+            --module-path kubo_contracts::twap_extension::KuboTwapExtension \
+            --profile release \
+            --class-hash 0x05111336719da9edb5886e9c586507766026855abb046c1e3832063120576e08 \
+            --toolchain-policy-id starkscan-exact-v27 \
+            --retention-policy-id private-24h-v1 \
+            --source-visibility private \
+            --scarb "$(command -v scarb)" \
+            --list
+
+      - name: Preview KuboToken package (no files written or submitted)
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes @starkscan/cli@0.7.2 --chain SN_MAIN --output-format json verify prepare \
+            --source "$GITHUB_WORKSPACE/historical/contracts" \
+            --output /tmp/KuboToken.package.json \
+            --archive /tmp/KuboToken.source.tar.gz \
+            --package kubo_contracts \
+            --target-name kubo_contracts \
+            --artifact-id u5p8qoshj6o9g \
+            --module-path kubo_contracts::token::KuboToken \
+            --profile release \
+            --class-hash 0x03fd7496676ea4812d00b2fc7b10c179e7f24ec2a4425882d97c39f1f4cf3a11 \
+            --toolchain-policy-id starkscan-exact-v27 \
+            --retention-policy-id private-24h-v1 \
+            --source-visibility private \
+            --scarb "$(command -v scarb)" \
+            --list
