@@ -106,8 +106,8 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       } else {
         setSelectedWalletId("");
       }
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not read smart accounts.");
+    } catch {
+      setMessage("Could not read smart accounts.");
     } finally {
       setLoading(false);
     }
@@ -164,8 +164,8 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       }
       setPreparedSession(prepared as PreparedSession);
       setMessage("Review the restricted permissions before authorizing the session on-chain.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Secure session preparation failed.");
+    } catch {
+      setMessage("Secure session preparation failed.");
     } finally {
       setBusy(false);
     }
@@ -209,8 +209,8 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       setPreparedSession(null);
       setMessage(`Smart Account ${created.id} created. Its restricted trading session is active. Allowlist tokens and set limits before trading.`);
       onConfirmed();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Smart-account creation failed.");
+    } catch {
+      setMessage("Smart-account creation failed.");
       await refresh();
     } finally {
       setBusy(false);
