@@ -13,6 +13,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const admin = createSupabaseAdminClient();
     const body = await request.json();
     const address = body?.address;
     const tokenAddress = body?.tokenAddress;
