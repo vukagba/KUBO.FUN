@@ -1334,3 +1334,67 @@ html.light .portfolio-treasury article {
   border-color: #DDE2E8 !important;
   box-shadow: 0 12px 30px -22px rgba(32,41,56,.20), 0 3px 12px -9px rgba(181,138,59,.20);
 }
+
+
+/* Portfolio & Treasury theme audit: normalize remaining hard-coded panels in both themes. */
+.portfolio-treasury [class*="border-white/"] { border-color: rgba(216,182,108,.20); }
+.portfolio-treasury [class*="bg-white/"] { background-color: rgba(255,255,255,.025); }
+html.dark .portfolio-treasury [class*="bg-[#0B1220"],
+html.dark .portfolio-treasury [class*="bg-[#0B1525"],
+html.dark .portfolio-treasury [class*="bg-[#111D30"],
+html.dark .portfolio-treasury [class*="bg-[#142238"],
+html.dark .portfolio-treasury [class*="bg-[#17263A"] { background-color: #142238 !important; }
+html.dark .portfolio-treasury [class*="from-[#"] { --tw-gradient-from: #1B2D43 var(--tw-gradient-from-position) !important; --tw-gradient-to: rgb(27 45 67 / 0) var(--tw-gradient-to-position) !important; }
+html.dark .portfolio-treasury [class*="to-[#"] { --tw-gradient-to: #101A2A var(--tw-gradient-to-position) !important; }
+
+html.light .portfolio-treasury [class*="bg-[#"],
+html[data-theme="light"] .portfolio-treasury [class*="bg-[#"] {
+  background-color: #FFFFFF !important;
+}
+html.light .portfolio-treasury [class*="from-[#"],
+html[data-theme="light"] .portfolio-treasury [class*="from-[#"],
+html.light .portfolio-treasury [class*="to-[#"],
+html[data-theme="light"] .portfolio-treasury [class*="to-[#"] {
+  --tw-gradient-from: #FFFFFF var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: #FFFFFF var(--tw-gradient-to-position) !important;
+  background-image: none !important;
+}
+html.light .portfolio-treasury [class*="text-[#F4F0E6"],
+html[data-theme="light"] .portfolio-treasury [class*="text-[#F4F0E6"],
+html.light .portfolio-treasury [class*="text-[#F5F0E5"],
+html[data-theme="light"] .portfolio-treasury [class*="text-[#F5F0E5"],
+html.light .portfolio-treasury [class*="text-white"],
+html[data-theme="light"] .portfolio-treasury [class*="text-white"] {
+  color: #202938 !important;
+}
+html.light .portfolio-treasury [class*="text-slate-"],
+html[data-theme="light"] .portfolio-treasury [class*="text-slate-"] {
+  color: #667085 !important;
+}
+html.light .portfolio-treasury [class*="border-white/"],
+html[data-theme="light"] .portfolio-treasury [class*="border-white/"] {
+  border-color: #DDE2E8 !important;
+}
+html.light .portfolio-treasury [class*="bg-white/"],
+html[data-theme="light"] .portfolio-treasury [class*="bg-white/"] {
+  background-color: #FFFFFF !important;
+}
+html.light .portfolio-treasury [class*="shadow-black/"],
+html[data-theme="light"] .portfolio-treasury [class*="shadow-black/"] {
+  --tw-shadow-color: rgba(32,41,56,.08) !important;
+}
+html.light .portfolio-treasury .text-emerald-300,
+html[data-theme="light"] .portfolio-treasury .text-emerald-300 { color: #087443 !important; }
+html.light .portfolio-treasury .text-amber-200,
+html[data-theme="light"] .portfolio-treasury .text-amber-200 { color: #8A5B12 !important; }
+html.light .portfolio-treasury .text-[#E5C77E],
+html[data-theme="light"] .portfolio-treasury .text-[#E5C77E],
+html.light .portfolio-treasury .text-[#D6B66C],
+html[data-theme="light"] .portfolio-treasury .text-[#D6B66C],
+html.light .portfolio-treasury .text-[#C7A45A],
+html[data-theme="light"] .portfolio-treasury .text-[#C7A45A] { color: #8A682B !important; }
+html.light .portfolio-treasury button.bg-\[\#C7A45A\],
+html[data-theme="light"] .portfolio-treasury button.bg-\[\#C7A45A\] {
+  background-color: #C7A45A !important;
+  color: #101A2A !important;
+}
