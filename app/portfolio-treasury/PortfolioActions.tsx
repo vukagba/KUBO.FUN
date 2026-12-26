@@ -223,7 +223,7 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
   const [tokenAddress, setTokenAddress] = useState("");
   const [outputAddress, setOutputAddress] = useState("");
   const [amount, setAmount] = useState("");
-  const [slippage, setSlippage] = useState("1");
+  const [slippage, setSlippage] = useState("49");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [transactionHash, setTransactionHash] = useState("");
@@ -400,7 +400,7 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
         throw new Error("Select between 1 and 10 child wallets.");
       }
 
-      if (!/^\\d{1,2}(\\.\\d{1,2})?$/.test(slippage)) {
+      if (!/^\d{1,2}(\.\d{1,2})?$/.test(slippage)) {
         throw new Error("Enter slippage between 0.01% and 49%.");
       }
       const [whole, fraction = ""] = slippage.split(".");
