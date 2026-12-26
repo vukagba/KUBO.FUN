@@ -406,7 +406,7 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
       const [whole, fraction = ""] = slippage.split(".");
       const slippageBps = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
       if (slippageBps < 50n || slippageBps > 4900n) {
-        throw new Error("Slippage must be between 0.01% and 49%.");
+        throw new Error("Slippage must be between 0.5% and 49%.");
       }
 
       const decimals = Math.max(0, Math.min(selectedToken.decimals ?? 18, 36));
