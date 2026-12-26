@@ -17,6 +17,7 @@ import {
 import {
   readChildTokenBalance,
   readSmartAccountOverview,
+  readSmartAccountWallet,
   readSmartAccountPoolAllowed,
   type SmartAccountOverview,
 } from "@/lib/portfolio-treasury/read";
@@ -100,11 +101,19 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
     try {
       const result = await readSmartAccountOverview(account.address);
       setOverview(result);
-      if (result.wallets.length) {
+      const selectedId = Number(selectedWalletId);
+      const selectedReadFailed =
+        Number.isSafeInteger(selectedId) &&
+        selectedId >= 1 &&
+        selectedId <= result.walletCount &&
+        result.walletErrors.some((error) => error.startsWith(`Smart wallet ${selectedId}:`));
+
+      if (!selectedReadFailed) {
         const stillExists = result.wallets.some((item) => String(item.id) === selectedWalletId);
-        if (!stillExists) setSelectedWalletId(String(result.wallets[result.wallets.length - 1].id));
-      } else {
-        setSelectedWalletId("");
+        if (!stillExists) {
+          const latestWallet = result.wallets.find((item) => item.id === result.walletCount);
+          setSelectedWalletId(latestWallet ? String(latestWallet.id) : "");
+        }
       }
     } catch {
       setMessage("Could not read smart accounts.");
@@ -188,8 +197,23 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
 
       await submit([createSmartAccountWalletCall(preparedSession.sessionPublicKey, String(expiry))]);
       const nextOverview = await readSmartAccountOverview(account.address);
-      const created = nextOverview.wallets[nextOverview.wallets.length - 1];
-      if (!created) throw new Error("The new smart account was not found after confirmation.");
+      if (nextOverview.walletCount < 1) {
+        throw new Error("The new smart account was not found after confirmation.");
+      }
+
+      // Read the exact ID confirmed by the manager. Never substitute an older
+      // wallet merely because its RPC read succeeded while the newest read failed.
+      const created = await readSmartAccountWallet(account.address, nextOverview.walletCount);
+      const confirmedOverview: SmartAccountOverview = {
+        ...nextOverview,
+        wallets: [
+          ...nextOverview.wallets.filter((item) => item.id !== created.id),
+          created,
+        ].sort((a, b) => a.id - b.id),
+        walletErrors: nextOverview.walletErrors.filter(
+          (error) => !error.startsWith(`Smart wallet ${created.id}:`),
+        ),
+      };
 
       const activationResponse = await fetch("/api/portfolio-treasury/session-keys/activate", {
         method: "POST",
@@ -204,7 +228,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
         throw new Error(activation.error || "The on-chain account was created, but session activation needs attention.");
       }
 
-      setOverview(nextOverview);
+      setOverview(confirmedOverview);
       setSelectedWalletId(String(created.id));
       setPreparedSession(null);
       setMessage(`Smart Account ${created.id} created. Its restricted trading session is active. Allowlist tokens and set limits before trading.`);
