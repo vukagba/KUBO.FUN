@@ -38,7 +38,7 @@ async function withRpcRetry<T>(operation: () => Promise<T>): Promise<T> {
       return await operation();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      const limited = /-32007|-32011|too many requests|request too fast|cu limit exceeded|method requested busy|\\b429\\b|\\b503\\b/i.test(message);
+      const limited = /-32007|-32011|too many requests|request too fast|cu limit exceeded|method requested busy|\b429\b|\b503\b/i.test(message);
       if (!limited || attempt >= 4) throw error;
 
       // Add jitter so concurrent serverless invocations do not retry together.
