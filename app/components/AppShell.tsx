@@ -120,13 +120,6 @@ function GlobalSidebar() {
           </svg>
         </SidebarLink>
 
-        <p className="mb-2 mt-5 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">Workspace</p>
-        <SidebarLink href="/portfolio-treasury/smart-accounts" label="Smart Accounts" active={activeLink("/portfolio-treasury/smart-accounts")}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
-            <rect x="3" y="4" width="18" height="16" rx="3" /><path d="M8 9h8M8 13h5M8 17h3" />
-          </svg>
-        </SidebarLink>
-
       </nav>
 
     </aside>
