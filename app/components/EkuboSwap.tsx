@@ -241,6 +241,16 @@ export default function EkuboSwap({
   const [selectorOpen, setSelectorOpen] = useState<"in" | "out" | null>(null);
   const [tokenSearch, setTokenSearch] = useState("");
   const [resolvingToken, setResolvingToken] = useState(false);
+  const [pageVisible, setPageVisible] = useState(true);
+
+  useEffect(() => {
+    const updateVisibility = () => {
+      setPageVisible(document.visibilityState === "visible");
+    };
+    updateVisibility();
+    document.addEventListener("visibilitychange", updateVisibility);
+    return () => document.removeEventListener("visibilitychange", updateVisibility);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -382,11 +392,13 @@ export default function EkuboSwap({
   }, []);
 
   useEffect(() => {
+    if (!pageVisible) return;
     const refreshTimer = window.setInterval(() => setQuoteRefreshTick(value => value + 1), 15000);
     return () => window.clearInterval(refreshTimer);
-  }, []);
+  }, [pageVisible]);
 
   useEffect(() => {
+    if (!pageVisible) return;
     if (!tokenIn || !tokenOut || inputAmount <= 0n || tokenIn.address.toLowerCase() === tokenOut.address.toLowerCase()) {
       setQuote(null);
       setQuoteError("");
@@ -414,7 +426,7 @@ export default function EkuboSwap({
       }
     }, 500);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [tokenIn, tokenOut, inputAmount, quoteRefreshTick]);
+  }, [tokenIn, tokenOut, inputAmount, quoteRefreshTick, pageVisible]);
 
   useEffect(() => {
     if (!txHash) return;
@@ -438,6 +450,7 @@ export default function EkuboSwap({
 
   useEffect(() => {
     if (!account?.address || !tokenIn) { setBalances({}); return; }
+    if (!pageVisible) return;
     let active = true;
     const provider = new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch });
     const addresses = Array.from(new Set([tokenIn.address, tokenOut?.address ?? "", STRK].filter(Boolean)));
@@ -452,12 +465,13 @@ export default function EkuboSwap({
       if (active) setBalances(Object.fromEntries(rows));
     }).catch(() => { if (active) setBalances({}); });
     return () => { active = false; };
-  }, [account?.address, tokenIn, tokenOut, balanceRefreshTick]);
+  }, [account?.address, tokenIn, tokenOut, balanceRefreshTick, pageVisible]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setBalanceRefreshTick(value => value + 1), 45000);
+    if (!pageVisible) return;
+    const timer = window.setInterval(() => setBalanceRefreshTick(value => value + 1), 60000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [pageVisible]);
 
   // Quick sell links open the Swap page as /swap?sell=<token>&pct=<25|50|100>.
   const quickSell = useRef<number | null>(null);
