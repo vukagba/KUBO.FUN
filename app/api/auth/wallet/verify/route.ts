@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
         address,
       );
     } catch (error) {
-      console.error("Starknet signature verification RPC error:", error);
+      console.error("Starknet signature verification failed:", error instanceof Error ? error.name : "UnknownError");
       return NextResponse.json({ error: "Could not verify the signature on Starknet. Please try again." }, { status: 503 });
     }
     if (!signatureValid) {
@@ -172,7 +172,7 @@ export async function POST(request: NextRequest) {
       try { await createSupabaseAdminClient().auth.admin.deleteUser(createdUserId); }
       catch { /* Preserve the original error. */ }
     }
-    console.error("Wallet sign-in verification failed:", error);
+    console.error("Wallet sign-in verification failed:", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Wallet sign-in could not be completed. Please try again." }, { status: 503 });
   }
 }

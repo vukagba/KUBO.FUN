@@ -106,8 +106,8 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       } else {
         setSelectedWalletId("");
       }
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not read smart accounts.");
+    } catch {
+      setMessage("Could not read smart accounts.");
     } finally {
       setLoading(false);
     }
@@ -164,8 +164,8 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       }
       setPreparedSession(prepared as PreparedSession);
       setMessage("Review the restricted permissions before authorizing the session on-chain.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Secure session preparation failed.");
+    } catch {
+      setMessage("Secure session preparation failed.");
     } finally {
       setBusy(false);
     }
@@ -209,8 +209,8 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       setPreparedSession(null);
       setMessage(`Smart Account ${created.id} created. Its restricted trading session is active. Allowlist tokens and set limits before trading.`);
       onConfirmed();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Smart-account creation failed.");
+    } catch {
+      setMessage("Smart-account creation failed.");
       await refresh();
     } finally {
       setBusy(false);
@@ -315,12 +315,12 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
         throw new Error("Choose two different tokens.");
       }
       if (!/^\d{1,2}(\.\d{1,2})?$/.test(tradeSlippage)) {
-        throw new Error("Enter slippage between 0.01% and 49%.");
+        throw new Error("Enter slippage between 0.5% and 49%.");
       }
       const [whole, fraction = ""] = tradeSlippage.split(".");
       const slippageBps = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
-      if (slippageBps < 1n || slippageBps > 4900n) {
-        throw new Error("Slippage must be between 0.01% and 49%.");
+      if (slippageBps < 50n || slippageBps > 4900n) {
+        throw new Error("Slippage must be between 0.5% and 49%.");
       }
 
       const inputDecimals = Math.max(0, Math.min(tradeInputToken.decimals ?? 18, 36));
@@ -608,7 +608,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       {selectedWallet ? (
         <>
         <div className="mt-5 rounded-xl border border-white/10 bg-[#0B1525] p-4">
-          <h4 className="text-sm font-bold text-white">automated automated trade</h4>
+          <h4 className="text-sm font-bold text-white">Automated trade</h4>
           <p className="mt-1 text-xs leading-5 text-slate-500">This submits a real Mainnet trade using the restricted session key. Both tokens must be allowlisted and the input amount must fit the owner-set limits.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="text-xs font-semibold text-slate-400">Input token

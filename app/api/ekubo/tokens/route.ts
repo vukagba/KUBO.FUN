@@ -42,15 +42,12 @@ export async function GET(request: Request) {
       tokens,
     });
   } catch (error) {
-    console.error("Ekubo token API error:", error);
+    console.error("Ekubo token API request failed:", error instanceof Error ? error.name : "UnknownError");
 
     return Response.json(
       {
         success: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "Could not connect to Ekubo API",
+        error: "Could not connect to Ekubo API. Please try again.",
       },
       { status: 500 }
     );
