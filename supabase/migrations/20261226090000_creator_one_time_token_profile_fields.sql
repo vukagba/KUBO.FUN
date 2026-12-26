@@ -1,3 +1,58 @@
+-- Track creator's one-time field fills independently of current values.
+-- Admin edits may replace or clear values without reopening creator editing.
+create table if not exists public.token_metadata_creator_field_locks (
+  token_address text not null,
+  field_key text not null check (field_key in ('logo_url', 'description', 'website_url', 'x_url', 'telegram_url')),
+  locked_at timestamptz not null default now(),
+  primary key (token_address, field_key)
+);
+
+alter table public.token_metadata_creator_field_locks enable row level security;
+revoke all on public.token_metadata_creator_field_locks from anon, authenticated;
+grant all on public.token_metadata_creator_field_locks to service_role;
+
+-- Backfill existing populated fields so creators cannot overwrite previously saved data.
+insert into public.token_metadata_creator_field_locks (token_address, field_key)
+select token_address, field_key
+from public.token_metadata tm
+cross join lateral (values
+  ('logo_url', tm.logo_url),
+  ('description', tm.description),
+  ('website_url', tm.website_url),
+  ('x_url', tm.x_url),
+  ('telegram_url', tm.telegram_url)
+) as fields(field_key, field_value)
+where fields.field_value is not null
+on conflict (token_address, field_key) do nothing;
+
+create or replace function public.lock_populated_creator_token_fields()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.token_metadata_creator_field_locks (token_address, field_key)
+  select new.token_address, field_key
+  from (values
+    ('logo_url', new.logo_url),
+    ('description', new.description),
+    ('website_url', new.website_url),
+    ('x_url', new.x_url),
+    ('telegram_url', new.telegram_url)
+  ) as fields(field_key, field_value)
+  where fields.field_value is not null
+  on conflict (token_address, field_key) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists token_metadata_lock_creator_fields on public.token_metadata;
+create trigger token_metadata_lock_creator_fields
+after insert or update of logo_url, description, website_url, x_url, telegram_url
+on public.token_metadata
+for each row execute function public.lock_populated_creator_token_fields();
+
 -- Allow a verified factory creator to fill only previously empty token profile fields.
 -- The API verifies the launch event and creator wallet signature before calling this service-role-only RPC.
 create or replace function public.creator_fill_missing_token_profile(
@@ -34,11 +89,12 @@ begin
     raise exception 'Token profile does not exist';
   end if;
 
-  if (p_profile ? 'logo_url' and v_current.logo_url is not null)
-    or (p_profile ? 'description' and v_current.description is not null)
-    or (p_profile ? 'website_url' and v_current.website_url is not null)
-    or (p_profile ? 'x_url' and v_current.x_url is not null)
-    or (p_profile ? 'telegram_url' and v_current.telegram_url is not null) then
+  if exists (
+    select 1
+    from public.token_metadata_creator_field_locks l
+    where lower(l.token_address) = lower(p_token_address)
+      and l.field_key = any(array(select jsonb_object_keys(p_profile)))
+  ) then
     raise exception 'A saved profile field is locked. Only the platform admin can change it.';
   end if;
 
