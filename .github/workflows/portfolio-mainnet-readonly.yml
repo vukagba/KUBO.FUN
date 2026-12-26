@@ -11,13 +11,21 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install project dependencies
+        run: npm ci
       - name: Read Starknet Mainnet deployment state
         env:
           RPC_URL: https://starknet-rpc.publicnode.com
         run: |
-          node <<'NODE'
+          node --input-type=module <<'NODE'
+          import { hash } from "starknet";
           const rpc = process.env.RPC_URL;
           const manager = "0x00c5296673d308798a518afe57caf9d98a8789c058007b8ab50ba4921b97a6ed";
           const legacy = "0x07c7c4708a0c671588e7fc1a8e0ea38a16f7e85e5a6a28ff4eca953584668b5b";
@@ -41,16 +49,23 @@ jobs:
               call("starknet_getClassHashAt", [block, manager]),
               call("starknet_getClassHashAt", [block, legacy])
             ]);
-            const childResult = await call("starknet_call", [{
+            const selector = "0x" + hash.getSelectorFromName("get_child_account_class_hash").toString(16);
+            const childClass = await call("starknet_call", [{
               contract_address: manager,
-              entry_point_selector: "0x" + BigInt("0x" + "get_child_account_class_hash".split("").reduce((a,c)=>a, "")).toString(16)
-            }, block]).catch(() => null);
+              entry_point_selector: selector,
+              calldata: []
+            }, block]);
+            const initializedSlot = "0x" + hash.getStorageVarAddress("initialized").toString(16);
+            const initializedRaw = await call("starknet_getStorageAt", [manager, initializedSlot, block]);
+            const initialized = BigInt(initializedRaw) !== 0n;
             console.log("chain_id=" + chainId);
             console.log("manager_address=" + manager);
             console.log("manager_class_hash=" + managerClass);
             console.log("legacy_manager_address=" + legacy);
             console.log("legacy_manager_class_hash=" + legacyClass);
-            console.log("child_class_hash_call=" + (childResult ? JSON.stringify(childResult) : "NOT_READ"));
+            console.log("child_account_class_hash=" + childClass[0]);
+            console.log("initialized=" + initialized);
+            if (!initialized) process.exitCode = 2;
           }
           main().catch(error => { console.error(error.message); process.exit(1); });
           NODE
