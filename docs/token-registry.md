@@ -4,11 +4,11 @@ KuboFun exposes a public, machine-readable directory of tokens launched through 
 
 ## Endpoints
 
-- `GET https://kubofun.app/api/tokens` — newest verified launches first.
-- `GET https://kubofun.app/api/tokens?limit=100&offset=0` — paginated list (limit 1–200).
-- `GET https://kubofun.app/api/tokens/{contract-address}` — canonical lookup by Starknet contract address.
-- `GET https://kubofun.app/api/tokens/{symbol}` — convenience lookup by symbol. If a symbol is duplicated, the API returns HTTP 409 and contract-address matches; integrations should use addresses.
-- `GET https://kubofun.app/api/tokens/{contract-address}/logo` — stable KuboFun-hosted logo path that redirects to the verified token-media object.
+- `GET https://kubo-fun.vercel.app/api/tokens` — newest verified launches first.
+- `GET https://kubo-fun.vercel.app/api/tokens?limit=100&offset=0` — paginated list (limit 1–200).
+- `GET https://kubo-fun.vercel.app/api/tokens/{contract-address}` — canonical lookup by Starknet contract address.
+- `GET https://kubo-fun.vercel.app/api/tokens/{symbol}` — convenience lookup by symbol. If a symbol is duplicated, the API returns HTTP 409 and contract-address matches; integrations should use addresses.
+- `GET https://kubo-fun.vercel.app/api/tokens/{contract-address}/logo` — stable KuboFun-hosted logo path that redirects to the verified token-media object.
 
 The `logo_url` field is a relative path (for example, `/api/tokens/0x…/logo`). Resolve it against the registry URL you fetched. This avoids trusting the incoming request's Host header.
 
@@ -29,8 +29,8 @@ The per-token `metadata_version` currently starts at 1. `metadata_updated_at` in
 ## Example
 
 ```bash
-curl https://kubofun.app/api/tokens
-curl https://kubofun.app/api/tokens/0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4
+curl https://kubo-fun.vercel.app/api/tokens
+curl https://kubo-fun.vercel.app/api/tokens/0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4
 ```
 
 ## Integration guidance
