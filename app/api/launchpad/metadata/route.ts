@@ -265,30 +265,52 @@ export async function POST(request: NextRequest) {
         return jsonError("Could not check the existing token profile.", 503);
       }
 
-      if (existing) {
-        return jsonError("This token profile has already been submitted. Creators cannot edit profiles after launch.", 409);
-      }
-
       let uploadedPath: string | null = null;
 
       try {
         const uploaded = await uploadLogo(admin, logoFile);
         uploadedPath = uploaded?.path ?? null;
 
-        const { error: insertError } = await admin
-          .from("token_metadata")
-          .insert({
-            token_address: launch.tokenAddress,
-            logo_url: uploaded?.url ?? null,
-            ...profile,
-          });
-
-        if (insertError) {
-          if (insertError.code === "23505") {
-            await removeUploadedLogo(admin, uploadedPath);
-            return jsonError("This token profile has already been submitted.", 409);
+        if (existing) {
+          const creatorProfile = readPartialOwnerProfile(form);
+          if (uploaded) creatorProfile.logo_url = uploaded.url;
+          if (Object.keys(creatorProfile).length === 0) {
+            return jsonError("Choose one missing profile field to save.", 400);
           }
-          throw insertError;
+
+          const { error: updateError } = await admin.rpc(
+            "creator_fill_missing_token_profile",
+            {
+              p_token_address: launch.tokenAddress,
+              p_profile: creatorProfile,
+            },
+          );
+
+          if (updateError) {
+            await removeUploadedLogo(admin, uploadedPath);
+            const message = updateError.message || "";
+            if (message.includes("locked")) {
+              return jsonError("This field has already been saved and is locked. Only the platform admin can change it.", 409);
+            }
+            console.error("Creator one-time profile fill failed:", message);
+            return jsonError("Could not save this missing profile field. Please check that the creator profile migration is applied.", 503);
+          }
+        } else {
+          const { error: insertError } = await admin
+            .from("token_metadata")
+            .insert({
+              token_address: launch.tokenAddress,
+              logo_url: uploaded?.url ?? null,
+              ...profile,
+            });
+
+          if (insertError) {
+            if (insertError.code === "23505") {
+              await removeUploadedLogo(admin, uploadedPath);
+              return jsonError("The token profile was just created. Refresh the token page and fill any remaining empty fields there.", 409);
+            }
+            throw insertError;
+          }
         }
       } catch (error) {
         await removeUploadedLogo(admin, uploadedPath);
