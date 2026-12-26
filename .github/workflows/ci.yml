@@ -60,9 +60,9 @@ jobs:
             call("starknet_getClassHashAt", ["latest", manager]),
             call("starknet_getClassHashAt", ["latest", legacy])
           ]);
-          const selector = "0x" + hash.getSelectorFromName("get_child_account_class_hash").toString(16);
+          const selector = hash.getSelectorFromName("get_child_account_class_hash");
           const childClass = await call("starknet_call", [{ contract_address: manager, entry_point_selector: selector, calldata: [] }, "latest"]);
-          const slot = "0x" + hash.getStorageVarAddress("initialized").toString(16);
+          const slot = hash.getStorageVarAddress("initialized");
           const initialized = BigInt(await call("starknet_getStorageAt", [manager, slot, "latest"])) !== 0n;
           console.log("chain_id=" + chainId);
           console.log("manager_class_hash=" + managerClass);
