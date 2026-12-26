@@ -608,7 +608,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       {selectedWallet ? (
         <>
         <div className="mt-5 rounded-xl border border-white/10 bg-[#0B1525] p-4">
-          <h4 className="text-sm font-bold text-white">automated automated trade</h4>
+          <h4 className="text-sm font-bold text-white">Automated trade</h4>
           <p className="mt-1 text-xs leading-5 text-slate-500">This submits a real Mainnet trade using the restricted session key. Both tokens must be allowlisted and the input amount must fit the owner-set limits.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="text-xs font-semibold text-slate-400">Input token
