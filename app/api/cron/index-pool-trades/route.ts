@@ -1,6 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
 import { RpcProvider } from "starknet";
-import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { runKuboTradeIndexer } from "@/lib/kubo/trade-indexer";
 import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 
