@@ -62,6 +62,32 @@ function readProfile(form: FormData) {
   };
 }
 
+
+function readPartialOwnerProfile(form: FormData): Record<string, string | null> {
+  const fields = [
+    ["description", "description", 500],
+    ["websiteUrl", "website_url", 200],
+    ["xUrl", "x_url", 200],
+    ["telegramUrl", "telegram_url", 200],
+  ] as const;
+  const profile: Record<string, string | null> = {};
+  for (const [formKey, profileKey, maxLength] of fields) {
+    if (!form.has(formKey)) continue;
+    const value = String(form.get(formKey) ?? "").trim();
+    if (value.length > maxLength) throw new Error("Token profile fields exceed the allowed length.");
+    if (profileKey !== "description" && value) {
+      try {
+        const parsed = new URL(value);
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("Invalid protocol");
+      } catch {
+        throw new Error("Website and social links must be valid HTTP or HTTPS URLs.");
+      }
+    }
+    profile[profileKey] = value || null;
+  }
+  return profile;
+}
+
 async function uploadLogo(
   admin: ReturnType<typeof createSupabaseAdminClient>,
   file: FormDataEntryValue | null,
@@ -122,10 +148,10 @@ export async function POST(request: NextRequest) {
       return jsonError("Invalid token address.", 400);
     }
 
-    const profile = readProfile(form);
     const logoFile = form.get("file");
 
     if (mode === "creator") {
+      const profile = readProfile(form);
       const address = normalizeStarknetAddress(form.get("address"));
       const transactionHash = normalizeStarknetFelt(form.get("transactionHash"));
       const nonce = String(form.get("nonce") ?? "");
@@ -239,30 +265,52 @@ export async function POST(request: NextRequest) {
         return jsonError("Could not check the existing token profile.", 503);
       }
 
-      if (existing) {
-        return jsonError("This token profile has already been submitted. Creators cannot edit profiles after launch.", 409);
-      }
-
       let uploadedPath: string | null = null;
 
       try {
         const uploaded = await uploadLogo(admin, logoFile);
         uploadedPath = uploaded?.path ?? null;
 
-        const { error: insertError } = await admin
-          .from("token_metadata")
-          .insert({
-            token_address: launch.tokenAddress,
-            logo_url: uploaded?.url ?? null,
-            ...profile,
-          });
-
-        if (insertError) {
-          if (insertError.code === "23505") {
-            await removeUploadedLogo(admin, uploadedPath);
-            return jsonError("This token profile has already been submitted.", 409);
+        if (existing) {
+          const creatorProfile = readPartialOwnerProfile(form);
+          if (uploaded) creatorProfile.logo_url = uploaded.url;
+          if (Object.keys(creatorProfile).length === 0 || Object.values(creatorProfile).some((value) => value === null)) {
+            return jsonError("Enter a value for the missing profile field before saving.", 400);
           }
-          throw insertError;
+
+          const { error: updateError } = await admin.rpc(
+            "creator_fill_missing_token_profile",
+            {
+              p_token_address: launch.tokenAddress,
+              p_profile: creatorProfile,
+            },
+          );
+
+          if (updateError) {
+            await removeUploadedLogo(admin, uploadedPath);
+            const message = updateError.message || "";
+            if (message.includes("locked")) {
+              return jsonError("This field has already been saved and is locked. Only the platform admin can change it.", 409);
+            }
+            console.error("Creator one-time profile fill failed:", message);
+            return jsonError("Could not save this missing profile field. Please check that the creator profile migration is applied.", 503);
+          }
+        } else {
+          const { error: insertError } = await admin
+            .from("token_metadata")
+            .insert({
+              token_address: launch.tokenAddress,
+              logo_url: uploaded?.url ?? null,
+              ...profile,
+            });
+
+          if (insertError) {
+            if (insertError.code === "23505") {
+              await removeUploadedLogo(admin, uploadedPath);
+              return jsonError("The token profile was just created. Refresh the token page and fill any remaining empty fields there.", 409);
+            }
+            throw insertError;
+          }
         }
       } catch (error) {
         await removeUploadedLogo(admin, uploadedPath);
@@ -314,12 +362,10 @@ export async function POST(request: NextRequest) {
         const uploaded = await uploadLogo(admin, logoFile);
         uploadedPath = uploaded?.path ?? null;
 
-        const ownerProfile: Record<string, string | null> = {
-          description: profile.description,
-          website_url: profile.website_url,
-          x_url: profile.x_url,
-          telegram_url: profile.telegram_url,
-        };
+        const ownerProfile = readPartialOwnerProfile(form);
+        if (Object.keys(ownerProfile).length === 0 && logoFile === null) {
+          return jsonError("Choose at least one profile field to update.", 400);
+        }
 
         if (uploaded) ownerProfile.logo_url = uploaded.url;
 
@@ -402,7 +448,30 @@ export async function GET(request: NextRequest) {
     }
 
     const rows = await response.json();
-    return NextResponse.json({ success: true, metadata: Array.isArray(rows) ? rows[0] ?? null : null });
+    let canEdit = false;
+    try {
+      const supabase = await createServerSupabaseClient();
+      const { data: authData } = await supabase.auth.getUser();
+      const configuredOwner = normalizeStarknetAddress(process.env.KUBOFUN_OWNER_WALLET);
+      if (authData.user && configuredOwner) {
+        const admin = createSupabaseAdminClient();
+        const { data: identities } = await admin
+          .from("wallet_auth_identities")
+          .select("address_normalized")
+          .eq("user_id", authData.user.id)
+          .eq("chain_id", CHAIN_ID);
+        canEdit = (identities ?? []).some(
+          (identity) => normalizeStarknetAddress(identity.address_normalized) === configuredOwner,
+        );
+      }
+    } catch {
+      canEdit = false;
+    }
+    return NextResponse.json({
+      success: true,
+      metadata: Array.isArray(rows) ? rows[0] ?? null : null,
+      canEdit,
+    });
   } catch (error) {
     console.error("Token metadata read error:", error);
     return NextResponse.json(

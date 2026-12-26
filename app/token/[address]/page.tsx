@@ -23,6 +23,7 @@ const HolderRewardsClaim = dynamic(() => import("@/app/components/HolderRewardsC
 import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import TokenMetadataInlineEditor from "@/app/components/TokenMetadataInlineEditor";
 const TokenChart = dynamic(() => import("@/app/components/TokenChart"), {
   ssr: false,
   loading: () => <div className="min-h-[320px] animate-pulse rounded-xl bg-white/5" />,
@@ -151,7 +152,7 @@ function TokenDetailsContent() {
   const [token, setToken] = useState<Token | null>(null);
   const [marketQuote, setMarketQuote] = useState<MarketQuote | null>(null);
   const [dexData, setDexData] = useState<DexScreenerData | null>(null);
-  const [ownLaunch, setOwnLaunch] = useState<{ creator: string; totalSupply: string; blockNumber: number; positionId: string; quoteSymbol: "STRK" | "USDC" } | null>(null);
+  const [ownLaunch, setOwnLaunch] = useState<{ creator: string; totalSupply: string; blockNumber: number; positionId: string; quoteSymbol: "STRK" | "USDC"; transactionHash: string } | null>(null);
   const [native24hChange, setNative24hChange] = useState<number | null>(null);
   const [kuboVolume24hUsd, setKuboVolume24hUsd] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -555,6 +556,7 @@ function TokenDetailsContent() {
           blockNumber: Number(ownLaunchMatch.blockNumber),
           positionId: String(ownLaunchMatch.positionId),
           quoteSymbol: ownLaunchMatch.quoteSymbol === "STRK" ? "STRK" : "USDC",
+          transactionHash: ownLaunchMatch.transactionHash,
         } : null);
         setMarketQuote(fetchedMarketQuote);
         setDexData(dex);
@@ -690,24 +692,13 @@ function TokenDetailsContent() {
                     <button onClick={copyAddress} className="text-[#F4F0E6] hover:text-[#c58a08]">Copy</button>
                     {copyMessage && <span className="text-[#F4F0E6]">{copyMessage}</span>}
                   </div>
-                  {token.description && (
-                    <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">
-                      {token.description}
-                    </p>
-                  )}
-                  {(token.website_url || token.x_url || token.telegram_url) && (
-                    <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-semibold">
-                      {token.website_url && /^https?:\/\//i.test(token.website_url) && (
-                        <a href={token.website_url} target="_blank" rel="noopener noreferrer" aria-label="Website" title="Website" className="rounded-md border border-white/15 px-3 py-1.5 hover:border-[#D8B65C]">↗ Website</a>
-                      )}
-                      {token.x_url && /^https?:\/\//i.test(token.x_url) && (
-                        <a href={token.x_url} target="_blank" rel="noopener noreferrer" aria-label="X" title="X" className="rounded-md border border-white/15 px-3 py-1.5 hover:border-[#D8B65C]">𝕏</a>
-                      )}
-                      {token.telegram_url && /^https?:\/\//i.test(token.telegram_url) && (
-                        <a href={token.telegram_url} target="_blank" rel="noopener noreferrer" aria-label="Telegram" title="Telegram" className="rounded-md border border-white/15 px-3 py-1.5 hover:border-[#D8B65C]">Telegram ↗</a>
-                      )}
-                    </div>
-                  )}
+                  <TokenMetadataInlineEditor
+                    tokenAddress={address}
+                    profile={token}
+                    creatorAddress={ownLaunch?.creator}
+                    transactionHash={ownLaunch?.transactionHash}
+                    onSaved={(next) => setToken((current) => current ? { ...current, ...next } : current)}
+                  />
                 </div>
               </div>
               <Link href="/" className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#F4F0E6] hover:bg-[#101A2A]">← Markets</Link>
