@@ -62,6 +62,32 @@ function readProfile(form: FormData) {
   };
 }
 
+
+function readPartialOwnerProfile(form: FormData): Record<string, string | null> {
+  const fields = [
+    ["description", "description", 500],
+    ["websiteUrl", "website_url", 200],
+    ["xUrl", "x_url", 200],
+    ["telegramUrl", "telegram_url", 200],
+  ] as const;
+  const profile: Record<string, string | null> = {};
+  for (const [formKey, profileKey, maxLength] of fields) {
+    if (!form.has(formKey)) continue;
+    const value = String(form.get(formKey) ?? "").trim();
+    if (value.length > maxLength) throw new Error("Token profile fields exceed the allowed length.");
+    if (profileKey !== "description" && value) {
+      try {
+        const parsed = new URL(value);
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("Invalid protocol");
+      } catch {
+        throw new Error("Website and social links must be valid HTTP or HTTPS URLs.");
+      }
+    }
+    profile[profileKey] = value || null;
+  }
+  return profile;
+}
+
 async function uploadLogo(
   admin: ReturnType<typeof createSupabaseAdminClient>,
   file: FormDataEntryValue | null,
@@ -122,10 +148,10 @@ export async function POST(request: NextRequest) {
       return jsonError("Invalid token address.", 400);
     }
 
-    const profile = readProfile(form);
     const logoFile = form.get("file");
 
     if (mode === "creator") {
+      const profile = readProfile(form);
       const address = normalizeStarknetAddress(form.get("address"));
       const transactionHash = normalizeStarknetFelt(form.get("transactionHash"));
       const nonce = String(form.get("nonce") ?? "");
@@ -314,12 +340,10 @@ export async function POST(request: NextRequest) {
         const uploaded = await uploadLogo(admin, logoFile);
         uploadedPath = uploaded?.path ?? null;
 
-        const ownerProfile: Record<string, string | null> = {
-          description: profile.description,
-          website_url: profile.website_url,
-          x_url: profile.x_url,
-          telegram_url: profile.telegram_url,
-        };
+        const ownerProfile = readPartialOwnerProfile(form);
+        if (Object.keys(ownerProfile).length === 0 && logoFile === null) {
+          return jsonError("Choose at least one profile field to update.", 400);
+        }
 
         if (uploaded) ownerProfile.logo_url = uploaded.url;
 
@@ -402,7 +426,30 @@ export async function GET(request: NextRequest) {
     }
 
     const rows = await response.json();
-    return NextResponse.json({ success: true, metadata: Array.isArray(rows) ? rows[0] ?? null : null });
+    let canEdit = false;
+    try {
+      const supabase = await createServerSupabaseClient();
+      const { data: authData } = await supabase.auth.getUser();
+      const configuredOwner = normalizeStarknetAddress(process.env.KUBOFUN_OWNER_WALLET);
+      if (authData.user && configuredOwner) {
+        const admin = createSupabaseAdminClient();
+        const { data: identities } = await admin
+          .from("wallet_auth_identities")
+          .select("address_normalized")
+          .eq("user_id", authData.user.id)
+          .eq("chain_id", CHAIN_ID);
+        canEdit = (identities ?? []).some(
+          (identity) => normalizeStarknetAddress(identity.address_normalized) === configuredOwner,
+        );
+      }
+    } catch {
+      canEdit = false;
+    }
+    return NextResponse.json({
+      success: true,
+      metadata: Array.isArray(rows) ? rows[0] ?? null : null,
+      canEdit,
+    });
   } catch (error) {
     console.error("Token metadata read error:", error);
     return NextResponse.json(
