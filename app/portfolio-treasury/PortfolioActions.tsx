@@ -223,7 +223,7 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
   const [tokenAddress, setTokenAddress] = useState("");
   const [outputAddress, setOutputAddress] = useState("");
   const [amount, setAmount] = useState("");
-  const [slippage, setSlippage] = useState("49");
+  const [slippage, setSlippage] = useState("1");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [transactionHash, setTransactionHash] = useState("");
@@ -401,11 +401,11 @@ export default function PortfolioActions({ section, tokens, wallets, preferredWa
       }
 
       if (!/^\d{1,2}(\.\d{1,2})?$/.test(slippage)) {
-        throw new Error("Enter slippage between 0.01% and 49%.");
+        throw new Error("Enter slippage between 0.5% and 49%.");
       }
       const [whole, fraction = ""] = slippage.split(".");
       const slippageBps = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
-      if (slippageBps < 1n || slippageBps > 4900n) {
+      if (slippageBps < 50n || slippageBps > 4900n) {
         throw new Error("Slippage must be between 0.01% and 49%.");
       }
 
