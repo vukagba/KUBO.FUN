@@ -172,7 +172,7 @@ export async function POST(request: NextRequest) {
       try { await createSupabaseAdminClient().auth.admin.deleteUser(createdUserId); }
       catch { /* Preserve the original error. */ }
     }
-    console.error("Wallet sign-in verification failed:", error);
+    console.error("Wallet sign-in verification failed:", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Wallet sign-in could not be completed. Please try again." }, { status: 503 });
   }
 }
