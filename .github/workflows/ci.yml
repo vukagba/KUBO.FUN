@@ -25,6 +25,52 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+
+  portfolio-mainnet-readonly:
+    name: Portfolio Mainnet read-only verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Verify deployed managers and initialization
+        env:
+          RPC_URL: https://starknet-rpc.publicnode.com
+        run: |
+          node --input-type=module <<'NODE'
+          import { hash } from "starknet";
+          const rpc = process.env.RPC_URL;
+          const manager = "0x00c5296673d308798a518afe57caf9d98a8789c058007b8ab50ba4921b97a6ed";
+          const legacy = "0x07c7c4708a0c671588e7fc1a8e0ea38a16f7e85e5a6a28ff4eca953584668b5b";
+          let id = 0;
+          async function call(method, params) {
+            const response = await fetch(rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }) });
+            if (!response.ok) throw new Error("RPC HTTP " + response.status);
+            const body = await response.json();
+            if (body.error) throw new Error(method + ": " + JSON.stringify(body.error));
+            return body.result;
+          }
+          const chainId = await call("starknet_chainId", []);
+          if (chainId !== "0x534e5f4d41494e") throw new Error("RPC is not Starknet Mainnet");
+          const [managerClass, legacyClass] = await Promise.all([
+            call("starknet_getClassHashAt", ["latest", manager]),
+            call("starknet_getClassHashAt", ["latest", legacy])
+          ]);
+          const selector = "0x" + hash.getSelectorFromName("get_child_account_class_hash").toString(16);
+          const childClass = await call("starknet_call", [{ contract_address: manager, entry_point_selector: selector, calldata: [] }, "latest"]);
+          const slot = "0x" + hash.getStorageVarAddress("initialized").toString(16);
+          const initialized = BigInt(await call("starknet_getStorageAt", [manager, slot, "latest"])) !== 0n;
+          console.log("chain_id=" + chainId);
+          console.log("manager_class_hash=" + managerClass);
+          console.log("legacy_manager_class_hash=" + legacyClass);
+          console.log("child_account_class_hash=" + childClass[0]);
+          console.log("manager_initialized=" + initialized);
+          if (!initialized) throw new Error("Smart-account manager is not initialized");
+          NODE
   web:
     name: Web install, tests, lint, and build
     runs-on: ubuntu-latest
