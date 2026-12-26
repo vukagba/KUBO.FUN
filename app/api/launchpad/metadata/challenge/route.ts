@@ -33,23 +33,6 @@ export async function POST(request: NextRequest) {
       creatorAddress: address,
     });
 
-    const admin = createSupabaseAdminClient();
-
-    const { data: existing, error: existingError } = await admin
-      .from("token_metadata")
-      .select("token_address")
-      .eq("token_address", launch.tokenAddress)
-      .maybeSingle();
-
-    if (existingError) throw existingError;
-
-    if (existing) {
-      return NextResponse.json(
-        { error: "This token profile has already been submitted. Creators cannot edit profiles after launch." },
-        { status: 409 }
-      );
-    }
-
     const issuedAt = Math.floor(Date.now() / 1000);
     const expiresAt = issuedAt + 300;
     const nonce = `0x${randomBytes(31).toString("hex")}`;
@@ -82,7 +65,7 @@ export async function POST(request: NextRequest) {
         revision: 1,
       },
       message: {
-        statement: "Authorize the initial KuboFun token profile submission. This is a signature only, not a transaction, and does not spend funds.",
+        statement: "Authorize a KuboFun token profile update. Creators may fill empty fields once; saved fields remain locked. This is a signature only, not a transaction, and does not spend funds.",
         domain,
         address: launch.creatorAddress,
         tokenAddress: launch.tokenAddress,
