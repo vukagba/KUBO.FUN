@@ -42,6 +42,12 @@ This record does **not** claim:
 - that the three additional contracts are deployed;
 - that any contract was redeployed or changed on-chain.
 
+## Starkscan preparation blocker
+
+The repository snapshot inspected at source commit `431a6322f92febf98d3c31a15323c0ea2dfacfa8` contains `contracts/Scarb.toml` and the Cairo source files, but **does not contain `contracts/Scarb.lock`**. A root-level `Scarb.lock` is also absent. The December 19 local build used a lockfile, and Starkscan's exact-verification workflow requires that exact root lockfile for Git/registry dependencies.
+
+Therefore, do not create or submit a Starkscan verification package from this GitHub snapshot yet. The next required action is to recover the exact lockfile used in the successful December 19 build and add it to the GitHub source branch, after confirming it is the same file (previously recorded SHA-256: `b175d58f79f06ab3c3d328327877224899a7155d98a2e698113b3b3222cf8713`). Do not regenerate a substitute lockfile or alter dependency versions to make the verification package pass.
+
 ## Next step
 
-Use the exact source snapshot and build inputs for a separate explorer verification submission, after reviewing the generated release artifacts and the explorer's current verification requirements. Do not publish source or submit verification automatically as part of this reproduction record.
+Recover and commit the exact December 19 `contracts/Scarb.lock`, then inspect the precise Scarb target selectors and run Starkscan's local `verify prepare --list` and `verify package-check` workflow. Hosted submission remains a separate step. Source publication requires separate explicit consent.
