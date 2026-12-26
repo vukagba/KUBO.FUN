@@ -1,5 +1,4 @@
-name: Starkscan class-hash package preview
-# Re-run package preview after repository verification credentials were configured.
+name: Starkscan private mainnet verification
 
 on:
   push:
@@ -11,14 +10,15 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
-  group: starkscan-preview-${{ github.ref }}
-  cancel-in-progress: true
+  group: starkscan-private-verification-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  preview:
-    name: Preview three mainnet verification packages
+  verify:
+    name: Submit and verify three mainnet classes privately
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -40,12 +40,9 @@ jobs:
           set -euo pipefail
           test -f contracts/Scarb.lock
           cp contracts/Scarb.lock historical/contracts/Scarb.lock
-          echo "Recovered lockfile SHA-256:"
-          sha256sum historical/contracts/Scarb.lock
           echo "b175d58f79f06ab3c3d328327877224899a7155d98a2e698113b3b3222cf8713  historical/contracts/Scarb.lock" | sha256sum --check
 
-          # Starkscan requires every Git dependency to be pinned by exact rev.
-          # Preserve the recovered lockfile in Git; normalize only this disposable CI copy.
+          # Starkscan requires exact Git revisions. Normalize only this disposable CI copy.
           python3 - <<'PY'
           from pathlib import Path
 
@@ -57,18 +54,17 @@ jobs:
           lock_text = lock.read_text()
           old_lock = 'git+https://github.com/EkuboProtocol/starknet-contracts?tag=v5.1.0#' + ekubo_rev
           new_lock = 'git+https://github.com/EkuboProtocol/starknet-contracts?rev=' + ekubo_rev + '#' + ekubo_rev
-          assert lock_text.count(old_lock) == 1, "Expected exactly one original Ekubo lock entry"
+          assert lock_text.count(old_lock) == 1
           lock.write_text(lock_text.replace(old_lock, new_lock))
 
           manifest_text = manifest.read_text()
           old_manifest = 'ekubo = { git = "https://github.com/EkuboProtocol/starknet-contracts", tag = "v5.1.0" }'
           new_manifest = 'ekubo = { git = "https://github.com/EkuboProtocol/starknet-contracts", rev = "' + ekubo_rev + '" }'
-          assert manifest_text.count(old_manifest) == 1, "Expected exactly one historical Ekubo tag dependency"
+          assert manifest_text.count(old_manifest) == 1
           manifest.write_text(manifest_text.replace(old_manifest, new_manifest))
-
           assert new_lock in lock.read_text()
           assert new_manifest in manifest.read_text()
-          print("Temporary preview copy pins Ekubo to exact commit " + ekubo_rev)
+          print("Temporary verification copy pins Ekubo to exact commit " + ekubo_rev)
           PY
 
       - name: Install Scarb 2.22.0
@@ -78,10 +74,9 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://docs.swmansion.com/scarb/install.sh | sh -s -- -v 2.22.0
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
-          scarb --version
           scarb --version | grep -F '2.22.0'
 
-      - name: Rebuild exact historical release and verify selectors
+      - name: Rebuild exact historical release and confirm artifact selectors
         working-directory: historical/contracts
         shell: bash
         run: |
@@ -100,69 +95,90 @@ jobs:
           rows = {row["contract_name"]: row for row in index["contracts"]}
           for name, (artifact_id, module_path, sierra) in expected.items():
               row = rows[name]
-              assert row["id"] == artifact_id, (name, row["id"], artifact_id)
-              assert row["module_path"] == module_path, (name, row["module_path"], module_path)
-              assert row["artifacts"]["sierra"] == sierra, (name, row["artifacts"]["sierra"], sierra)
-              assert (Path("target/release") / sierra).is_file(), sierra
-              print(f"{name}: selector confirmed ({artifact_id}; {module_path})")
+              assert row["id"] == artifact_id
+              assert row["module_path"] == module_path
+              assert row["artifacts"]["sierra"] == sierra
+              assert (Path("target/release") / sierra).is_file()
+              print(f"{name}: selector confirmed")
           PY
 
-      - name: Preview KuboFactory package (no files written or submitted)
+      - name: Prepare, submit and await private verification receipts
         shell: bash
         run: |
           set -euo pipefail
-          npx --yes @starkscan/cli@0.7.2 --chain SN_MAIN --output-format json verify prepare \
-            --source "$GITHUB_WORKSPACE/historical/contracts" \
-            --output /tmp/KuboFactory.package.json \
-            --archive /tmp/KuboFactory.source.tar.gz \
-            --package kubo_contracts \
-            --target-name kubo_contracts \
-            --artifact-id tqos4u9ktiuks \
-            --module-path kubo_contracts::factory::KuboFactory \
-            --profile release \
-            --class-hash 0x06dd726fa1a5e8c5fe8d17b2eded9e3ad5d777aa33ca740ccd2a3d19fe0aa589 \
-            --toolchain-policy-id starkscan-exact-v27 \
-            --retention-policy-id private-24h-v1 \
-            --source-visibility private \
-            --scarb "$(command -v scarb)" \
-            --list
+          set +x
+          test -n "${STARKSCAN_API_KEY:-}" || { echo "STARKSCAN_API_KEY repository secret is missing"; exit 1; }
+          mkdir -p receipts
+          SOURCE="$GITHUB_WORKSPACE/historical/contracts"
+          SCARB="$(command -v scarb)"
 
-      - name: Preview KuboTwapExtension package (no files written or submitted)
-        shell: bash
-        run: |
-          set -euo pipefail
-          npx --yes @starkscan/cli@0.7.2 --chain SN_MAIN --output-format json verify prepare \
-            --source "$GITHUB_WORKSPACE/historical/contracts" \
-            --output /tmp/KuboTwapExtension.package.json \
-            --archive /tmp/KuboTwapExtension.source.tar.gz \
-            --package kubo_contracts \
-            --target-name kubo_contracts \
-            --artifact-id hcq3mn8mljbt2 \
-            --module-path kubo_contracts::twap_extension::KuboTwapExtension \
-            --profile release \
-            --class-hash 0x05111336719da9edb5886e9c586507766026855abb046c1e3832063120576e08 \
-            --toolchain-policy-id starkscan-exact-v27 \
-            --retention-policy-id private-24h-v1 \
-            --source-visibility private \
-            --scarb "$(command -v scarb)" \
-            --list
+          prepare_package() {
+            local name="$1" artifact="$2" module="$3" class_hash="$4"
+            npx --yes @starkscan/cli@0.7.2 --chain SN_MAIN --output-format json verify prepare \
+              --source "$SOURCE" \
+              --output "/tmp/${name}.package.json" \
+              --archive "/tmp/${name}.source.tar.gz" \
+              --package kubo_contracts \
+              --target-name kubo_contracts \
+              --artifact-id "$artifact" \
+              --module-path "$module" \
+              --profile release \
+              --class-hash "$class_hash" \
+              --toolchain-policy-id starkscan-exact-v27 \
+              --retention-policy-id private-24h-v1 \
+              --source-visibility private \
+              --scarb "$SCARB"
+            npx --yes @starkscan/cli@0.7.2 --chain SN_MAIN --output-format json verify package-check \
+              --package "/tmp/${name}.package.json" \
+              --archive "/tmp/${name}.source.tar.gz"
+          }
 
-      - name: Preview KuboToken package (no files written or submitted)
-        shell: bash
-        run: |
-          set -euo pipefail
-          npx --yes @starkscan/cli@0.7.2 --chain SN_MAIN --output-format json verify prepare \
-            --source "$GITHUB_WORKSPACE/historical/contracts" \
-            --output /tmp/KuboToken.package.json \
-            --archive /tmp/KuboToken.source.tar.gz \
-            --package kubo_contracts \
-            --target-name kubo_contracts \
-            --artifact-id u5p8qoshj6o9g \
-            --module-path kubo_contracts::token::KuboToken \
-            --profile release \
-            --class-hash 0x03fd7496676ea4812d00b2fc7b10c179e7f24ec2a4425882d97c39f1f4cf3a11 \
-            --toolchain-policy-id starkscan-exact-v27 \
-            --retention-policy-id private-24h-v1 \
-            --source-visibility private \
-            --scarb "$(command -v scarb)" \
-            --list
+          submit_and_wait() {
+            local name="$1"
+            local submit_json job_id status_json state
+            submit_json="$(npx --yes @starkscan/cli@0.7.2 --chain SN_MAIN --output-format json verify submit \
+              "/tmp/${name}.package.json" \
+              --archive "/tmp/${name}.source.tar.gz" \
+              --visibility private)"
+            printf '%s\n' "$submit_json" | jq '{jobId: .data.jobId, state: .data.state}'
+            job_id="$(printf '%s' "$submit_json" | jq -er '.data.jobId')"
+
+            state="queued"
+            for attempt in $(seq 1 150); do
+              status_json="$(npx --yes @starkscan/cli@0.7.2 --chain SN_MAIN --output-format json verify status "$job_id")"
+              state="$(printf '%s' "$status_json" | jq -er '.data.state')"
+              echo "$name verification state: $state"
+              case "$state" in
+                succeeded)
+                  npx --yes @starkscan/cli@0.7.2 --chain SN_MAIN --output-format json verify receipt "$job_id" \
+                    --output "receipts/${name}.receipt.json"
+                  return 0
+                  ;;
+                mismatch|failed|cancelled|expired)
+                  printf '%s\n' "$status_json" | jq .
+                  return 1
+                  ;;
+              esac
+              sleep 2
+            done
+            echo "$name verification did not reach a terminal state within the polling window"
+            return 1
+          }
+
+          prepare_package KuboFactory tqos4u9ktiuks kubo_contracts::factory::KuboFactory 0x06dd726fa1a5e8c5fe8d17b2eded9e3ad5d777aa33ca740ccd2a3d19fe0aa589
+          submit_and_wait KuboFactory
+
+          prepare_package KuboTwapExtension hcq3mn8mljbt2 kubo_contracts::twap_extension::KuboTwapExtension 0x05111336719da9edb5886e9c586507766026855abb046c1e3832063120576e08
+          submit_and_wait KuboTwapExtension
+
+          prepare_package KuboToken u5p8qoshj6o9g kubo_contracts::token::KuboToken 0x03fd7496676ea4812d00b2fc7b10c179e7f24ec2a4425882d97c39f1f4cf3a11
+          submit_and_wait KuboToken
+
+      - name: Upload source-free signed verification receipts
+        if: ${{ always() && hashFiles('receipts/*.receipt.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: starkscan-private-verification-receipts
+          path: receipts/*.receipt.json
+          if-no-files-found: error
+          retention-days: 7
