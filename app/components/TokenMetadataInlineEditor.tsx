@@ -5,16 +5,18 @@ import { walletV6, type TypedData } from "starknet";
 import { useWallet } from "@/app/components/WalletProvider";
 
 type Profile = {
+  logo_url?: string | null;
   description?: string | null;
   website_url?: string | null;
   x_url?: string | null;
   telegram_url?: string | null;
 };
 
-type FieldKey = "description" | "website_url" | "x_url" | "telegram_url";
-type Field = { key: FieldKey; label: string; formKey: string; multiline?: boolean };
+type FieldKey = "logo_url" | "description" | "website_url" | "x_url" | "telegram_url";
+type Field = { key: FieldKey; label: string; formKey: string; multiline?: boolean; image?: boolean };
 
 const fields: Field[] = [
+  { key: "logo_url", label: "Token logo", formKey: "file", image: true },
   { key: "description", label: "Description", formKey: "description", multiline: true },
   { key: "website_url", label: "Website", formKey: "websiteUrl" },
   { key: "x_url", label: "X account", formKey: "xUrl" },
@@ -41,6 +43,7 @@ export default function TokenMetadataInlineEditor({
   const [ready, setReady] = useState(false);
   const [editing, setEditing] = useState<FieldKey | null>(null);
   const [value, setValue] = useState("");
+  const [logoFile, setLogoFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -71,6 +74,7 @@ export default function TokenMetadataInlineEditor({
   function startEdit(field: Field) {
     setEditing(field.key);
     setValue(savedProfile[field.key] ?? "");
+    setLogoFile(null);
     setMessage("");
   }
 
@@ -111,13 +115,18 @@ export default function TokenMetadataInlineEditor({
         form.set("signature", JSON.stringify(signature));
       }
       form.set("tokenAddress", tokenAddress);
-      form.set(field.formKey, value);
+      if (field.image) {
+        if (!logoFile) throw new Error("Choose a PNG, JPG or WebP logo first.");
+        form.set("file", logoFile);
+      } else {
+        form.set(field.formKey, value);
+      }
       const response = await fetch("/api/launchpad/metadata", { method: "POST", body: form });
       const result = await response.json().catch(() => null);
       if (!response.ok || !result?.success) {
         throw new Error(result?.error || "Could not save this token detail.");
       }
-      const next = { ...savedProfile, [field.key]: value.trim() || null };
+      const next = { ...savedProfile, [field.key]: field.image ? (result.logoUrl || savedProfile.logo_url || null) : (value.trim() || null) };
       setSavedProfile(next);
       onSaved(next);
       setEditing(null);
@@ -166,7 +175,13 @@ export default function TokenMetadataInlineEditor({
             <div className="min-w-0 flex-1">
               {isEditing ? (
                 <div className="space-y-2">
-                  {field.multiline ? (
+                  {field.image ? (
+                    <div className="space-y-2">
+                      {savedProfile.logo_url && <img src={savedProfile.logo_url} alt="Current token logo" className="h-16 w-16 rounded-xl border border-white/10 object-cover" />}
+                      <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => setLogoFile(event.target.files?.[0] ?? null)} className="block w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-[#D8B66C] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#101A2A]" />
+                      <p className="text-[11px] text-slate-500">PNG, JPG or WebP · maximum 8 MB</p>
+                    </div>
+                  ) : field.multiline ? (
                     <textarea value={value} onChange={(event) => setValue(event.target.value)} maxLength={500} rows={3} className="w-full rounded-lg border border-[#D8B66C]/50 bg-[#101A2A] p-2 text-sm text-white outline-none focus:border-[#D8B66C]" />
                   ) : (
                     <input type="url" value={value} onChange={(event) => setValue(event.target.value)} maxLength={200} placeholder="https://" className="w-full rounded-lg border border-[#D8B66C]/50 bg-[#101A2A] p-2 text-sm text-white outline-none focus:border-[#D8B66C]" />
@@ -179,6 +194,7 @@ export default function TokenMetadataInlineEditor({
               ) : (
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   {current ? (
+                    field.image ? <img src={current} alt="Token logo" className="h-16 w-16 rounded-xl border border-white/10 object-cover" /> :
                     field.key === "description" ? <p className="max-w-2xl whitespace-pre-wrap leading-6 text-slate-300">{current}</p> :
                     /^https?:\/\//i.test(current) ? <a href={current} target="_blank" rel="noopener noreferrer" className="break-all text-[#E5C47D] hover:underline">{current}</a> :
                     <span className="break-all text-slate-300">{current}</span>

@@ -317,7 +317,7 @@ export async function POST(request: NextRequest) {
         throw error;
       }
 
-      return NextResponse.json({ success: true });
+      return NextResponse.json({ success: true, logoUrl: uploadedPath ? admin.storage.from(BUCKET).getPublicUrl(uploadedPath).data.publicUrl : null });
     }
 
     if (mode === "owner_update") {
@@ -392,7 +392,7 @@ export async function POST(request: NextRequest) {
         throw error;
       }
 
-      return NextResponse.json({ success: true });
+      return NextResponse.json({ success: true, logoUrl: uploadedPath ? admin.storage.from(BUCKET).getPublicUrl(uploadedPath).data.publicUrl : null });
     }
 
     return jsonError("Unsupported token profile operation.", 400);
