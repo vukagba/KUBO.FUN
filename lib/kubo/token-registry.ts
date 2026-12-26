@@ -2,7 +2,11 @@ import "server-only";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
-import { normalizeRegistryAddress, registryLogoPath } from "./token-registry-utils";
+import {
+  normalizeRegistryAddress,
+  registryLogoPath,
+  registrySymbolPattern,
+} from "./token-registry-utils";
 export { normalizeRegistryAddress, registryLogoPath } from "./token-registry-utils";
 
 const LAUNCH_COLUMNS =
@@ -23,7 +27,8 @@ export async function loadTokenRegistry(lookup: RegistryLookup) {
   if (lookup.kind === "address") {
     query = query.eq("token_address", lookup.address);
   } else if (lookup.kind === "symbol") {
-    query = query.ilike("token_symbol", lookup.symbol);
+    // Keep case-insensitive convenience lookup without treating "_" as a LIKE wildcard.
+    query = query.ilike("token_symbol", registrySymbolPattern(lookup.symbol));
   } else {
     query = query.range(lookup.offset, lookup.offset + lookup.limit - 1);
   }
