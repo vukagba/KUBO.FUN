@@ -148,6 +148,10 @@ export default function TokenMetadataInlineEditor({
       }
       return;
     }
+    if (!isCreator && !canEdit) {
+      setMessage("Only the wallet that launched this token can fill its missing fields.");
+      return;
+    }
     startEdit(field);
   }
 
@@ -179,7 +183,7 @@ export default function TokenMetadataInlineEditor({
                     /^https?:\/\//i.test(current) ? <a href={current} target="_blank" rel="noopener noreferrer" className="break-all text-[#E5C47D] hover:underline">{current}</a> :
                     <span className="break-all text-slate-300">{current}</span>
                   ) : <span className="text-xs italic text-slate-500">Not added</span>}
-                  {ready && (canEdit || (isCreator && !current)) && (
+                  {ready && (canEdit || (creatorAddress && !current && (!account || isCreator))) && (
                     <button
                       type="button"
                       onClick={() => canEdit ? startEdit(field) : void requestCreatorEdit(field)}
