@@ -1,4 +1,5 @@
 name: Starkscan class-hash package preview
+# Re-run package preview after repository verification credentials were configured.
 
 on:
   push:
