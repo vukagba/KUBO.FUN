@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import BrandLogo from "@/app/components/BrandLogo";
 import { useWallet } from "@/app/components/WalletProvider";
 import SmartAccountActions from "../SmartAccountActions";
 import { getPortfolioSmartAccountManagerAddress } from "@/lib/portfolio-treasury/client";
@@ -70,7 +71,7 @@ export default function SmartAccountsPage() {
         <aside className="hidden w-64 shrink-0 flex-col border-r border-white/[0.08] bg-[#101A2A]/70 p-5 lg:sticky lg:top-[68px] lg:flex lg:h-[calc(100vh-68px)] lg:overflow-y-auto">
           <Link href="/portfolio-treasury" className="mb-10 flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-[#C7A45A]/40 bg-[#C7A45A]/10 p-1">
-              <span className="text-xl font-black text-[#D6B66C]">K</span>
+              <BrandLogo width={96} height={96} className="h-full w-full object-contain" />
             </span>
             <span>
               <span className="block text-sm font-black tracking-wide">KUBOFUN</span>
