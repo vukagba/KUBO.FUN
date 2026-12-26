@@ -18,5 +18,8 @@ cairo_test = "2.22.0"
 casm = true
 allowed-libfuncs-list.name = "audited"
 
+[scripts]
+test = "snforge test"
+
 [tool.fmt]
 sort-module-level-items = true

@@ -268,3 +268,35 @@ export async function readSmartAccountOverview(
 
   return overview;
 }
+
+/**
+ * Reads one exact smart-account wallet ID directly from the manager.
+ * Use this after creation instead of trusting the last successfully-read
+ * item in an overview, because an earlier RPC failure can hide a newer ID.
+ */
+export async function readSmartAccountWallet(
+  owner: string,
+  walletId: number,
+): Promise<SmartAccountWallet> {
+  const manager = getPortfolioSmartAccountManagerAddress();
+  if (!manager) {
+    throw new Error("Portfolio smart-account manager deployment is not configured.");
+  }
+
+  requireAddress(owner, "connected wallet");
+  if (!Number.isSafeInteger(walletId) || walletId < 1 || walletId > MAX_READABLE_WALLETS) {
+    throw new Error("The requested smart-account wallet ID is invalid.");
+  }
+
+  const result = await callRpc(() => getProvider().callContract({
+    contractAddress: manager,
+    entrypoint: "get_wallet",
+    calldata: [owner, String(walletId)],
+  }));
+  const address = result[0];
+  if (!address || BigInt(address) === 0n) {
+    throw new Error("The requested smart-account wallet returned an empty address.");
+  }
+
+  return { id: walletId, address };
+}
