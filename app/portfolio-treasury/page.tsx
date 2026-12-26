@@ -104,11 +104,12 @@ export default function PortfolioTreasuryPage() {
             name: item.name || "Unknown token",
             symbol: item.symbol || "UNKNOWN",
             decimals: Number(item.decimals ?? 18),
-            logo_url: item.logo_url || item.logoUrl || (String(item.symbol || "").toUpperCase() === "KUBO" ? "/kubofun-logo-transparent.png" : String(item.symbol || "").toUpperCase() === "STRK" ? "https://imagedelivery.net/0xPAQaDtnQhBs8IzYRIlNg/1b126320-367c-48ed-cf5a-ba7580e49600/logo" : null),
+            logo_url: item.logo_url || item.logoUrl || (String(item.symbol || "").toUpperCase() === "KUBO" ? "/kubofun-logo-transparent.svg" : String(item.symbol || "").toUpperCase() === "STRK" ? "https://imagedelivery.net/0xPAQaDtnQhBs8IzYRIlNg/1b126320-367c-48ed-cf5a-ba7580e49600/logo" : null),
           })) as Token[];
-        const withCoreTokens = [...valid];
+        const uniqueTokens = Array.from(new Map(valid.map((token) => [token.address.toLowerCase(), token])).values());
+        const withCoreTokens = [...uniqueTokens];
         if (!withCoreTokens.some((token) => token.address.toLowerCase() === KUBO_TOKEN_ADDRESS.toLowerCase())) {
-          withCoreTokens.push({ address: KUBO_TOKEN_ADDRESS, name: "KuboFun", symbol: "KUBO", decimals: 18, logo_url: "/kubofun-logo-transparent.png" });
+          withCoreTokens.push({ address: KUBO_TOKEN_ADDRESS, name: "KuboFun", symbol: "KUBO", decimals: 18, logo_url: "/kubofun-logo-transparent.svg" });
         }
         if (!withCoreTokens.some((token) => token.address.toLowerCase() === STRK_TOKEN_ADDRESS.toLowerCase())) {
           withCoreTokens.push({ address: STRK_TOKEN_ADDRESS, name: "Starknet", symbol: "STRK", decimals: 18, logo_url: "https://imagedelivery.net/0xPAQaDtnQhBs8IzYRIlNg/1b126320-367c-48ed-cf5a-ba7580e49600/logo" });
@@ -121,7 +122,7 @@ export default function PortfolioTreasuryPage() {
       .catch(() => {
         if (active) {
           setTokens([
-            { address: KUBO_TOKEN_ADDRESS, name: "KuboFun", symbol: "KUBO", decimals: 18, logo_url: "/kubofun-logo-transparent.png" },
+            { address: KUBO_TOKEN_ADDRESS, name: "KuboFun", symbol: "KUBO", decimals: 18, logo_url: "/kubofun-logo-transparent.svg" },
             { address: STRK_TOKEN_ADDRESS, name: "Starknet", symbol: "STRK", decimals: 18, logo_url: "https://imagedelivery.net/0xPAQaDtnQhBs8IzYRIlNg/1b126320-367c-48ed-cf5a-ba7580e49600/logo" },
           ]);
           setSelectedToken(KUBO_TOKEN_ADDRESS);
@@ -297,9 +298,9 @@ export default function PortfolioTreasuryPage() {
   return (
     <div className="portfolio-treasury min-h-screen bg-[#0B1220] text-[#F4F0E6]">
       <div className="flex min-h-screen">
-        <aside className="hidden">
+        <aside className="hidden w-64 shrink-0 flex-col border-r border-white/[0.08] bg-[#101A2A]/70 p-5 lg:flex">
           <Link href="/portfolio-treasury" className="mb-10 flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-[#C7A45A]/40 bg-[#C7A45A]/10 p-1"><Image src="/kubofun-logo-transparent.png" alt="KuboFun" width={88} height={88} unoptimized className="h-full w-full object-contain" /></span>
+            <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-[#C7A45A]/40 bg-[#C7A45A]/10 p-1"><Image src="/kubofun-logo-transparent.svg" alt="KuboFun" width={88} height={88} unoptimized className="h-full w-full object-contain" /></span>
             <span>
               <span className="block text-sm font-black tracking-wide">KUBOFUN</span>
               <span className="block text-[10px] uppercase tracking-[0.18em] text-[#D6B66C]">Portfolio & Treasury</span>
@@ -337,7 +338,7 @@ export default function PortfolioTreasuryPage() {
           <header className="flex min-h-[76px] flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-3 sm:px-7 lg:px-10">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#C7A45A]/40 bg-[#C7A45A]/10 p-1">
-                <Image src="/kubofun-logo-transparent.png" alt="KuboFun" width={80} height={80} unoptimized className="h-full w-full object-contain" />
+                <Image src="/kubofun-logo-transparent.svg" alt="KuboFun" width={80} height={80} unoptimized className="h-full w-full object-contain" />
               </span>
               <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#C7A45A] lg:hidden">KuboFun Portfolio & Treasury</p>
@@ -487,7 +488,7 @@ export default function PortfolioTreasuryPage() {
                   <section className="rounded-2xl border border-white/[0.09] bg-[#111D30] p-5 sm:p-7">
                     <p className="text-xs font-semibold text-slate-400">Featured token</p>
                     <div className="mt-4 flex items-center gap-3">
-                      <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-[#C7A45A]/30 bg-[#C7A45A]/15 p-1"><Image src="/kubofun-logo-transparent.png" alt="KUBO" width={88} height={88} unoptimized className="h-full w-full object-contain" /></span>
+                      <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-[#C7A45A]/30 bg-[#C7A45A]/15 p-1"><Image src="/kubofun-logo-transparent.svg" alt="KUBO" width={88} height={88} unoptimized className="h-full w-full object-contain" /></span>
                       <div>
                         <p className="font-bold">KUBO</p>
                         <p className="text-xs text-slate-500">Default token</p>
