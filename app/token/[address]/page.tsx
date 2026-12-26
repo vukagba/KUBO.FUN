@@ -152,7 +152,7 @@ function TokenDetailsContent() {
   const [token, setToken] = useState<Token | null>(null);
   const [marketQuote, setMarketQuote] = useState<MarketQuote | null>(null);
   const [dexData, setDexData] = useState<DexScreenerData | null>(null);
-  const [ownLaunch, setOwnLaunch] = useState<{ creator: string; totalSupply: string; blockNumber: number; positionId: string; quoteSymbol: "STRK" | "USDC" } | null>(null);
+  const [ownLaunch, setOwnLaunch] = useState<{ creator: string; totalSupply: string; blockNumber: number; positionId: string; quoteSymbol: "STRK" | "USDC"; transactionHash: string } | null>(null);
   const [native24hChange, setNative24hChange] = useState<number | null>(null);
   const [kuboVolume24hUsd, setKuboVolume24hUsd] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -556,6 +556,7 @@ function TokenDetailsContent() {
           blockNumber: Number(ownLaunchMatch.blockNumber),
           positionId: String(ownLaunchMatch.positionId),
           quoteSymbol: ownLaunchMatch.quoteSymbol === "STRK" ? "STRK" : "USDC",
+          transactionHash: ownLaunchMatch.transactionHash,
         } : null);
         setMarketQuote(fetchedMarketQuote);
         setDexData(dex);
@@ -694,6 +695,8 @@ function TokenDetailsContent() {
                   <TokenMetadataInlineEditor
                     tokenAddress={address}
                     profile={token}
+                    creatorAddress={ownLaunch?.creator}
+                    transactionHash={ownLaunch?.transactionHash}
                     onSaved={(next) => setToken((current) => current ? { ...current, ...next } : current)}
                   />
                 </div>
