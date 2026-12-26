@@ -43,6 +43,33 @@ jobs:
           sha256sum historical/contracts/Scarb.lock
           echo "b175d58f79f06ab3c3d328327877224899a7155d98a2e698113b3b3222cf8713  historical/contracts/Scarb.lock" | sha256sum --check
 
+          # Starkscan requires every Git dependency to be pinned by exact rev.
+          # Preserve the recovered lockfile in Git; normalize only this disposable CI copy.
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("historical/contracts")
+          lock = root / "Scarb.lock"
+          manifest = root / "Scarb.toml"
+          ekubo_rev = "66dc73abadf6cb0bc2f4a728c004ff7558ab6fcb"
+
+          lock_text = lock.read_text()
+          old_lock = 'git+https://github.com/EkuboProtocol/starknet-contracts?tag=v5.1.0#' + ekubo_rev
+          new_lock = 'git+https://github.com/EkuboProtocol/starknet-contracts?rev=' + ekubo_rev + '#' + ekubo_rev
+          assert lock_text.count(old_lock) == 1, "Expected exactly one original Ekubo lock entry"
+          lock.write_text(lock_text.replace(old_lock, new_lock))
+
+          manifest_text = manifest.read_text()
+          old_manifest = 'ekubo = { git = "https://github.com/EkuboProtocol/starknet-contracts", tag = "v5.1.0" }'
+          new_manifest = 'ekubo = { git = "https://github.com/EkuboProtocol/starknet-contracts", rev = "' + ekubo_rev + '" }'
+          assert manifest_text.count(old_manifest) == 1, "Expected exactly one historical Ekubo tag dependency"
+          manifest.write_text(manifest_text.replace(old_manifest, new_manifest))
+
+          assert new_lock in lock.read_text()
+          assert new_manifest in manifest.read_text()
+          print("Temporary preview copy pins Ekubo to exact commit " + ekubo_rev)
+          PY
+
       - name: Install Scarb 2.22.0
         shell: bash
         run: |
