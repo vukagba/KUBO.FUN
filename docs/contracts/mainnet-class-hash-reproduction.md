@@ -48,6 +48,8 @@ The exact December 19 `contracts/Scarb.lock` has now been restored on this PR br
 
 Do not regenerate a substitute lockfile or alter dependency versions to make a verification package pass.
 
+**Important source-snapshot boundary:** this PR branch is based on the current `main` branch; it is not itself the December 19 source checkout. A direct comparison confirms that `contracts/src/twap_extension.cairo` and `contracts/Scarb.toml` differ between the historical source commit above and this PR branch, while the factory and token files checked are identical. Therefore, do not prepare a verification package from the PR branch's current `contracts/` tree. The exact historical source at commit `431a6322f92febf98d3c31a15323c0ea2dfacfa8` must be paired with the recovered lockfile. Keep the lockfile in the package root alongside that snapshot's `Scarb.toml`.
+
 ## Remaining verification work
 
 The class-hash reproduction is documented and the exact dependency lockfile has been recovered. The remaining preparation work is to confirm the precise Scarb target selectors and run the appropriate local Starkscan preparation/package checks against the December 19 source snapshot plus this lockfile. Those checks have not yet been run. Hosted submission and source publication remain separate steps and require explicit consent.
