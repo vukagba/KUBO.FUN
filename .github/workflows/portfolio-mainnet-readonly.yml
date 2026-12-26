@@ -1,0 +1,56 @@
+name: Portfolio Mainnet Read-only Verification
+
+on:
+  push:
+    branches:
+      - integration/portfolio-treasury-production
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read Starknet Mainnet deployment state
+        env:
+          RPC_URL: https://starknet-rpc.publicnode.com
+        run: |
+          node <<'NODE'
+          const rpc = process.env.RPC_URL;
+          const manager = "0x00c5296673d308798a518afe57caf9d98a8789c058007b8ab50ba4921b97a6ed";
+          const legacy = "0x07c7c4708a0c671588e7fc1a8e0ea38a16f7e85e5a6a28ff4eca953584668b5b";
+          let id = 0;
+          async function call(method, params) {
+            const response = await fetch(rpc, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params })
+            });
+            if (!response.ok) throw new Error("RPC HTTP " + response.status);
+            const body = await response.json();
+            if (body.error) throw new Error(method + ": " + JSON.stringify(body.error));
+            return body.result;
+          }
+          async function main() {
+            const chainId = await call("starknet_chainId", []);
+            if (chainId !== "0x534e5f4d41494e") throw new Error("RPC is not Starknet Mainnet");
+            const block = "latest";
+            const [managerClass, legacyClass] = await Promise.all([
+              call("starknet_getClassHashAt", [block, manager]),
+              call("starknet_getClassHashAt", [block, legacy])
+            ]);
+            const childResult = await call("starknet_call", [{
+              contract_address: manager,
+              entry_point_selector: "0x" + BigInt("0x" + "get_child_account_class_hash".split("").reduce((a,c)=>a, "")).toString(16)
+            }, block]).catch(() => null);
+            console.log("chain_id=" + chainId);
+            console.log("manager_address=" + manager);
+            console.log("manager_class_hash=" + managerClass);
+            console.log("legacy_manager_address=" + legacy);
+            console.log("legacy_manager_class_hash=" + legacyClass);
+            console.log("child_class_hash_call=" + (childResult ? JSON.stringify(childResult) : "NOT_READ"));
+          }
+          main().catch(error => { console.error(error.message); process.exit(1); });
+          NODE
