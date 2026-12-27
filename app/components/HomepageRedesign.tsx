@@ -537,7 +537,7 @@ export default function HomepageRedesign() {
                   <span className="relative z-10 mt-4 grid grid-cols-2 gap-2 text-left sm:grid-cols-4">
                     <span className="rounded-lg border border-white/15 bg-[#101A2A]/75 px-2.5 py-1.5 backdrop-blur-sm">
                       <span className="block text-[9px] font-semibold uppercase tracking-wider text-white/60">Price</span>
-                      <span className="mt-1 block truncate text-sm font-bold tabular-nums text-white">{stats ? formatUsd(stats.currentPrice) : "—"}</span>
+                      <span className="mt-1 block truncate text-sm font-bold tabular-nums text-white">{stats?.currentPrice ? "$" + formatTokenPrice(stats.currentPrice) : "—"}</span>
                       {stats?.quoteUsdPriceStale ? <span className="mt-1 block text-[9px] text-amber-200">Cached USD conversion</span> : null}
                     </span>
                     <span className="rounded-lg border border-white/15 bg-[#101A2A]/75 px-2.5 py-1.5 backdrop-blur-sm">
