@@ -75,6 +75,8 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
   const [tradeAmount, setTradeAmount] = useState("");
   const [tradeSlippage, setTradeSlippage] = useState("1");
   const [preparedSession, setPreparedSession] = useState<PreparedSession | null>(null);
+  const [batchWalletQuantity, setBatchWalletQuantity] = useState("5");
+  const [preparedBatchSessions, setPreparedBatchSessions] = useState<PreparedSession[]>([]);
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [depositAmount, setDepositAmount] = useState("");
   const [pendingPoolKeys, setPendingPoolKeys] = useState<SmartAccountPoolKey[]>([]);
@@ -236,6 +238,110 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       onConfirmed();
     } catch {
       setMessage("Smart-account creation failed.");
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function prepareBatchSessions() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    setPreparedBatchSessions([]);
+    try {
+      if (!account?.address) throw new Error("Connect your owner wallet first.");
+      const quantity = Number(batchWalletQuantity);
+      if (!Number.isSafeInteger(quantity) || quantity < 2 || quantity > 10) {
+        throw new Error("Choose between 2 and 10 wallets per creation batch.");
+      }
+
+      const sessions: PreparedSession[] = [];
+      for (let index = 0; index < quantity; index += 1) {
+        const response = await fetch("/api/portfolio-treasury/session-keys/prepare", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ownerAddress: account.address }),
+        });
+        const prepared = await response.json();
+        if (!response.ok || !prepared.sessionId || !prepared.sessionPublicKey || !prepared.sessionExpiresAt || !prepared.setupExpiresAt) {
+          throw new Error(prepared.error || `Could not prepare the session for wallet ${index + 1}.`);
+        }
+        sessions.push(prepared as PreparedSession);
+      }
+      setPreparedBatchSessions(sessions);
+      setMessage(`${sessions.length} separate trading sessions are ready. Review the shared restrictions, then create the child wallets in one owner-signed transaction.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Batch session preparation failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createBatchSmartAccounts() {
+    setBusy(true);
+    setMessage("");
+    setTxHash("");
+    try {
+      if (!account?.address || !preparedBatchSessions.length) {
+        throw new Error("Prepare the child-wallet sessions first.");
+      }
+      const now = Math.floor(Date.now() / 1000);
+      for (const session of preparedBatchSessions) {
+        const setupExpiry = Math.floor(new Date(session.setupExpiresAt).getTime() / 1000);
+        const expiry = Math.floor(new Date(session.sessionExpiresAt).getTime() / 1000);
+        if (!Number.isSafeInteger(setupExpiry) || setupExpiry <= now || !Number.isSafeInteger(expiry) || expiry <= now) {
+          throw new Error("One or more prepared sessions expired. Prepare the batch again.");
+        }
+      }
+
+      const before = await readSmartAccountOverview(account.address);
+      const firstWalletId = before.walletCount + 1;
+      const calls = preparedBatchSessions.map((session) =>
+        createSmartAccountWalletCall(session.sessionPublicKey, String(Math.floor(new Date(session.sessionExpiresAt).getTime() / 1000))),
+      );
+      await submit(calls);
+
+      const after = await readSmartAccountOverview(account.address);
+      if (after.walletCount < before.walletCount + preparedBatchSessions.length) {
+        throw new Error("The creation transaction confirmed, but the manager did not report every requested child wallet. Refresh before retrying.");
+      }
+
+      const createdWallets = await Promise.all(
+        preparedBatchSessions.map((_, index) => readSmartAccountWallet(account.address, firstWalletId + index)),
+      );
+      const activationResults = await Promise.all(
+        preparedBatchSessions.map(async (session, index) => {
+          const response = await fetch("/api/portfolio-treasury/session-keys/activate", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              sessionId: session.sessionId,
+              accountAddress: createdWallets[index].address,
+            }),
+          });
+          const activation = await response.json();
+          return {
+            walletId: createdWallets[index].id,
+            active: response.ok && activation.status === "active",
+            error: activation.error as string | undefined,
+          };
+        }),
+      );
+
+      const refreshed = await readSmartAccountOverview(account.address);
+      setOverview(refreshed);
+      setSelectedWalletId(String(createdWallets[createdWallets.length - 1]?.id ?? ""));
+      setPreparedBatchSessions([]);
+      const failed = activationResults.filter((item) => !item.active);
+      if (failed.length) {
+        setMessage(`${createdWallets.length} child wallets were created. ${failed.length} trading session(s) need attention: ${failed.map((item) => `Wallet ${item.walletId}`).join(", ")}. Do not recreate those wallets; refresh and repair their sessions.`);
+      } else {
+        setMessage(`${createdWallets.length} independent Smart Accounts created and their separate trading sessions activated successfully.`);
+      }
+      onConfirmed();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Batch smart-account creation failed.");
       await refresh();
     } finally {
       setBusy(false);
@@ -612,6 +718,37 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
         <span className="text-xs text-slate-500">
           {overview ? `${overview.walletCount} smart account${overview.walletCount === 1 ? "" : "s"}` : "Loading smart accounts…"}
         </span>
+      </div>
+
+      <div className="mt-5 rounded-xl border border-[#C7A45A]/20 bg-[#0B1525] p-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-xs font-semibold text-slate-400">
+            Create multiple trading wallets
+            <input
+              className={fieldClass}
+              type="number"
+              min="2"
+              max="10"
+              step="1"
+              value={batchWalletQuantity}
+              disabled={busy}
+              onChange={(event) => { setBatchWalletQuantity(event.target.value); setPreparedBatchSessions([]); }}
+            />
+          </label>
+          <button className={buttonClass} disabled={busy || Number(batchWalletQuantity) < 2 || Number(batchWalletQuantity) > 10} onClick={prepareBatchSessions}>
+            {busy ? "Preparing sessions…" : "Prepare wallet batch"}
+          </button>
+        </div>
+        {preparedBatchSessions.length > 0 && (
+          <div className="mt-4 rounded-lg border border-[#C7A45A]/25 p-3">
+            <p className="text-sm font-semibold text-white">{preparedBatchSessions.length} independent sessions prepared</p>
+            <p className="mt-1 text-xs leading-5 text-slate-400">Each new child wallet receives its own encrypted session key. The owner wallet will deploy all selected child accounts in one transaction. Session permissions are the same restricted trade-only permissions shown above.</p>
+            <button className={buttonClass + " mt-3"} disabled={busy} onClick={createBatchSmartAccounts}>
+              {busy ? "Creating and activating…" : `Create ${preparedBatchSessions.length} smart wallets`}
+            </button>
+            <button className="ml-2 rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy} onClick={() => setPreparedBatchSessions([])}>Cancel batch</button>
+          </div>
+        )}
       </div>
 
       {overview?.wallets.length ? (
