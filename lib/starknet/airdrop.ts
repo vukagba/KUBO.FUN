@@ -4,6 +4,14 @@ const MAX_U128 = (1n << 128n) - 1n;
 const MAX_U256 = 1n << 256n;
 const MAX_STARKNET_ADDRESS = 1n << 251n;
 
+export const AIRDROP_SERVICE_FEE_BASE = 10n * 10n ** 18n;
+export const AIRDROP_SERVICE_FEE_PER_RECIPIENT = 2n * 10n ** 17n;
+
+export function calculateAirdropServiceFee(recipientCount: number): bigint {
+  if (!Number.isInteger(recipientCount) || recipientCount < 1 || recipientCount > 1000) throw new Error("Recipient count must be between 1 and 1,000.");
+  return AIRDROP_SERVICE_FEE_BASE + AIRDROP_SERVICE_FEE_PER_RECIPIENT * BigInt(recipientCount);
+}
+
 export type ParsedAirdropRecipient = {
   line: number;
   address: string;

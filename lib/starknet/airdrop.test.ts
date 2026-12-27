@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildErc20TransferCall,
+  calculateAirdropServiceFee,
   formatTokenAmount,
   normalizeRecipientAddress,
   parseAirdropRecipients,
@@ -11,6 +12,12 @@ const TOKEN = "0x123";
 const RECIPIENT = "0x456";
 
 describe("Starknet airdrop helpers", () => {
+  it("calculates the fixed plus per-recipient STRK service fee exactly", () => {
+    expect(calculateAirdropServiceFee(1)).toBe(10_200_000_000_000_000_000n);
+    expect(calculateAirdropServiceFee(50)).toBe(20_000_000_000_000_000_000n);
+    expect(calculateAirdropServiceFee(100)).toBe(30_000_000_000_000_000_000n);
+    expect(() => calculateAirdropServiceFee(0)).toThrow(/between 1 and 1,000/i);
+  });
   it("normalizes valid Starknet addresses", () => {
     expect(normalizeRecipientAddress("0x000456")).toBe("0x456");
   });
