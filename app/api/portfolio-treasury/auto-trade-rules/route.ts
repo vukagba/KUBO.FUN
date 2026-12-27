@@ -126,6 +126,9 @@ export async function PATCH(request: NextRequest) {
     if (current.status === "completed") return NextResponse.json({ error: "This rule has already reached its sell limit." }, { status: 409 });
 
     if (action === "start") {
+      if (process.env.KUBOFUN_AUTO_TRADE_ENABLED !== "true") {
+        return NextResponse.json({ error: "The automatic execution service is not enabled yet. This rule remains paused." }, { status: 503 });
+      }
       const { data: session, error } = await admin.from("portfolio_session_keys")
         .select("id").eq("id", current.session_key_id).eq("user_id", user.id)
         .eq("status", "active").gt("expires_at", new Date().toISOString()).maybeSingle();
