@@ -512,7 +512,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
     setBusy(true);
     setMessage("");
     setResults([]);
-    let included: SmartAccountWallet[] = [];
+    const included: SmartAccountWallet[] = [];
     try {
       if (!wallet || !account?.address || !sweepToken) throw new Error("Connect your master wallet and choose a token to sweep.");
       if (!selectedWallets.length) throw new Error("Select at least one child wallet.");
