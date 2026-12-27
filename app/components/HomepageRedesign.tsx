@@ -534,21 +534,6 @@ export default function HomepageRedesign() {
         )}
       </section>
 
-      <section className="border-t border-[var(--border)] bg-[var(--surface)] px-5 py-8">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-lg font-black tracking-tight text-[var(--foreground)]">KUBO<span className="text-[#B58A3B]">FUN</span></p>
-            <p className="mt-1 text-xs text-[var(--muted)]">A home for token creators and traders on Starknet.</p>
-          </div>
-          <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-[var(--muted)]">
-            <Link href="/markets" className="hover:text-[#B58A3B]">Markets</Link>
-            <Link href="/swap" className="hover:text-[#B58A3B]">Swap</Link>
-            <Link href="/creator" className="hover:text-[#B58A3B]">Creator</Link>
-            <Link href="/metrics" className="hover:text-[#B58A3B]">Metrics</Link>
-          </div>
-          <p className="w-full text-[10px] text-[var(--muted)] sm:w-auto">© {new Date().getFullYear()} KuboFun · Starknet Mainnet</p>
-        </div>
-      </section>
     </div>
   );
 }
