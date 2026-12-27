@@ -266,7 +266,7 @@ export async function getStrkUsdSpotPrice(): Promise<SpotUsdPrice | null> {
             liquidity: Number.isFinite(liquidity) && liquidity > 0 ? liquidity : 0,
           };
         })
-        .filter((pair: any) => Number.isFinite(pair.price) && pair.price > 0)
+        .filter((pair: any) => Number.isFinite(pair.price) && pair.price > 0 && pair.liquidity > 0)
         .sort((a: any, b: any) => b.liquidity - a.liquidity);
 
       const price = candidates[0]?.price;
