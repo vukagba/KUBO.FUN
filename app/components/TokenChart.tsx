@@ -401,15 +401,20 @@ export default function TokenChart({
             <div className="relative">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#101A2A] px-4 py-2 text-[11px] text-slate-400">
                 <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-emerald-600/60" />Volume ({isKuboPool ? "USD" : "STRK"})</span>
-                <span>
-                  {activeCandle
-                    ? activeCandle.trades > 0
-                      ? `${formatRelativeTime(activeCandle.time)} · ${activeCandle.trades} trades`
-                      : "No swaps in this interval"
-                    : latestTradeTimestamp
-                      ? `Last swap ${formatRelativeTime(latestTradeTimestamp)}`
-                      : "No swaps recorded in this window"}
-                </span>
+                <div className="flex flex-wrap gap-3">
+                  <span>
+                    {latestTradeTimestamp
+                      ? `Last actual swap: ${formatRelativeTime(latestTradeTimestamp)}`
+                      : "No actual swaps recorded in this window"}
+                  </span>
+                  <span>
+                    {activeCandle
+                      ? activeCandle.trades > 0
+                        ? `${activeCandle.trades} trades in selected candle`
+                        : "No swaps in this interval"
+                      : "Move over a candle for its details"}
+                  </span>
+                </div>
               </div>
               <div ref={chartContainerRef} className="h-[440px] w-full" />
             </div>
