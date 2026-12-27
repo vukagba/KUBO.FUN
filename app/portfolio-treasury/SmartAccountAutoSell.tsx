@@ -31,6 +31,12 @@ function formatAmount(raw: string, decimals: number): string {
   const fraction = (value % scale).toString().padStart(decimals, "0").slice(0, 6).replace(/0+$/, "");
   return fraction ? whole.toLocaleString("en-US") + "." + fraction : whole.toLocaleString("en-US");
 }
+function intervalParts(seconds: number): { value: string; unit: string } {
+  if (seconds % 86400 === 0) return { value: String(seconds / 86400), unit: "days" };
+  if (seconds % 3600 === 0) return { value: String(seconds / 3600), unit: "hours" };
+  if (seconds % 60 === 0) return { value: String(seconds / 60), unit: "minutes" };
+  return { value: String(seconds), unit: "seconds" };
+}
 function formatInterval(seconds: number): string {
   if (seconds % 86400 === 0) return `${seconds / 86400} day${seconds === 86400 ? "" : "s"}`;
   if (seconds % 3600 === 0) return `${seconds / 3600} hour${seconds === 3600 ? "" : "s"}`;
@@ -60,6 +66,9 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
   const [intervalUnit, setIntervalUnit] = useState("minutes");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [editingIntervalRule, setEditingIntervalRule] = useState<string | null>(null);
+  const [editIntervalValue, setEditIntervalValue] = useState("1");
+  const [editIntervalUnit, setEditIntervalUnit] = useState("minutes");
   const automationEnabled = process.env.NEXT_PUBLIC_KUBOFUN_AUTO_TRADE_ENABLED === "true";
 
   const kubo = useMemo(() => tokens.find((token) => token.symbol.toUpperCase() === "KUBO"), [tokens]);
@@ -122,6 +131,24 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
       setMessage(action === "start" ? "Automatic selling started." : action === "pause" ? "Automatic selling paused." : "Automatic selling cancelled.");
       await load();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not update this rule."); }
+    finally { setBusy(false); }
+  }
+
+  async function saveInterval(id: string) {
+    setBusy(true); setMessage("");
+    try {
+      const seconds = Number(editIntervalValue) * (editIntervalUnit === "seconds" ? 1 : editIntervalUnit === "hours" ? 3600 : editIntervalUnit === "days" ? 86400 : 60);
+      if (!Number.isSafeInteger(seconds) || seconds < 60 || seconds > 2147483647) throw new Error("Choose an interval of at least 1 minute.");
+      const response = await fetch("/api/portfolio-treasury/auto-trade-rules", {
+        method: "PATCH", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id, action: "set_interval", intervalSeconds: seconds }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.error ?? "Could not change the interval.");
+      setEditingIntervalRule(null);
+      setMessage("The automatic sell interval has been updated.");
+      await load();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not change the interval."); }
     finally { setBusy(false); }
   }
 
@@ -189,7 +216,15 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
                 {rule.status === "paused" ? <button type="button" disabled={busy || !automationEnabled} onClick={() => void updateRule(rule.id, "start")} className="rounded-lg border px-3 py-1.5 text-xs disabled:opacity-40" style={{ borderColor: "var(--border)" }}>Start</button> : null}
                 {rule.status === "active" ? <button type="button" disabled={busy} onClick={() => void updateRule(rule.id, "pause")} className="rounded-lg border px-3 py-1.5 text-xs" style={{ borderColor: "var(--border)" }}>Pause</button> : null}
                 {!["completed","cancelled"].includes(rule.status) ? <button type="button" disabled={busy} onClick={() => void updateRule(rule.id, "cancel")} className="rounded-lg border px-3 py-1.5 text-xs" style={{ borderColor: "var(--border)" }}>Cancel</button> : null}
+                {!["completed","cancelled"].includes(rule.status) ? <button type="button" disabled={busy} onClick={() => { const parts = intervalParts(rule.interval_seconds); setEditIntervalValue(parts.value); setEditIntervalUnit(parts.unit); setEditingIntervalRule(editingIntervalRule === rule.id ? null : rule.id); }} className="rounded-lg border px-3 py-1.5 text-xs" style={{ borderColor: "var(--border)" }}>Change interval</button> : null}
               </div>
+              {editingIntervalRule === rule.id ? <div className="mt-3 flex flex-wrap items-center gap-2">
+                <input type="number" min="1" value={editIntervalValue} onChange={(event) => setEditIntervalValue(event.target.value)} className="w-24 rounded-lg border p-2 text-xs" style={{ background: "var(--surface)", color: "var(--foreground)", borderColor: "var(--border)" }} />
+                <select value={editIntervalUnit} onChange={(event) => setEditIntervalUnit(event.target.value)} className="rounded-lg border p-2 text-xs" style={{ background: "var(--surface)", color: "var(--foreground)", borderColor: "var(--border)" }}>
+                  <option value="seconds">Seconds</option><option value="minutes">Minutes</option><option value="hours">Hours</option><option value="days">Days</option>
+                </select>
+                <button type="button" disabled={busy} onClick={() => void saveInterval(rule.id)} className="rounded-lg border px-3 py-2 text-xs disabled:opacity-50" style={{ borderColor: "var(--border)" }}>Save interval</button>
+              </div> : null}
             </article>
           );
         })}
