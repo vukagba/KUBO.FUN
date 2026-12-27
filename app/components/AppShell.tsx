@@ -356,7 +356,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
 
         <main>{children}</main>
         <footer className="border-t border-[var(--border)] bg-[var(--surface)]/70 px-5 py-10 sm:px-8">
-          <div className="mx-auto grid w-full max-w-7xl grid-cols-2 gap-x-8 gap-y-9 lg:grid-cols-5">
+          <div className="mx-auto grid w-full max-w-7xl grid-cols-2 gap-x-8 gap-y-9 lg:grid-cols-4">
             <div className="col-span-2 lg:col-span-1">
               <Link href="/" className="inline-flex items-center gap-2 text-lg font-black tracking-tight text-[var(--foreground)]">
                 <BrandLogo width={38} height={38} className="h-9 w-9 object-contain" />
