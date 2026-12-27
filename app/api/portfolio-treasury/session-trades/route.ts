@@ -319,6 +319,9 @@ export async function POST(request: NextRequest) {
       (BigInt(strkBalanceResult[1] ?? "0") << 128n);
     const estimatedGas = BigInt(feeEstimate.suggestedMaxFee ?? feeEstimate.overall_fee);
     if (strkBalance < minStrkReserve! + estimatedGas) {
+      await admin.from("portfolio_trade_executions")
+        .update({ status: "failed", updated_at: new Date().toISOString() })
+        .eq("id", executionId);
       return NextResponse.json({
         error: "This child wallet needs more STRK to cover the estimated transaction fee and keep its configured reserve.",
         status: "waiting",
