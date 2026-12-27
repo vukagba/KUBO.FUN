@@ -226,9 +226,9 @@ export async function GET(request: Request) {
       throw new Error("KuboFun factory address is not configured.");
     }
 
-    const expectedExtensionAddress = normalizeAddress(
-      await getFactoryTwapExtension(factoryAddress),
-    );
+    const expectedExtensionAddress = requestedPositionId
+      ? null
+      : normalizeAddress(await getFactoryTwapExtension(factoryAddress));
 
     if (expectedExtensionAddress && BigInt(expectedExtensionAddress) === 0n) {
       throw new Error("KuboFun factory did not return a deployed TWAP extension.");
@@ -285,28 +285,36 @@ export async function GET(request: Request) {
       positionsLookupError = error;
     }
 
-    let extensionAddress = expectedExtensionAddress;
+    let extensionAddress: string;
     let sqrtRatio: number;
     if (pool) {
       extensionAddress = normalizeAddress(pool.pool_key.extension);
-      if (BigInt(extensionAddress) !== BigInt(expectedExtensionAddress)) {
+      if (
+        expectedExtensionAddress &&
+        BigInt(extensionAddress) !== BigInt(expectedExtensionAddress)
+      ) {
         throw new Error("The indexed KuboFun position does not match its factory extension.");
       }
       sqrtRatio = Number(BigInt(pool.pool_state.sqrt_ratio)) / Q128;
     } else {
       // Ekubo's positions API is an optional index. Read the exact factory
       // pool directly from Core when that index is unavailable or incomplete.
+      extensionAddress = expectedExtensionAddress ??
+        normalizeAddress(await getFactoryTwapExtension(factoryAddress));
+      if (BigInt(extensionAddress) === 0n) {
+        throw new Error("KuboFun factory did not return a deployed TWAP extension.");
+      }
       const onchainSqrtRatio = await getOnchainPoolSqrtRatio(
         tokenAddress,
         quoteAddress,
-        expectedExtensionAddress,
+        extensionAddress,
         network.rpcUrl,
         network.ekuboCore,
       );
       sqrtRatio = Number(onchainSqrtRatio) / Q128;
       pool = {
         id: requestedPositionId || null,
-        pool_key: { extension: expectedExtensionAddress },
+        pool_key: { extension: extensionAddress },
         pool_state: { sqrt_ratio: onchainSqrtRatio.toString() },
         liquidity: "0",
       };
