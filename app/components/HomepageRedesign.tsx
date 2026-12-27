@@ -307,6 +307,17 @@ export default function HomepageRedesign() {
   const totalVolume24h = statsComplete
     ? Object.values(poolStats).reduce((sum, stats) => sum + (stats?.volume24h ?? 0), 0)
     : null;
+  const totalTradeCountForCoverage = Object.values(poolStats).reduce(
+    (sum, stats) => sum + (stats?.tradeCount ?? 0),
+    0,
+  );
+  const totalValuedTradeCount = Object.values(poolStats).reduce(
+    (sum, stats) => sum + (stats ? stats.tradeCount * (stats.usdVolumeCoverage ?? 1) : 0),
+    0,
+  );
+  const totalVolumeCoverage = totalTradeCountForCoverage > 0
+    ? totalValuedTradeCount / totalTradeCountForCoverage
+    : 1;
   const indexedMarkets = Object.values(poolStats).filter((stats) => stats !== null).length;
 
   return (
@@ -486,7 +497,11 @@ export default function HomepageRedesign() {
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--muted)]">Factory volume · 24h</p>
             <p className="mt-2 text-3xl font-black tabular-nums text-[var(--foreground)]">{statsLoading ? "—" : totalVolume24h == null ? "Updating" : formatUsd(totalVolume24h)}</p>
-            <p className="mt-1 text-xs text-[var(--muted)]">USD volume from KuboFun pools</p>
+            <p className="mt-1 text-xs text-[var(--muted)]">
+              {totalVolumeCoverage < 1
+                ? `${Math.round(totalVolumeCoverage * 100)}% of indexed trades have USD values`
+                : "Complete USD valuation from KuboFun pools"}
+            </p>
           </div>
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--muted)]">Indexed factory pools</p>
