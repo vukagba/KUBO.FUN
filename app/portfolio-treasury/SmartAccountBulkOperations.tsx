@@ -281,6 +281,8 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
         throw new Error("Set a positive STRK reserve so each child wallet can still pay its network fee.");
       }
       const rows: PreparedTrade[] = [];
+      const emptyWalletResults: WalletResult[] = [];
+      let skippedEmptyWallets = 0;
       const missingCalls: Call[] = [];
       const missingKeys = new Set<string>();
 
@@ -295,6 +297,16 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
         const spendableBalance = isStrkInput
           ? balance > reserve ? balance - reserve : 0n
           : balance;
+        if (mode === "sell" && spendableBalance === 0n) {
+          skippedEmptyWallets += 1;
+          emptyWalletResults.push({
+            walletId: child.id,
+            address: child.address,
+            status: "empty",
+            message: `${labels[String(child.id)] || `Wallet ${child.id}`}: no ${inputToken.symbol} balance to sell`,
+          });
+          continue;
+        }
         const grossInput = mode === "buy"
           ? parseAmount(amounts[String(child.id)] ?? "", inputDecimals)
           : spendableBalance;
@@ -330,12 +342,15 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
 
       if (missingCalls.length) {
         setPendingPoolCalls(missingCalls);
+        setResults(emptyWalletResults);
         setMessage(`${missingCalls.length} wallet-specific Ekubo pool permission(s) need your approval. Approve them, then prepare the batch again.`);
         return;
       }
 
+      if (!rows.length) throw new Error("None of the selected wallets has a sellable balance for this token.");
+      setResults(emptyWalletResults);
       setPrepared(rows);
-      setMessage(`Review ready: ${rows.length} separate child-wallet trades. No trade has been submitted yet.`);
+      setMessage(`Review ready: ${rows.length} separate child-wallet trades${skippedEmptyWallets ? `; skipped ${skippedEmptyWallets} wallet(s) with no balance` : ""}. No trade has been submitted yet.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not prepare the bulk trade.");
     } finally {
@@ -402,12 +417,15 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
   async function executeBulkTrades() {
     setBusy(true);
     setMessage("");
-    setResults(prepared.map((item) => ({
+    setResults((current) => [
+      ...current.filter((item) => item.status === "empty"),
+      ...prepared.map((item) => ({
       walletId: item.wallet.id,
       address: item.wallet.address,
       status: "queued",
       message: "Waiting to execute",
-    })));
+    })),
+    ]);
     try {
       if (!account?.address || !prepared.length) throw new Error("Prepare a batch before execution.");
       const [whole, fraction = ""] = slippage.split(".");
