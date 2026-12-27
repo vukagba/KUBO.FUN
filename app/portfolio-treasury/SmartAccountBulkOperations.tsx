@@ -277,6 +277,9 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       const reserve = isStrkInput
         ? parseAmount(strkReserve, Math.max(0, Math.min(inputToken.decimals ?? 18, 36)))
         : 0n;
+      if (isStrkInput && reserve <= 0n) {
+        throw new Error("Set a positive STRK reserve so each child wallet can still pay its network fee.");
+      }
       const rows: PreparedTrade[] = [];
       const missingCalls: Call[] = [];
       const missingKeys = new Set<string>();
