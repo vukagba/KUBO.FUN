@@ -14,11 +14,13 @@ type ProfileRecord = {
   logo_url?: string | null;
 };
 
+const MAX_STARKNET_ADDRESS = 1n << 251n;
+
 function normalizeAddress(value: string): string | null {
   if (!/^0x[0-9a-f]{1,64}$/i.test(value)) return null;
   try {
     const numeric = BigInt(value);
-    if (numeric <= 0n) return null;
+    if (numeric <= 0n || numeric >= MAX_STARKNET_ADDRESS) return null;
     return `0x${numeric.toString(16)}`;
   } catch {
     return null;
