@@ -22,6 +22,7 @@ import {
 } from "@/lib/starknet/wallet-transactions";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
+import { parseAmount, parseSlippageBps } from "@/lib/portfolio-treasury/bulk-validation";
 
 type Token = {
   address: string;
@@ -70,15 +71,6 @@ type WalletResult = {
 };
 
 const MAX_U128 = (1n << 128n) - 1n;
-
-function parseAmount(value: string, decimals: number): bigint {
-  const trimmed = value.trim();
-  if (!/^\d+(\.\d*)?$/.test(trimmed)) throw new Error("Enter a valid amount.");
-  const [whole, fraction = ""] = trimmed.split(".");
-  if (fraction.length > decimals) throw new Error("Too many decimal places for this token.");
-  return BigInt(whole) * 10n ** BigInt(decimals) +
-    BigInt((fraction + "0".repeat(decimals)).slice(0, decimals) || "0");
-}
 
 function formatAmount(value: bigint, decimals: number): string {
   const scale = 10n ** BigInt(decimals);
@@ -267,10 +259,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
         throw new Error("Choose two different trade tokens.");
       }
       if (!selectedWallets.length) throw new Error("Select at least one child wallet.");
-      if (!/^\d{1,2}(\.\d{1,2})?$/.test(slippage)) throw new Error("Enter slippage between 0.5% and 49%.");
-      const [whole, fraction = ""] = slippage.split(".");
-      const slippageBps = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
-      if (slippageBps < 50n || slippageBps > 4900n) throw new Error("Slippage must be between 0.5% and 49%.");
+      const slippageBps = parseSlippageBps(slippage);
 
       const inputDecimals = Math.max(0, Math.min(inputToken.decimals ?? 18, 36));
       const outputDecimals = Math.max(0, Math.min(outputToken.decimals ?? 18, 36));
@@ -429,8 +418,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
     ]);
     try {
       if (!account?.address || !prepared.length) throw new Error("Prepare a batch before execution.");
-      const [whole, fraction = ""] = slippage.split(".");
-      const slippageBps = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
+      const slippageBps = parseSlippageBps(slippage);
       let cursor = 0;
       let unresolvedCount = 0;
       const worker = async () => {
