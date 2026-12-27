@@ -6,6 +6,7 @@ import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import SmartAccountBulkOperations from "./SmartAccountBulkOperations";
 import SmartAccountWalletBalances from "./SmartAccountWalletBalances";
 import SmartAccountGuide from "./SmartAccountGuide";
+import SmartAccountAutoSell from "./SmartAccountAutoSell";
 import { encodeRoutes, type Quote } from "./PortfolioActions";
 import type { Call } from "@starknet-io/types-js";
 import type { WalletWithStarknetFeatures } from "@starknet-io/get-starknet-wallet-standard/features";
@@ -904,6 +905,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
 
       {overview?.wallets.length ? (
         <SmartAccountBulkOperations wallets={overview.wallets} tokens={tokens} onConfirmed={refresh} />
+        <SmartAccountAutoSell wallets={overview.wallets} tokens={tokens} />
       ) : null}
 
       {message ? <p className="mt-4 break-words text-sm text-slate-300">{message}</p> : null}
