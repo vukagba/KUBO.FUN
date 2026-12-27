@@ -35,10 +35,6 @@ const STRK_TOKEN_ADDRESS = KUBO_CHAIN_CONFIG.mainnet.strk;
 const MAX_BATCH_RECIPIENTS = 50;
 const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
 
-function normalizeAddress(value: string) {
-  return `0x${BigInt(value).toString(16)}`;
-}
-
 function shortenAddress(value: string) {
   return value.length > 18 ? `${value.slice(0, 8)}…${value.slice(-6)}` : value;
 }
@@ -184,16 +180,19 @@ export default function AirdropPage() {
       if (total > available) {
         throw new Error(`Insufficient ${selectedToken.symbol} balance. Required: ${formatTokenAmount(total, selectedToken.decimals)}; available: ${formatTokenAmount(available, selectedToken.decimals)}.`);
       }
+      const reserve = parseTokenAmount(gasReserve, 18);
+      const currentStrk = availableStrk ?? available;
       if (selectedToken.address.toLowerCase() === STRK_TOKEN_ADDRESS.toLowerCase()) {
-        const reserve = parseTokenAmount(gasReserve, selectedToken.decimals);
         if (available - total < reserve) {
           throw new Error("Your STRK balance must cover the airdrop and the gas reserve.");
         }
+      } else if (currentStrk < reserve) {
+        throw new Error("Your main wallet does not have the required STRK gas reserve.");
       }
       setPreview(recipients);
       setStatuses(Object.fromEntries(recipients.map((recipient) => [recipient.address.toLowerCase(), "pending" as const])));
       setTokenBalance(available);
-      setStrkBalance(availableStrk);
+      setStrkBalance(currentStrk);
       setMessage(`Preview ready: ${recipients.length} recipients across ${Math.ceil(recipients.length / MAX_BATCH_RECIPIENTS)} transaction batch(es). No tokens have been sent.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not prepare the airdrop preview.");
@@ -258,11 +257,16 @@ export default function AirdropPage() {
       if (batchTotal > currentBalance) {
         throw new Error(`The available ${selectedToken.symbol} balance changed. Refresh the preview before continuing.`);
       }
+      const reserve = parseTokenAmount(gasReserve, 18);
+      const currentStrk = selectedToken.address.toLowerCase() === STRK_TOKEN_ADDRESS.toLowerCase()
+        ? currentBalance
+        : await readChildTokenBalance(account.address, STRK_TOKEN_ADDRESS);
       if (selectedToken.address.toLowerCase() === STRK_TOKEN_ADDRESS.toLowerCase()) {
-        const reserve = parseTokenAmount(gasReserve, selectedToken.decimals);
         if (currentBalance - batchTotal < reserve) {
           throw new Error("The current STRK balance no longer covers this batch and the gas reserve.");
         }
+      } else if (currentStrk < reserve) {
+        throw new Error("The current STRK balance is below your required gas reserve.");
       }
 
       const calls = batch.map((recipient) =>
@@ -347,20 +351,18 @@ export default function AirdropPage() {
             {selectedToken && <p className="mt-2 break-all font-mono text-[10px] text-slate-500">{selectedToken.address} · {selectedToken.decimals} decimals</p>}
           </div>
 
-          {selectedToken?.address.toLowerCase() === STRK_TOKEN_ADDRESS.toLowerCase() && (
-            <div className="mt-4">
-              <label className="mb-2 block text-xs font-semibold text-slate-400" htmlFor="airdrop-gas-reserve">STRK gas reserve</label>
-              <input
-                id="airdrop-gas-reserve"
-                value={gasReserve}
-                onChange={(event) => { setGasReserve(event.target.value); clearPreview(); }}
-                disabled={busy || Boolean(pendingHash)}
-                inputMode="decimal"
-                className="w-full rounded-xl border border-white/10 bg-[#0B1525] px-3 py-3 text-sm text-white outline-none focus:border-[#C7A45A]/60"
-              />
-              <p className="mt-1 text-[11px] text-slate-500">This amount stays in your wallet for network fees.</p>
-            </div>
-          )}
+          <div className="mt-4">
+            <label className="mb-2 block text-xs font-semibold text-slate-400" htmlFor="airdrop-gas-reserve">Minimum STRK gas reserve</label>
+            <input
+              id="airdrop-gas-reserve"
+              value={gasReserve}
+              onChange={(event) => { setGasReserve(event.target.value); clearPreview(); }}
+              disabled={busy || Boolean(pendingHash)}
+              inputMode="decimal"
+              className="w-full rounded-xl border border-white/10 bg-[#0B1525] px-3 py-3 text-sm text-white outline-none focus:border-[#C7A45A]/60"
+            />
+            <p className="mt-1 text-[11px] text-slate-500">Kept aside in STRK for network fees. This is your chosen reserve, not a fee estimate.</p>
+          </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
             <label className="text-xs font-semibold text-slate-400" htmlFor="airdrop-csv">2. Add recipients (CSV)</label>
