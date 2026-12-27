@@ -91,9 +91,9 @@ Deno.serve(async (req: Request) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  const appUrl = (Deno.env.get("KUBOFUN_APP_URL") ?? "").replace(/\/$/, "");
-  const rpcUrl = Deno.env.get("KUBOFUN_STARKNET_RPC_URL") ?? "";
-  const strkToken = Deno.env.get("KUBOFUN_STRK_TOKEN_ADDRESS") ?? "";
+  const appUrl = (Deno.env.get("KUBOFUN_APP_URL") ?? "https://kubo-fun.vercel.app").replace(/\/$/, "");
+  const rpcUrl = Deno.env.get("KUBOFUN_STARKNET_RPC_URL") ?? "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
+  const strkToken = Deno.env.get("KUBOFUN_STRK_TOKEN_ADDRESS") ?? "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
   if (!supabaseUrl || !serviceKey || !appUrl || !rpcUrl || !strkToken) {
     return Response.json({ error: "Automation worker configuration is incomplete." }, { status: 503 });
   }
