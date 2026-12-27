@@ -38,7 +38,14 @@ export async function GET(request: NextRequest) {
       .gt("expires_at", new Date().toISOString()).not("account_address", "is", null),
   ]);
   if (error || sessionError) return NextResponse.json({ error: "Could not load automatic trade settings." }, { status: 503 });
-  return NextResponse.json({ rules: data ?? [], sessions: sessions ?? [] }, { headers: { "Cache-Control": "no-store" } });
+  const ruleIds = (data ?? []).map((rule) => rule.id);
+  const { data: runs, error: runsError } = ruleIds.length
+    ? await admin.from("portfolio_auto_trade_runs")
+        .select("id, rule_id, scheduled_for, status, requested_amount_raw, actual_sold_raw, transaction_hash, error_message, created_at, updated_at")
+        .in("rule_id", ruleIds).order("created_at", { ascending: false }).limit(100)
+    : { data: [], error: null };
+  if (runsError) return NextResponse.json({ error: "Could not load automatic trade history." }, { status: 503 });
+  return NextResponse.json({ rules: data ?? [], sessions: sessions ?? [], runs: runs ?? [] }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: NextRequest) {
