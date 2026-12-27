@@ -94,9 +94,9 @@ export default function SmartAccountWalletBalances({ wallets }: { wallets: Walle
                     {read?.kubo.error ?? (read?.kubo.value ?? (read?.loading ? "Loading…" : "Not loaded"))}
                   </p>
                 </div>
-                <div className="rounded-lg bg-[#0B1525] p-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">STRK · transaction fees</p>
-                  <p className="mt-1 text-base font-bold text-white tabular-nums">
+                <div className="rounded-lg border p-3" style={{ background: "var(--surface)", borderColor: "var(--border)" }}>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "var(--muted)" }}>STRK · transaction fees</p>
+                  <p className="mt-1 text-base font-bold tabular-nums">
                     {read?.strk.error ?? (read?.strk.value ?? (read?.loading ? "Loading…" : "Not loaded"))}
                   </p>
                 </div>
