@@ -597,8 +597,8 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       </div>
 
       <div className="mt-5 flex flex-wrap gap-2">
-        <button className={mode === "buy" ? buttonClass : "rounded-xl border border-[var(--border)] px-4 py-3 text-sm text-[var(--foreground)]"} disabled={busy} onClick={() => { setMode("buy"); setPrepared([]); }}>Bulk Buy</button>
-        <button className={mode === "sell" ? buttonClass : "rounded-xl border border-[var(--border)] px-4 py-3 text-sm text-[var(--foreground)]"} disabled={busy} onClick={() => { setMode("sell"); setPrepared([]); }}>Bulk Sell</button>
+        <button className={mode === "buy" ? buttonClass : "rounded-xl border border-[var(--border)] px-4 py-3 text-sm text-[var(--foreground)]"} disabled={busy} onClick={() => { if (mode !== "buy") { setInputAddress(outputAddress); setOutputAddress(inputAddress); } setMode("buy"); setPrepared([]); setPendingPermissionCalls([]); }}>Buy</button>
+        <button className={mode === "sell" ? buttonClass : "rounded-xl border border-[var(--border)] px-4 py-3 text-sm text-[var(--foreground)]"} disabled={busy} onClick={() => { if (mode !== "sell") { setInputAddress(outputAddress); setOutputAddress(inputAddress); } setMode("sell"); setPrepared([]); setPendingPermissionCalls([]); }}>Sell</button>
         <button className={mode === "sweep" ? buttonClass : "rounded-xl border border-[var(--border)] px-4 py-3 text-sm text-[var(--foreground)]"} disabled={busy} onClick={() => { setMode("sweep"); setPrepared([]); }}>Wallet Sweep</button>
       </div>
 
