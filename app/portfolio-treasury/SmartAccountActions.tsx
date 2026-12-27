@@ -904,8 +904,10 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       ) : null}
 
       {overview?.wallets.length ? (
-        <SmartAccountBulkOperations wallets={overview.wallets} tokens={tokens} onConfirmed={refresh} />
-        <SmartAccountAutoSell wallets={overview.wallets} tokens={tokens} />
+        <>
+          <SmartAccountBulkOperations wallets={overview.wallets} tokens={tokens} onConfirmed={refresh} />
+          <SmartAccountAutoSell wallets={overview.wallets} tokens={tokens} />
+        </>
       ) : null}
 
       {message ? <p className="mt-4 break-words text-sm text-slate-300">{message}</p> : null}
