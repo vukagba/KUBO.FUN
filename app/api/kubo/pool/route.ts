@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { RpcProvider } from "starknet";
 import { cacheLife } from "next/cache";
 import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { getFactoryTwapExtension } from "@/lib/kubo/pool-cache";
@@ -91,6 +92,39 @@ async function getOptionalJson(url: string, stage: string): Promise<any | null> 
   } catch {
     return null;
   }
+}
+
+
+
+async function getOnchainPoolSqrtRatio(
+  tokenAddress: string,
+  quoteAddress: string,
+  extensionAddress: string,
+  rpcUrl: string,
+  coreAddress: string,
+): Promise<bigint> {
+  const provider = new RpcProvider({ nodeUrl: rpcUrl, baseFetch: rpcFetch });
+  const result = await provider.callContract({
+    contractAddress: coreAddress,
+    entrypoint: "get_pool_price",
+    calldata: [
+      tokenAddress,
+      quoteAddress,
+      KUBO_POOL_FEE_1_PERCENT.toString(),
+      "1",
+      extensionAddress,
+    ],
+  }, "latest");
+
+  if (!Array.isArray(result) || result.length < 4) {
+    throw new Error("Ekubo Core returned an invalid pool price response.");
+  }
+
+  const sqrtRatio = BigInt(result[0]) + (BigInt(result[1]) << 128n);
+  if (sqrtRatio <= 0n) {
+    throw new Error("The exact KuboFun pool is not initialized on-chain.");
+  }
+  return sqrtRatio;
 }
 
 function getUsdPrice(prices: Record<string, unknown>, address: string) {
@@ -192,9 +226,9 @@ export async function GET(request: Request) {
       throw new Error("KuboFun factory address is not configured.");
     }
 
-    const expectedExtensionAddress = requestedPositionId
-      ? null
-      : normalizeAddress(await getFactoryTwapExtension(factoryAddress));
+    const expectedExtensionAddress = normalizeAddress(
+      await getFactoryTwapExtension(factoryAddress),
+    );
 
     if (expectedExtensionAddress && BigInt(expectedExtensionAddress) === 0n) {
       throw new Error("KuboFun factory did not return a deployed TWAP extension.");
@@ -219,53 +253,70 @@ export async function GET(request: Request) {
     );
     positionsUrl.searchParams.set("coreAddress", network.ekuboCore);
 
-    const positionsResponse = await getJson(
-      positionsUrl.toString(),
-      "Ekubo KuboFun pool lookup",
-    );
-
-    const matchingPositions = (Array.isArray(positionsResponse.data)
-      ? positionsResponse.data
-      : []
-    ).filter((position: any) => {
-      const state = position.pool_state;
-      const matchesPosition = !requestedPositionId ||
-        BigInt(position.id) === BigInt(requestedPositionId);
-      return (
-        matchesPosition &&
-        isKuboPoolKey(
-          position.pool_key,
-          tokenAddress,
-          quoteAddress,
-          expectedExtensionAddress,
-        ) &&
-        state?.sqrt_ratio &&
-        BigInt(state.sqrt_ratio) > 0n &&
-        BigInt(position.liquidity ?? state.liquidity ?? "0") > 0n
+    let pool: any = null;
+    let positionsLookupError: unknown = null;
+    try {
+      const positionsResponse = await getJson(
+        positionsUrl.toString(),
+        "Ekubo KuboFun pool lookup",
       );
-    });
-
-    if (matchingPositions.length === 0) {
-      return Response.json(
-        {
-          success: false,
-          error:
-            "The KuboFun 1% Ekubo pool has not been indexed for this token and quote asset.",
-        },
-        { status: 404 },
-      );
+      const matchingPositions = (Array.isArray(positionsResponse.data)
+        ? positionsResponse.data
+        : []
+      ).filter((position: any) => {
+        const state = position.pool_state;
+        const matchesPosition = !requestedPositionId ||
+          BigInt(position.id) === BigInt(requestedPositionId);
+        return (
+          matchesPosition &&
+          isKuboPoolKey(
+            position.pool_key,
+            tokenAddress,
+            quoteAddress,
+            expectedExtensionAddress,
+          ) &&
+          state?.sqrt_ratio &&
+          BigInt(state.sqrt_ratio) > 0n &&
+          BigInt(position.liquidity ?? state.liquidity ?? "0") > 0n
+        );
+      });
+      pool = matchingPositions[0] ?? null;
+    } catch (error) {
+      positionsLookupError = error;
     }
 
-    const pool = matchingPositions[0];
-    const extensionAddress = normalizeAddress(pool.pool_key.extension);
-    if (
-      expectedExtensionAddress &&
-      BigInt(extensionAddress) !== BigInt(expectedExtensionAddress)
-    ) {
-      throw new Error("The indexed KuboFun position does not match its factory extension.");
+    let extensionAddress = expectedExtensionAddress;
+    let sqrtRatio: number;
+    if (pool) {
+      extensionAddress = normalizeAddress(pool.pool_key.extension);
+      if (BigInt(extensionAddress) !== BigInt(expectedExtensionAddress)) {
+        throw new Error("The indexed KuboFun position does not match its factory extension.");
+      }
+      sqrtRatio = Number(BigInt(pool.pool_state.sqrt_ratio)) / Q128;
+    } else {
+      // Ekubo's positions API is an optional index. Read the exact factory
+      // pool directly from Core when that index is unavailable or incomplete.
+      const onchainSqrtRatio = await getOnchainPoolSqrtRatio(
+        tokenAddress,
+        quoteAddress,
+        expectedExtensionAddress,
+        network.rpcUrl,
+        network.ekuboCore,
+      );
+      sqrtRatio = Number(onchainSqrtRatio) / Q128;
+      pool = {
+        id: requestedPositionId || null,
+        pool_key: { extension: expectedExtensionAddress },
+        pool_state: { sqrt_ratio: onchainSqrtRatio.toString() },
+        liquidity: "0",
+      };
     }
-    const sqrtRatio =
-      Number(BigInt(pool.pool_state.sqrt_ratio)) / Q128;
+
+    if (!Number.isFinite(sqrtRatio) || sqrtRatio <= 0) {
+      throw positionsLookupError instanceof Error
+        ? positionsLookupError
+        : new Error("The exact KuboFun pool returned an invalid square-root price.");
+    }
 
     if (searchParams.get("summary") === "1") {
       const prices = await getOptionalJson(
