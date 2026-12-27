@@ -196,8 +196,8 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
       <button type="button" onClick={() => void createRule()} disabled={busy || !wallets.length || !tokens.length} className="mt-3 rounded-lg border px-4 py-2 text-xs font-bold disabled:opacity-50" style={{ background: "var(--accent)", borderColor: "var(--accent)", color: "#101A2A" }}>
         {busy ? "Saving…" : "Save selling plan"}
       </button>
-      {!automationEnabled ? <p className="mt-2 rounded-lg border p-3 text-xs leading-5" style={{ color: "var(--muted)", borderColor: "var(--border)" }}>Automatic selling is not available right now. Your saved plan will stay paused and no sales will happen.</p> : null}
-      {selectedWallet ? <p className="mt-2 text-xs" style={{ color: "var(--muted)" }}>Trading access: {sessions.some((item) => item.account_address.toLowerCase() === selectedWallet.address.toLowerCase()) ? "Approved" : "Not approved for this wallet yet"}.</p> : null}
+      {!automationEnabled ? <p className="mt-2 rounded-lg border p-3 text-xs leading-5" style={{ color: "var(--muted)", borderColor: "var(--border)" }}>Automatic selling is currently unavailable. Your plan will remain paused; no sales will be made.</p> : null}
+      {selectedWallet ? <p className="mt-2 text-xs" style={{ color: "var(--muted)" }}>Wallet setup: {sessions.some((item) => item.account_address.toLowerCase() === selectedWallet.address.toLowerCase()) ? "Approved" : "Needs one-time approval"}.</p> : null}
       {selectedWallet && !sessions.some((item) => item.account_address.toLowerCase() === selectedWallet.address.toLowerCase()) ? <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>Choose “Set up trading access” above and approve the request in your wallet.</p> : null}
       {message ? <p className="mt-3 text-xs" style={{ color: "var(--muted)" }}>{message}</p> : null}
 
