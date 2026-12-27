@@ -16,6 +16,7 @@ const FELT_LIMIT = 1n << 251n;
 const U128_MAX = (1n << 128n) - 1n;
 const MAX_ROUTE_FELTS = 2_048;
 const MAX_DEADLINE_SECONDS = 5 * 60;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function normalizeAddress(value: unknown): string | null {
   if (typeof value !== "string" || !/^0x[0-9a-fA-F]{1,64}$/.test(value)) return null;
@@ -104,6 +105,9 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const requestId = parseRequestId(body?.requestId);
+    const autoTradeRunId = typeof body?.autoTradeRunId === "string" && UUID_PATTERN.test(body.autoTradeRunId)
+      ? body.autoTradeRunId
+      : null;
     const ownerAddress = normalizeAddress(body?.ownerAddress);
     const accountAddress = normalizeAddress(body?.accountAddress);
     const inputToken = normalizeAddress(body?.inputToken);
@@ -121,7 +125,8 @@ export async function POST(request: NextRequest) {
       !grossInput || !minOutput || minStrkReserve === null || inputToken === outputToken ||
       !Number.isSafeInteger(deadline) || deadline <= 0 ||
       !routeCalldata || routeCalldata.length < 1 ||
-      routeCalldata.length > MAX_ROUTE_FELTS || routeCalldata.some((item: string | null) => item === null)
+      routeCalldata.length > MAX_ROUTE_FELTS || routeCalldata.some((item: string | null) => item === null) ||
+      (internalWorkerRequest && !autoTradeRunId)
     ) {
       return NextResponse.json({ error: "The trade request contains invalid fields." }, { status: 400 });
     }
@@ -185,6 +190,29 @@ export async function POST(request: NextRequest) {
     if (sessionError) throw sessionError;
     if (!session || normalizeAddress(session.owner_address) !== ownerAddress) {
       return NextResponse.json({ error: "No active automated session is authorized for this child account." }, { status: 409 });
+    }
+
+    if (internalWorkerRequest && autoTradeRunId) {
+      const { data: autoRun } = await admin.from("portfolio_auto_trade_runs")
+        .select("id, rule_id")
+        .eq("id", autoTradeRunId)
+        .eq("request_id", requestId)
+        .eq("status", "processing")
+        .maybeSingle();
+      if (!autoRun) {
+        return NextResponse.json({ status: "not_submitted", error: "This scheduled sale is no longer pending. No trade was sent." }, { status: 409 });
+      }
+      const { data: autoRule } = await admin.from("portfolio_auto_trade_rules")
+        .select("id")
+        .eq("id", autoRun.rule_id)
+        .eq("user_id", userId)
+        .eq("session_key_id", session.id)
+        .eq("account_address", accountAddress)
+        .eq("status", "active")
+        .maybeSingle();
+      if (!autoRule) {
+        return NextResponse.json({ status: "not_submitted", error: "The automatic sell rule was paused or cancelled. No trade was sent." }, { status: 409 });
+      }
     }
 
     const expectedClassHash = normalizeFelt(process.env.KUBOFUN_CHILD_ACCOUNT_CLASS_HASH);
@@ -328,6 +356,35 @@ export async function POST(request: NextRequest) {
         requiredStrkRaw: (minStrkReserve! + estimatedGas).toString(),
         availableStrkRaw: strkBalance.toString(),
       }, { status: 409 });
+    }
+
+    if (internalWorkerRequest && autoTradeRunId) {
+      const { data: autoRun } = await admin.from("portfolio_auto_trade_runs")
+        .select("id, rule_id")
+        .eq("id", autoTradeRunId)
+        .eq("request_id", requestId)
+        .eq("status", "processing")
+        .maybeSingle();
+      if (!autoRun) {
+        await admin.from("portfolio_trade_executions")
+          .update({ status: "failed", updated_at: new Date().toISOString() })
+          .eq("id", executionId);
+        return NextResponse.json({ status: "not_submitted", error: "This scheduled sale is no longer pending. No trade was sent." }, { status: 409 });
+      }
+      const { data: autoRule } = await admin.from("portfolio_auto_trade_rules")
+        .select("id")
+        .eq("id", autoRun.rule_id)
+        .eq("user_id", userId)
+        .eq("session_key_id", session.id)
+        .eq("account_address", accountAddress)
+        .eq("status", "active")
+        .maybeSingle();
+      if (!autoRule) {
+        await admin.from("portfolio_trade_executions")
+          .update({ status: "failed", updated_at: new Date().toISOString() })
+          .eq("id", executionId);
+        return NextResponse.json({ status: "not_submitted", error: "The automatic sell rule was paused or cancelled. No trade was sent." }, { status: 409 });
+      }
     }
 
     submissionStarted = true;
