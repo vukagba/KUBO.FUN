@@ -371,11 +371,11 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
     setBusy(true);
     setMessage("");
     setResults([]);
+    let included: SmartAccountWallet[] = [];
     try {
       if (!wallet || !account?.address || !sweepToken) throw new Error("Connect your master wallet and choose a token to sweep.");
       if (!selectedWallets.length) throw new Error("Select at least one child wallet.");
       const calls: Call[] = [];
-      const included: SmartAccountWallet[] = [];
       for (const child of selectedWallets) {
         const balance = await readChildTokenBalance(child.address, sweepToken.address);
         if (balance > 0n) {
@@ -388,14 +388,29 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       setResults(included.map((child) => ({
         walletId: child.id,
         address: child.address,
-        status: "swept",
-        message: `${labels[String(child.id)] || `Wallet ${child.id}`}: ${sweepToken.symbol} sweep included in the master-wallet transaction`,
+        status: "queued",
+        message: "Sweep transaction submitted; waiting for confirmation",
         transactionHash: hash,
       })));
       await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl }), hash);
+      setResults(included.map((child) => ({
+        walletId: child.id,
+        address: child.address,
+        status: "swept",
+        message: `${labels[String(child.id)] || `Wallet ${child.id}`}: ${sweepToken.symbol} returned to the master wallet`,
+        transactionHash: hash,
+      })));
       setMessage(`${sweepToken.symbol} was swept from ${included.length} child wallet(s) to your connected master wallet in one confirmed transaction.`);
       onConfirmed();
     } catch (error) {
+      if (included.length) {
+        setResults(included.map((child) => ({
+          walletId: child.id,
+          address: child.address,
+          status: "failed",
+          message: error instanceof Error ? error.message : "Sweep transaction failed",
+        })));
+      }
       setMessage(error instanceof Error ? error.message : "Wallet sweep failed.");
     } finally {
       setBusy(false);
