@@ -460,9 +460,10 @@ export async function GET(request: NextRequest) {
         const stateRows = await stateResponse.json();
         const state = Array.isArray(stateRows) ? stateRows[0] : null;
         indexerLastSuccessAt = state?.last_success_at ?? null;
-        indexerLastScannedBlock = Number.isFinite(Number(state?.last_scanned_block))
-          ? Number(state.last_scanned_block)
-          : null;
+        indexerLastScannedBlock = state?.last_scanned_block != null &&
+          Number.isFinite(Number(state.last_scanned_block))
+            ? Number(state.last_scanned_block)
+            : null;
         indexerLastErrorPresent = Boolean(state?.last_error);
       }
     } catch {
