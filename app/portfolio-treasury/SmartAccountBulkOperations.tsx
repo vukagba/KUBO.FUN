@@ -432,6 +432,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       const [whole, fraction = ""] = slippage.split(".");
       const slippageBps = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
       let cursor = 0;
+      let unresolvedCount = 0;
       const worker = async () => {
         while (cursor < prepared.length) {
           const index = cursor++;
@@ -443,6 +444,8 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
             status: "queued" as const,
             message: "Refreshing quote and submitting from this child account",
           });
+          let tradeUnresolved = false;
+          let pendingHash: string | undefined;
           try {
             const fee = item.grossInput * 50n / 10000n;
             const freshQuote = await fetchQuote(inputToken!.address, outputToken!.address, item.grossInput - fee);
@@ -477,22 +480,41 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
               }),
             });
             const data = await response.json();
-            if (!response.ok || data.status !== "confirmed" || !data.transactionHash) {
-              throw new Error(data?.error || "The child-wallet trade did not confirm.");
+            if (data?.transactionHash) pendingHash = data.transactionHash as string;
+            let finalStatus = data?.status as string | undefined;
+            if (finalStatus !== "confirmed") {
+              tradeUnresolved = finalStatus === "processing" || finalStatus === "submitted" || response.status >= 500;
+              for (let attempt = 0; attempt < 15 && finalStatus !== "confirmed"; attempt += 1) {
+                const statusResponse = await fetch("/api/portfolio-treasury/session-trades/status?requestId=" + encodeURIComponent(item.requestId), { cache: "no-store" });
+                if (!statusResponse.ok) {
+                  if (statusResponse.status === 404) throw new Error("The trade request was not recorded; prepare the trade again.");
+                  tradeUnresolved = true;
+                  break;
+                }
+                const statusData = await statusResponse.json();
+                finalStatus = statusData.status as string;
+                if (statusData.transactionHash) pendingHash = statusData.transactionHash as string;
+                if (finalStatus === "confirmed") break;
+                if (finalStatus === "failed" || finalStatus === "reverted") { tradeUnresolved = false; throw new Error("The child-wallet trade " + finalStatus + ". Prepare a fresh quote before retrying."); }
+                tradeUnresolved = true;
+                await new Promise((resolve) => setTimeout(resolve, 2000));
+              }
             }
-            updateResult({
-              walletId: item.wallet.id,
-              address: item.wallet.address,
-              status: "confirmed" as const,
-              message: `${label}: trade confirmed`,
-              transactionHash: data.transactionHash,
-            });
+            if (finalStatus !== "confirmed" || !pendingHash) {
+              tradeUnresolved = true;
+              unresolvedCount += 1;
+              updateResult({ walletId: item.wallet.id, address: item.wallet.address, status: "queued", message: label + ": status is still being reconciled. Do not resubmit yet.", transactionHash: pendingHash });
+              return;
+            }
+            updateResult({ walletId: item.wallet.id, address: item.wallet.address, status: "confirmed" as const, message: label + ": trade confirmed", transactionHash: pendingHash });
           } catch (error) {
+            if (tradeUnresolved) unresolvedCount += 1;
             updateResult({
               walletId: item.wallet.id,
               address: item.wallet.address,
-              status: "failed" as const,
+              status: tradeUnresolved ? "queued" as const : "failed" as const,
               message: error instanceof Error ? error.message : "Trade failed",
+              ...(pendingHash ? { transactionHash: pendingHash } : {}),
             });
           }
         }
