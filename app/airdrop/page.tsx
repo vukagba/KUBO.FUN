@@ -123,7 +123,15 @@ export default function AirdropPage() {
         setTokenAddress(options.find((token) => token.symbol.toUpperCase() === "KUBO")?.address ?? options[0]?.address ?? "");
       })
       .catch((error) => {
-        if (active) setTokenError(error instanceof Error ? error.message : "Token list unavailable.");
+        if (active) {
+          setTokenError(error instanceof Error ? error.message : "Token list unavailable.");
+          const fallbackTokens: Token[] = [
+            { address: KUBO_TOKEN_ADDRESS, name: "KuboFun", symbol: "KUBO", decimals: 18, logo_url: "/kubofun-logo-transparent.png" },
+            { address: STRK_TOKEN_ADDRESS, name: "Starknet", symbol: "STRK", decimals: 18, logo_url: "https://imagedelivery.net/0xPAQaDtnQhBs8IzYRIlNg/1b126320-367c-48ed-cf5a-ba7580e49600/logo" },
+          ];
+          setTokens(fallbackTokens);
+          setTokenAddress(KUBO_TOKEN_ADDRESS);
+        }
       })
       .finally(() => {
         if (active) setTokenLoading(false);
