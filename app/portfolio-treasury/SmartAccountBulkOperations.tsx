@@ -493,30 +493,31 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       </div>
 
       {mode !== "sweep" ? (
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <label className="text-xs font-semibold text-slate-400">Sell / spend token
-            <select className={fieldClass} value={inputAddress} disabled={busy} onChange={(event) => { setInputAddress(event.target.value); setPrepared([]); }}>
-              {tokens.map((token) => <option key={token.address} value={token.address}>{token.symbol} · {token.name}</option>)}
-            </select>
-          </label>
-          <label className="text-xs font-semibold text-slate-400">Buy / receive token
-            <select className={fieldClass} value={outputAddress} disabled={busy} onChange={(event) => { setOutputAddress(event.target.value); setPrepared([]); }}>
-              {tokens.filter((token) => token.address.toLowerCase() !== inputAddress.toLowerCase()).map((token) => <option key={token.address} value={token.address}>{token.symbol} · {token.name}</option>)}
-            </select>
-          </label>
-          <label className="text-xs font-semibold text-slate-400">Slippage tolerance (%)
-            <input className={fieldClass} value={slippage} disabled={busy} inputMode="decimal" onChange={(event) => { setSlippage(event.target.value); setPrepared([]); }} />
-          </label>
-          {inputToken?.address.toLowerCase() === KUBO_CHAIN_CONFIG.mainnet.strk.toLowerCase() && (
-            <label className="text-xs font-semibold text-slate-400">STRK fee reserve per wallet
-              <input className={fieldClass} value={strkReserve} disabled={busy} inputMode="decimal" placeholder="Amount to leave for gas" onChange={(event) => { setStrkReserve(event.target.value); setPrepared([]); }} />
+        <>
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <label className="text-xs font-semibold text-slate-400">Sell / spend token
+              <select className={fieldClass} value={inputAddress} disabled={busy} onChange={(event) => { setInputAddress(event.target.value); setPrepared([]); }}>
+                {tokens.map((token) => <option key={token.address} value={token.address}>{token.symbol} · {token.name}</option>)}
+              </select>
             </label>
+            <label className="text-xs font-semibold text-slate-400">Buy / receive token
+              <select className={fieldClass} value={outputAddress} disabled={busy} onChange={(event) => { setOutputAddress(event.target.value); setPrepared([]); }}>
+                {tokens.filter((token) => token.address.toLowerCase() !== inputAddress.toLowerCase()).map((token) => <option key={token.address} value={token.address}>{token.symbol} · {token.name}</option>)}
+              </select>
+            </label>
+            <label className="text-xs font-semibold text-slate-400">Slippage tolerance (%)
+              <input className={fieldClass} value={slippage} disabled={busy} inputMode="decimal" onChange={(event) => { setSlippage(event.target.value); setPrepared([]); }} />
+            </label>
+            {inputToken?.address.toLowerCase() === KUBO_CHAIN_CONFIG.mainnet.strk.toLowerCase() && (
+              <label className="text-xs font-semibold text-slate-400">STRK fee reserve per wallet
+                <input className={fieldClass} value={strkReserve} disabled={busy} inputMode="decimal" placeholder="Amount to leave for gas" onChange={(event) => { setStrkReserve(event.target.value); setPrepared([]); }} />
+              </label>
+            )}
+          </div>
+          {inputToken?.address.toLowerCase() !== KUBO_CHAIN_CONFIG.mainnet.strk.toLowerCase() && (
+            <p className="mt-2 text-[11px] leading-5 text-amber-200">Each child account also needs enough STRK to pay its own network fee. The trade amount below does not include that fee balance.</p>
           )}
-        </div>
-      ) : null}
-      {mode !== "sweep" && inputToken?.address.toLowerCase() !== KUBO_CHAIN_CONFIG.mainnet.strk.toLowerCase() && (
-        <p className="mt-2 text-[11px] leading-5 text-amber-200">Each child account also needs enough STRK to pay its own network fee. The trade amount below does not include that fee balance.</p>
-      )}
+        </>
       ) : (
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className="text-xs font-semibold text-slate-400">Asset to sweep to master wallet
