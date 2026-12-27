@@ -29,13 +29,6 @@ function normalizeAddress(value: string) {
 }
 
 
-function formatUnits(raw: bigint, decimals: number): string {
-  const scale = 10n ** BigInt(decimals);
-  const whole = raw / scale;
-  const fraction = (raw % scale).toString().padStart(decimals, "0").replace(/0+$/, "");
-  return fraction ? `${whole}.${fraction}` : whole.toString();
-}
-
 function toTimestamp(value: string | number): number {
   if (typeof value === "number") {
     return Number.isFinite(value) && value > 0
