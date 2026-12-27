@@ -436,8 +436,17 @@ export async function GET(request: Request) {
           quoteUsdPriceSource = fallbackPrice.source;
         }
       }
+      let quoteUsdPriceStale = false;
       if (!quoteUsdPrice) {
-        throw new Error(`${quoteSymbol}/USD price is unavailable from all configured market sources.`);
+        const cachedPrice = await getRecentCachedQuoteUsdPrice(tokenAddress, quoteAddress);
+        if (cachedPrice) {
+          quoteUsdPrice = cachedPrice.price;
+          quoteUsdPriceSource = "supabase-last-good";
+          quoteUsdPriceStale = true;
+        }
+      }
+      if (!quoteUsdPrice) {
+        throw new Error(`${quoteSymbol}/USD price is unavailable from all live and recent cached sources.`);
       }
 
       const end = Math.floor(Date.now() / 1000);
@@ -446,6 +455,9 @@ export async function GET(request: Request) {
       const currentPrice = currentPriceQuote * quoteUsdPrice;
       if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
         throw new Error("Ekubo returned an invalid current token price.");
+      }
+      if (!quoteUsdPriceStale) {
+        await persistLastGoodPoolPrice(tokenAddress, quoteAddress, currentPrice, quoteUsdPrice);
       }
 
       // Trade activity comes from our verified on-chain indexer, not the
@@ -578,6 +590,7 @@ export async function GET(request: Request) {
         currentPriceQuote,
         quoteUsdPrice,
         quoteUsdPriceSource,
+        quoteUsdPriceStale,
         priceCurrency: "USD",
         liquidityUsd: null,
         volume24h: buyVolume24h + sellVolume24h,
@@ -631,14 +644,26 @@ export async function GET(request: Request) {
         quoteUsdPriceSource = fallbackPrice.source;
       }
     }
+    let quoteUsdPriceStale = false;
     if (!quoteUsdPrice) {
-      throw new Error(quoteSymbol + "/USD price is unavailable from all configured market sources.");
+      const cachedPrice = await getRecentCachedQuoteUsdPrice(tokenAddress, quoteAddress);
+      if (cachedPrice) {
+        quoteUsdPrice = cachedPrice.price;
+        quoteUsdPriceSource = "supabase-last-good";
+        quoteUsdPriceStale = true;
+      }
+    }
+    if (!quoteUsdPrice) {
+      throw new Error(quoteSymbol + "/USD price is unavailable from all live and recent cached sources.");
     }
 
     const priceScale = 10 ** (tokenDecimals - quoteDecimals) * quoteUsdPrice;
     const currentPrice = sqrtRatio * sqrtRatio * priceScale;
     if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
       throw new Error("The exact KuboFun pool returned an invalid current token price.");
+    }
+    if (!quoteUsdPriceStale) {
+      await persistLastGoodPoolPrice(tokenAddress, quoteAddress, currentPrice, quoteUsdPrice);
     }
 
     type PoolCandle = {
