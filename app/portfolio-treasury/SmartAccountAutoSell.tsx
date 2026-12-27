@@ -31,6 +31,12 @@ function formatAmount(raw: string, decimals: number): string {
   const fraction = (value % scale).toString().padStart(decimals, "0").slice(0, 6).replace(/0+$/, "");
   return fraction ? whole.toLocaleString("en-US") + "." + fraction : whole.toLocaleString("en-US");
 }
+function formatInterval(seconds: number): string {
+  if (seconds % 86400 === 0) return `${seconds / 86400} day${seconds === 86400 ? "" : "s"}`;
+  if (seconds % 3600 === 0) return `${seconds / 3600} hour${seconds === 3600 ? "" : "s"}`;
+  if (seconds % 60 === 0) return `${seconds / 60} minute${seconds === 60 ? "" : "s"}`;
+  return `${seconds} seconds`;
+}
 function statusLabel(status: string): string {
   if (status === "queued" || status === "processing" || status === "submitted" || status === "uncertain" || status === "waiting") return "Waiting";
   if (status === "successful" || status === "completed") return "Successful";
@@ -50,7 +56,8 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
   const [amount, setAmount] = useState("100000");
   const [maximum, setMaximum] = useState("4000000");
   const [reserve, setReserve] = useState("1");
-  const [interval, setInterval] = useState("60");
+  const [interval, setInterval] = useState("1");
+  const [intervalUnit, setIntervalUnit] = useState("minutes");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const automationEnabled = process.env.NEXT_PUBLIC_KUBOFUN_AUTO_TRADE_ENABLED === "true";
@@ -92,7 +99,7 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
           sessionKeyId: session.id, accountAddress: selectedWallet.address,
           tokenAddress: selectedToken.address, amountPerExecutionRaw: amountRaw.toString(),
           maxTotalRaw: maximumRaw.toString(), minStrkReserveRaw: reserveRaw.toString(),
-          intervalSeconds: Number(interval),
+          intervalSeconds: Number(interval) * ({ seconds: 1, minutes: 60, hours: 3600, days: 86400 }[intervalUnit] ?? 60),
         }),
       });
       const data = await response.json();
@@ -143,14 +150,19 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
         <label className="grid gap-1 text-xs">Maximum total to sell
           <input value={maximum} onChange={(event) => setMaximum(event.target.value)} inputMode="decimal" className="rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }} />
         </label>
-        <label className="grid gap-1 text-xs">Repeat every (seconds)
-          <input value={interval} onChange={(event) => setInterval(event.target.value)} inputMode="numeric" className="rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }} />
+        <label className="grid gap-1 text-xs">Repeat every
+          <div className="grid grid-cols-2 gap-2">
+            <input value={interval} onChange={(event) => setInterval(event.target.value)} inputMode="numeric" min="1" type="number" className="min-w-0 rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }} />
+            <select value={intervalUnit} onChange={(event) => setIntervalUnit(event.target.value)} className="min-w-0 rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }}>
+              <option value="seconds">Seconds</option><option value="minutes">Minutes</option><option value="hours">Hours</option><option value="days">Days</option>
+            </select>
+          </div>
         </label>
         <label className="grid gap-1 text-xs">Keep at least this much STRK for gas
           <input value={reserve} onChange={(event) => setReserve(event.target.value)} inputMode="decimal" className="rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }} />
         </label>
       </div>
-      <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>Example: sell 100,000 KUBO every 60 seconds, stopping after 4,000,000 KUBO has been successfully sold. Failed attempts do not count.</p>
+      <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>Example: sell 100,000 KUBO every 1 minute, 3 minutes, 10 minutes or 5 hours. Change the interval whenever you edit the rule. Failed attempts do not count.</p>
       <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>Before starting, the owner must allow the selected token and its quote asset (STRK or USDC for KuboFun launches), and approve the exact Ekubo pool used by the quote. Keep the configured STRK reserve for gas. The session cannot change these permissions.</p>
       <button type="button" onClick={() => void createRule()} disabled={busy || !wallets.length || !tokens.length} className="mt-3 rounded-lg border px-4 py-2 text-xs font-bold disabled:opacity-50" style={{ background: "var(--accent)", borderColor: "var(--accent)", color: "#101A2A" }}>
         {busy ? "Saving…" : "Save sell rule"}
@@ -170,7 +182,7 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
                 <span className="rounded-full border px-2 py-1 text-[10px] font-semibold" style={{ borderColor: "var(--border)", color: "var(--accent)" }}>{statusLabel(rule.status)}</span>
               </div>
               <p className="mt-2 text-xs" style={{ color: "var(--muted)" }}>
-                {formatAmount(rule.amount_per_execution_raw, decimals)} each {rule.interval_seconds}s · limit {formatAmount(rule.max_total_raw, decimals)} · sold {formatAmount(rule.successful_total_raw, decimals)}
+                {formatAmount(rule.amount_per_execution_raw, decimals)} every {formatInterval(rule.interval_seconds)} · limit {formatAmount(rule.max_total_raw, decimals)} · sold {formatAmount(rule.successful_total_raw, decimals)}
               </p>
               {latest ? <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>Last attempt: {statusLabel(latest.status)}{latest.error_message ? " · " + latest.error_message : ""}</p> : null}
               <div className="mt-3 flex flex-wrap gap-2">
