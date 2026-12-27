@@ -100,8 +100,8 @@ export default function SmartAccountsPage() {
           <header className="flex min-h-[76px] flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-3 sm:px-7 lg:px-10">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#C7A45A]">KuboFun Portfolio & Treasury</p>
-              <h1 className="mt-1 text-xl font-bold sm:text-2xl">Multi-Wallet Trading Manager</h1>
-              <p className="mt-1 text-xs text-slate-500">Your automated account workspace</p>
+              <h1 className="mt-1 text-xl font-bold sm:text-2xl">Buy and Sell</h1>
+              <p className="mt-1 text-xs text-slate-500">Trade manually or set up automatic selling</p>
             </div>
             <span className="text-xs text-slate-500">Starknet Mainnet</span>
           </header>
@@ -113,9 +113,9 @@ export default function SmartAccountsPage() {
             </nav>
 
             <div className="mb-6">
-              <h2 className="text-2xl font-black sm:text-3xl">One master wallet. Independent trading wallets.</h2>
+              <h2 className="text-2xl font-black sm:text-3xl">Buy and sell from your wallets.</h2>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
-                Create and manage independent child wallets from your connected master wallet. Select multiple wallets to buy or sell separately from their own addresses, review individual balances and transaction history, or sweep a selected token back to your master wallet. Each wallet keeps its own encrypted trade-only session key and owner-controlled on-chain limits.
+                Choose a wallet, select the token you want to buy or sell, and enter an amount. You can also set up automatic selling or manage more than one wallet.
               </p>
             </div>
 
@@ -126,9 +126,9 @@ export default function SmartAccountsPage() {
               </section>
             ) : !managerAddress ? (
               <section className="rounded-2xl border border-amber-400/20 bg-[#111D30] p-6">
-                <h2 className="font-bold text-[#E5C77E]">Smart-account manager not deployed</h2>
+                <h2 className="font-bold text-[#E5C77E]">Wallet trading is temporarily unavailable</h2>
                 <p className="mt-2 text-sm leading-6 text-slate-400">
-                  The restricted account contracts and session signer are being prepared on the feature branch. This workspace becomes active only after the new manager is deployed and configured. Existing wallets and balances remain unchanged.
+                  This feature is not ready yet. Your existing wallets and funds have not been changed.
                 </p>
               </section>
             ) : (
@@ -136,7 +136,7 @@ export default function SmartAccountsPage() {
             )}
 
             <p className="mt-8 text-[10px] leading-5 text-slate-500">
-              No existing child-wallet balances are migrated. Account creation, session authorization, token-policy changes, session revocation and withdrawals require explicit owner-wallet transactions. The KuboFun platform admin cannot withdraw from user child accounts.
+              Only you can approve important wallet actions. KuboFun cannot withdraw funds from your wallets.
             </p>
           </main>
         </div>

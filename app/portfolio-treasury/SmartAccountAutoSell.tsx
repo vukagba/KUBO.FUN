@@ -55,6 +55,7 @@ function statusLabel(status: string): string {
 
 export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wallet[]; tokens: Token[] }) {
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [automationEnabled, setAutomationEnabled] = useState(false);
   const [rules, setRules] = useState<Rule[]>([]);
   const [runs, setRuns] = useState<Run[]>([]);
   const [walletId, setWalletId] = useState("");
@@ -69,7 +70,7 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
   const [editingIntervalRule, setEditingIntervalRule] = useState<string | null>(null);
   const [editIntervalValue, setEditIntervalValue] = useState("1");
   const [editIntervalUnit, setEditIntervalUnit] = useState("minutes");
-  const automationEnabled = process.env.NEXT_PUBLIC_KUBOFUN_AUTO_TRADE_ENABLED === "true";
+  
 
   const kubo = useMemo(() => tokens.find((token) => token.symbol.toUpperCase() === "KUBO"), [tokens]);
   const strk = useMemo(() => tokens.find((token) => token.symbol.toUpperCase() === "STRK"), [tokens]);
@@ -81,6 +82,7 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
     const data = await response.json();
     if (!response.ok) throw new Error(data?.error ?? "Could not load automatic sell rules.");
     setSessions(data.sessions ?? []);
+    setAutomationEnabled(data.automationEnabled === true);
     setRules(data.rules ?? []);
     setRuns(data.runs ?? []);
   }, []);
@@ -156,7 +158,7 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
     <section className="mt-5 rounded-xl border p-4" style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--foreground)" }}>
       <div>
         <h4 className="text-sm font-bold">Automatic selling</h4>
-        <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>Choose a wallet, enter how much KUBO to sell each time, and set the total amount and schedule.</p>
+        <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>Choose what to sell, how much to sell each time, and when to stop. You can pause it whenever you want.</p>
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -185,18 +187,18 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
             </select>
           </div>
         </label>
-        <label className="grid gap-1 text-xs">Keep this much STRK for fees
+        <label className="grid gap-1 text-xs">Keep a little STRK for network fees
           <input value={reserve} onChange={(event) => setReserve(event.target.value)} inputMode="decimal" className="rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }} />
         </label>
       </div>
       <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>Example: sell 100,000 KUBO every 1 minute, 3 minutes, 10 minutes or 5 hours. Change the interval whenever you edit the rule. Failed attempts do not count.</p>
-      <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>Before automatic selling can run, approve the token, the token you will receive, and the trading pool for this wallet. Keep enough STRK for network fees.</p>
+      <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>Before the first sale, your wallet may ask you to approve trading. This is a one-time safety step.</p>
       <button type="button" onClick={() => void createRule()} disabled={busy || !wallets.length || !tokens.length} className="mt-3 rounded-lg border px-4 py-2 text-xs font-bold disabled:opacity-50" style={{ background: "var(--accent)", borderColor: "var(--accent)", color: "#101A2A" }}>
         {busy ? "Saving…" : "Save selling plan"}
       </button>
-      {!automationEnabled ? <p className="mt-2 rounded-lg border p-3 text-xs leading-5" style={{ color: "var(--muted)", borderColor: "var(--border)" }}>Automatic selling is currently switched off by KuboFun. You can save your plan, but it will not place sales yet. Your wallet and funds are safe.</p> : null}
-      {selectedWallet ? <p className="mt-2 text-xs" style={{ color: "var(--muted)" }}>Trading access: {sessions.some((item) => item.account_address.toLowerCase() === selectedWallet.address.toLowerCase()) ? "Approved" : "Not approved for this wallet yet"}.</p> : null}
-      {selectedWallet && !sessions.some((item) => item.account_address.toLowerCase() === selectedWallet.address.toLowerCase()) ? <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>Use “Set up trading access” above and approve this wallet with your connected wallet.</p> : null}
+      {!automationEnabled ? <p className="mt-2 rounded-lg border p-3 text-xs leading-5" style={{ color: "var(--muted)", borderColor: "var(--border)" }}>Automatic selling is currently unavailable. Your plan will remain paused; no sales will be made.</p> : null}
+      {selectedWallet ? <p className="mt-2 text-xs" style={{ color: "var(--muted)" }}>Wallet setup: {sessions.some((item) => item.account_address.toLowerCase() === selectedWallet.address.toLowerCase()) ? "Approved" : "Needs one-time approval"}.</p> : null}
+      {selectedWallet && !sessions.some((item) => item.account_address.toLowerCase() === selectedWallet.address.toLowerCase()) ? <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>Choose “Set up trading access” above and approve the request in your wallet.</p> : null}
       {message ? <p className="mt-3 text-xs" style={{ color: "var(--muted)" }}>{message}</p> : null}
 
       <div className="mt-5 grid gap-3">
@@ -230,7 +232,7 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
             </article>
           );
         })}
-        {!rules.length ? <p className="text-xs" style={{ color: "var(--muted)" }}>No automatic sell rules yet.</p> : null}
+        {!rules.length ? <p className="text-xs" style={{ color: "var(--muted)" }}>No automatic selling plans yet.</p> : null}
       </div>
     </section>
   );
