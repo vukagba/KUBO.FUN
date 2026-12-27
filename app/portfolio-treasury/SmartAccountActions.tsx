@@ -35,6 +35,7 @@ type Token = {
   name: string;
   symbol: string;
   decimals?: number;
+  logo_url?: string | null;
 };
 
 type Props = {
