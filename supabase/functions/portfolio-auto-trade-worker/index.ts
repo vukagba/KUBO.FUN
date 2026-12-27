@@ -203,7 +203,8 @@ Deno.serve(async (req: Request) => {
         throw new Error("The owner-approved token limits do not allow this sell amount.");
       }
       if (!outputPolicy.allowed) {
-        await finalize(supabase, run.id, "waiting", "0", null, "OUTPUT_TOKEN_NOT_ALLOWED", "Waiting for the owner to allow STRK as the output token.");
+        const outputSymbol = launch?.quoteSymbol === "USDC" ? "USDC" : "STRK";
+        await finalize(supabase, run.id, "waiting", "0", null, "OUTPUT_TOKEN_NOT_ALLOWED", `Waiting for the owner to allow ${outputSymbol} as the output token.`);
         results.push({ runId: run.id, status: "waiting" }); continue;
       }
 
@@ -242,7 +243,7 @@ Deno.serve(async (req: Request) => {
       const expected = BigInt(quote.total_calculated);
       const minimum = expected * 9900n / 10000n;
       if (minimum <= 0n || minimum > U128_MAX) throw new Error("Quoted output is outside the supported range.");
-      const routeCalldata = encodeRoutes(quote, typedRule.token_address, strkToken, netInput);
+      const routeCalldata = encodeRoutes(quote, typedRule.token_address, outputToken, netInput);
       const workerSecret = suppliedSecret;
       const requestId = crypto.randomUUID();
       executionRequestId = requestId;
