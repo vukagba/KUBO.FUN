@@ -241,6 +241,7 @@ Deno.serve(async (req: Request) => {
         headers: { "content-type": "application/json", "x-kubofun-auto-trade-secret": workerSecret },
         body: JSON.stringify({
           userId: typedRule.user_id,
+          sessionKeyId: typedRule.session_key_id,
           requestId,
           autoTradeRunId: run.id,
           ownerAddress: session.owner_address,
