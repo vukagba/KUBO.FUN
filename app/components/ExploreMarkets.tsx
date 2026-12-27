@@ -15,6 +15,7 @@ type MarketToken = {
   market_cap_usd: number | null;
   usd_price: number | null;
   price_status?: string | null;
+  volume24hCoverage?: number | null;
   price_strk?: number | null;
   market_cap_strk?: number | null;
   liquidity_strk?: number | null;
@@ -263,6 +264,7 @@ export default function ExploreMarkets({
             row.usd_price = null;
             row.market_cap_usd = null;
             row.price_strk = null;
+            row.volume24hCoverage = null;
             row.volume24hUsd = 0;
             row.trades24h = 0;
             row.change24h = null;
@@ -287,6 +289,9 @@ export default function ExploreMarkets({
           row.volume24hUsd = Number.isFinite(Number(stats.volume24h))
             ? Math.max(0, Number(stats.volume24h))
             : 0;
+          row.volume24hCoverage = Number.isFinite(Number(stats.usdVolumeCoverage))
+            ? Math.max(0, Math.min(1, Number(stats.usdVolumeCoverage)))
+            : null;
           row.trades24h = Number.isFinite(Number(stats.tradeCount))
             ? Math.max(0, Number(stats.tradeCount))
             : 0;
@@ -469,9 +474,9 @@ export default function ExploreMarkets({
                               <span className="mt-1 block text-sm font-semibold text-white/80">{token.symbol} · {shortAddress(token.address)}</span>
                             </Link>
                             <div className="mt-5 grid grid-cols-2 gap-2 rounded-xl sm:grid-cols-4 border border-white/15 bg-[#101A2A]/75 p-3 text-left backdrop-blur-sm">
-                              <div><p className="text-[9px] font-semibold uppercase tracking-wider text-white/60">Price</p><p className="mt-1 truncate text-sm font-bold tabular-nums text-white">{tokenPrice(token.usd_price)}</p></div>
+                              <div><p className="text-[9px] font-semibold uppercase tracking-wider text-white/60">Price</p><p className="mt-1 truncate text-sm font-bold tabular-nums text-white">{tokenPrice(token.usd_price)}</p>{token.price_status ? <p className="mt-1 truncate text-[9px] text-white/60">{token.price_status}</p> : null}</div>
                               <div><p className="text-[9px] font-semibold uppercase tracking-wider text-white/60">Market cap</p><p className="mt-1 truncate text-sm font-bold tabular-nums text-white">{money(token.market_cap_usd)}</p></div>
-                              <div><p className="text-[9px] font-semibold uppercase tracking-wider text-white/60">24h volume</p><p className="mt-1 truncate text-sm font-bold tabular-nums text-white">{money(token.volume24hUsd)}</p></div>
+                              <div><p className="text-[9px] font-semibold uppercase tracking-wider text-white/60">24h volume</p><p className="mt-1 truncate text-sm font-bold tabular-nums text-white">{money(token.volume24hUsd)}</p>{token.volume24hCoverage != null && token.volume24hCoverage < 1 ? <p className="mt-1 truncate text-[9px] text-amber-200">{Math.round(token.volume24hCoverage * 100)}% USD coverage</p> : null}</div>
                               <div><p className="text-[9px] font-semibold uppercase tracking-wider text-white/60">24h trades</p><p className="mt-1 truncate text-sm font-bold tabular-nums text-white">{token.trades24h.toLocaleString()}</p></div>
                             </div>
                             <div className="mt-3 flex items-center justify-between gap-2">
@@ -495,7 +500,7 @@ export default function ExploreMarkets({
                           <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl sm:grid-cols-4 border border-white/5 bg-[#182333] p-3 text-left">
                             <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Price</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-slate-100">{tokenPrice(token.usd_price)}</p>{token.price_status ? <p className="mt-1 truncate text-[9px] text-slate-500">{token.price_status}</p> : null}</div>
                             <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Market cap</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-slate-100">{money(token.market_cap_usd)}</p></div>
-                            <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">24h volume</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{money(token.volume24hUsd)}</p></div>
+                            <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">24h volume</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{money(token.volume24hUsd)}</p>{token.volume24hCoverage != null && token.volume24hCoverage < 1 ? <p className="mt-1 text-[9px] text-amber-300">{Math.round(token.volume24hCoverage * 100)}% USD coverage</p> : null}</div>
                             <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">24h trades</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{token.trades24h.toLocaleString()}</p></div>
                           </div>
                           <div className="mt-3 flex items-center justify-between gap-2">
