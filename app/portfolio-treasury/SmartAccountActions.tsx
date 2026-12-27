@@ -5,6 +5,7 @@ import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import SmartAccountBulkOperations from "./SmartAccountBulkOperations";
 import SmartAccountWalletBalances from "./SmartAccountWalletBalances";
+import SmartAccountGuide from "./SmartAccountGuide";
 import { encodeRoutes, type Quote } from "./PortfolioActions";
 import type { Call } from "@starknet-io/types-js";
 import type { WalletWithStarknetFeatures } from "@starknet-io/get-starknet-wallet-standard/features";
@@ -696,6 +697,8 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
         </div>
         <span className="rounded-full border border-[#C7A45A]/30 px-3 py-1.5 text-[10px] text-[#E5C77E]">Owner controlled</span>
       </div>
+
+      <SmartAccountGuide />
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
         {!preparedSession ? (
