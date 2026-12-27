@@ -15,6 +15,7 @@ on:
       - feat/kubo-zero-capital-4000-mcap
       - feat/kubo-independent-product-cleanup
       - integration/portfolio-treasury-production
+      - feat/smart-wallet-multi-trading-manager
   workflow_dispatch:
 
 permissions:
