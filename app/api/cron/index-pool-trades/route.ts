@@ -118,8 +118,13 @@ export async function GET(request: Request) {
       });
     }
 
+    // Keep historical indexing off the public-facing Alchemy RPC quota.
+    // The shared rpcFetch layer still fails over if this independent node is busy.
+    const indexerRpcUrl =
+      process.env.KUBO_INDEXER_RPC_URL ||
+      "https://api.zan.top/public/starknet-mainnet/rpc/v0_10";
     const provider = new RpcProvider({
-      nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl,
+      nodeUrl: indexerRpcUrl,
       baseFetch: rpcFetch,
     });
 
