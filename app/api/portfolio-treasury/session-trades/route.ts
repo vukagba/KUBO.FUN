@@ -349,14 +349,18 @@ export async function POST(request: NextRequest) {
     const strkBalance = BigInt(strkBalanceResult[0] ?? "0") +
       (BigInt(strkBalanceResult[1] ?? "0") << 128n);
     const estimatedGas = BigInt(feeEstimate.overall_fee);
-    if (strkBalance < minStrkReserve! + estimatedGas) {
+    const tradeInputStrk = inputToken.toLowerCase() === KUBO_CHAIN_CONFIG.mainnet.strk.toLowerCase()
+      ? grossInput
+      : 0n;
+    const requiredStrk = tradeInputStrk + minStrkReserve! + estimatedGas;
+    if (strkBalance < requiredStrk) {
       await admin.from("portfolio_trade_executions")
         .update({ status: "failed", updated_at: new Date().toISOString() })
         .eq("id", executionId);
       return NextResponse.json({
         error: "This child wallet needs more STRK to cover the estimated transaction fee and keep its configured reserve.",
         status: "waiting",
-        requiredStrkRaw: (minStrkReserve! + estimatedGas).toString(),
+        requiredStrkRaw: requiredStrk.toString(),
         availableStrkRaw: strkBalance.toString(),
       }, { status: 409 });
     }
