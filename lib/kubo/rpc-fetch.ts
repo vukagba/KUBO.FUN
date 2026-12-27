@@ -64,6 +64,10 @@ function getProviderUrls(primaryUrl: string): string[] {
     .split(",")
     .map((value) => value.trim())
     .filter(Boolean);
+  const configuredPrimary = typeof process !== "undefined"
+    ? process.env.NEXT_PUBLIC_STARKNET_RPC_URL ?? ""
+    : "";
+  if (configuredPrimary) fallbacks.push(configuredPrimary);
   fallbacks.push(DEFAULT_FALLBACK_RPC_URL);
 
   return [...new Set([primaryUrl, ...fallbacks])];
@@ -103,6 +107,7 @@ export async function rpcFetch(input: RequestInfo | URL, init?: RequestInit): Pr
         const response = await fetch(makeInputForEndpoint(input, endpoint), init);
         const busy =
           response.status === 429 ||
+          response.status === 500 ||
           response.status === 502 ||
           response.status === 503 ||
           response.status === 504 ||
