@@ -37,6 +37,7 @@ type Props = {
 };
 
 type PreparedTrade = {
+  requestId: string;
   wallet: SmartAccountWallet;
   grossInput: bigint;
   expectedOutput: bigint;
@@ -72,7 +73,7 @@ const MAX_U128 = (1n << 128n) - 1n;
 
 function parseAmount(value: string, decimals: number): bigint {
   const trimmed = value.trim();
-  if (!/^\\d+(\\.\\d*)?$/.test(trimmed)) throw new Error("Enter a valid amount.");
+  if (!/^\d+(\.\d*)?$/.test(trimmed)) throw new Error("Enter a valid amount.");
   const [whole, fraction = ""] = trimmed.split(".");
   if (fraction.length > decimals) throw new Error("Too many decimal places for this token.");
   return BigInt(whole) * 10n ** BigInt(decimals) +
@@ -266,7 +267,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
         throw new Error("Choose two different trade tokens.");
       }
       if (!selectedWallets.length) throw new Error("Select at least one child wallet.");
-      if (!/^\\d{1,2}(\\.\\d{1,2})?$/.test(slippage)) throw new Error("Enter slippage between 0.5% and 49%.");
+      if (!/^\d{1,2}(\.\d{1,2})?$/.test(slippage)) throw new Error("Enter slippage between 0.5% and 49%.");
       const [whole, fraction = ""] = slippage.split(".");
       const slippageBps = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
       if (slippageBps < 50n || slippageBps > 4900n) throw new Error("Slippage must be between 0.5% and 49%.");
@@ -337,7 +338,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
             }
           }
         }
-        rows.push({ wallet: child, grossInput, expectedOutput: output, minimumOutput: minimum, inputDecimals, outputDecimals });
+        rows.push({ requestId: crypto.randomUUID(), wallet: child, grossInput, expectedOutput: output, minimumOutput: minimum, inputDecimals, outputDecimals });
       }
 
       if (missingCalls.length) {
@@ -464,7 +465,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify({
-                requestId: crypto.randomUUID(),
+                requestId: item.requestId,
                 ownerAddress: account.address,
                 accountAddress: item.wallet.address,
                 inputToken: inputToken!.address,
@@ -497,8 +498,14 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
         }
       };
       await Promise.all(Array.from({ length: Math.min(3, prepared.length) }, () => worker()));
-      setPrepared([]);
-      setMessage("Bulk execution finished. Review each child wallet's individual result and transaction hash below.");
+      const unresolved = prepared.some((item) => {
+        const result = results.find((entry) => entry.walletId === item.wallet.id);
+        return result?.status === "queued";
+      });
+      if (!unresolved) setPrepared([]);
+      setMessage(unresolved
+        ? "Some trades are still unresolved. Their original request IDs have been retained to prevent duplicate submissions. Check activity and transaction status before retrying."
+        : "Bulk execution finished. Review each child wallet's individual result and transaction hash below.");
       onConfirmed();
       await refreshActivity();
     } catch (error) {
