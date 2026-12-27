@@ -46,7 +46,12 @@ export async function GET(request: NextRequest) {
         .in("rule_id", ruleIds).order("created_at", { ascending: false }).limit(100)
     : { data: [], error: null };
   if (runsError) return NextResponse.json({ error: "Could not load automatic trade history." }, { status: 503 });
-  return NextResponse.json({ rules: data ?? [], sessions: sessions ?? [], runs: runs ?? [] }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({
+    rules: data ?? [],
+    sessions: sessions ?? [],
+    runs: runs ?? [],
+    automationEnabled: process.env.KUBOFUN_AUTO_TRADE_ENABLED === "true",
+  }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: NextRequest) {
