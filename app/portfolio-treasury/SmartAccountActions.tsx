@@ -117,8 +117,26 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       if (!selectedReadFailed) {
         const stillExists = result.wallets.some((item) => String(item.id) === selectedWalletId);
         if (!stillExists) {
-          const latestWallet = result.wallets.find((item) => item.id === result.walletCount);
-          setSelectedWalletId(latestWallet ? String(latestWallet.id) : "");
+          // Prefer the child wallet that already has tokens and STRK for fees.
+          // This avoids dropping users onto a newly-created, empty wallet.
+          const funded = await Promise.all(result.wallets.map(async (item) => {
+            const [kuboResult, strkResult] = await Promise.allSettled([
+              readChildTokenBalance(item.address, "0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4"),
+              readChildTokenBalance(item.address, KUBO_CHAIN_CONFIG.mainnet.strk),
+            ]);
+            const kubo = kuboResult.status === "fulfilled" ? kuboResult.value : 0n;
+            const strk = strkResult.status === "fulfilled" ? strkResult.value : 0n;
+            return { wallet: item, kubo, strk };
+          }));
+          funded.sort((left, right) => {
+            const leftScore = (left.kubo > 0n ? 1 : 0) + (left.strk > 0n ? 2 : 0);
+            const rightScore = (right.kubo > 0n ? 1 : 0) + (right.strk > 0n ? 2 : 0);
+            if (leftScore !== rightScore) return rightScore - leftScore;
+            if (left.strk !== right.strk) return left.strk > right.strk ? -1 : 1;
+            if (left.kubo !== right.kubo) return left.kubo > right.kubo ? -1 : 1;
+            return left.wallet.id - right.wallet.id;
+          });
+          setSelectedWalletId(String(funded[0]?.wallet.id ?? result.wallets[0]?.id ?? ""));
         }
       }
     } catch {
@@ -546,7 +564,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
         }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result?.error || "Automated trade submission failed.");
+      if (!response.ok) throw new Error(result?.error || "Buy or sell submission failed.");
       if (result.status !== "confirmed" || !result.transactionHash) {
         throw new Error(`Trade request status: ${result.status || "unknown"}. Do not resubmit with a new request until you check the execution record.`);
       }
@@ -624,7 +642,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       });
       const syncData = await sync.json();
       if (!sync.ok) throw new Error(syncData.error || "On-chain revocation succeeded, but server status sync failed.");
-      setMessage(`Automated session revoked on Smart Account ${selectedWallet.id}. Owner recovery remains available.`);
+      setMessage(`Automated session revoked on Smart Account ${selectedWallet.id}. Sending funds back to your wallet is still available.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Session revocation failed.");
     } finally {
@@ -682,18 +700,18 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
     }
   }
 
-  const fieldClass = "mt-2 w-full rounded-xl border border-white/10 bg-[#0B1525] px-3 py-3 text-sm text-white outline-none focus:border-[#C7A45A]/60";
+  const fieldClass = "mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-3 text-sm text-[var(--foreground)] outline-none focus:border-[#C7A45A]/60";
   const buttonClass = "rounded-xl bg-[#C7A45A] px-4 py-3 text-sm font-bold text-[#101A2A] disabled:cursor-not-allowed disabled:opacity-40";
 
   if (!account?.address) return null;
 
   return (
-    <section className="mt-5 rounded-2xl border border-[#C7A45A]/20 bg-[#111D30] p-5 sm:p-7">
+    <section className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="font-bold text-white">Smart Accounts · Independent Wallet Trading</h3>
-          <p className="mt-1 text-xs leading-5 text-slate-400">
-            Each child account has its own Starknet address and encrypted trade-only session. Use the multi-wallet panel below for batch buys, batch sells, balances, history and wallet sweeps.
+          <h3 className="font-bold text-[var(--foreground)]">Your trading wallets</h3>
+          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
+            Each wallet is separate. Choose one with KUBO to sell or STRK to pay network fees. We automatically select the wallet with funds when you open this page.
           </p>
         </div>
         <span className="rounded-full border border-[#C7A45A]/30 px-3 py-1.5 text-[10px] text-[#E5C77E]">Owner controlled</span>
@@ -704,42 +722,44 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       <div className="mt-5 flex flex-wrap items-center gap-3">
         {!preparedSession ? (
           <button className={buttonClass} disabled={busy} onClick={prepareSession}>
-            {busy ? "Preparing…" : "Prepare trading session"}
+            {busy ? "Preparing…" : "Set up trading access"}
           </button>
         ) : (
-          <div className="w-full rounded-xl border border-[#C7A45A]/30 bg-[#0B1525] p-4">
-            <p className="text-xs font-semibold text-[#E5C77E]">Review the permissions before authorizing</p>
-            <p className="mt-1 text-[10px] text-slate-500">Session expires: {new Date(preparedSession.sessionExpiresAt).toLocaleString()} · Setup expires: {new Date(preparedSession.setupExpiresAt).toLocaleString()}</p>
-            <ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-5 text-slate-300">
+          <div className="w-full rounded-xl border border-[#C7A45A]/30 bg-[var(--background)] p-4">
+            <p className="text-xs font-semibold text-[#E5C77E]">Approve trading access for your selected wallet</p>
+            <p className="mt-1 text-[10px] text-[var(--muted)]">Access expires: {new Date(preparedSession.sessionExpiresAt).toLocaleString()} · Approval expires: {new Date(preparedSession.setupExpiresAt).toLocaleString()}</p>
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-5 text-[var(--foreground)]">
               {preparedSession.permissions.map((permission) => <li key={permission}>{permission}</li>)}
             </ul>
             <div className="mt-4 flex flex-wrap gap-3">
-              <button className={buttonClass} disabled={busy} onClick={createSmartAccount}>
-                {busy ? "Creating and verifying…" : "Create account and authorize"}
-              </button>
               {selectedWallet ? (
-                <button className="rounded-xl border border-[#C7A45A]/30 px-4 py-3 text-sm font-semibold text-[#E5C77E] disabled:opacity-40" disabled={busy} onClick={rotateSession}>
-                  Rotate selected account session
+                <button className={buttonClass} disabled={busy} onClick={rotateSession}>
+                  {busy ? "Approving…" : `Approve access for Smart Account ${selectedWallet.id}`}
                 </button>
-              ) : null}
-              <button className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy} onClick={() => setPreparedSession(null)}>Cancel</button>
+              ) : (
+                <button className={buttonClass} disabled={busy} onClick={createSmartAccount}>
+                  {busy ? "Creating and verifying…" : "Create wallet and approve access"}
+                </button>
+              )}
+              <button className="rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-semibold text-[var(--foreground)] disabled:opacity-40" disabled={busy} onClick={() => setPreparedSession(null)}>Cancel</button>
             </div>
           </div>
         )}
-        <button className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy || loading} onClick={() => void refresh()}>
+        <button className="rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-semibold text-[var(--foreground)] disabled:opacity-40" disabled={busy || loading} onClick={() => void refresh()}>
           {loading ? "Refreshing…" : "Refresh"}
         </button>
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-[var(--muted)]">
           {overview ? `${overview.walletCount} smart account${overview.walletCount === 1 ? "" : "s"}` : "Loading smart accounts…"}
         </span>
       </div>
 
       {overview?.wallets.length ? <SmartAccountWalletBalances wallets={overview.wallets} /> : null}
 
-      <div className="mt-5 rounded-xl border border-[#C7A45A]/20 bg-[#0B1525] p-4">
+      <div className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-xs font-semibold text-slate-400">
-            Create multiple trading wallets
+          <label className="text-xs font-semibold text-[var(--muted)]">
+            Create more wallets (optional)
+            <p className="mt-1 text-xs font-normal leading-5 text-[var(--muted)]">You already have wallets. You do not need to create more to start trading.</p>
             <input
               className={fieldClass}
               type="number"
@@ -757,20 +777,20 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
         </div>
         {preparedBatchSessions.length > 0 && (
           <div className="mt-4 rounded-lg border border-[#C7A45A]/25 p-3">
-            <p className="text-sm font-semibold text-white">{preparedBatchSessions.length} independent sessions prepared</p>
-            <p className="mt-1 text-xs leading-5 text-slate-400">Each new child wallet receives its own encrypted session key. The owner wallet will deploy all selected child accounts in one transaction. Session permissions are the same restricted trade-only permissions shown above.</p>
+            <p className="text-sm font-semibold text-[var(--foreground)]">{preparedBatchSessions.length} independent sessions prepared</p>
+            <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Each new child wallet receives its own encrypted session key. The owner wallet will deploy all selected child accounts in one transaction. Session permissions are the same restricted trade-only permissions shown above.</p>
             <button className={buttonClass + " mt-3"} disabled={busy} onClick={createBatchSmartAccounts}>
               {busy ? "Creating and activating…" : `Create ${preparedBatchSessions.length} smart wallets`}
             </button>
-            <button className="ml-2 rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy} onClick={() => setPreparedBatchSessions([])}>Cancel batch</button>
+            <button className="ml-2 rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-semibold text-[var(--foreground)] disabled:opacity-40" disabled={busy} onClick={() => setPreparedBatchSessions([])}>Cancel batch</button>
           </div>
         )}
       </div>
 
       {overview?.wallets.length ? (
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <label className="text-xs font-semibold text-slate-400">
-            Smart account
+          <label className="text-xs font-semibold text-[var(--muted)]">
+            Choose wallet
             <select className={fieldClass} value={selectedWalletId} onChange={(event) => setSelectedWalletId(event.target.value)}>
               {overview.wallets.map((item) => (
                 <option key={item.id} value={String(item.id)}>Smart Account {item.id} · {item.address.slice(0, 8)}…{item.address.slice(-6)}</option>
@@ -778,42 +798,42 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
             </select>
           </label>
           <div className="flex items-end">
-            {selectedWallet ? <p className="break-all text-xs text-slate-400">{selectedWallet.address}</p> : null}
+            {selectedWallet ? <p className="break-all text-xs text-[var(--muted)]">{selectedWallet.address}</p> : null}
           </div>
         </div>
       ) : null}
 
       {selectedWallet ? (
         <>
-        <div className="mt-5 rounded-xl border border-white/10 bg-[#0B1525] p-4">
-          <h4 className="text-sm font-bold text-white">Automated trade</h4>
-          <p className="mt-1 text-xs leading-5 text-slate-500">This submits a real Mainnet trade using the restricted session key. Both tokens must be allowlisted and the input amount must fit the owner-set limits.</p>
+        <div className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
+          <h4 className="text-sm font-bold text-[var(--foreground)]">Buy or sell now</h4>
+          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Place a real trade from the selected wallet. First approve both tokens and the trading pool below.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="text-xs font-semibold text-slate-400">Input token
+            <label className="text-xs font-semibold text-[var(--muted)]">You pay
               <select className={fieldClass} value={tradeInputAddress} onChange={(event) => setTradeInputAddress(event.target.value)}>
                 {tokens.map((token) => <option key={token.address} value={token.address}>{token.symbol}</option>)}
               </select>
             </label>
-            <label className="text-xs font-semibold text-slate-400">Output token
+            <label className="text-xs font-semibold text-[var(--muted)]">You receive
               <select className={fieldClass} value={tradeOutputAddress} onChange={(event) => setTradeOutputAddress(event.target.value)}>
                 {tokens.filter((token) => token.address.toLowerCase() !== tradeInputAddress.toLowerCase()).map((token) => <option key={token.address} value={token.address}>{token.symbol}</option>)}
               </select>
             </label>
-            <label className="text-xs font-semibold text-slate-400">Input amount
+            <label className="text-xs font-semibold text-[var(--muted)]">Amount to spend
               <input className={fieldClass} value={tradeAmount} onChange={(event) => setTradeAmount(event.target.value)} placeholder="Amount" inputMode="decimal" />
             </label>
-            <label className="text-xs font-semibold text-slate-400">Slippage (%)
+            <label className="text-xs font-semibold text-[var(--muted)]">Maximum price movement (%)
               <input className={fieldClass} value={tradeSlippage} onChange={(event) => setTradeSlippage(event.target.value)} inputMode="decimal" />
             </label>
           </div>
           <button className={buttonClass + " mt-4"} disabled={busy || !tradeInputToken || !tradeOutputToken || !tradeAmount} onClick={executeAutomatedTrade}>
-            {busy ? "Submitting trade…" : "Execute trade with session key"}
+            {busy ? "Submitting trade…" : "Place trade"}
           </button>
 
           {approvedPoolKeys.length && quotedPoolAccountAddress === selectedWallet.address ? (
-            <div className="mt-4 rounded-xl border border-white/10 bg-[#111D30] p-4">
-              <p className="text-xs font-semibold text-slate-200">Owner-approved pools in the latest quote</p>
-              <ul className="mt-2 space-y-1 text-[10px] text-slate-400">
+            <div className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+              <p className="text-xs font-semibold text-[var(--foreground)]">Trading pool already approved</p>
+              <ul className="mt-2 space-y-1 text-[10px] text-[var(--muted)]">
                 {approvedPoolKeys.map((poolKey) => (
                   <li key={`${poolKey.token0}:${poolKey.token1}:${poolKey.fee}:${poolKey.tick_spacing}:${poolKey.extension}`} className="break-all">
                     {poolKey.token0} / {poolKey.token1} · fee {poolKey.fee} · spacing {poolKey.tick_spacing} · extension {poolKey.extension}
@@ -826,12 +846,12 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
             </div>
           ) : null}
           {pendingPoolKeys.length && pendingPoolAccountAddress === selectedWallet.address ? (
-            <div className="mt-4 rounded-xl border border-[#C7A45A]/30 bg-[#111D30] p-4">
-              <p className="text-xs font-semibold text-[#E5C77E]">Owner approval required for these exact Ekubo pools</p>
-              <p className="mt-1 text-[11px] leading-5 text-slate-400">Approval is specific to the complete pool key: token pair, fee, tick spacing and extension. The session key cannot add or change pool permissions.</p>
-              <ul className="mt-3 space-y-2 text-[10px] text-slate-300">
+            <div className="mt-4 rounded-xl border border-[#C7A45A]/30 bg-[var(--surface)] p-4">
+              <p className="text-xs font-semibold text-[#E5C77E]">One more approval is needed</p>
+              <p className="mt-1 text-[11px] leading-5 text-[var(--muted)]">Your owner wallet must approve this trading pool once. Confirm the approval in your wallet, then try the trade again.</p>
+              <ul className="mt-3 space-y-2 text-[10px] text-[var(--foreground)]">
                 {pendingPoolKeys.map((poolKey, index) => (
-                  <li key={`${poolKey.token0}:${poolKey.token1}:${poolKey.fee}:${poolKey.tick_spacing}:${poolKey.extension}`} className="break-all rounded-lg bg-[#0B1525] p-2">
+                  <li key={`${poolKey.token0}:${poolKey.token1}:${poolKey.fee}:${poolKey.tick_spacing}:${poolKey.extension}`} className="break-all rounded-lg bg-[var(--background)] p-2">
                     Pool {index + 1}: {poolKey.token0} / {poolKey.token1}<br />
                     Fee: {poolKey.fee} · Tick spacing: {poolKey.tick_spacing}<br />
                     Extension: {poolKey.extension}
@@ -839,64 +859,64 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
                 ))}
               </ul>
               <button className={buttonClass + " mt-3"} disabled={busy} onClick={approvePendingPools}>
-                {busy ? "Approving…" : "Approve exact pools with owner wallet"}
+                {busy ? "Approving…" : "Approve pool"}
               </button>
             </div>
           ) : null}
         </div>
 
-        <div className="mt-5 rounded-xl border border-white/10 bg-[#0B1525] p-4">
-          <h4 className="text-sm font-bold text-white">Owner recovery</h4>
-          <p className="mt-1 text-xs leading-5 text-slate-500">Withdraw directly to the connected owner wallet. This remains available regardless of KUBO eligibility.</p>
+        <div className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
+          <h4 className="text-sm font-bold text-[var(--foreground)]">Send funds back to your wallet</h4>
+          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Send tokens from this child wallet back to your connected wallet.</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
             <select className={fieldClass} value={selectedTokenAddress} onChange={(event) => setSelectedTokenAddress(event.target.value)}>
               <option value="">Choose token</option>
               {tokens.map((token) => <option key={token.address} value={token.address}>{token.symbol}</option>)}
             </select>
-            <input className={fieldClass} value={withdrawAmount} onChange={(event) => setWithdrawAmount(event.target.value)} placeholder="Amount to recover" inputMode="decimal" />
-            <button className={buttonClass} disabled={busy || !selectedToken || !withdrawAmount} onClick={recoverTokens}>Recover</button>
+            <input className={fieldClass} value={withdrawAmount} onChange={(event) => setWithdrawAmount(event.target.value)} placeholder="Amount to send back" inputMode="decimal" />
+            <button className={buttonClass} disabled={busy || !selectedToken || !withdrawAmount} onClick={recoverTokens}>Send back</button>
           </div>
         </div>
 
-        <div className="mt-5 rounded-xl border border-white/10 bg-[#0B1525] p-4">
-          <h4 className="text-sm font-bold text-white">Owner token permissions</h4>
-          <p className="mt-1 text-xs leading-5 text-slate-500">
-            Configure each token separately. The input token’s limits are enforced on-chain for every automated trade.
+        <div className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
+          <h4 className="text-sm font-bold text-[var(--foreground)]">Allow tokens for trading</h4>
+          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
+            Approve each token this wallet will use. Set the maximum amount for one trade and per day.
           </p>
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
-            <label className="text-xs font-semibold text-slate-400">
+            <label className="text-xs font-semibold text-[var(--muted)]">
               Token
               <select className={fieldClass} value={selectedTokenAddress} onChange={(event) => setSelectedTokenAddress(event.target.value)}>
                 <option value="">Choose token</option>
                 {tokens.map((token) => <option key={token.address} value={token.address}>{token.symbol}</option>)}
               </select>
             </label>
-            <label className="text-xs font-semibold text-slate-400">
-              Max per trade
+            <label className="text-xs font-semibold text-[var(--muted)]">
+              Maximum per trade
               <input className={fieldClass} value={maxPerTrade} onChange={(event) => setMaxPerTrade(event.target.value)} placeholder="e.g. 100" inputMode="decimal" />
             </label>
-            <label className="text-xs font-semibold text-slate-400">
-              Daily input limit
+            <label className="text-xs font-semibold text-[var(--muted)]">
+              Maximum per day
               <input className={fieldClass} value={dailyLimit} onChange={(event) => setDailyLimit(event.target.value)} placeholder="e.g. 500" inputMode="decimal" />
             </label>
           </div>
           <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-            <label className="text-xs font-semibold text-slate-400">
-              Deposit amount ({selectedToken?.symbol ?? "token"})
+            <label className="text-xs font-semibold text-[var(--muted)]">
+              Add funds ({selectedToken?.symbol ?? "token"})
               <input className={fieldClass} value={depositAmount} onChange={(event) => setDepositAmount(event.target.value)} placeholder="Amount to fund account" inputMode="decimal" />
             </label>
-            <p className="text-[11px] leading-5 text-slate-500">Send tokens directly from your connected owner wallet. Fund STRK separately if this account needs to pay its own transaction fees.</p>
-            <button className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy || !selectedToken || !depositAmount} onClick={depositTokens}>Deposit token</button>
+            <p className="text-[11px] leading-5 text-[var(--muted)]">Move tokens from your connected wallet into this child wallet. It also needs STRK to pay network fees.</p>
+            <button className="rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-semibold text-[var(--foreground)] disabled:opacity-40" disabled={busy || !selectedToken || !depositAmount} onClick={depositTokens}>Add funds</button>
           </div>
           <div className="mt-4 flex flex-wrap gap-3">
             <button className={buttonClass} disabled={busy || !selectedToken || !maxPerTrade || !dailyLimit} onClick={configureToken}>
-              {busy ? "Saving…" : "Allow token and save limits"}
+              {busy ? "Saving…" : "Approve token"}
             </button>
-            <button className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 disabled:opacity-40" disabled={busy || !selectedToken} onClick={removeToken}>
-              Remove selected token
+            <button className="rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-semibold text-[var(--foreground)] disabled:opacity-40" disabled={busy || !selectedToken} onClick={removeToken}>
+              Remove token approval
             </button>
             <button className="rounded-xl border border-red-400/30 px-4 py-3 text-sm font-semibold text-red-200 disabled:opacity-40" disabled={busy} onClick={revokeSession}>
-              Revoke trading session
+              Turn off trading access
             </button>
           </div>
         </div>
@@ -910,8 +930,8 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
         </>
       ) : null}
 
-      {message ? <p className="mt-4 break-words text-sm text-slate-300">{message}</p> : null}
-      {txHash ? <p className="mt-2 break-all text-xs text-slate-500">Transaction: {txHash}</p> : null}
+      {message ? <p className="mt-4 break-words text-sm text-[var(--foreground)]">{message}</p> : null}
+      {txHash ? <p className="mt-2 break-all text-xs text-[var(--muted)]">Transaction: {txHash}</p> : null}
       {overview?.walletErrors.length ? <p className="mt-2 text-xs text-amber-200">{overview.walletErrors.join(" · ")}</p> : null}
     </section>
   );
