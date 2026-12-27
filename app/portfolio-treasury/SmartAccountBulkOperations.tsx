@@ -44,6 +44,21 @@ type PreparedTrade = {
   outputDecimals: number;
 };
 
+type SmartActivityEvent = {
+  type: string;
+  walletId: number;
+  block: number;
+  transactionHash: string;
+  token?: string;
+  amount?: string;
+  inputToken?: string;
+  outputToken?: string;
+  grossInput?: string;
+  fee?: string;
+  netInput?: string;
+  outputReceived?: string;
+};
+
 type WalletResult = {
   walletId: number;
   address: string;
@@ -119,6 +134,9 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
   const [prepared, setPrepared] = useState<PreparedTrade[]>([]);
   const [pendingPoolCalls, setPendingPoolCalls] = useState<Call[]>([]);
   const [results, setResults] = useState<WalletResult[]>([]);
+  const [activity, setActivity] = useState<SmartActivityEvent[]>([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityError, setActivityError] = useState("");
   const [labels, setLabels] = useState<Record<string, string>>({});
 
   const inputToken = useMemo(
@@ -179,6 +197,28 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       }
     }
   }
+
+  async function refreshActivity() {
+    if (!account?.address) return;
+    setActivityLoading(true);
+    setActivityError("");
+    try {
+      const response = await fetch(`/api/portfolio-treasury/smart-activity?owner=${encodeURIComponent(account.address)}`, { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.error || "Smart Account activity could not be loaded.");
+      setActivity(Array.isArray(data.events) ? data.events as SmartActivityEvent[] : []);
+    } catch (error) {
+      setActivityError(error instanceof Error ? error.message : "Smart Account activity could not be loaded.");
+    } finally {
+      setActivityLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void refreshActivity();
+    // Refresh when the connected master wallet changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account?.address, wallets.length]);
 
   function updateResult(result: WalletResult) {
     setResults((current) => [
@@ -367,6 +407,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       setPrepared([]);
       setMessage("Bulk execution finished. Review each child wallet's individual result and transaction hash below.");
       onConfirmed();
+      await refreshActivity();
       void latest;
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Bulk execution could not start.");
@@ -410,6 +451,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       })));
       setMessage(`${sweepToken.symbol} was swept from ${included.length} child wallet(s) to your connected master wallet in one confirmed transaction.`);
       onConfirmed();
+      await refreshActivity();
     } catch (error) {
       if (included.length) {
         setResults(included.map((child) => ({
@@ -580,6 +622,42 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
           </div>
         </div>
       )}
+
+      <div className="mt-6 rounded-xl border border-white/10 bg-[#0B1525] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="text-sm font-bold text-white">Smart Account trading history</h4>
+            <p className="mt-1 text-[11px] text-slate-400">Confirmed trades and withdrawals read directly from each child account on Starknet.</p>
+          </div>
+          <button className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-slate-300 disabled:opacity-40" disabled={activityLoading} onClick={() => void refreshActivity()}>{activityLoading ? "Refreshing…" : "Refresh history"}</button>
+        </div>
+        {activityError && <p className="mt-3 text-xs text-amber-200">{activityError}</p>}
+        {!activityLoading && !activityError && activity.length === 0 && <p className="mt-3 text-xs text-slate-400">No confirmed Smart Account trades or withdrawals have been found yet.</p>}
+        <div className="mt-3 space-y-3">
+          {activity.map((item) => {
+            const input = tokens.find((token) => token.address.toLowerCase() === (item.inputToken ?? "").toLowerCase());
+            const output = tokens.find((token) => token.address.toLowerCase() === (item.outputToken ?? "").toLowerCase());
+            const token = tokens.find((entry) => entry.address.toLowerCase() === (item.token ?? "").toLowerCase());
+            const inputDecimals = Math.max(0, Math.min(input?.decimals ?? 18, 36));
+            const outputDecimals = Math.max(0, Math.min(output?.decimals ?? 18, 36));
+            const tokenDecimals = Math.max(0, Math.min(token?.decimals ?? 18, 36));
+            return (
+              <div key={`${item.transactionHash}-${item.walletId}-${item.type}`} className="border-b border-white/[0.07] pb-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-white">{item.type} · {labels[String(item.walletId)] || `Wallet ${item.walletId}`}</span>
+                  <span className="text-slate-500">Block {item.block}</span>
+                </div>
+                {item.type === "Trade" ? (
+                  <p className="mt-1 text-slate-400">{formatAmount(BigInt(item.grossInput ?? "0"), inputDecimals)} {input?.symbol ?? "input"} → {formatAmount(BigInt(item.outputReceived ?? "0"), outputDecimals)} {output?.symbol ?? "output"} · fee {formatAmount(BigInt(item.fee ?? "0"), inputDecimals)} {input?.symbol ?? ""}</p>
+                ) : (
+                  <p className="mt-1 text-slate-400">Returned {formatAmount(BigInt(item.amount ?? "0"), tokenDecimals)} {token?.symbol ?? "token"} to master wallet</p>
+                )}
+                <a className="mt-1 inline-block break-all text-[#E5C77E] underline" href={`https://voyager.online/tx/${item.transactionHash}`} target="_blank" rel="noreferrer">View transaction on Voyager</a>
+              </div>
+            );
+          })}
+        </div>
+      </div>
 
       {message && <p className="mt-4 break-words text-sm leading-6 text-slate-300">{message}</p>}
     </section>
