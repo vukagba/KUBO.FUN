@@ -306,19 +306,44 @@ export async function GET(request: Request) {
       tradesUrl.searchParams.set("order", "event_timestamp.desc");
       tradesUrl.searchParams.set("limit", "10000");
 
-      const tradesResponse = await fetch(tradesUrl.toString(), {
-        headers: {
-          apikey: supabaseKey,
-          Authorization: `Bearer ${supabaseKey}`,
-          Prefer: "count=exact",
-        },
-        cache: "no-store",
-        signal: AbortSignal.timeout(12_000),
-      });
+      // Fetch the closest verified indexed trade at or before the 24h cutoff.
+      const priorTradeUrl = new URL("/rest/v1/kubo_pool_trades", supabaseUrl);
+      priorTradeUrl.searchParams.set("select", "price_usd,event_timestamp");
+      priorTradeUrl.searchParams.set("token_address", `eq.${tokenAddress}`);
+      priorTradeUrl.searchParams.set("quote_asset", `eq.${quoteAddress}`);
+      priorTradeUrl.searchParams.set("event_timestamp", `lt.${new Date(start * 1000).toISOString()}`);
+      priorTradeUrl.searchParams.set("order", "event_timestamp.desc");
+      priorTradeUrl.searchParams.set("limit", "1");
+
+      const [tradesResponse, priorTradeResponse] = await Promise.all([
+        fetch(tradesUrl.toString(), {
+          headers: {
+            apikey: supabaseKey,
+            Authorization: `Bearer ${supabaseKey}`,
+            Prefer: "count=exact",
+          },
+          cache: "no-store",
+          signal: AbortSignal.timeout(12_000),
+        }),
+        fetch(priorTradeUrl.toString(), {
+          headers: {
+            apikey: supabaseKey,
+            Authorization: `Bearer ${supabaseKey}`,
+          },
+          cache: "no-store",
+          signal: AbortSignal.timeout(8_000),
+        }),
+      ]);
       if (!tradesResponse.ok) {
         const detail = await tradesResponse.text().catch(() => "");
         throw new Error(`KuboFun indexed trades request failed (${tradesResponse.status})${detail ? `: ${detail.slice(0, 180)}` : ""}`);
       }
+      if (!priorTradeResponse.ok) {
+        throw new Error(`KuboFun 24h baseline request failed (${priorTradeResponse.status}).`);
+      }
+
+      const priorRows = await priorTradeResponse.json() as Array<{ price_usd: string | number | null; event_timestamp: string }>;
+      const priorPrice = Number(priorRows?.[0]?.price_usd);
 
       const indexedTrades = await tradesResponse.json() as Array<{
         side: string | null;
@@ -384,7 +409,12 @@ export async function GET(request: Request) {
         priceCurrency: "USD",
         liquidityUsd: null,
         volume24h: buyVolume24h + sellVolume24h,
-        priceChange24h: null,
+        // Only show a 24h change when the token traded in this window.
+        // Compare against the closest verified indexed trade at/before cutoff.
+        priceChange24h:
+          buys24h + sells24h > 0 && Number.isFinite(priorPrice) && priorPrice > 0
+            ? ((currentPrice / priorPrice) - 1) * 100
+            : null,
         tradeCount,
         buyVolume24h,
         sellVolume24h,
