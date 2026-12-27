@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 import { RpcProvider } from "npm:starknet@10.8.0";
 
 type PoolKey = { token0: string; token1: string; fee: string; tick_spacing: number | string; extension: string };
@@ -77,7 +77,7 @@ async function readPolicy(provider: RpcProvider, account: string, token: string)
   const result = await provider.callContract({ contractAddress: account, entrypoint: "get_token_policy", calldata: [token] });
   return { allowed: BigInt(result[0] ?? "0") !== 0n, maxPerTrade: BigInt(result[1] ?? "0"), dailyLimit: BigInt(result[2] ?? "0") };
 }
-async function finalize(supabase: ReturnType<typeof createClient>, runId: string, status: string, amount = "0", txHash: string | null = null, code: string | null = null, message: string | null = null) {
+async function finalize(supabase: SupabaseClient, runId: string, status: string, amount = "0", txHash: string | null = null, code: string | null = null, message: string | null = null) {
   const { error } = await supabase.rpc("finalize_portfolio_auto_trade_run", {
     p_run_id: runId, p_status: status, p_actual_sold_raw: amount,
     p_transaction_hash: txHash, p_error_code: code, p_error_message: message,
