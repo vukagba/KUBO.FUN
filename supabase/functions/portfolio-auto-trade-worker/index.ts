@@ -116,7 +116,12 @@ Deno.serve(async (req: Request) => {
       const { data: execution } = await supabase.from("portfolio_trade_executions")
         .select("status,transaction_hash")
         .eq("user_id", rule.user_id).eq("request_id", uncertain.request_id).maybeSingle();
-      if (!execution) continue;
+      if (!execution) {
+        // The trade API records its idempotency row before broadcasting. No
+        // record means the request never reached the broadcast stage.
+        await finalize(supabase, uncertain.id, "failed", "0", null, "NO_SUBMISSION_RECORD", "The previous attempt was not submitted; it can be retried.");
+        continue;
+      }
       if (execution.status === "confirmed") {
         await finalize(supabase, uncertain.id, "successful", uncertain.requested_amount_raw, execution.transaction_hash);
         continue;
