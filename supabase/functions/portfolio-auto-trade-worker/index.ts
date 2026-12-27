@@ -150,12 +150,15 @@ Deno.serve(async (req: Request) => {
   const results: Array<{ runId: string; status: string }> = [];
   for (const run of (runs ?? []) as Array<{ id: string; rule_id: string; requested_amount_raw: string }>) {
     let txHash: string | null = null;
+    let executionRequestId: string | null = null;
+    let executionUserId: string | null = null;
     try {
       const { data: rule, error: ruleError } = await supabase.from("portfolio_auto_trade_rules")
         .select("id,user_id,session_key_id,account_address,token_address,amount_per_execution_raw,max_total_raw,successful_total_raw,min_strk_reserve_raw,status")
         .eq("id", run.rule_id).single();
       if (ruleError || !rule) throw new Error("Sell rule could not be loaded.");
       const typedRule = rule as Rule;
+      executionUserId = typedRule.user_id;
       if (typedRule.status !== "active") {
         await finalize(supabase, run.id, "failed", "0", null, "RULE_NOT_ACTIVE", "The sell rule is not active.");
         results.push({ runId: run.id, status: "failed" }); continue;
@@ -218,10 +221,12 @@ Deno.serve(async (req: Request) => {
       const routeCalldata = encodeRoutes(quote, typedRule.token_address, strkToken, netInput);
       const workerSecret = suppliedSecret;
       const requestId = crypto.randomUUID();
-      const { error: requestIdError } = await supabase.from("portfolio_auto_trade_runs")
+      executionRequestId = requestId;
+      const { data: requestIdRow, error: requestIdError } = await supabase.from("portfolio_auto_trade_runs")
         .update({ request_id: requestId, updated_at: new Date().toISOString() })
-        .eq("id", run.id).eq("status", "processing");
-      if (requestIdError) throw requestIdError;
+        .eq("id", run.id).eq("status", "processing")
+        .select("id").single();
+      if (requestIdError || !requestIdRow) throw requestIdError ?? new Error("The scheduled sell run could not be locked for submission.");
       const submitResponse = await fetch(appUrl + "/api/portfolio-treasury/session-trades", {
         method: "POST",
         headers: { "content-type": "application/json", "x-kubofun-auto-trade-secret": workerSecret },
@@ -256,10 +261,46 @@ Deno.serve(async (req: Request) => {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Automatic sell execution failed.";
+      let finalStatus: "failed" | "uncertain" = "failed";
+      let finalCode = "EXECUTION_FAILED";
+      let finalMessage = message;
+      let finalHash = txHash;
+
+      // A timeout or server error after account.execute may still hide a
+      // broadcast. Consult the idempotency record before deciding whether a
+      // failed run is safe to retry. Never mark a possibly submitted trade as
+      // failed merely because the HTTP response was lost.
+      if (executionRequestId && executionUserId) {
+        try {
+          const { data: execution } = await supabase.from("portfolio_trade_executions")
+            .select("status,transaction_hash")
+            .eq("user_id", executionUserId)
+            .eq("request_id", executionRequestId)
+            .maybeSingle();
+          if (execution?.status === "confirmed") {
+            await finalize(supabase, run.id, "successful", run.requested_amount_raw, execution.transaction_hash ?? null);
+            results.push({ runId: run.id, status: "successful" });
+            continue;
+          }
+          if (execution?.status === "reverted" || execution?.status === "failed") {
+            finalHash = execution.transaction_hash ?? finalHash;
+          } else if (execution?.status === "processing" || execution?.status === "submitted") {
+            finalStatus = "uncertain";
+            finalCode = "SUBMISSION_UNCERTAIN";
+            finalMessage = "The trade may have been submitted. Checking its status before another sale.";
+            finalHash = execution.transaction_hash ?? finalHash;
+          }
+        } catch {
+          finalStatus = "uncertain";
+          finalCode = "STATUS_LOOKUP_FAILED";
+          finalMessage = "The trade status could not be verified. It will not be retried until checked.";
+        }
+      }
+
       try {
-        await finalize(supabase, run.id, "failed", "0", txHash, "EXECUTION_FAILED", message);
+        await finalize(supabase, run.id, finalStatus, "0", finalHash, finalCode, finalMessage);
       } catch { /* Keep the original failure in function logs. */ }
-      results.push({ runId: run.id, status: "failed" });
+      results.push({ runId: run.id, status: finalStatus });
     }
   }
 
