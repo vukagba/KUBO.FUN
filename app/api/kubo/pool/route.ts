@@ -280,6 +280,7 @@ export async function GET(request: Request) {
 
     let extensionAddress: string;
     let sqrtRatio: number;
+    let poolStateSource: "ekubo-index" | "starknet-core" = "ekubo-index";
     if (pool) {
       extensionAddress = normalizeAddress(pool.pool_key.extension);
       if (
@@ -292,6 +293,7 @@ export async function GET(request: Request) {
     } else {
       // Ekubo's positions API is an optional index. Read the exact factory
       // pool directly from Core when that index is unavailable or incomplete.
+      poolStateSource = "starknet-core";
       extensionAddress = expectedExtensionAddress ??
         normalizeAddress(await getFactoryTwapExtension(factoryAddress));
       if (BigInt(extensionAddress) === 0n) {
@@ -473,6 +475,7 @@ export async function GET(request: Request) {
         token: tokenAddress,
         quoteAsset: quoteSymbol,
         positionId: pool.id ?? null,
+        poolStateSource,
         twapExtension: extensionAddress,
         currentPrice,
         currentPriceQuote,
@@ -894,6 +897,7 @@ export async function GET(request: Request) {
         quoteAsset: quoteSymbol,
         poolId: null,
         positionId: pool.id ?? null,
+        poolStateSource,
         twapExtension: extensionAddress,
         currentPrice,
         currentPriceQuote:
@@ -906,7 +910,9 @@ export async function GET(request: Request) {
         liquidityUsd: null,
         volume24h,
         priceChange24h,
-        tradeCount: exactPoolTradeCount24h,
+        tradeCount: actualCandles.reduce((total, candle) => total + candle.trades, 0),
+        tradeCount24h: exactPoolTradeCount24h,
+        latestTradeTimestamp: latestTradeTimestamp || null,
         buyVolume24h,
         sellVolume24h,
         buys24h,
