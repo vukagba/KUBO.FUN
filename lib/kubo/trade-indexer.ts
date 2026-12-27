@@ -197,7 +197,7 @@ async function backfillMissingTradeValues(
     "select",
     "id,transaction_hash,event_timestamp,quote_asset,quote_amount,token_amount,trader_address,quote_usd_price,price_usd,volume_usd",
   );
-  url.searchParams.set("or", "(trader_address.is.null,volume_usd.is.null)");
+  url.searchParams.set("or", "(trader_address.is.null,quote_usd_price.is.null,price_usd.is.null,volume_usd.is.null)");
   url.searchParams.set("order", "event_timestamp.asc");
   url.searchParams.set("limit", "30");
 
