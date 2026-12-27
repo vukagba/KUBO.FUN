@@ -776,9 +776,10 @@ export async function GET(request: Request) {
 
     // Add only exact-pool events newer than the database checkpoint, avoiding
     // double-counting trades already persisted by the scheduled indexer.
-    const eventsAvailable = eventsResult.status === "fulfilled" && !!eventsResult.value;
-    const liveEvents: EkuboEvent[] = eventsAvailable && Array.isArray(eventsResult.value.data)
-      ? [...eventsResult.value.data]
+    const eventResponse = eventsResult.status === "fulfilled" ? eventsResult.value : null;
+    const eventsAvailable = !!eventResponse;
+    const liveEvents: EkuboEvent[] = eventResponse && Array.isArray(eventResponse.data)
+      ? [...eventResponse.data]
       : [];
 
     liveEvents
@@ -876,7 +877,7 @@ export async function GET(request: Request) {
       historyError = "Exact KuboFun pool history is temporarily unavailable.";
     } else if (indexedHistoryUnavailable) {
       historyError = "Chart is using live exact-pool events; indexed history is temporarily unavailable.";
-    } else if (eventsResult.status === "rejected" || !eventsResult.value) {
+    } else if (!eventsAvailable) {
       historyError = "Live event feed is unavailable; chart is using indexed exact-pool trades.";
     } else if (indexedHistoryTruncated) {
       historyError = "Chart history is limited to the most recent 10,000 indexed trades.";
