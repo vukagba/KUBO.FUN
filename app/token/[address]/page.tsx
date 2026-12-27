@@ -45,6 +45,8 @@ type Token = {
   telegram_url?: string | null;
   total_supply?: number | string | null;
   usd_price?: number | null;
+  price_status?: string | null;
+  price_source?: string | null;
   volume24hRaw?: string;
   liquidityToken?: number | null;
   liquidityUsd?: number | null;
@@ -455,13 +457,10 @@ function TokenDetailsContent() {
           Number(kuboPoolData.currentPrice) > 0
             ? Number(kuboPoolData.currentPrice)
             : null;
-        const factoryPrice =
-          indexedKuboPrice ??
-          (ownLaunchMatch?.usd_price != null &&
-          Number.isFinite(Number(ownLaunchMatch.usd_price)) &&
-          Number(ownLaunchMatch.usd_price) > 0
-            ? Number(ownLaunchMatch.usd_price)
-            : null);
+        // Launch events do not contain a live USD price. KuboFun tokens
+        // must use the verified factory pool response, never a nonexistent
+        // or stale launch-event price field.
+        const factoryPrice = indexedKuboPrice;
 
         // External tokens use DEX, indexed Ekubo, then quote estimates.
         const quotePrice =
@@ -531,6 +530,14 @@ function TokenDetailsContent() {
             (ownLaunchMatch ? Number(BigInt(ownLaunchMatch.tokenSupply ?? ownLaunchMatch.totalSupply)) / Math.pow(10, decimals ?? 18) : null),
 
           usd_price: usdPrice,
+          price_status: ownLaunchMatch
+            ? indexedKuboPrice != null
+              ? "Live price from the verified KuboFun pool"
+              : String(kuboPoolData?.error || "KuboFun pool price is temporarily unavailable")
+            : null,
+          price_source: ownLaunchMatch
+            ? String(kuboPoolData?.quoteUsdPriceSource || kuboPoolData?.poolStateSource || "")
+            : null,
 
           volume24hRaw: trendingToken?.volume24hRaw,
 
@@ -725,7 +732,7 @@ function TokenDetailsContent() {
               <div className="rounded-xl border border-[#D8B65C] bg-[#142238] p-4">
                 <p className="text-xs text-[#F4F0E6]">Price</p>
                 <p className="mt-2 text-xl font-bold text-[#F4F0E6]">{displayedTokenPrice}</p>
-                <p className="mt-1 text-[11px] text-[#F4F0E6]">{token?.usd_price != null ? (ownLaunch ? "KuboFun Ekubo pool" : dexPriceAvailable ? "DEX Screener" : usingEstimatedPrice ? "Ekubo quote estimate" : "USD indexed price") : ownLaunch ? "KuboFun pool price unavailable" : "Price feed unavailable"}</p>
+                <p className="mt-1 text-[11px] text-[#F4F0E6]">{token?.usd_price != null ? (ownLaunch ? "KuboFun verified 1% pool" : dexPriceAvailable ? "DEX Screener" : usingEstimatedPrice ? "Ekubo quote estimate" : "USD indexed price") : ownLaunch ? token?.price_status || "KuboFun pool price unavailable" : "Price feed unavailable"}</p>
               </div>
             </section>
 
