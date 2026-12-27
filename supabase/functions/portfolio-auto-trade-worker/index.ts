@@ -234,13 +234,17 @@ Deno.serve(async (req: Request) => {
           outputToken: strkToken,
           grossInput: sellAmount.toString(),
           minOutput: minimum.toString(),
+          minStrkReserveRaw: typedRule.min_strk_reserve_raw,
           deadline: quote.quote_timestamp + 30,
           routeCalldata,
         }),
       });
       const submitData = await submitResponse.json();
       txHash = typeof submitData?.transactionHash === "string" ? submitData.transactionHash : null;
-      if (submitResponse.ok && submitData?.status === "confirmed" && txHash) {
+      if (submitData?.status === "waiting") {
+        await finalize(supabase, run.id, "waiting", "0", null, "INSUFFICIENT_GAS", submitData?.error ?? "Waiting for sufficient STRK gas.");
+        results.push({ runId: run.id, status: "waiting" });
+      } else if (submitResponse.ok && submitData?.status === "confirmed" && txHash) {
         await finalize(supabase, run.id, "successful", sellAmount.toString(), txHash);
         results.push({ runId: run.id, status: "successful" });
       } else if (submitData?.error?.includes("reverted") || submitData?.status === "reverted") {
