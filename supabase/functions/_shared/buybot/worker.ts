@@ -32,12 +32,11 @@ const RPC_FALLBACK_URLS = [
   DEFAULT_FALLBACK_RPC_URL,
 ].map((url) => url.trim()).filter(Boolean);
 
-function isReadOnlyRpcRequest(input, init) {
+async function isReadOnlyRpcRequest(input, init) {
   let body = typeof init?.body === "string" ? init.body : null;
   if (!body && input instanceof Request) {
-    try { body = input.clone().text(); } catch { return false; }
+    try { body = await input.clone().text(); } catch { return false; }
   }
-  if (body && typeof body.then === "function") return false;
   try {
     const parsed = JSON.parse(body || "");
     const requests = Array.isArray(parsed) ? parsed : [parsed];
@@ -56,7 +55,7 @@ function rpcBusy(responseStatus, body) {
 }
 
 async function buybotRpcFetch(input, init) {
-  if (!isReadOnlyRpcRequest(input, init)) return fetch(input, init);
+  if (!(await isReadOnlyRpcRequest(input, init))) return fetch(input, init);
   const primary = input instanceof Request ? input.url : String(input);
   const endpoints = [...new Set([primary, ...RPC_FALLBACK_URLS])];
   let lastResponse = null;
