@@ -642,7 +642,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       });
       const syncData = await sync.json();
       if (!sync.ok) throw new Error(syncData.error || "On-chain revocation succeeded, but server status sync failed.");
-      setMessage(`Automated session revoked on Smart Account ${selectedWallet.id}. Move funds back to your wallet remains available.`);
+      setMessage(`Automated session revoked on Smart Account ${selectedWallet.id}. Sending funds back to your wallet is still available.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Session revocation failed.");
     } finally {
@@ -732,14 +732,15 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
               {preparedSession.permissions.map((permission) => <li key={permission}>{permission}</li>)}
             </ul>
             <div className="mt-4 flex flex-wrap gap-3">
-              <button className={buttonClass} disabled={busy} onClick={createSmartAccount}>
-                {busy ? "Creating and verifying…" : "Create wallet and approve access"}
-              </button>
               {selectedWallet ? (
-                <button className="rounded-xl border border-[#C7A45A]/30 px-4 py-3 text-sm font-semibold text-[#E5C77E] disabled:opacity-40" disabled={busy} onClick={rotateSession}>
-                  Approve or refresh this wallet's access
+                <button className={buttonClass} disabled={busy} onClick={rotateSession}>
+                  {busy ? "Approving…" : `Approve access for Smart Account ${selectedWallet.id}`}
                 </button>
-              ) : null}
+              ) : (
+                <button className={buttonClass} disabled={busy} onClick={createSmartAccount}>
+                  {busy ? "Creating and verifying…" : "Create wallet and approve access"}
+                </button>
+              )}
               <button className="rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-semibold text-[var(--foreground)] disabled:opacity-40" disabled={busy} onClick={() => setPreparedSession(null)}>Cancel</button>
             </div>
           </div>
@@ -757,7 +758,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       <div className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-xs font-semibold text-[var(--muted)]">
-            Create multiple trading wallets
+            Create more wallets (optional)
             <input
               className={fieldClass}
               type="number"
@@ -804,7 +805,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       {selectedWallet ? (
         <>
         <div className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
-          <h4 className="text-sm font-bold text-[var(--foreground)]">Automated trade</h4>
+          <h4 className="text-sm font-bold text-[var(--foreground)]">Buy or sell now</h4>
           <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Place a real trade from the selected wallet. First approve both tokens and the trading pool below.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="text-xs font-semibold text-[var(--muted)]">You pay
@@ -872,7 +873,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
               {tokens.map((token) => <option key={token.address} value={token.address}>{token.symbol}</option>)}
             </select>
             <input className={fieldClass} value={withdrawAmount} onChange={(event) => setWithdrawAmount(event.target.value)} placeholder="Amount to send back" inputMode="decimal" />
-            <button className={buttonClass} disabled={busy || !selectedToken || !withdrawAmount} onClick={recoverTokens}>Recover</button>
+            <button className={buttonClass} disabled={busy || !selectedToken || !withdrawAmount} onClick={recoverTokens}>Send back</button>
           </div>
         </div>
 
