@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isSameRequestOrigin } from "@/lib/security/request-origin";
+import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 
 const ADDRESS = /^0x[0-9a-fA-F]{1,64}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -76,6 +77,9 @@ export async function POST(request: NextRequest) {
       .gt("expires_at", new Date().toISOString()).maybeSingle();
     if (sessionError) throw sessionError;
     if (!session) return NextResponse.json({ error: "This wallet needs an active automated trading session first." }, { status: 409 });
+    if (tokenAddress === normalizeAddress(KUBO_CHAIN_CONFIG.mainnet.strk)) {
+      return NextResponse.json({ error: "Choose a token other than STRK. Automatic selling converts the selected token into STRK." }, { status: 400 });
+    }
 
     const { data: identity, error: identityError } = await admin.from("wallet_auth_identities")
       .select("address_normalized").eq("user_id", user.id).eq("chain_id", "SN_MAIN")
