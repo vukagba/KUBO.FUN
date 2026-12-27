@@ -346,9 +346,14 @@ export default function TokenChart({
         <>
           {(quoteUsdPriceStale || (historyWarning && !historyWarning.startsWith("No exact-pool trades"))) && (
             <div className="border-b border-white/10 bg-[#17263A] px-5 py-3 text-xs text-amber-200">
-              {quoteUsdPriceStale
-                ? "The pool price is live, but USD conversion is using a recently saved quote price."
-                : historyWarning}
+              {[
+                quoteUsdPriceStale
+                  ? "The pool price is live, but USD conversion is using a recently saved quote price."
+                  : "",
+                historyWarning && !historyWarning.startsWith("No exact-pool trades")
+                  ? historyWarning
+                  : "",
+              ].filter(Boolean).join(" ")}
             </div>
           )}
           {latestCandle && (
