@@ -709,6 +709,7 @@ export async function GET(request: Request) {
     let priorTrade: IndexedTrade | null = null;
     let indexedHistoryUnavailable = false;
     let indexedHistoryTruncated = false;
+    let indexedHistoryDiagnostic: string | null = null;
 
     if (supabaseUrl && supabaseKey) {
       const select = "side,token_amount,quote_amount,event_timestamp,transaction_hash,volume_usd,price_usd,quote_usd_price,trader_address";
@@ -743,13 +744,29 @@ export async function GET(request: Request) {
       ]);
 
       try {
-        if (recentResult.status !== "fulfilled" || !recentResult.value.ok) {
+        if (recentResult.status !== "fulfilled") {
+          indexedHistoryDiagnostic = "fetch-rejected";
+          throw new Error("Indexed trade history request failed.");
+        }
+        if (!recentResult.value.ok) {
+          const responseText = await recentResult.value.text().catch(() => "");
+          let errorCode = "";
+          try {
+            const errorBody = JSON.parse(responseText);
+            errorCode = typeof errorBody.code === "string" ? errorBody.code : "";
+          } catch {
+            // Keep diagnostics to the HTTP status when the body is not JSON.
+          }
+          indexedHistoryDiagnostic = [String(recentResult.value.status), errorCode].filter(Boolean).join(":");
           throw new Error("Indexed trade history request failed.");
         }
         const totalText = recentResult.value.headers.get("content-range")?.split("/")[1];
         indexedHistoryTruncated = !!totalText && totalText !== "*" && Number(totalText) > 10_000;
         const rows = await recentResult.value.json();
-        if (!Array.isArray(rows)) throw new Error("Indexed trade history returned an invalid response.");
+        if (!Array.isArray(rows)) {
+          indexedHistoryDiagnostic = "invalid-response";
+          throw new Error("Indexed trade history returned an invalid response.");
+        }
         indexedTrades = (rows as IndexedTrade[]).reverse();
       } catch {
         indexedHistoryUnavailable = true;
@@ -1007,9 +1024,9 @@ export async function GET(request: Request) {
 
     let historyError: string | null = null;
     if (indexedHistoryUnavailable && !eventsAvailable) {
-      historyError = "Exact KuboFun pool history is temporarily unavailable.";
+      historyError = "Exact KuboFun pool history is temporarily unavailable." + (indexedHistoryDiagnostic ? " (history source " + indexedHistoryDiagnostic + ")" : "");
     } else if (indexedHistoryUnavailable) {
-      historyError = "Chart is using live exact-pool events; indexed history is temporarily unavailable.";
+      historyError = "Chart is using live exact-pool events; indexed history is temporarily unavailable." + (indexedHistoryDiagnostic ? " (history source " + indexedHistoryDiagnostic + ")" : "");
     } else if (!eventsAvailable) {
       historyError = "Live event feed is unavailable; chart is using indexed exact-pool trades.";
     } else if (indexedHistoryTruncated) {
