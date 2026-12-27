@@ -33,6 +33,13 @@ type Metrics = {
   chart: ChartBucket[];
   buyCount: number;
   sellCount: number;
+  dataFreshness?: {
+    indexerLastSuccessAt: string | null;
+    indexerLastScannedBlock: number | null;
+    latestTradeAt: string | null;
+    indexerStale: boolean;
+    indexerLastErrorPresent: boolean;
+  };
   updatedAt: string;
 };
 
@@ -201,6 +208,7 @@ export default function MetricsPage() {
   const total = unit === "USD" ? metrics?.usdVolume ?? null : metrics ? metrics.quoteVolumes.STRK ?? 0 : null;
   const revenue = allTime?.launch == null || allTime.pool == null ? null : allTime.launch + allTime.pool;
   const pill = (on: boolean) => `rounded-md px-3 py-2 text-xs font-semibold transition ${on ? "bg-[#D6B66D] text-[#101A2A]" : "text-slate-400"}`;
+  const freshness = metrics?.dataFreshness;
 
   return (
     <main className="kubofun-theme-page min-h-screen bg-[#101A2A] px-4 py-7 text-[#F4F0E6] sm:px-6 lg:px-8">
@@ -240,6 +248,41 @@ export default function MetricsPage() {
             {error}
           </p>
         )}
+
+        <section className="mt-5 rounded-xl border border-white/10 bg-[#142238] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold">Market-data freshness</h2>
+              <p className="mt-1 text-xs text-slate-400">
+                This shows when on-chain trades were last indexed, not just when this page refreshed.
+              </p>
+            </div>
+            <p className={"text-xs font-semibold " + (freshness ? freshness.indexerStale ? "text-amber-300" : "text-emerald-300" : "text-slate-400")}>
+              {freshness ? freshness.indexerStale ? "Indexer behind schedule" : "Indexer current" : "Freshness unknown"}
+            </p>
+          </div>
+          <div className="mt-3 grid gap-3 text-xs sm:grid-cols-3">
+            <div>
+              <p className="text-slate-500">Last successful index</p>
+              <p className="mt-1 font-semibold text-[#F4F0E6]">
+                {freshness?.indexerLastSuccessAt ? new Date(freshness.indexerLastSuccessAt).toLocaleString() : "Unavailable"}
+              </p>
+            </div>
+            <div>
+              <p className="text-slate-500">Newest indexed trade</p>
+              <p className="mt-1 font-semibold text-[#F4F0E6]">
+                {freshness?.latestTradeAt ? new Date(freshness.latestTradeAt).toLocaleString() : "No indexed trades"}
+              </p>
+            </div>
+            <div>
+              <p className="text-slate-500">Last scanned block</p>
+              <p className="mt-1 font-semibold text-[#F4F0E6]">
+                {freshness?.indexerLastScannedBlock?.toLocaleString() ?? "Unavailable"}
+                {freshness?.indexerLastErrorPresent ? " · last run reported an error" : ""}
+              </p>
+            </div>
+          </div>
+        </section>
 
         <section className="mt-5 rounded-2xl border border-[#D6B66D]/40 p-4">
           <h2 className="text-base font-semibold">All time</h2>
@@ -284,7 +327,7 @@ export default function MetricsPage() {
           Confirmed collected pool fees are confirmed collection records, but their USD total is an estimate: token-denominated amounts use the latest indexed token USD price, not a historical price at collection time.
           Collected pool fees are reported separately from the estimated treasury trading share to avoid double counting. Launch fees use the STRK/USD price near indexing time.
           {metrics?.updatedAt
-            ? ` Last refreshed ${new Date(metrics.updatedAt).toLocaleString()}.`
+            ? ` Analytics computed ${new Date(metrics.updatedAt).toLocaleString()}.`
             : ""}
         </p>
       </div>
