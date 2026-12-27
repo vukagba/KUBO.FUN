@@ -119,7 +119,11 @@ export function getPriceAtTimestamp(
 
   if (before && after) {
     const gap = after.timestamp - before.timestamp;
-    if (gap > 0 && gap <= 3 * 60 * 60 * 1000) {
+    if (
+      gap > 0 &&
+      timestampMs - before.timestamp <= maxDistance &&
+      after.timestamp - timestampMs <= maxDistance
+    ) {
       const ratio = (timestampMs - before.timestamp) / gap;
       const interpolated =
         before.price + (after.price - before.price) * ratio;
