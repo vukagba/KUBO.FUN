@@ -151,6 +151,7 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
         </label>
       </div>
       <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>Example: sell 100,000 KUBO every 60 seconds, stopping after 4,000,000 KUBO has been successfully sold. Failed attempts do not count.</p>
+      <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>Before starting, the owner must allow both the selected token and STRK, and approve the exact Ekubo pool used by the quote. The session cannot change these permissions.</p>
       <button type="button" onClick={() => void createRule()} disabled={busy || !wallets.length || !tokens.length} className="mt-3 rounded-lg border px-4 py-2 text-xs font-bold disabled:opacity-50" style={{ background: "var(--accent)", borderColor: "var(--accent)", color: "#101A2A" }}>
         {busy ? "Saving…" : "Save sell rule"}
       </button>
