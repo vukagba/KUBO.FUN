@@ -61,13 +61,15 @@ export async function POST(request: NextRequest) {
       publicKey: pair.publicKey,
     });
 
-    // Only one unexpired setup request per user is kept active.
+    // Expire only stale setup requests. Multiple pending sessions are needed
+    // when the owner creates several independent child accounts in one batch.
     const now = new Date();
     const { error: revokeError } = await admin
       .from("portfolio_session_keys")
       .update({ status: "revoked", updated_at: now.toISOString() })
       .eq("user_id", user.id)
-      .eq("status", "pending");
+      .eq("status", "pending")
+      .lt("setup_expires_at", now.toISOString());
     if (revokeError) throw revokeError;
 
     const setupExpiresAt = new Date(now.getTime() + 15 * 60 * 1000);

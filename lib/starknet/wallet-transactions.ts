@@ -38,18 +38,29 @@ export async function submitWalletTransaction(
   return result.transaction_hash;
 }
 
-
 export async function waitForSuccessfulTransaction(
   provider: { waitForTransaction: (transactionHash: string) => Promise<unknown> },
   transactionHash: string,
 ) {
   const receipt = await provider.waitForTransaction(transactionHash) as {
     execution_status?: string;
+    executionStatus?: string;
     revert_reason?: unknown;
+    revertReason?: unknown;
   };
-  if (receipt.execution_status === "REVERTED") {
-    const reason = typeof receipt.revert_reason === "string" ? `: ${receipt.revert_reason}` : "";
+  const executionStatus = (receipt.execution_status ?? receipt.executionStatus ?? "").toUpperCase();
+
+  if (executionStatus === "REVERTED") {
+    const rawReason = receipt.revert_reason ?? receipt.revertReason;
+    const reason = typeof rawReason === "string" ? `: ${rawReason}` : "";
     throw new Error(`Transaction was included but reverted on Starknet${reason}`);
   }
+
+  // Never report a transaction as successful unless the RPC explicitly
+  // confirms successful execution. Unknown receipt shapes must fail closed.
+  if (executionStatus !== "SUCCEEDED") {
+    throw new Error("Starknet did not confirm successful transaction execution.");
+  }
+
   return receipt;
 }
