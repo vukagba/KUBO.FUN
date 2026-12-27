@@ -15,7 +15,6 @@ const operation: PersistedAirdropOperation = {
   statuses: { "0x789": "submitted" },
   recipientInput: "address,amount\n0x789,1.25",
   fileName: "recipients.csv",
-  gasReserve: "0.01",
   transactionHash: "0xabc",
   pendingHash: "0xabc",
   pendingAddresses: ["0x789"],
