@@ -1582,3 +1582,134 @@ html[data-theme="light"] .kubofun-airdrop-page [class*="bg-emerald-400"],
 html.light .kubofun-airdrop-page [class*="bg-emerald-400"] {
   background-color: rgba(22, 116, 71, .08) !important;
 }
+
+
+/* Airdrop readability pass: stronger contrast and legible minimum text sizes. */
+.kubofun-airdrop-page {
+  color: #F4F0E6 !important;
+}
+.kubofun-airdrop-page p,
+.kubofun-airdrop-page label,
+.kubofun-airdrop-page th,
+.kubofun-airdrop-page td,
+.kubofun-airdrop-page span {
+  text-rendering: optimizeLegibility;
+}
+.kubofun-airdrop-page [class*="text-[10px]"],
+.kubofun-airdrop-page [class*="text-[11px]"] {
+  font-size: 12px !important;
+  line-height: 1.55 !important;
+}
+.kubofun-airdrop-page [class*="text-slate-500"],
+.kubofun-airdrop-page [class*="text-slate-600"] {
+  color: #B8C4D3 !important;
+}
+.kubofun-airdrop-page [class*="text-slate-400"] {
+  color: #C7D0DC !important;
+}
+.kubofun-airdrop-page input,
+.kubofun-airdrop-page textarea,
+.kubofun-airdrop-page select {
+  font-size: 14px !important;
+  line-height: 1.6 !important;
+  color: #F8FAFC !important;
+  background-color: #0B1525 !important;
+}
+.kubofun-airdrop-page input::placeholder,
+.kubofun-airdrop-page textarea::placeholder {
+  color: #AAB7C8 !important;
+  opacity: 1 !important;
+}
+.kubofun-airdrop-page section {
+  border-color: rgba(214, 182, 108, .32) !important;
+}
+.kubofun-airdrop-page table th,
+.kubofun-airdrop-page table td {
+  font-size: 13px;
+}
+.kubofun-airdrop-page button,
+.kubofun-airdrop-page a {
+  font-size: max(13px, 1em);
+}
+.kubofun-airdrop-page button:disabled {
+  opacity: .72 !important;
+}
+
+html[data-theme="light"] .kubofun-airdrop-page,
+html.light .kubofun-airdrop-page {
+  color: #202938 !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-white"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-slate-100"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-slate-200"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-slate-300"],
+html.light .kubofun-airdrop-page [class*="text-white"],
+html.light .kubofun-airdrop-page [class*="text-slate-100"],
+html.light .kubofun-airdrop-page [class*="text-slate-200"],
+html.light .kubofun-airdrop-page [class*="text-slate-300"] {
+  color: #202938 !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-slate-400"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-slate-500"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-slate-600"],
+html.light .kubofun-airdrop-page [class*="text-slate-400"],
+html.light .kubofun-airdrop-page [class*="text-slate-500"],
+html.light .kubofun-airdrop-page [class*="text-slate-600"] {
+  color: #526071 !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-[#E5C77E]"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-[#D6B66C]"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-[#C7A45A]"],
+html.light .kubofun-airdrop-page [class*="text-[#E5C77E]"],
+html.light .kubofun-airdrop-page [class*="text-[#D6B66C]"],
+html.light .kubofun-airdrop-page [class*="text-[#C7A45A]"] {
+  color: #805B16 !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="bg-[#111D30]"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="bg-[#0B1525]"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="bg-[#101A2A]"],
+html.light .kubofun-airdrop-page [class*="bg-[#111D30]"],
+html.light .kubofun-airdrop-page [class*="bg-[#0B1525]"],
+html.light .kubofun-airdrop-page [class*="bg-[#101A2A]"] {
+  background-color: #FFFFFF !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page input,
+html[data-theme="light"] .kubofun-airdrop-page textarea,
+html[data-theme="light"] .kubofun-airdrop-page select,
+html.light .kubofun-airdrop-page input,
+html.light .kubofun-airdrop-page textarea,
+html.light .kubofun-airdrop-page select {
+  color: #202938 !important;
+  background-color: #FFFFFF !important;
+  border-color: #C8D0DA !important;
+  color-scheme: light;
+}
+html[data-theme="light"] .kubofun-airdrop-page input::placeholder,
+html[data-theme="light"] .kubofun-airdrop-page textarea::placeholder,
+html.light .kubofun-airdrop-page input::placeholder,
+html.light .kubofun-airdrop-page textarea::placeholder {
+  color: #697586 !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page section,
+html.light .kubofun-airdrop-page section {
+  border-color: #D5DCE5 !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page thead,
+html.light .kubofun-airdrop-page thead {
+  background-color: #EEF1F5 !important;
+  color: #344054 !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page tbody tr,
+html.light .kubofun-airdrop-page tbody tr {
+  border-color: #D5DCE5 !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-emerald-200"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-emerald-300"],
+html.light .kubofun-airdrop-page [class*="text-emerald-200"],
+html.light .kubofun-airdrop-page [class*="text-emerald-300"] {
+  color: #167447 !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-red-300"],
+html.light .kubofun-airdrop-page [class*="text-red-300"] {
+  color: #B42318 !important;
+}
