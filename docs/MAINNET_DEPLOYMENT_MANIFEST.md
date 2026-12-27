@@ -1,6 +1,6 @@
 # Kubo Mainnet deployment manifest
 
-Status: **Mainnet contracts deployed; application launch readiness remains disabled**. This manifest records the release artifacts, deployment transactions, live factory configuration, and pinned dependencies. It is an operational record, not an independent security audit or authorization to launch tokens.
+Status: **Mainnet contracts deployed; KuboFun launch application is live**. This manifest records the release artifacts, deployment transactions, live factory configuration, and pinned dependencies. It is an operational record, not an independent security audit or authorization for additional production actions.
 
 ## Confirmed deployment identities (user supplied)
 
@@ -170,10 +170,10 @@ Supporting declaration transactions:
 ## Remaining operational gates
 
 1. Keep `KUBO_FACTORY_START_BLOCK=19764173` configured in server and public environments; monitor the factory event index from that block and reconcile it against all subsequent launches.
-2. Complete monitoring, indexer, incident-response, and frontend integration work.
+2. Maintain monitoring, indexer, incident-response, and frontend integration checks; record verified status rather than treating this historical manifest as proof of current operational health.
 3. Obtain an independent security review when sponsorship is available; current evidence is internal source review and tests, not an audit.
 4. Maintain separate live quote/router and wallet-transaction verification records for the deployed Kubo pools. The deterministic math table above is not evidence of live router execution.
-5. Keep `NEXT_PUBLIC_KUBO_DIRECT_EKUBO_READY=false` until launch flow, indexer and operational checks are complete.
+5. Keep the example environment default set to `false`; production launch readiness is controlled separately in the live Vercel environment and must not be changed without explicit approval.
 6. Further production deployments, launch-readiness changes, and additional on-chain actions require separate explicit approval.
 
 Six contract classes have been declared and the Kubo factory has been deployed on Mainnet. The zero-launch count above is the original deployment snapshot, not the current state: subsequent KuboFun platform history records four token launches and associated pools. Consult the live factory event index for current addresses, positions, and transaction receipts.
