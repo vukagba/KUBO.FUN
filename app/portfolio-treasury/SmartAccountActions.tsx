@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
+import SmartAccountBulkOperations from "./SmartAccountBulkOperations";
 import { encodeRoutes, type Quote } from "./PortfolioActions";
 import type { Call } from "@starknet-io/types-js";
 import type { WalletWithStarknetFeatures } from "@starknet-io/get-starknet-wallet-standard/features";
@@ -747,6 +748,10 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
           </div>
         </div>
         </>
+      ) : null}
+
+      {overview?.wallets.length ? (
+        <SmartAccountBulkOperations wallets={overview.wallets} tokens={tokens} onConfirmed={refresh} />
       ) : null}
 
       {message ? <p className="mt-4 break-words text-sm text-slate-300">{message}</p> : null}
