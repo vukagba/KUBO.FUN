@@ -101,6 +101,13 @@ Deno.serve(async (req: Request) => {
   const supabase = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: authorized, error: authError } = await supabase.rpc("verify_auto_trade_worker_secret", { p_secret: suppliedSecret });
   if (authError || authorized !== true) return new Response("Unauthorized", { status: 401 });
+
+  // Independent execution kill switch. The worker must remain inert unless
+  // explicitly enabled in its own Edge Function environment.
+  if (Deno.env.get("KUBOFUN_AUTO_TRADE_ENABLED") !== "true") {
+    return Response.json({ processed: 0, disabled: true }, { status: 503 });
+  }
+
   const provider = new RpcProvider({ nodeUrl: rpcUrl });
 
   // Reconcile uncertain broadcasts before claiming new work. Never retry a
