@@ -6,6 +6,7 @@ import {
   calculateUsdTradeValues,
   getQuoteUsdPrice,
   getStrkUsdPriceHistory,
+  getStrkUsdSpotPrice,
 } from "@/lib/kubo/quote-usd";
 
 type TradeRow = {
