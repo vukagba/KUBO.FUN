@@ -117,17 +117,22 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
     const id = typeof body?.id === "string" && UUID.test(body.id) ? body.id : null;
     const action = body?.action;
-    if (!id || !["start", "pause", "cancel"].includes(action)) {
+    const intervalSeconds = Number(body?.intervalSeconds);
+    if (!id || !["start", "pause", "cancel", "set_interval"].includes(action)) {
       return NextResponse.json({ error: "Choose a valid rule and action." }, { status: 400 });
     }
 
     const admin = createSupabaseAdminClient();
     const { data: current, error: readError } = await admin.from("portfolio_auto_trade_rules")
-      .select("id, session_key_id, status, successful_total_raw, max_total_raw")
+      .select("id, session_key_id, status, successful_total_raw, max_total_raw, interval_seconds")
       .eq("id", id).eq("user_id", user.id).maybeSingle();
     if (readError) throw readError;
     if (!current) return NextResponse.json({ error: "Automatic sell rule not found." }, { status: 404 });
     if (current.status === "completed") return NextResponse.json({ error: "This rule has already reached its sell limit." }, { status: 409 });
+
+    if (action === "set_interval" && (!Number.isSafeInteger(intervalSeconds) || intervalSeconds < 60 || intervalSeconds > 2147483647)) {
+      return NextResponse.json({ error: "Choose an interval of at least 60 seconds." }, { status: 400 });
+    }
 
     if (action === "start") {
       if (process.env.KUBOFUN_AUTO_TRADE_ENABLED !== "true") {
@@ -140,15 +145,17 @@ export async function PATCH(request: NextRequest) {
       if (!session) return NextResponse.json({ error: "The wallet session has expired or been revoked. Activate it again before starting." }, { status: 409 });
     }
 
-    const patch = action === "start"
-      ? { status: "active", next_run_at: new Date().toISOString(), updated_at: new Date().toISOString() }
-      : action === "pause"
-        ? { status: "paused", next_run_at: null, updated_at: new Date().toISOString() }
-        : { status: "cancelled", next_run_at: null, updated_at: new Date().toISOString() };
+    const patch = action === "set_interval"
+      ? { interval_seconds: intervalSeconds, next_run_at: current.status === "active" ? new Date(Date.now() + intervalSeconds * 1000).toISOString() : null, updated_at: new Date().toISOString() }
+      : action === "start"
+        ? { status: "active", next_run_at: new Date().toISOString(), updated_at: new Date().toISOString() }
+        : action === "pause"
+          ? { status: "paused", next_run_at: null, updated_at: new Date().toISOString() }
+          : { status: "cancelled", next_run_at: null, updated_at: new Date().toISOString() };
 
     const { data: updated, error } = await admin.from("portfolio_auto_trade_rules")
       .update(patch).eq("id", id).eq("user_id", user.id)
-      .select("id, status, next_run_at, successful_total_raw, max_total_raw").single();
+      .select("id, status, next_run_at, interval_seconds, successful_total_raw, max_total_raw").single();
     if (error) throw error;
     return NextResponse.json({ rule: updated });
   } catch {
