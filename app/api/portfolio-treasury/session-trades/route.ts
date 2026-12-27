@@ -74,12 +74,18 @@ async function readTokenPolicy(
 }
 
 export async function POST(request: NextRequest) {
-  const workerSecret = process.env.KUBOFUN_AUTO_TRADE_WORKER_SECRET;
   const suppliedWorkerSecret = request.headers.get("x-kubofun-auto-trade-secret");
-  const internalWorkerRequest = Boolean(
-    workerSecret && workerSecret.length >= 32 &&
-    suppliedWorkerSecret && suppliedWorkerSecret === workerSecret
-  );
+  let internalWorkerRequest = false;
+  if (suppliedWorkerSecret) {
+    try {
+      const workerAuthClient = createSupabaseAdminClient();
+      const { data: workerAuthorized, error: workerAuthError } = await workerAuthClient
+        .rpc("verify_auto_trade_worker_secret", { p_secret: suppliedWorkerSecret });
+      internalWorkerRequest = !workerAuthError && workerAuthorized === true;
+    } catch {
+      internalWorkerRequest = false;
+    }
+  }
   if (!internalWorkerRequest && !isSameRequestOrigin(request)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
