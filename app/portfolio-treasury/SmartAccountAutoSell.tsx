@@ -99,7 +99,7 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
           sessionKeyId: session.id, accountAddress: selectedWallet.address,
           tokenAddress: selectedToken.address, amountPerExecutionRaw: amountRaw.toString(),
           maxTotalRaw: maximumRaw.toString(), minStrkReserveRaw: reserveRaw.toString(),
-          intervalSeconds: Number(interval) * ({ seconds: 1, minutes: 60, hours: 3600, days: 86400 }[intervalUnit] ?? 60),
+          intervalSeconds: Number(interval) * (intervalUnit === "seconds" ? 1 : intervalUnit === "hours" ? 3600 : intervalUnit === "days" ? 86400 : 60),
         }),
       });
       const data = await response.json();
