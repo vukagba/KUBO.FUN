@@ -60,6 +60,7 @@ async function buybotRpcFetch(input, init) {
   const endpoints = [...new Set([primary, ...RPC_FALLBACK_URLS])];
   let lastResponse = null;
   let lastError = null;
+  let primaryFailureReason = null;
   const maxAttempts = Math.max(2, Math.min(4, endpoints.length * 2));
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -70,9 +71,22 @@ async function buybotRpcFetch(input, init) {
         : endpoint;
       const response = await fetch(request, init);
       const body = await response.clone().text().catch(() => "");
-      if (!rpcBusy(response.status, body)) return response;
+      if (!rpcBusy(response.status, body)) {
+        if (attempt > 1 && endpoint !== endpoints[0] && primaryFailureReason) {
+          const primaryHost = new URL(endpoints[0]).host;
+          const fallbackHost = new URL(endpoint).host;
+          console.warn("BuyBot RPC failover succeeded:", {
+            primary: primaryHost,
+            fallback: fallbackHost,
+            reason: primaryFailureReason,
+          });
+        }
+        return response;
+      }
+      if (attempt === 1) primaryFailureReason = "HTTP " + response.status + " or provider rate limit";
       lastResponse = response;
     } catch (error) {
+      if (attempt === 1) primaryFailureReason = "network error";
       lastError = error;
     }
     if (attempt < maxAttempts) {
