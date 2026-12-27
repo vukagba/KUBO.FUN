@@ -2,12 +2,8 @@
 
 export function isSameRequestOrigin(request: NextRequest) {
   const origin = request.headers.get("origin");
-  if (!origin) return false;
 
   try {
-    const parsedOrigin = new URL(origin);
-    if (parsedOrigin.protocol !== "https:" && parsedOrigin.protocol !== "http:") return false;
-
     const hosts = [
       request.headers.get("x-forwarded-host"),
       request.headers.get("host"),
@@ -32,6 +28,21 @@ export function isSameRequestOrigin(request: NextRequest) {
       }
     }
 
+    if (!origin) {
+      // Browsers commonly omit Origin on safe same-origin GET requests.
+      // Accept those only when Fetch Metadata or Referer confirms same-origin.
+      if (request.method === "GET" && request.headers.get("sec-fetch-site") === "same-origin") {
+        return true;
+      }
+      const referer = request.headers.get("referer");
+      if (!referer) return false;
+      const parsedReferer = new URL(referer);
+      return (parsedReferer.protocol === "https:" || parsedReferer.protocol === "http:") &&
+        candidates.includes(parsedReferer.origin);
+    }
+
+    const parsedOrigin = new URL(origin);
+    if (parsedOrigin.protocol !== "https:" && parsedOrigin.protocol !== "http:") return false;
     return candidates.includes(parsedOrigin.origin);
   } catch {
     return false;
