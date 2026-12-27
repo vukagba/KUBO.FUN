@@ -174,11 +174,26 @@ Deno.serve(async (req: Request) => {
       const sellAmount = BigInt(run.requested_amount_raw);
       if (sellAmount <= 0n || sellAmount > U128_MAX) throw new Error("The sell amount is outside the supported range.");
 
+      // KuboFun launch tokens must be sold against their recorded launch quote
+      // asset (STRK or USDC). Ordinary Ekubo tokens default to STRK.
+      const launchesResponse = await fetch(appUrl + "/api/launches", {
+        headers: { "cache-control": "no-store" },
+      });
+      const launchesData = await launchesResponse.json();
+      if (!launchesResponse.ok || !launchesData?.success || !Array.isArray(launchesData.launches)) {
+        throw new Error("The token launch registry is temporarily unavailable.");
+      }
+      const launch = launchesData.launches.find((item: { token?: string }) =>
+        typeof item.token === "string" && address(item.token) === address(typedRule.token_address)
+      );
+      const outputToken = launch
+        ? address(String(launch.quoteAsset ?? ""))
+        : strkToken;
       const [tokenBalance, strkBalance, inputPolicy, outputPolicy] = await Promise.all([
         readBalance(provider, typedRule.token_address, typedRule.account_address),
         readBalance(provider, strkToken, typedRule.account_address),
         readPolicy(provider, typedRule.account_address, typedRule.token_address),
-        readPolicy(provider, typedRule.account_address, strkToken),
+        readPolicy(provider, typedRule.account_address, outputToken),
       ]);
       if (tokenBalance < sellAmount || strkBalance < BigInt(typedRule.min_strk_reserve_raw)) {
         await finalize(supabase, run.id, "waiting", "0", null, "INSUFFICIENT_BALANCE_OR_GAS", "Waiting for enough token balance and STRK fee reserve.");
@@ -197,7 +212,7 @@ Deno.serve(async (req: Request) => {
       if (fee <= 0n || netInput <= 0n) throw new Error("Sell amount is too small after the service fee.");
 
       const quoteResponse = await fetch(appUrl + "/api/ekubo/quote?" + new URLSearchParams({
-        tokenIn: typedRule.token_address, tokenOut: strkToken, amount: netInput.toString(),
+        tokenIn: typedRule.token_address, tokenOut: outputToken, amount: netInput.toString(),
       }).toString(), { headers: { "cache-control": "no-store" } });
       const quoteData = await quoteResponse.json();
       if (!quoteResponse.ok || !quoteData?.success || !quoteData?.quote) throw new Error(quoteData?.error ?? "Ekubo quote unavailable.");
@@ -247,7 +262,7 @@ Deno.serve(async (req: Request) => {
           ownerAddress: session.owner_address,
           accountAddress: typedRule.account_address,
           inputToken: typedRule.token_address,
-          outputToken: strkToken,
+          outputToken,
           grossInput: sellAmount.toString(),
           minOutput: minimum.toString(),
           minStrkReserveRaw: typedRule.min_strk_reserve_raw,
