@@ -144,7 +144,7 @@ async function getRecentCachedQuoteUsdPrice(
 
   try {
     const url = new URL("/rest/v1/kubo_factory_launches", supabaseUrl);
-    url.searchParams.set("select", "quote_usd_price,price_updated_at");
+    url.searchParams.set("select", "quote_usd_price,price_updated_at,price_status");
     url.searchParams.set("token_address", "eq." + tokenAddress);
     url.searchParams.set("quote_asset", "eq." + quoteAddress);
     url.searchParams.set("limit", "1");
@@ -163,6 +163,7 @@ async function getRecentCachedQuoteUsdPrice(
     const updatedAt = String(row?.price_updated_at ?? "");
     const updatedAtMs = Date.parse(updatedAt);
     if (
+      row?.price_status !== "available" ||
       !Number.isFinite(price) ||
       price <= 0 ||
       !Number.isFinite(updatedAtMs) ||
