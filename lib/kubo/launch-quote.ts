@@ -1,4 +1,5 @@
 import { RpcProvider, hash } from "starknet";
+import { cacheLife } from "next/cache";
 import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
@@ -81,24 +82,15 @@ function decodeLaunch(event: StarknetEvent) {
   };
 }
 
-async function getFactoryLaunches(provider: RpcProvider) {
-  const factoryAddress =
-    process.env.KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
-    process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
-    "";
+async function getFactoryLaunchesCached(
+  factoryAddress: string,
+  fromBlock: number,
+  rpcUrl: string,
+) {
+  "use cache";
+  cacheLife({ stale: 60, revalidate: 60, expire: 300 });
 
-  if (!factoryAddress) throw new Error("KuboFun factory address is not configured.");
-
-  const startBlockValue = process.env.KUBO_FACTORY_START_BLOCK;
-  if (!startBlockValue) {
-    throw new Error("KUBO_FACTORY_START_BLOCK is not configured.");
-  }
-
-  const fromBlock = Number(startBlockValue);
-  if (!Number.isSafeInteger(fromBlock) || fromBlock < 0) {
-    throw new Error("KUBO_FACTORY_START_BLOCK is invalid.");
-  }
-
+  const provider = new RpcProvider({ nodeUrl: rpcUrl, baseFetch: rpcFetch });
   const selector = hash.getSelectorFromName("TokenLaunched");
   const events: StarknetEvent[] = [];
   const seen = new Set<string>();
@@ -132,6 +124,20 @@ async function getFactoryLaunches(provider: RpcProvider) {
   }
 
   return events.map(decodeLaunch);
+}
+
+async function getFactoryExtensionCached(factoryAddress: string, rpcUrl: string) {
+  "use cache";
+  cacheLife({ stale: 60, revalidate: 60, expire: 300 });
+
+  const provider = new RpcProvider({ nodeUrl: rpcUrl, baseFetch: rpcFetch });
+  const result = await provider.callContract({
+    contractAddress: factoryAddress,
+    entrypoint: "get_twap_extension",
+    calldata: [],
+  }, "latest");
+
+  return normalizeAddress(result[0] ?? "0x0");
 }
 
 async function getExactPool(
@@ -215,8 +221,24 @@ export async function getKuboLaunchQuote(
     throw new Error("Trade amount is outside Ekubo's supported exact-input range.");
   }
 
-  const provider = new RpcProvider({ nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl, baseFetch: rpcFetch });
-  const launches = await getFactoryLaunches(provider);
+  const factoryAddressValue =
+    process.env.KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
+    process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
+    "";
+  if (!factoryAddressValue) throw new Error("KuboFun factory address is not configured.");
+
+  const startBlockValue = process.env.KUBO_FACTORY_START_BLOCK;
+  if (!startBlockValue) throw new Error("KUBO_FACTORY_START_BLOCK is not configured.");
+  const fromBlock = Number(startBlockValue);
+  if (!Number.isSafeInteger(fromBlock) || fromBlock < 0) {
+    throw new Error("KUBO_FACTORY_START_BLOCK is invalid.");
+  }
+
+  const factoryAddress = normalizeAddress(factoryAddressValue);
+  const rpcUrl = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
+  // Factory history is shared through Next's server cache. Previously every
+  // quote request rescanned every TokenLaunched event from the deployment block.
+  const launches = await getFactoryLaunchesCached(factoryAddress, fromBlock, rpcUrl);
 
   const inputLaunch = launches.find((launch) => launch.token === tokenIn);
   const outputLaunch = launches.find((launch) => launch.token === tokenOut);
@@ -249,18 +271,7 @@ export async function getKuboLaunchQuote(
     );
   }
 
-  const factoryAddress =
-    process.env.KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
-    process.env.NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS ??
-    "";
-
-  const extensionResult = await provider.callContract({
-    contractAddress: factoryAddress,
-    entrypoint: "get_twap_extension",
-    calldata: [],
-  }, "latest");
-
-  const extension = normalizeAddress(extensionResult[0] ?? "0x0");
+  const extension = await getFactoryExtensionCached(factoryAddress, rpcUrl);
   if (BigInt(extension) === 0n) {
     throw new Error("KuboFun factory has no configured TWAP extension.");
   }
@@ -288,6 +299,7 @@ export async function getKuboLaunchQuote(
     throw new Error("Verified KuboFun pool token ordering is invalid.");
   }
 
+  const provider = new RpcProvider({ nodeUrl: rpcUrl, baseFetch: rpcFetch });
   const quoteBlock = await provider.getBlockNumber();
   const route = [{
     pool_key: {
