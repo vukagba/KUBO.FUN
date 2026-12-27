@@ -87,10 +87,7 @@ async function finalize(supabase: ReturnType<typeof createClient>, runId: string
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
-  const secret = Deno.env.get("KUBOFUN_AUTO_TRADE_WORKER_SECRET") ?? "";
-  if (secret.length < 32 || req.headers.get("x-kubofun-auto-trade-secret") !== secret) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const suppliedSecret = req.headers.get("x-kubofun-auto-trade-secret") ?? "";
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -102,6 +99,8 @@ Deno.serve(async (req: Request) => {
   }
 
   const supabase = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: authorized, error: authError } = await supabase.rpc("verify_auto_trade_worker_secret", { p_secret: suppliedSecret });
+  if (authError || authorized !== true) return new Response("Unauthorized", { status: 401 });
   const provider = new RpcProvider({ nodeUrl: rpcUrl });
 
   // Reconcile uncertain broadcasts before claiming new work. Never retry a
@@ -212,7 +211,7 @@ Deno.serve(async (req: Request) => {
       const minimum = expected * 9900n / 10000n;
       if (minimum <= 0n || minimum > U128_MAX) throw new Error("Quoted output is outside the supported range.");
       const routeCalldata = encodeRoutes(quote, typedRule.token_address, strkToken, netInput);
-      const workerSecret = Deno.env.get("KUBOFUN_AUTO_TRADE_WORKER_SECRET")!;
+      const workerSecret = suppliedSecret;
       const requestId = crypto.randomUUID();
       const { error: requestIdError } = await supabase.from("portfolio_auto_trade_runs")
         .update({ request_id: requestId, updated_at: new Date().toISOString() })
