@@ -174,10 +174,11 @@ Deno.serve(async (req: Request) => {
       const sellAmount = BigInt(run.requested_amount_raw);
       if (sellAmount <= 0n || sellAmount > U128_MAX) throw new Error("The sell amount is outside the supported range.");
 
-      const [tokenBalance, strkBalance, inputPolicy] = await Promise.all([
+      const [tokenBalance, strkBalance, inputPolicy, outputPolicy] = await Promise.all([
         readBalance(provider, typedRule.token_address, typedRule.account_address),
         readBalance(provider, strkToken, typedRule.account_address),
         readPolicy(provider, typedRule.account_address, typedRule.token_address),
+        readPolicy(provider, typedRule.account_address, strkToken),
       ]);
       if (tokenBalance < sellAmount || strkBalance < BigInt(typedRule.min_strk_reserve_raw)) {
         await finalize(supabase, run.id, "waiting", "0", null, "INSUFFICIENT_BALANCE_OR_GAS", "Waiting for enough token balance and STRK fee reserve.");
@@ -185,6 +186,10 @@ Deno.serve(async (req: Request) => {
       }
       if (!inputPolicy.allowed || inputPolicy.maxPerTrade < sellAmount || inputPolicy.dailyLimit < sellAmount) {
         throw new Error("The owner-approved token limits do not allow this sell amount.");
+      }
+      if (!outputPolicy.allowed) {
+        await finalize(supabase, run.id, "waiting", "0", null, "OUTPUT_TOKEN_NOT_ALLOWED", "Waiting for the owner to allow STRK as the output token.");
+        results.push({ runId: run.id, status: "waiting" }); continue;
       }
 
       const fee = sellAmount * 50n / 10000n;
