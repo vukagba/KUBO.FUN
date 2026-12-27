@@ -4,7 +4,7 @@ import { RpcProvider } from "npm:starknet@10.8.0";
 
 type PoolKey = { token0: string; token1: string; fee: string; tick_spacing: number | string; extension: string };
 type Quote = {
-  quote_timestamp: number;
+  quote_timestamp?: number;
   total_calculated: string;
   splits: Array<{
     amount_specified: string;
@@ -203,7 +203,11 @@ Deno.serve(async (req: Request) => {
       if (!quoteResponse.ok || !quoteData?.success || !quoteData?.quote) throw new Error(quoteData?.error ?? "Ekubo quote unavailable.");
       const quote = quoteData.quote as Quote;
       const now = Math.floor(Date.now() / 1000);
-      if (!Number.isSafeInteger(quote.quote_timestamp) || quote.quote_timestamp < now - 30 || quote.quote_timestamp > now + 5) {
+      // Ekubo documents quote_timestamp as optional. KuboFun's exact-launch
+      // quote supplies it; ordinary Ekubo quotes may omit it. In that case,
+      // anchor the short execution deadline to the time this fresh quote arrived.
+      const quoteTimestamp = quote.quote_timestamp ?? now;
+      if (!Number.isSafeInteger(quoteTimestamp) || quoteTimestamp < now - 30 || quoteTimestamp > now + 5) {
         throw new Error("The Ekubo quote expired.");
       }
 
@@ -246,7 +250,7 @@ Deno.serve(async (req: Request) => {
           grossInput: sellAmount.toString(),
           minOutput: minimum.toString(),
           minStrkReserveRaw: typedRule.min_strk_reserve_raw,
-          deadline: quote.quote_timestamp + 30,
+          deadline: quoteTimestamp + 30,
           routeCalldata,
         }),
       });
