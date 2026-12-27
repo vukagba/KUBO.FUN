@@ -762,10 +762,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       </div>
 
       {overview?.wallets.length ? (
-        <details className="mt-4 rounded-xl border border-[var(--border)] p-3">
-          <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">View wallet balances</summary>
-          <SmartAccountWalletBalances wallets={overview.wallets} />
-        </details>
+        <SmartAccountWalletBalances wallets={overview.wallets} />
       ) : null}
 
       <details className="mt-4 rounded-xl border border-[var(--border)] p-3">
@@ -821,8 +818,10 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
 
       {selectedWallet ? (
         <>
-        <div className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
-          <h4 className="text-sm font-bold text-[var(--foreground)]">Buy or sell</h4>
+        <details className="mt-4 rounded-xl border border-[var(--border)] p-3">
+          <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">Single-wallet trade (optional)</summary>
+          <div className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
+            <h4 className="text-sm font-bold text-[var(--foreground)]">Buy or sell one wallet</h4>
           <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Choose what you want to pay and receive, enter the amount, then confirm. If this is your first trade, your wallet may ask you to approve it.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="text-xs font-semibold text-[var(--muted)]">You pay
@@ -884,6 +883,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
             </div>
           ) : null}
         </div>
+        </details>
 
         <details className="mt-4 rounded-xl border border-[var(--border)] p-3">
           <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">Add or withdraw funds</summary>
@@ -955,10 +955,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
             <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">Automatic selling</summary>
             <SmartAccountAutoSell wallets={overview.wallets} tokens={tokens} />
           </details>
-          <details className="mt-4 rounded-xl border border-[var(--border)] p-3">
-            <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">Trade with multiple wallets</summary>
-            <SmartAccountBulkOperations wallets={overview.wallets} tokens={tokens} onConfirmed={refresh} />
-          </details>
+          <SmartAccountBulkOperations wallets={overview.wallets} tokens={tokens} onConfirmed={refresh} />
         </>
       ) : null}
 
