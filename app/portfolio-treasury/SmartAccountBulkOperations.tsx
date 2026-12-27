@@ -113,6 +113,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
   const [sweepAddress, setSweepAddress] = useState("");
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [slippage, setSlippage] = useState("1");
+  const [strkReserve, setStrkReserve] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [prepared, setPrepared] = useState<PreparedTrade[]>([]);
@@ -205,20 +206,27 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
 
       const inputDecimals = Math.max(0, Math.min(inputToken.decimals ?? 18, 36));
       const outputDecimals = Math.max(0, Math.min(outputToken.decimals ?? 18, 36));
+      const isStrkInput = inputToken.address.toLowerCase() === KUBO_CHAIN_CONFIG.mainnet.strk.toLowerCase();
+      const reserve = isStrkInput
+        ? parseAmount(strkReserve, Math.max(0, Math.min(inputToken.decimals ?? 18, 36)))
+        : 0n;
       const rows: PreparedTrade[] = [];
       const missingCalls: Call[] = [];
       const missingKeys = new Set<string>();
 
       for (const child of selectedWallets) {
         const balance = await readChildTokenBalance(child.address, inputToken.address);
+        const spendableBalance = isStrkInput
+          ? balance > reserve ? balance - reserve : 0n
+          : balance;
         const grossInput = mode === "buy"
           ? parseAmount(amounts[String(child.id)] ?? "", inputDecimals)
-          : balance;
+          : spendableBalance;
         if (grossInput <= 0n || grossInput > MAX_U128) {
           throw new Error(`${labels[String(child.id)] || `Wallet ${child.id}`}: no sellable balance or invalid buy amount.`);
         }
-        if (grossInput > balance) {
-          throw new Error(`${labels[String(child.id)] || `Wallet ${child.id}`}: insufficient ${inputToken.symbol} balance.`);
+        if (grossInput > spendableBalance) {
+          throw new Error(`${labels[String(child.id)] || `Wallet ${child.id}`}: amount exceeds the spendable ${inputToken.symbol} balance after the network-fee reserve.`);
         }
         const fee = grossInput * 50n / 10000n;
         if (fee <= 0n || fee >= grossInput) {
@@ -499,7 +507,16 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
           <label className="text-xs font-semibold text-slate-400">Slippage tolerance (%)
             <input className={fieldClass} value={slippage} disabled={busy} inputMode="decimal" onChange={(event) => { setSlippage(event.target.value); setPrepared([]); }} />
           </label>
+          {inputToken?.address.toLowerCase() === KUBO_CHAIN_CONFIG.mainnet.strk.toLowerCase() && (
+            <label className="text-xs font-semibold text-slate-400">STRK fee reserve per wallet
+              <input className={fieldClass} value={strkReserve} disabled={busy} inputMode="decimal" placeholder="Amount to leave for gas" onChange={(event) => { setStrkReserve(event.target.value); setPrepared([]); }} />
+            </label>
+          )}
         </div>
+      ) : null}
+      {mode !== "sweep" && inputToken?.address.toLowerCase() !== KUBO_CHAIN_CONFIG.mainnet.strk.toLowerCase() && (
+        <p className="mt-2 text-[11px] leading-5 text-amber-200">Each child account also needs enough STRK to pay its own network fee. The trade amount below does not include that fee balance.</p>
+      )}
       ) : (
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className="text-xs font-semibold text-slate-400">Asset to sweep to master wallet
@@ -540,7 +557,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
         ) : prepared.length > 0 ? (
           <button className={buttonClass} disabled={busy} onClick={executeBulkTrades}>{busy ? "Executing child trades…" : `Execute ${prepared.length} separate trades`}</button>
         ) : (
-          <button className={buttonClass} disabled={busy || selectedWallets.length === 0 || !inputToken || !outputToken || (mode === "buy" && selectedWallets.some((item) => !(amounts[String(item.id)] ?? "").trim()))} onClick={prepareTrades}>{busy ? "Preparing quotes…" : mode === "buy" ? "Review bulk buy" : "Review bulk sell"}</button>
+          <button className={buttonClass} disabled={busy || selectedWallets.length === 0 || !inputToken || !outputToken || (inputToken.address.toLowerCase() === KUBO_CHAIN_CONFIG.mainnet.strk.toLowerCase() && !strkReserve.trim()) || (mode === "buy" && selectedWallets.some((item) => !(amounts[String(item.id)] ?? "").trim()))} onClick={prepareTrades}>{busy ? "Preparing quotes…" : mode === "buy" ? "Review bulk buy" : "Review bulk sell"}</button>
         )}
       </div>
 
