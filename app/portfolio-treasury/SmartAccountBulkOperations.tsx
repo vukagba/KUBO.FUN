@@ -205,6 +205,69 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
     }
   }
 
+  async function resolveTokenAddress(address: string, target: "input" | "output" | "sweep") {
+    const normalized = address.trim();
+    if (!/^0x[0-9a-fA-F]{1,64}$/.test(normalized) || BigInt(normalized) === 0n) {
+      throw new Error("Paste a valid, non-zero Starknet contract address.");
+    }
+    const existing = availableTokens.find((token) => token.address.toLowerCase() === normalized.toLowerCase());
+    if (existing) {
+      if (target === "input") setInputAddress(existing.address);
+      else if (target === "output") setOutputAddress(existing.address);
+      else setSweepAddress(existing.address);
+      return;
+    }
+    const response = await fetch("/api/ekubo/token?address=" + encodeURIComponent(normalized), { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok || !data?.success || !data?.token) {
+      throw new Error(data?.error || "This address is not a readable Starknet token contract.");
+    }
+    const token: Token = {
+      address: String(data.token.address),
+      name: String(data.token.name),
+      symbol: String(data.token.symbol),
+      decimals: Number(data.token.decimals),
+      logo_url: null,
+    };
+    if (!Number.isInteger(token.decimals) || token.decimals! < 0 || token.decimals! > 36) {
+      throw new Error("The token returned invalid decimal metadata.");
+    }
+    setCustomTokens((current) => [...current.filter((item) => item.address.toLowerCase() !== token.address.toLowerCase()), token]);
+    if (target === "input") setInputAddress(token.address);
+    else if (target === "output") setOutputAddress(token.address);
+    else setSweepAddress(token.address);
+    setAmounts({});
+    setPrepared([]);
+    setPendingPermissionCalls([]);
+    setMessage(token.symbol + " was verified on Starknet and added to this token selector.");
+  }
+
+  async function fillMaxAmount(child: SmartAccountWallet) {
+    if (!inputToken) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const decimals = Math.max(0, Math.min(inputToken.decimals ?? 18, 36));
+      const balance = await readChildTokenBalance(child.address, inputToken.address);
+      const isStrkInput = inputToken.address.toLowerCase() === KUBO_CHAIN_CONFIG.mainnet.strk.toLowerCase();
+      let spendable = balance;
+      if (isStrkInput) {
+        if (!strkReserve.trim()) throw new Error("Enter the STRK fee reserve first, then use MAX.");
+        const reserve = parseAmount(strkReserve, decimals);
+        spendable = balance > reserve ? balance - reserve : 0n;
+      }
+      if (spendable <= 0n) throw new Error("No spendable " + inputToken.symbol + " balance is available in this wallet.");
+      setAmounts((current) => ({ ...current, [String(child.id)]: formatAmount(spendable, decimals) }));
+      setBalances((current) => ({ ...current, [String(child.id)]: balance.toString() }));
+      setBalancesForToken(inputToken.address);
+      setPrepared([]);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not read this wallet balance.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function refreshBalances() {
     const token = mode === "sweep" ? sweepToken : inputToken;
     if (!token || !selectedWallets.length) return;
