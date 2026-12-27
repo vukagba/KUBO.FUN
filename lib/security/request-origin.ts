@@ -31,9 +31,8 @@ export function isSameRequestOrigin(request: NextRequest) {
     if (!origin) {
       // Browsers commonly omit Origin on safe same-origin GET requests.
       // Accept those only when Fetch Metadata or Referer confirms same-origin.
-      if (request.method === "GET" && request.headers.get("sec-fetch-site") === "same-origin") {
-        return true;
-      }
+      if (request.method !== "GET") return false;
+      if (request.headers.get("sec-fetch-site") === "same-origin") return true;
       const referer = request.headers.get("referer");
       if (!referer) return false;
       const parsedReferer = new URL(referer);
