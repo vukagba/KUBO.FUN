@@ -74,7 +74,13 @@ async function readTokenPolicy(
 }
 
 export async function POST(request: NextRequest) {
-  if (!isSameRequestOrigin(request)) {
+  const workerSecret = process.env.KUBOFUN_AUTO_TRADE_WORKER_SECRET;
+  const suppliedWorkerSecret = request.headers.get("x-kubofun-auto-trade-secret");
+  const internalWorkerRequest = Boolean(
+    workerSecret && workerSecret.length >= 32 &&
+    suppliedWorkerSecret && suppliedWorkerSecret === workerSecret
+  );
+  if (!internalWorkerRequest && !isSameRequestOrigin(request)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
 
@@ -117,17 +123,29 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "The trade amount is too small for the 0.5% service fee." }, { status: 400 });
     }
 
-    const supabase = await createServerSupabaseClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) {
-      return NextResponse.json({ error: "Sign in before submitting a session trade." }, { status: 401 });
+    let userId: string | null = null;
+    if (internalWorkerRequest) {
+      userId = typeof body?.userId === "string" &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.userId)
+        ? body.userId
+        : null;
+      if (!userId) {
+        return NextResponse.json({ error: "The internal trade request is missing its user binding." }, { status: 400 });
+      }
+    } else {
+      const supabase = await createServerSupabaseClient();
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError || !user) {
+        return NextResponse.json({ error: "Sign in before submitting a session trade." }, { status: 401 });
+      }
+      userId = user.id;
     }
 
-    admin = createSupabaseAdminClient();
+    const admin = createSupabaseAdminClient();
     const { data: identity, error: identityError } = await admin
       .from("wallet_auth_identities")
       .select("address_normalized")
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .eq("chain_id", STARKNET_MAINNET)
       .eq("address_normalized", ownerAddress)
       .maybeSingle();
@@ -250,7 +268,7 @@ export async function POST(request: NextRequest) {
     const privateKey = decryptSessionPrivateKey(
       session.encrypted_private_key as EncryptedSessionKey,
       {
-        userId: user.id,
+        userId,
         accountAddress,
         chainId: STARKNET_MAINNET,
         publicKey: session.session_public_key,
