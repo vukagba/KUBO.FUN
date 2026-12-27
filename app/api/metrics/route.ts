@@ -1,6 +1,7 @@
 import { connection, NextRequest } from "next/server";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
+import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import {
   calculateUsdTradeValues,
   getQuoteUsdPrice,
@@ -61,6 +62,7 @@ async function resolveTraderAddresses(
 
   const provider = new RpcProvider({
     nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl,
+    baseFetch: rpcFetch,
   });
   let cursor = 0;
 
