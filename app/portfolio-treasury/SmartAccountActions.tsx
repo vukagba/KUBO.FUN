@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import SmartAccountBulkOperations from "./SmartAccountBulkOperations";
+import SmartAccountWalletBalances from "./SmartAccountWalletBalances";
 import { encodeRoutes, type Quote } from "./PortfolioActions";
 import type { Call } from "@starknet-io/types-js";
 import type { WalletWithStarknetFeatures } from "@starknet-io/get-starknet-wallet-standard/features";
@@ -728,6 +729,8 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
           {overview ? `${overview.walletCount} smart account${overview.walletCount === 1 ? "" : "s"}` : "Loading smart accounts…"}
         </span>
       </div>
+
+      {overview?.wallets.length ? <SmartAccountWalletBalances wallets={overview.wallets} /> : null}
 
       <div className="mt-5 rounded-xl border border-[#C7A45A]/20 bg-[#0B1525] p-4">
         <div className="flex flex-wrap items-end gap-3">
