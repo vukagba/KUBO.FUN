@@ -748,9 +748,9 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
         </>
       ) : (
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <label className="text-xs font-semibold text-[var(--muted)]">Asset to sweep to master wallet
+          <div>
             <TokenSelect tokens={availableTokens} value={sweepAddress} onChange={setSweepAddress} label="Asset to sweep to master wallet" disabled={busy} onResolveAddress={(address) => resolveTokenAddress(address, "sweep")} />
-          </label>
+          </div>
           <p className="self-end text-xs leading-5 text-[var(--muted)]">The master wallet pays the transaction fee. Each child wallet authorizes its own withdrawal call. Sweep one asset type per transaction.</p>
         </div>
       )}
