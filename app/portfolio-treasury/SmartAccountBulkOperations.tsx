@@ -12,6 +12,7 @@ import {
 } from "@/lib/portfolio-treasury/read";
 import {
   smartAccountPoolPolicyCall,
+  smartAccountTokenPolicyCall,
   smartAccountWithdrawCall,
   type SmartAccountPoolKey,
 } from "@/lib/portfolio-treasury/client";
@@ -129,6 +130,10 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [slippage, setSlippage] = useState("1");
   const [strkReserve, setStrkReserve] = useState("");
+  const [inputMaxLimit, setInputMaxLimit] = useState("");
+  const [inputDailyLimit, setInputDailyLimit] = useState("");
+  const [outputMaxLimit, setOutputMaxLimit] = useState("");
+  const [outputDailyLimit, setOutputDailyLimit] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [prepared, setPrepared] = useState<PreparedTrade[]>([]);
@@ -324,6 +329,43 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       setMessage(`Review ready: ${rows.length} separate child-wallet trades. No trade has been submitted yet.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not prepare the bulk trade.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function configureBulkTokenPolicies() {
+    setBusy(true);
+    setMessage("");
+    try {
+      if (!wallet || !inputToken || !outputToken || !selectedWallets.length) {
+        throw new Error("Connect your master wallet, choose both tokens, and select child wallets.");
+      }
+      if (selectedWallets.length > 10) {
+        throw new Error("For safety, configure token permissions for up to 10 child wallets per owner-signed batch. Select a smaller group and repeat.");
+      }
+      const inputDecimals = Math.max(0, Math.min(inputToken.decimals ?? 18, 36));
+      const outputDecimals = Math.max(0, Math.min(outputToken.decimals ?? 18, 36));
+      const inputMax = parseAmount(inputMaxLimit, inputDecimals);
+      const inputDaily = parseAmount(inputDailyLimit, inputDecimals);
+      const outputMax = parseAmount(outputMaxLimit, outputDecimals);
+      const outputDaily = parseAmount(outputDailyLimit, outputDecimals);
+      if (
+        inputMax <= 0n || inputDaily < inputMax || inputMax > MAX_U128 || inputDaily > MAX_U128 ||
+        outputMax <= 0n || outputDaily < outputMax || outputMax > MAX_U128 || outputDaily > MAX_U128
+      ) {
+        throw new Error("Each token needs a positive per-trade limit and a daily limit at least as large, within u128.");
+      }
+
+      const calls = selectedWallets.flatMap((child) => [
+        smartAccountTokenPolicyCall(child.address, inputToken.address, true, inputMax, inputDaily),
+        smartAccountTokenPolicyCall(child.address, outputToken.address, true, outputMax, outputDaily),
+      ]);
+      const hash = await submitWalletTransaction(wallet as WalletWithStarknetFeatures, calls);
+      await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl }), hash);
+      setMessage(`Both trade tokens are now allowlisted with the specified limits on ${selectedWallets.length} child wallet(s). Transaction: ${hash}`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Bulk token permission setup failed.");
     } finally {
       setBusy(false);
     }
@@ -594,6 +636,31 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
             </select>
           </label>
           <p className="self-end text-xs leading-5 text-slate-500">The master wallet pays the transaction fee. Each child wallet authorizes its own withdrawal call. Sweep one asset type per transaction.</p>
+        </div>
+      )}
+
+      {mode !== "sweep" && (
+        <div className="mt-4 rounded-xl border border-white/10 bg-[#0B1525] p-4">
+          <h4 className="text-sm font-bold text-white">Prepare selected wallets for trading</h4>
+          <p className="mt-1 text-[11px] leading-5 text-slate-400">Both tokens must be allowlisted on every selected child account. This owner-signed setup applies the limits below to the selected wallets. It can replace their existing limits.</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className="text-xs text-slate-400">Max input per trade · {inputToken?.symbol ?? "input token"}
+              <input className={fieldClass} value={inputMaxLimit} disabled={busy} inputMode="decimal" placeholder="e.g. 100" onChange={(event) => setInputMaxLimit(event.target.value)} />
+            </label>
+            <label className="text-xs text-slate-400">Daily input limit · {inputToken?.symbol ?? "input token"}
+              <input className={fieldClass} value={inputDailyLimit} disabled={busy} inputMode="decimal" placeholder="e.g. 500" onChange={(event) => setInputDailyLimit(event.target.value)} />
+            </label>
+            <label className="text-xs text-slate-400">Max input per trade · {outputToken?.symbol ?? "output token"}
+              <input className={fieldClass} value={outputMaxLimit} disabled={busy} inputMode="decimal" placeholder="e.g. 100000" onChange={(event) => setOutputMaxLimit(event.target.value)} />
+            </label>
+            <label className="text-xs text-slate-400">Daily input limit · {outputToken?.symbol ?? "output token"}
+              <input className={fieldClass} value={outputDailyLimit} disabled={busy} inputMode="decimal" placeholder="e.g. 500000" onChange={(event) => setOutputDailyLimit(event.target.value)} />
+            </label>
+          </div>
+          <button className="mt-3 rounded-xl border border-[#C7A45A]/30 px-4 py-3 text-xs font-semibold text-[#E5C77E] disabled:opacity-40" disabled={busy || selectedWallets.length === 0 || selectedWallets.length > 10 || !inputMaxLimit || !inputDailyLimit || !outputMaxLimit || !outputDailyLimit} onClick={configureBulkTokenPolicies}>
+            {busy ? "Applying token permissions…" : `Allow both tokens on ${selectedWallets.length} selected wallets`}
+          </button>
+          {selectedWallets.length > 10 && <p className="mt-2 text-[11px] text-amber-200">Select 10 or fewer wallets for this permissions transaction.</p>}
         </div>
       )}
 
