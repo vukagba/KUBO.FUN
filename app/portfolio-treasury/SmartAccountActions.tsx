@@ -312,20 +312,28 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       );
       const activationResults = await Promise.all(
         preparedBatchSessions.map(async (session, index) => {
-          const response = await fetch("/api/portfolio-treasury/session-keys/activate", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              sessionId: session.sessionId,
-              accountAddress: createdWallets[index].address,
-            }),
-          });
-          const activation = await response.json();
-          return {
-            walletId: createdWallets[index].id,
-            active: response.ok && activation.status === "active",
-            error: activation.error as string | undefined,
-          };
+          try {
+            const response = await fetch("/api/portfolio-treasury/session-keys/activate", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                sessionId: session.sessionId,
+                accountAddress: createdWallets[index].address,
+              }),
+            });
+            const activation = await response.json();
+            return {
+              walletId: createdWallets[index].id,
+              active: response.ok && activation.status === "active",
+              error: activation.error as string | undefined,
+            };
+          } catch {
+            return {
+              walletId: createdWallets[index].id,
+              active: false,
+              error: "Session activation request could not be completed.",
+            };
+          }
         }),
       );
 
