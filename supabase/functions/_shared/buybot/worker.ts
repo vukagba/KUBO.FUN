@@ -49,6 +49,10 @@ async function isReadOnlyRpcRequest(input, init) {
   }
 }
 
+function safeRpcHost(value) {
+  try { return new URL(value).host; } catch { return "configured-rpc"; }
+}
+
 function rpcBusy(responseStatus, body) {
   return [429, 500, 502, 503, 504].includes(responseStatus) ||
     /-32007|-32011|too many requests|method requested busy|rate.?limit|temporarily unavailable/i.test(body || "");
@@ -73,8 +77,8 @@ async function buybotRpcFetch(input, init) {
       const body = await response.clone().text().catch(() => "");
       if (!rpcBusy(response.status, body)) {
         if (attempt > 1 && endpoint !== endpoints[0] && primaryFailureReason) {
-          const primaryHost = new URL(endpoints[0]).host;
-          const fallbackHost = new URL(endpoint).host;
+          const primaryHost = safeRpcHost(endpoints[0]);
+          const fallbackHost = safeRpcHost(endpoint);
           console.warn("BuyBot RPC failover succeeded:", {
             primary: primaryHost,
             fallback: fallbackHost,
