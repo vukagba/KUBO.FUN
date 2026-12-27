@@ -713,12 +713,17 @@ export async function GET(request: Request) {
       const recentQuotePrice = timestamp >= end - 900
         ? (Number.isFinite(storedQuotePrice) && storedQuotePrice > 0 ? storedQuotePrice : quoteUsdPrice)
         : (Number.isFinite(storedQuotePrice) && storedQuotePrice > 0 ? storedQuotePrice : 0);
-      const derivedVolume = Number.isFinite(quoteAmount) && quoteAmount >= 0 && recentQuotePrice > 0
+      const derivedVolumeFromQuote = Number.isFinite(quoteAmount) && quoteAmount >= 0 && recentQuotePrice > 0
         ? quoteAmount * recentQuotePrice
+        : 0;
+      const derivedVolumeFromStoredPrice = tokenAmount > 0 && Number.isFinite(storedPrice) && storedPrice > 0
+        ? tokenAmount * storedPrice
         : 0;
       const volume = Number.isFinite(storedVolume) && storedVolume > 0
         ? storedVolume
-        : derivedVolume;
+        : derivedVolumeFromQuote > 0
+          ? derivedVolumeFromQuote
+          : derivedVolumeFromStoredPrice;
       const derivedPrice = tokenAmount > 0 && volume > 0 ? volume / tokenAmount : 0;
       const price = Number.isFinite(storedPrice) && storedPrice > 0 ? storedPrice : derivedPrice;
       const side = String(trade.side ?? "").toUpperCase() === "BUY" ? "BUY" : "SELL";
@@ -861,11 +866,7 @@ export async function GET(request: Request) {
         liquidityUsd: null,
         volume24h,
         priceChange24h,
-        tradeCount:
-          exactPoolTradeCount24h ||
-          candles
-            .filter((candle) => candle.time >= end - 86_400)
-            .reduce((total, candle) => total + candle.trades, 0),
+        tradeCount: exactPoolTradeCount24h,
         buyVolume24h,
         sellVolume24h,
         buys24h,
