@@ -425,12 +425,10 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
         }
       };
       await Promise.all(Array.from({ length: Math.min(3, prepared.length) }, () => worker()));
-      const latest = results;
       setPrepared([]);
       setMessage("Bulk execution finished. Review each child wallet's individual result and transaction hash below.");
       onConfirmed();
       await refreshActivity();
-      void latest;
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Bulk execution could not start.");
     } finally {
