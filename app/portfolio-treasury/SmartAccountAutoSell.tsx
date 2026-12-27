@@ -96,7 +96,7 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
     try {
       if (!selectedWallet || !selectedToken || !strk) throw new Error("Choose a wallet and make sure KUBO and STRK are available in the token list.");
       const session = sessions.find((item) => item.account_address.toLowerCase() === selectedWallet.address.toLowerCase());
-      if (!session) throw new Error("Activate this wallet's trading session before creating an automatic sell rule.");
+      if (!session) throw new Error("This wallet is not approved for trading yet. Use “Set up trading access” above, choose this wallet, and approve access with your connected wallet.");
       const decimals = selectedToken.decimals ?? 18;
       const amountRaw = parseAmount(amount, decimals);
       const maximumRaw = parseAmount(maximum, decimals);
@@ -113,7 +113,7 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.error ?? "Could not save the sell rule.");
-      setMessage("Automatic sell rule saved. It is paused until the execution service is enabled.");
+      setMessage("Saved. This plan is paused and will not sell until automatic selling is switched on and you press Start.");
       await load();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save the sell rule."); }
     finally { setBusy(false); }
@@ -156,28 +156,28 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
     <section className="mt-5 rounded-xl border p-4" style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--foreground)" }}>
       <div>
         <h4 className="text-sm font-bold">Automatic selling</h4>
-        <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>Choose a child wallet, set the sale amount and total limit, then let the rule repeat on schedule.</p>
+        <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>Choose a wallet, enter how much KUBO to sell each time, and set the total amount and schedule.</p>
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1 text-xs">Child wallet
+        <label className="grid gap-1 text-xs">Choose wallet
           <select value={walletId} onChange={(event) => setWalletId(event.target.value)} className="rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }}>
             <option value="">Choose wallet</option>
             {wallets.map((wallet) => <option key={wallet.id} value={wallet.id}>Smart Account {wallet.id}</option>)}
           </select>
         </label>
-        <label className="grid gap-1 text-xs">Token to sell
+        <label className="grid gap-1 text-xs">Token you want to sell
           <select value={selectedToken?.address ?? ""} onChange={(event) => setTokenAddress(event.target.value)} className="rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }}>
             {tokens.filter((token) => token.symbol.toUpperCase() !== "STRK").map((token) => <option key={token.address} value={token.address}>{token.symbol}</option>)}
           </select>
         </label>
-        <label className="grid gap-1 text-xs">Sell each time
+        <label className="grid gap-1 text-xs">Amount to sell each time
           <input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" className="rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }} />
         </label>
-        <label className="grid gap-1 text-xs">Maximum total to sell
+        <label className="grid gap-1 text-xs">Stop after selling this much
           <input value={maximum} onChange={(event) => setMaximum(event.target.value)} inputMode="decimal" className="rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }} />
         </label>
-        <label className="grid gap-1 text-xs">Repeat every
+        <label className="grid gap-1 text-xs">How often to sell
           <div className="grid grid-cols-2 gap-2">
             <input value={interval} onChange={(event) => setInterval(event.target.value)} inputMode="numeric" min="1" type="number" className="min-w-0 rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }} />
             <select value={intervalUnit} onChange={(event) => setIntervalUnit(event.target.value)} className="min-w-0 rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }}>
@@ -185,16 +185,18 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
             </select>
           </div>
         </label>
-        <label className="grid gap-1 text-xs">Keep at least this much STRK for gas
+        <label className="grid gap-1 text-xs">Keep this much STRK for fees
           <input value={reserve} onChange={(event) => setReserve(event.target.value)} inputMode="decimal" className="rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }} />
         </label>
       </div>
       <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>Example: sell 100,000 KUBO every 1 minute, 3 minutes, 10 minutes or 5 hours. Change the interval whenever you edit the rule. Failed attempts do not count.</p>
-      <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>Before starting, the owner must allow the selected token and its quote asset (STRK or USDC for KuboFun launches), and approve the exact Ekubo pool used by the quote. Keep the configured STRK reserve for gas. The session cannot change these permissions.</p>
+      <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>Before automatic selling can run, approve the token, the token you will receive, and the trading pool for this wallet. Keep enough STRK for network fees.</p>
       <button type="button" onClick={() => void createRule()} disabled={busy || !wallets.length || !tokens.length} className="mt-3 rounded-lg border px-4 py-2 text-xs font-bold disabled:opacity-50" style={{ background: "var(--accent)", borderColor: "var(--accent)", color: "#101A2A" }}>
-        {busy ? "Saving…" : "Save sell rule"}
+        {busy ? "Saving…" : "Save selling plan"}
       </button>
-      {!automationEnabled ? <p className="mt-2 text-xs" style={{ color: "var(--muted)" }}>Rules are saved paused while the live execution service is being completed.</p> : null}
+      {!automationEnabled ? <p className="mt-2 rounded-lg border p-3 text-xs leading-5" style={{ color: "var(--muted)", borderColor: "var(--border)" }}>Automatic selling is currently switched off by KuboFun. You can save your plan, but it will not place sales yet. Your wallet and funds are safe.</p> : null}
+      {selectedWallet ? <p className="mt-2 text-xs" style={{ color: "var(--muted)" }}>Trading access: {sessions.some((item) => item.account_address.toLowerCase() === selectedWallet.address.toLowerCase()) ? "Approved" : "Not approved for this wallet yet"}.</p> : null}
+      {selectedWallet && !sessions.some((item) => item.account_address.toLowerCase() === selectedWallet.address.toLowerCase()) ? <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>Use “Set up trading access” above and approve this wallet with your connected wallet.</p> : null}
       {message ? <p className="mt-3 text-xs" style={{ color: "var(--muted)" }}>{message}</p> : null}
 
       <div className="mt-5 grid gap-3">
