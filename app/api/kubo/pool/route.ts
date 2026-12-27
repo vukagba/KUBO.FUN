@@ -543,6 +543,7 @@ export async function GET(request: Request) {
       let sells24h = 0;
       let buyVolume24h = 0;
       let sellVolume24h = 0;
+      let usdValuedTradeCount = 0;
       const recentTrades = indexedTrades.slice(0, 5).map((trade) => ({
         side: String(trade.side ?? "").toUpperCase() === "BUY" ? "BUY" as const : "SELL" as const,
         tokenAmount: String(trade.token_amount ?? "0"),
@@ -568,6 +569,7 @@ export async function GET(request: Request) {
           : Number.isFinite(quoteAmount) && quoteAmount > 0 && quoteUsdForTrade > 0
             ? quoteAmount * quoteUsdForTrade
             : 0;
+        if (volumeUsd > 0) usdValuedTradeCount++;
         if (side === "BUY") {
           buys24h++;
           buyVolume24h += volumeUsd;
@@ -594,6 +596,8 @@ export async function GET(request: Request) {
         priceCurrency: "USD",
         liquidityUsd: null,
         volume24h: buyVolume24h + sellVolume24h,
+        usdVolumeCoverage: tradeCount > 0 ? usdValuedTradeCount / tradeCount : 1,
+        usdVolumeComplete: tradeCount === 0 || usdValuedTradeCount === tradeCount,
         priceChange24h: (() => {
           const priorTimestamp = priorTrade ? toTimestamp(priorTrade.event_timestamp) : 0;
           const priorPrice = Number(priorTrade?.price_usd);
