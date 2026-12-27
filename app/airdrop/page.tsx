@@ -341,7 +341,7 @@ export default function AirdropPage() {
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#C7A45A]">KuboFun tools</p>
         <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Airdrop / Multi-send</h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">
-          Send ERC-20 tokens from your connected Starknet wallet to multiple recipients. Import a CSV, review every transfer, then approve each batch in your wallet.
+          Send ERC-20 tokens from your connected Starknet wallet to multiple recipients. Import a CSV, review every transfer, then sign each batch in your wallet.
         </p>
       </div>
 
@@ -448,7 +448,7 @@ export default function AirdropPage() {
                 </button>
               ) : (
                 <button type="button" onClick={() => void executeNextBatch()} disabled={busy || !wallet || unfinishedCount === 0} className="mt-5 w-full rounded-xl bg-[#C7A45A] px-4 py-3 text-sm font-extrabold text-[#101A2A] hover:bg-[#D6B66C] disabled:opacity-50">
-                  {busy ? "Processing…" : `Approve batch ${nextBatchNumber} of ${batchCount}`}
+                  {busy ? "Processing…" : `Send batch ${nextBatchNumber} of ${batchCount}`}
                 </button>
               )}
               {transactionHash && <a href={`https://voyager.online/tx/${transactionHash}`} target="_blank" rel="noreferrer" className="mt-3 block break-all text-center text-[11px] font-semibold text-[#E5C77E] hover:underline">View latest transaction on Voyager ↗</a>}
@@ -468,7 +468,7 @@ export default function AirdropPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] p-5">
             <div>
               <h2 className="font-bold text-white">3. Review recipients</h2>
-              <p className="mt-1 text-xs text-slate-500">Each batch requires a separate wallet approval. A batch is marked confirmed only after Starknet confirms it.</p>
+              <p className="mt-1 text-xs text-slate-500">Each batch requires a separate wallet signature. A batch is marked confirmed only after Starknet confirms it.</p>
             </div>
             <span className="text-xs font-semibold text-[#D6B66C]">{confirmedCount} / {preview.length} confirmed</span>
           </div>
