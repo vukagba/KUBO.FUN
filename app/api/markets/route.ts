@@ -7,6 +7,8 @@ type TokenRecord = {
   fdv_usd: number | null;
   market_cap_usd: number | null;
   usd_price: number | null;
+  priceSource: string | null;
+  priceLiquidityUsd: number;
   price_strk?: number | null;
   total_supply: number | string | null;
   volume24hRaw: string;
@@ -99,6 +101,8 @@ function ensureToken(
       fdv_usd: details.fdv_usd ?? null,
       market_cap_usd: details.market_cap_usd ?? null,
       usd_price: details.usd_price ?? null,
+      priceSource: details.usd_price && details.usd_price > 0 ? source ?? null : null,
+      priceLiquidityUsd: Number(details.priceLiquidityUsd ?? details.liquidityUsd) || 0,
       price_strk: details.price_strk ?? null,
       total_supply: details.total_supply ?? null,
       volume24hRaw: "0",
@@ -119,7 +123,22 @@ function ensureToken(
     if ((token.name === "Unknown token" || !token.name) && details.name) token.name = details.name;
     if ((token.symbol === "UNKNOWN" || !token.symbol) && details.symbol) token.symbol = details.symbol;
     if ((!token.logo_url || !token.logo_url.trim()) && details.logo_url) token.logo_url = details.logo_url;
-    if ((!token.usd_price || token.usd_price <= 0) && details.usd_price && details.usd_price > 0) token.usd_price = details.usd_price;
+    if (details.usd_price && details.usd_price > 0) {
+      const incomingLiquidity = Number(details.priceLiquidityUsd ?? details.liquidityUsd) || 0;
+      const currentLiquidity = Number(token.priceLiquidityUsd) || 0;
+      const priority = (value?: string | null) =>
+        value === "DEX Screener" ? 3 : value === "Ekubo" ? 2 : value === "Launchy" ? 1 : 0;
+      const shouldReplacePrice =
+        !token.usd_price ||
+        token.usd_price <= 0 ||
+        (incomingLiquidity > 0 && (currentLiquidity <= 0 || incomingLiquidity > currentLiquidity)) ||
+        (incomingLiquidity <= 0 && currentLiquidity <= 0 && priority(source) > priority(token.priceSource));
+      if (shouldReplacePrice) {
+        token.usd_price = details.usd_price;
+        token.priceSource = source ?? token.priceSource;
+        token.priceLiquidityUsd = incomingLiquidity;
+      }
+    }
     if ((!token.price_strk || token.price_strk <= 0) && details.price_strk && details.price_strk > 0) token.price_strk = details.price_strk;
     if ((!token.fdv_usd || token.fdv_usd <= 0) && details.fdv_usd && details.fdv_usd > 0) token.fdv_usd = details.fdv_usd;
     if ((!token.market_cap_usd || token.market_cap_usd <= 0) && details.market_cap_usd && details.market_cap_usd > 0) token.market_cap_usd = details.market_cap_usd;
@@ -196,6 +215,9 @@ async function loadEkubo(map: Map<string, TokenRecord>) {
     const tvlTokenAmount = Number(tvlRaw) / Math.pow(10, token.decimals);
     if (Number.isFinite(tvlTokenAmount) && token.usd_price && token.usd_price > 0) {
       token.liquidityUsd = Math.max(token.liquidityUsd, tvlTokenAmount * token.usd_price);
+      if (token.priceSource === "Ekubo" && token.priceLiquidityUsd <= 0) {
+        token.priceLiquidityUsd = token.liquidityUsd;
+      }
     }
     if (raw > BigInt(0) && token.volume24hRaw === "0") token.volume24hRaw = raw.toString();
   }
@@ -240,6 +262,7 @@ async function loadLaunchy(map: Map<string, TokenRecord>) {
         change24h: typeof item.change24hPct === "number" ? item.change24hPct : undefined,
         lastBuyAt: Number(item.lastBuyAt) || null,
         liquidityUsd: Number(item.liquidityUsd) > 0 ? Number(item.liquidityUsd) : 0,
+        priceLiquidityUsd: Number(item.liquidityUsd) > 0 ? Number(item.liquidityUsd) : 0,
       }, "Launchy");
       if (token) added++;
     }
@@ -311,6 +334,7 @@ async function enrichWithDexScreener(map: Map<string, TokenRecord>) {
             usd_price: entry.price > 0 ? entry.price : null,
             fdv_usd: entry.fdv,
             market_cap_usd: entry.marketCap,
+            priceLiquidityUsd: liquidity,
           }, "DEX Screener");
           if (!token) continue;
           token.volume24hUsd = Math.max(token.volume24hUsd, volume);
