@@ -606,10 +606,12 @@ export async function GET(request: Request) {
         volume24h: buyVolume24h + sellVolume24h,
         usdVolumeCoverage: tradeCount > 0 ? usdValuedTradeCount / tradeCount : 1,
         usdVolumeComplete: tradeCount === 0 || usdValuedTradeCount === tradeCount,
+        // Only report a 24h change when the token actually traded in this
+        // window. Use the closest verified indexed trade at or before the
+        // cutoff; quiet markets remain unavailable instead of showing stale data.
         priceChange24h: (() => {
-          const priorTimestamp = priorTrade ? toTimestamp(priorTrade.event_timestamp) : 0;
           const priorPrice = Number(priorTrade?.price_usd);
-          return priorTimestamp >= start - 5_400 && priorPrice > 0
+          return buys24h + sells24h > 0 && Number.isFinite(priorPrice) && priorPrice > 0
             ? ((currentPrice / priorPrice) - 1) * 100
             : null;
         })(),
@@ -856,7 +858,7 @@ export async function GET(request: Request) {
           sellVolume24h += volume;
         }
       }
-      if (countAsTrade && timestamp <= cutoff24h && timestamp >= cutoff24h - 5_400 && timestamp > baselineTimestamp) {
+      if (countAsTrade && timestamp <= cutoff24h && timestamp > baselineTimestamp) {
         baselineTimestamp = timestamp;
         baselinePrice = price;
       }
@@ -887,7 +889,7 @@ export async function GET(request: Request) {
           buys: 0,
           sells: 0,
         });
-        if (priorTimestamp <= cutoff24h && priorTimestamp >= cutoff24h - 5_400) {
+        if (priorTimestamp <= cutoff24h) {
           baselineTimestamp = priorTimestamp;
           baselinePrice = priorPrice;
         }
@@ -1023,7 +1025,9 @@ export async function GET(request: Request) {
     }
 
     const volume24h = buyVolume24h + sellVolume24h;
-    const priceChange24h = baselinePrice > 0
+    // A quiet token has no meaningful 24h market change. For active
+    // tokens, compare against the closest verified trade at/before cutoff.
+    const priceChange24h = exactPoolTradeCount24h > 0 && baselinePrice > 0
       ? ((currentPrice / baselinePrice) - 1) * 100
       : null;
 
