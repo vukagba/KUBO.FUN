@@ -532,7 +532,9 @@ function TokenDetailsContent() {
           usd_price: usdPrice,
           price_status: ownLaunchMatch
             ? indexedKuboPrice != null
-              ? "Live price from the verified KuboFun pool"
+              ? kuboPoolData?.quoteUsdPriceStale
+                ? "Pool price is live; USD conversion uses a recently saved quote price"
+                : "Live price from the verified KuboFun pool"
               : String(kuboPoolData?.error || "KuboFun pool price is temporarily unavailable")
             : null,
           price_source: ownLaunchMatch
