@@ -15,6 +15,7 @@ type LaunchRow = {
   launch_fee_strk: string | number;
   current_price_usd: string | number | null;
   price_status: string | null;
+  price_updated_at: string | null;
   indexed_at: string;
 };
 
@@ -104,7 +105,7 @@ export async function GET(request: NextRequest) {
       await Promise.all([
         supabase
           .from("kubo_factory_launches")
-          .select("token_address,token_decimals,token_symbol,quote_asset,quote_symbol,launch_fee_strk,current_price_usd,price_status,indexed_at")
+          .select("token_address,token_decimals,token_symbol,quote_asset,quote_symbol,launch_fee_strk,current_price_usd,price_status,price_updated_at,indexed_at")
           .order("block_number", { ascending: true })
           .limit(10000),
         supabase
@@ -201,9 +202,14 @@ export async function GET(request: NextRequest) {
       const tokenAmount = Number(tokenRaw) / (10 ** tokenDecimals);
       const quoteDecimals = quoteAddress === usdcAddress ? 6 : 18;
       const quoteAmount = Number(quoteRaw) / (10 ** quoteDecimals);
-      const tokenPrice = launch.price_status === "available"
-        ? numeric(launch.current_price_usd)
-        : null;
+      const tokenPriceUpdatedAt = launch.price_updated_at
+        ? Date.parse(launch.price_updated_at)
+        : NaN;
+      const tokenPrice = launch.price_status === "available" &&
+        Number.isFinite(tokenPriceUpdatedAt) &&
+        now - tokenPriceUpdatedAt <= 15 * 60 * 1000
+          ? numeric(launch.current_price_usd)
+          : null;
       const quoteTimestamp = Date.parse(row.created_at);
       const quotePrice = quoteAddress === usdcAddress
         ? 1
