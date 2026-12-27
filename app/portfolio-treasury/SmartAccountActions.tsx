@@ -700,6 +700,11 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
     }
   }
 
+  const tradeActionLabel = tradeOutputToken?.symbol.toUpperCase() === "KUBO"
+    ? "Buy KUBO"
+    : tradeInputToken?.symbol.toUpperCase() === "KUBO"
+      ? "Sell KUBO"
+      : "Swap tokens";
   const fieldClass = "mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-3 text-sm text-[var(--foreground)] outline-none focus:border-[#C7A45A]/60";
   const buttonClass = "rounded-xl bg-[#C7A45A] px-4 py-3 text-sm font-bold text-[#101A2A] disabled:cursor-not-allowed disabled:opacity-40";
 
@@ -833,12 +838,16 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
             <label className="text-xs font-semibold text-[var(--muted)]">Amount to spend
               <input className={fieldClass} value={tradeAmount} onChange={(event) => setTradeAmount(event.target.value)} placeholder="Amount" inputMode="decimal" />
             </label>
-            <label className="text-xs font-semibold text-[var(--muted)]">Price movement limit (%)
+          </div>
+          <details className="mt-3">
+            <summary className="cursor-pointer text-xs font-semibold text-[var(--muted)]">More settings</summary>
+            <label className="mt-3 block text-xs font-semibold text-[var(--muted)]">Allow price to change by (%)
               <input className={fieldClass} value={tradeSlippage} onChange={(event) => setTradeSlippage(event.target.value)} inputMode="decimal" />
             </label>
-          </div>
+          </details>
+          
           <button className={buttonClass + " mt-4"} disabled={busy || !tradeInputToken || !tradeOutputToken || !tradeAmount} onClick={executeAutomatedTrade}>
-            {busy ? "Submitting trade…" : "Place trade"}
+            {busy ? "Processing…" : tradeActionLabel}
           </button>
 
           {approvedPoolKeys.length && quotedPoolAccountAddress === selectedWallet.address ? (
@@ -893,7 +902,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
         </details>
 
         <details className="mt-4 rounded-xl border border-[var(--border)] p-3">
-          <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">Token approvals (only if needed)</summary>
+          <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">Add funds or manage approvals</summary>
           <div className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
             <h4 className="text-sm font-bold text-[var(--foreground)]">Allow tokens for trading</h4>
             <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
