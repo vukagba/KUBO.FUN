@@ -20,18 +20,22 @@ describe("bulk trade amount validation", () => {
 });
 
 describe("bulk trade slippage validation", () => {
-  it.each([
-    ["0.5", 50n],
-    ["1", 100n],
-    ["1.25", 125n],
-    ["49", 4900n],
-    ["49.00", 4900n],
-  ])("accepts %s percent", (value, expected) => {
-    expect(parseSlippageBps(value)).toBe(expected);
+  it("accepts supported percentages and converts them to basis points", () => {
+    const cases: Array<[string, bigint]> = [
+      ["0.5", 50n],
+      ["1", 100n],
+      ["1.25", 125n],
+      ["49", 4900n],
+      ["49.00", 4900n],
+    ];
+    for (const [value, expected] of cases) {
+      expect(parseSlippageBps(value)).toBe(expected);
+    }
   });
 
-  it.each(["0.49", "49.01", "50", "", ".5", "-1", "1.234", "1e2"])(
-    "rejects %s percent",
-    (value) => expect(() => parseSlippageBps(value)).toThrow(),
-  );
+  it("rejects percentages outside the supported range or format", () => {
+    for (const value of ["0.49", "49.01", "50", "", ".5", "-1", "1.234", "1e2"]) {
+      expect(() => parseSlippageBps(value)).toThrow();
+    }
+  });
 });
