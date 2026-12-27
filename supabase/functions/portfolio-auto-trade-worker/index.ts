@@ -104,6 +104,43 @@ Deno.serve(async (req: Request) => {
 
   const supabase = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const provider = new RpcProvider({ nodeUrl: rpcUrl });
+
+  // Reconcile uncertain broadcasts before claiming new work. Never retry a
+  // transaction whose submission or finality is not yet known.
+  const { data: uncertainRuns } = await supabase.from("portfolio_auto_trade_runs")
+    .select("id,rule_id,request_id,requested_amount_raw")
+    .eq("status", "uncertain").not("request_id", "is", null).limit(25);
+  for (const uncertain of uncertainRuns ?? []) {
+    try {
+      const { data: rule } = await supabase.from("portfolio_auto_trade_rules")
+        .select("user_id").eq("id", uncertain.rule_id).single();
+      if (!rule) continue;
+      const { data: execution } = await supabase.from("portfolio_trade_executions")
+        .select("status,transaction_hash")
+        .eq("user_id", rule.user_id).eq("request_id", uncertain.request_id).maybeSingle();
+      if (!execution) continue;
+      if (execution.status === "confirmed") {
+        await finalize(supabase, uncertain.id, "successful", uncertain.requested_amount_raw, execution.transaction_hash);
+        continue;
+      }
+      if (execution.status === "reverted" || execution.status === "failed") {
+        await finalize(supabase, uncertain.id, "failed", "0", execution.transaction_hash, "TRANSACTION_FAILED", "The previous sale was confirmed as failed.");
+        continue;
+      }
+      if (execution.transaction_hash) {
+        const receipt = await provider.getTransactionReceipt(execution.transaction_hash) as { execution_status?: string; executionStatus?: string };
+        const status = receipt.execution_status ?? receipt.executionStatus;
+        if (status === "SUCCEEDED") {
+          await finalize(supabase, uncertain.id, "successful", uncertain.requested_amount_raw, execution.transaction_hash);
+        } else if (status === "REVERTED") {
+          await finalize(supabase, uncertain.id, "failed", "0", execution.transaction_hash, "TRANSACTION_REVERTED", "The previous sale reverted on Starknet.");
+        }
+      }
+    } catch {
+      // Keep the run uncertain. It must not be retried until the chain result is known.
+    }
+  }
+
   const { data: runs, error: claimError } = await supabase.rpc("claim_portfolio_auto_trade_runs", { p_limit: 10 });
   if (claimError) return Response.json({ error: "Could not claim scheduled sell runs." }, { status: 503 });
 
@@ -177,12 +214,17 @@ Deno.serve(async (req: Request) => {
       if (minimum <= 0n || minimum > U128_MAX) throw new Error("Quoted output is outside the supported range.");
       const routeCalldata = encodeRoutes(quote, typedRule.token_address, strkToken, netInput);
       const workerSecret = Deno.env.get("KUBOFUN_AUTO_TRADE_WORKER_SECRET")!;
+      const requestId = crypto.randomUUID();
+      const { error: requestIdError } = await supabase.from("portfolio_auto_trade_runs")
+        .update({ request_id: requestId, updated_at: new Date().toISOString() })
+        .eq("id", run.id).eq("status", "processing");
+      if (requestIdError) throw requestIdError;
       const submitResponse = await fetch(appUrl + "/api/portfolio-treasury/session-trades", {
         method: "POST",
         headers: { "content-type": "application/json", "x-kubofun-auto-trade-secret": workerSecret },
         body: JSON.stringify({
           userId: typedRule.user_id,
-          requestId: crypto.randomUUID(),
+          requestId,
           ownerAddress: session.owner_address,
           accountAddress: typedRule.account_address,
           inputToken: typedRule.token_address,
