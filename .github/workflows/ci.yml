@@ -122,7 +122,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check the automatic trade worker
-        run: deno check supabase/functions/portfolio-auto-trade-worker/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/portfolio-auto-trade-worker/index.ts
 
   cairo:
     name: Cairo release build
