@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
     const interval = Number(body?.intervalSeconds ?? 60);
 
     if (!sessionKeyId || !accountAddress || !tokenAddress || amount <= 0n || amount > ((1n << 128n) - 1n) || maxTotal < amount ||
-        reserve <= 0n || !Number.isSafeInteger(interval) || interval < 60 || interval > 86400) {
+        reserve <= 0n || !Number.isSafeInteger(interval) || interval < 60 || interval > 2147483647) {
       return NextResponse.json({ error: "Check the wallet, token, sell amount, total limit and interval." }, { status: 400 });
     }
 
