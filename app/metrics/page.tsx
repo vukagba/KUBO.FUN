@@ -27,6 +27,7 @@ type Metrics = {
   uniqueTraders: number;
   traderAddressCoverage: number;
   usdVolume: number | null;
+  usdVolumeComplete: boolean;
   usdVolumeCoverage: number;
   quoteAmountCoverage: number;
   quoteVolumes: Record<string, number>;
@@ -298,7 +299,13 @@ export default function MetricsPage() {
           <Stat label="Total launches" value={loading && launches.length === 0 ? "—" : launches.length.toLocaleString()} detail="Tokens launched on KuboFun, all time" />
           <Stat label="Trades" value={metrics ? metrics.tradeCount.toLocaleString() : "—"} detail={`${metrics?.buyCount ?? 0} buys · ${metrics?.sellCount ?? 0} sells`} />
           <Stat label="Unique traders" value={metrics && metrics.traderAddressCoverage === metrics.tradeCount ? metrics.uniqueTraders.toLocaleString() : "—"} detail="Wallets that traded" />
-          <Stat label="USD volume" value={metrics ? money(metrics.usdVolume) : "—"} detail="In the selected period" />
+          <Stat
+            label="USD volume"
+            value={metrics ? money(metrics.usdVolume) : "—"}
+            detail={metrics
+              ? (metrics.usdVolumeComplete ? "Complete verified USD valuation" : `Partial · ${metrics.usdVolumeCoverage} of ${metrics.tradeCount} trades have USD values`)
+              : "In the selected period"}
+          />
         </section>
 
         <TiltCard className="mt-5 p-5">
@@ -306,7 +313,13 @@ export default function MetricsPage() {
             <div>
               <h2 className="text-base font-semibold">Historical trading volume</h2>
               <p className="text-2xl font-extrabold">{total == null ? "—" : format(total)}</p>
-              <p className="text-[11px] text-slate-500">{period === "24h" ? "Hourly" : "Daily"} bars{unit === "STRK" ? " · STRK-paired trades only" : ""}</p>
+              <p className="text-[11px] text-slate-500">
+                {period === "24h" ? "Hourly" : "Daily"} bars
+                {unit === "STRK" ? " · STRK-paired trades only" : ""}
+                {unit === "USD" && metrics && !metrics.usdVolumeComplete
+                  ? ` · partial USD coverage: ${metrics.usdVolumeCoverage}/${metrics.tradeCount} trades`
+                  : ""}
+              </p>
             </div>
             <div className="flex gap-1 rounded-lg border border-white/10 p-1">
               {(["USD", "STRK"] as const).map((u) => <button key={u} type="button" onClick={() => setUnit(u)} className={pill(unit === u)}>{u}</button>)}
@@ -318,7 +331,7 @@ export default function MetricsPage() {
         </TiltCard>
 
         <section className="mt-5 grid gap-4 sm:grid-cols-2">
-          <Stat label={`${period.toUpperCase()} estimated treasury trading fees`} value={metrics?.usdVolume == null ? "—" : money(metrics.usdVolume * 0.004)} detail="Estimate: 0.4% of pool volume. Not all of it may be collected yet." />
+          <Stat label={`${period.toUpperCase()} estimated treasury trading fees`} value={metrics?.usdVolume == null || !metrics.usdVolumeComplete ? "—" : money(metrics.usdVolume * 0.004)} detail="Estimate shown only when every indexed trade has a verified USD value." />
           <Stat label={`${period.toUpperCase()} collected pool fees · USD estimate`} value={feeMetrics ? money(feeMetrics.collectedPoolFees.totalUsd) : "—"} detail="Total of confirmed collections, before the creator and treasury split" />
         </section>
 
