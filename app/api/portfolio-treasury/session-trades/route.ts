@@ -147,7 +147,11 @@ export async function POST(request: NextRequest) {
       userId = user.id;
     }
 
-    const admin = createSupabaseAdminClient();
+    if (!userId) {
+      return NextResponse.json({ error: "A verified user account is required." }, { status: 401 });
+    }
+
+    admin = createSupabaseAdminClient();
     const { data: identity, error: identityError } = await admin
       .from("wallet_auth_identities")
       .select("address_normalized")
