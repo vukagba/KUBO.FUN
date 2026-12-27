@@ -307,10 +307,16 @@ export async function GET(request: NextRequest) {
     let quoteAmountCoverage = 0;
 
     const transactionTraders = await resolveTraderAddresses(rows);
-    const strkRows = rows.filter(
-      (row) => normalizeAddress(row.quote_asset) === normalizeAddress(STRK_ADDRESS),
+    // Historical STRK pricing is only needed for trades missing both a
+    // stored USD value and a stored quote-asset price. Avoid an upstream
+    // CoinGecko request when the indexed rows are already fully valued.
+    const strkRowsNeedingPrice = rows.filter(
+      (row) =>
+        normalizeAddress(row.quote_asset) === normalizeAddress(STRK_ADDRESS) &&
+        numeric(row.volume_usd) === null &&
+        numeric(row.quote_usd_price) === null,
     );
-    const strkTimestamps = strkRows
+    const strkTimestamps = strkRowsNeedingPrice
       .map((row) => Date.parse(row.event_timestamp))
       .filter((timestamp) => Number.isFinite(timestamp) && timestamp > 0);
     const strkPrices = strkTimestamps.length > 0
@@ -332,16 +338,17 @@ export async function GET(request: NextRequest) {
       }
 
       const storedUsd = numeric(row.volume_usd);
-      const quoteUsdPrice = numeric(row.quote_usd_price) ?? getQuoteUsdPrice(
-        row.quote_asset,
-        Date.parse(row.event_timestamp),
-        strkPrices,
-      );
-      const derivedUsd = calculateUsdTradeValues(
-        row.quote_amount,
-        null,
-        quoteUsdPrice,
-      ).volumeUsd;
+      const storedQuoteUsdPrice = numeric(row.quote_usd_price);
+      const quoteUsdPrice = storedUsd !== null
+        ? storedQuoteUsdPrice
+        : storedQuoteUsdPrice ?? getQuoteUsdPrice(
+            row.quote_asset,
+            Date.parse(row.event_timestamp),
+            strkPrices,
+          );
+      const derivedUsd = storedUsd === null
+        ? calculateUsdTradeValues(row.quote_amount, null, quoteUsdPrice).volumeUsd
+        : null;
       const usd = storedUsd ?? derivedUsd;
       if (usd !== null) {
         usdVolume += usd;
