@@ -302,7 +302,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
           emptyWalletResults.push({
             walletId: child.id,
             address: child.address,
-            status: "empty",
+            status: "empty" as const,
             message: `${labels[String(child.id)] || `Wallet ${child.id}`}: no ${inputToken.symbol} balance to sell`,
           });
           continue;
@@ -422,7 +422,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       ...prepared.map((item) => ({
       walletId: item.wallet.id,
       address: item.wallet.address,
-      status: "queued",
+      status: "queued" as const,
       message: "Waiting to execute",
     })),
     ]);
@@ -439,7 +439,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
           updateResult({
             walletId: item.wallet.id,
             address: item.wallet.address,
-            status: "queued",
+            status: "queued" as const,
             message: "Refreshing quote and submitting from this child account",
           });
           try {
@@ -482,7 +482,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
             updateResult({
               walletId: item.wallet.id,
               address: item.wallet.address,
-              status: "confirmed",
+              status: "confirmed" as const,
               message: `${label}: trade confirmed`,
               transactionHash: data.transactionHash,
             });
@@ -490,7 +490,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
             updateResult({
               walletId: item.wallet.id,
               address: item.wallet.address,
-              status: "failed",
+              status: "failed" as const,
               message: error instanceof Error ? error.message : "Trade failed",
             });
           }
@@ -529,7 +529,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       setResults(included.map((child) => ({
         walletId: child.id,
         address: child.address,
-        status: "queued",
+        status: "queued" as const,
         message: "Sweep transaction submitted; waiting for confirmation",
         transactionHash: hash,
       })));
@@ -537,7 +537,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       setResults(included.map((child) => ({
         walletId: child.id,
         address: child.address,
-        status: "swept",
+        status: "swept" as const,
         message: `${labels[String(child.id)] || `Wallet ${child.id}`}: ${sweepToken.symbol} returned to the master wallet`,
         transactionHash: hash,
       })));
@@ -549,7 +549,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
         setResults(included.map((child) => ({
           walletId: child.id,
           address: child.address,
-          status: "failed",
+          status: "failed" as const,
           message: error instanceof Error ? error.message : "Sweep transaction failed",
         })));
       }
