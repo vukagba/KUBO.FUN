@@ -34,7 +34,7 @@ describe("Starknet airdrop helpers", () => {
   });
 
   it("accepts quoted CSV values and an Excel byte-order mark", () => {
-    const rows = parseAirdropRecipients("\uFEFFaddress,amount\n\\"0x456\\",\\"2.5\\"", 1);
+    const rows = parseAirdropRecipients("\uFEFFaddress,amount\n\"0x456\",\"2.5\"", 1);
     expect(rows[0].rawAmount).toBe(25n);
   });
 
