@@ -282,6 +282,12 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       const missingKeys = new Set<string>();
 
       for (const child of selectedWallets) {
+        if (!isStrkInput) {
+          const gasBalance = await readChildTokenBalance(child.address, KUBO_CHAIN_CONFIG.mainnet.strk);
+          if (gasBalance <= 0n) {
+            throw new Error(`${labels[String(child.id)] || `Wallet ${child.id}`}: this child wallet has no STRK for its own network fee.`);
+          }
+        }
         const balance = await readChildTokenBalance(child.address, inputToken.address);
         const spendableBalance = isStrkInput
           ? balance > reserve ? balance - reserve : 0n
@@ -376,6 +382,9 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
     setMessage("");
     try {
       if (!wallet || !pendingPoolCalls.length) throw new Error("No pool approvals are waiting.");
+      if (selectedWallets.length > 10) {
+        throw new Error("Approve pool permissions for up to 10 child wallets per owner-signed batch. Select a smaller group and repeat.");
+      }
       const hash = await submitWalletTransaction(wallet as WalletWithStarknetFeatures, pendingPoolCalls);
       await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl }), hash);
       setPendingPoolCalls([]);
@@ -683,7 +692,8 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       {pendingPoolCalls.length > 0 && (
         <div className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
           <p className="text-sm font-semibold text-amber-200">{pendingPoolCalls.length} pool permission(s) need owner approval.</p>
-          <button className={buttonClass + " mt-3"} disabled={busy} onClick={approvePools}>{busy ? "Approving…" : "Approve required pools"}</button>
+          <button className={buttonClass + " mt-3"} disabled={busy || selectedWallets.length > 10} onClick={approvePools}>{busy ? "Approving…" : "Approve required pools"}</button>
+          {selectedWallets.length > 10 && <p className="mt-2 text-[11px] text-amber-200">Select 10 or fewer wallets to approve their pool permissions in one owner transaction.</p>}
         </div>
       )}
 
