@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
-import { Account, RpcProvider } from "npm:starknet@10.8.0";
+import { RpcProvider } from "npm:starknet@10.8.0";
 
 type PoolKey = { token0: string; token1: string; fee: string; tick_spacing: number | string; extension: string };
 type Quote = {
@@ -20,7 +20,6 @@ type Rule = {
 
 const U128_MAX = (1n << 128n) - 1n;
 const U256_MAX = 1n << 256n;
-const KUBO_TOKEN = "0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4";
 
 function address(value: string): string {
   if (!/^0x[0-9a-f]{1,64}$/i.test(value)) throw new Error("Invalid Starknet address.");
