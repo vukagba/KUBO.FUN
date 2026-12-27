@@ -355,10 +355,54 @@ function AppShellContent({ children }: { children: ReactNode }) {
         </header>
 
         <main>{children}</main>
-        <footer className="border-t border-white/[0.08] px-6 py-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-            <span>© {new Date().getFullYear()} kubofun.app</span>
-
+        <footer className="border-t border-[var(--border)] bg-[var(--surface)]/70 px-5 py-10 sm:px-8">
+          <div className="mx-auto grid w-full max-w-7xl grid-cols-2 gap-x-8 gap-y-9 lg:grid-cols-4">
+            <div className="col-span-2 lg:col-span-1">
+              <Link href="/" className="inline-flex items-center gap-2 text-lg font-black tracking-tight text-[var(--foreground)]">
+                <BrandLogo width={38} height={38} className="h-9 w-9 object-contain" />
+                KUBO<span className="text-[#B58A3B]">FUN</span>
+              </Link>
+              <p className="mt-3 max-w-xs text-sm leading-6 text-[var(--muted)]">Launch, discover and trade tokens on Starknet, powered by Ekubo.</p>
+              <div className="mt-4 flex flex-wrap gap-3 text-sm font-semibold">
+                <a href="https://x.com/Kubofun_app" target="_blank" rel="noreferrer" className="text-[var(--accent)] hover:underline">X / Twitter ↗</a>
+                <a href="https://t.me/KuboFun" target="_blank" rel="noreferrer" className="text-[var(--accent)] hover:underline">Telegram ↗</a>
+                <a href="https://github.com/vukagba/KUBO.FUN" target="_blank" rel="noreferrer" className="text-[var(--accent)] hover:underline">GitHub ↗</a>
+              </div>
+            </div>
+            <div>
+              <h2 className="text-xs font-extrabold uppercase tracking-[0.16em] text-[var(--foreground)]">Platform</h2>
+              <ul className="mt-4 space-y-3 text-sm text-[var(--muted)]">
+                <li><Link href="/" className="hover:text-[var(--accent)]">Home</Link></li>
+                <li><Link href="/markets" className="hover:text-[var(--accent)]">Explore</Link></li>
+                <li><Link href="/swap" className="hover:text-[var(--accent)]">Swap</Link></li>
+                <li><Link href="/my-trades" className="hover:text-[var(--accent)]">My Trades</Link></li>
+                <li><Link href="/creator" className="hover:text-[var(--accent)]">Creator Dashboard</Link></li>
+              </ul>
+            </div>
+            <div>
+              <h2 className="text-xs font-extrabold uppercase tracking-[0.16em] text-[var(--foreground)]">Ecosystem</h2>
+              <ul className="mt-4 space-y-3 text-sm text-[var(--muted)]">
+                <li><a href="https://ekubo.org/swap?outputCurrency=0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4&amount=1&inputCurrency=0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d&chainId=0x534e5f4d41494e" target="_blank" rel="noreferrer" className="hover:text-[var(--accent)]">Trade on Ekubo ↗</a></li>
+                <li><a href="https://voyager.online/contract/0x02323Bf6Affe6B9B694A8A8bE7fd8994683101347F18c6C619E43197d7A49Ca4" target="_blank" rel="noreferrer" className="hover:text-[var(--accent)]">Voyager ↗</a></li>
+                <li><a href="https://starkscan.co/contract/0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4?tab=transfers" target="_blank" rel="noreferrer" className="hover:text-[var(--accent)]">Starkscan ↗</a></li>
+                <li><a href="https://dexscreener.com/starknet/0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4-0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d-3402823669209384634633746074317682114-1-0x02338c7029194894f231793e5d561110d794c4b8016e2554c3a6b50786014323" target="_blank" rel="noreferrer" className="hover:text-[var(--accent)]">DEX Screener ↗</a></li>
+                <li><a href="https://www.geckoterminal.com/starknet-alpha/pools/0x0538b13cac2a1075d41aaf66d9589ad0f1bcb99c143c6e6f20cca3b5a776931f" target="_blank" rel="noreferrer" className="hover:text-[var(--accent)]">GeckoTerminal ↗</a></li>
+              </ul>
+            </div>
+            <div>
+              <h2 className="text-xs font-extrabold uppercase tracking-[0.16em] text-[var(--foreground)]">Legal &amp; Security</h2>
+              <ul className="mt-4 space-y-3 text-sm text-[var(--muted)]">
+                <li><Link href="/legal/terms" className="hover:text-[var(--accent)]">Terms of Service</Link></li>
+                <li><Link href="/legal/privacy" className="hover:text-[var(--accent)]">Privacy Policy</Link></li>
+                <li><Link href="/legal/risk" className="hover:text-[var(--accent)]">Risk Disclaimer</Link></li>
+                <li><Link href="/legal/security" className="hover:text-[var(--accent)]">Security &amp; Audits</Link></li>
+                <li><Link href="/legal/report-bug" className="hover:text-[var(--accent)]">Report a Bug</Link></li>
+              </ul>
+            </div>
+          </div>
+          <div className="mx-auto mt-9 flex w-full max-w-7xl flex-col gap-2 border-t border-[var(--border)] pt-5 text-xs text-[var(--muted)] sm:flex-row sm:items-center sm:justify-between">
+            <span>© {new Date().getFullYear()} KuboFun. All rights reserved.</span>
+            <span>Built for Starknet Mainnet.</span>
           </div>
         </footer>
 
