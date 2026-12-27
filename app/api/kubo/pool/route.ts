@@ -751,13 +751,17 @@ export async function GET(request: Request) {
         if (!recentResult.value.ok) {
           const responseText = await recentResult.value.text().catch(() => "");
           let errorCode = "";
+          let errorMessage = "";
           try {
             const errorBody = JSON.parse(responseText);
             errorCode = typeof errorBody.code === "string" ? errorBody.code : "";
+            errorMessage = typeof errorBody.message === "string"
+              ? errorBody.message.replace(/[^a-zA-Z0-9 .,():_'-]/g, "").slice(0, 120)
+              : "";
           } catch {
             // Keep diagnostics to the HTTP status when the body is not JSON.
           }
-          indexedHistoryDiagnostic = [String(recentResult.value.status), errorCode].filter(Boolean).join(":");
+          indexedHistoryDiagnostic = [String(recentResult.value.status), errorCode, errorMessage].filter(Boolean).join(":");
           throw new Error("Indexed trade history request failed.");
         }
         const totalText = recentResult.value.headers.get("content-range")?.split("/")[1];
