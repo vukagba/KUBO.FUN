@@ -63,24 +63,24 @@ export default function SmartAccountWalletBalances({ wallets }: { wallets: Walle
   if (!wallets.length) return null;
 
   return (
-    <div className="mt-5 rounded-xl border border-[#C7A45A]/20 bg-[#0B1525] p-4">
+    <div className="mt-5 rounded-xl border p-4" style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--foreground)" }}>
       <div className="mb-4">
-        <h4 className="text-sm font-bold text-white">All child wallet balances</h4>
-        <p className="mt-1 text-xs text-slate-400">Balances load automatically for every wallet. Refresh one wallet without changing your selection.</p>
+        <h4 className="text-sm font-bold">All child wallet balances</h4>
+        <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>Balances load automatically for every wallet. Refresh one wallet without changing your selection.</p>
       </div>
       <div className="grid gap-3">
         {wallets.map((wallet) => {
           const read = reads[wallet.id];
           return (
-            <article key={wallet.id} className="rounded-xl border border-white/10 bg-[#111D30] p-4">
+            <article key={wallet.id} className="rounded-xl border p-4" style={{ borderColor: "var(--border)", background: "var(--background)" }}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-bold text-white">Smart Account {wallet.id}</p>
-                  <p className="mt-1 break-all font-mono text-[11px] text-slate-400">{wallet.address}</p>
+                  <p className="text-sm font-bold">Smart Account {wallet.id}</p>
+                  <p className="mt-1 break-all font-mono text-[11px]" style={{ color: "var(--muted)" }}>{wallet.address}</p>
                 </div>
                 <button
                   type="button"
-                  className="rounded-lg border border-[#C7A45A]/40 px-3 py-2 text-xs font-semibold text-[#E5C77E] disabled:cursor-wait disabled:opacity-50"
+                  className="rounded-lg border px-3 py-2 text-xs font-semibold disabled:cursor-wait disabled:opacity-50" style={{ borderColor: "var(--border)", color: "var(--accent)" }}
                   disabled={Boolean(read?.loading)}
                   onClick={() => void refreshWallet(wallet)}
                 >
@@ -88,9 +88,9 @@ export default function SmartAccountWalletBalances({ wallets }: { wallets: Walle
                 </button>
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-lg bg-[#0B1525] p-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">KUBO</p>
-                  <p className="mt-1 text-base font-bold text-white tabular-nums">
+                <div className="rounded-lg border p-3" style={{ background: "var(--surface)", borderColor: "var(--border)" }}>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "var(--muted)" }}>KUBO</p>
+                  <p className="mt-1 text-base font-bold tabular-nums">
                     {read?.kubo.error ?? (read?.kubo.value ?? (read?.loading ? "Loading…" : "Not loaded"))}
                   </p>
                 </div>
