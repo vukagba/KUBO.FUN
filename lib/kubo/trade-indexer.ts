@@ -1,7 +1,7 @@
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
-import { calculateUsdTradeValues, getQuoteUsdPrice, getStrkUsdPriceHistory } from "@/lib/kubo/quote-usd";
+import { calculateUsdTradeValues, getQuoteUsdPrice, getStrkUsdPriceHistory, getStrkUsdSpotPrice } from "@/lib/kubo/quote-usd";
 
 const network = KUBO_CHAIN_CONFIG.mainnet;
 const SWAPPED_SELECTOR =
@@ -215,6 +215,18 @@ async function backfillMissingTradeValues(
   const strkPrices = hasStrk && timestamps.length > 0
     ? await getStrkUsdPriceHistory(Math.min(...timestamps), Math.max(...timestamps))
     : [];
+  const now = Date.now();
+  const recentMissingStrkPrice = pending.some((row) => {
+    const timestamp = Date.parse(row.event_timestamp);
+    return (
+      normalize(row.quote_asset) === normalize(network.strk) &&
+      timestamp >= now - 15 * 60 * 1000 &&
+      getQuoteUsdPrice(row.quote_asset, timestamp, strkPrices) === null
+    );
+  });
+  const recentSpotPrice = recentMissingStrkPrice
+    ? await getStrkUsdSpotPrice()
+    : null;
 
   const senderByHash = new Map<string, string | null>();
   for (const row of pending) {
@@ -237,12 +249,19 @@ async function backfillMissingTradeValues(
   }
 
   const updates = pending.flatMap((row) => {
+    const timestamp = Date.parse(row.event_timestamp);
+    const historicalQuotePrice = getQuoteUsdPrice(
+      row.quote_asset,
+      timestamp,
+      strkPrices,
+    );
     const quoteUsdPrice = row.quote_usd_price != null
       ? Number(row.quote_usd_price)
-      : getQuoteUsdPrice(
-          row.quote_asset,
-          Date.parse(row.event_timestamp),
-          strkPrices,
+      : historicalQuotePrice ?? (
+          normalize(row.quote_asset) === normalize(network.strk) &&
+          timestamp >= Date.now() - 15 * 60 * 1000
+            ? recentSpotPrice?.price ?? null
+            : null
         );
     const values = calculateUsdTradeValues(
       row.quote_amount,
@@ -568,9 +587,27 @@ export async function runKuboTradeIndexer(
   const strkPrices = timestamps.length > 0
     ? await getStrkUsdPriceHistory(Math.min(...timestamps), Math.max(...timestamps))
     : [];
+  const now = Date.now();
+  const recentMissingStrkPrice = strkRows.some((row) => {
+    const timestamp = Date.parse(String(row.event_timestamp));
+    return (
+      timestamp >= now - 15 * 60 * 1000 &&
+      getQuoteUsdPrice(String(row.quote_asset), timestamp, strkPrices) === null
+    );
+  });
+  const recentSpotPrice = recentMissingStrkPrice
+    ? await getStrkUsdSpotPrice()
+    : null;
 
   for (const row of rows) {
-    const quoteUsdPrice = getQuoteUsdPrice(String(row.quote_asset), Date.parse(String(row.event_timestamp)), strkPrices);
+    const timestamp = Date.parse(String(row.event_timestamp));
+    const historicalQuotePrice = getQuoteUsdPrice(String(row.quote_asset), timestamp, strkPrices);
+    const quoteUsdPrice = historicalQuotePrice ?? (
+      normalize(String(row.quote_asset)) === normalize(network.strk) &&
+      timestamp >= now - 15 * 60 * 1000
+        ? recentSpotPrice?.price ?? null
+        : null
+    );
     const values = calculateUsdTradeValues(String(row.quote_amount), String(row.token_amount), quoteUsdPrice);
     row.quote_usd_price = quoteUsdPrice;
     row.price_usd = values.priceUsd;
