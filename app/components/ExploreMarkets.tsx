@@ -84,7 +84,13 @@ function money(value: number | null | undefined) {
 
 function tokenPrice(value: number | null | undefined) {
   if (value == null || !Number.isFinite(value) || value <= 0) return "—";
-  if (value < 0.01) return "$" + value.toPrecision(4);
+  if (value < 0.01) {
+    return "$" + value.toLocaleString("en-US", {
+      useGrouping: false,
+      minimumSignificantDigits: 2,
+      maximumSignificantDigits: 6,
+    });
+  }
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
