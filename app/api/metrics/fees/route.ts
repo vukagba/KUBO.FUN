@@ -3,6 +3,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
   getPriceAtTimestamp,
   getStrkUsdPriceHistory,
+  getStrkUsdSpotPrice,
 } from "@/lib/kubo/quote-usd";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 
@@ -140,6 +141,24 @@ export async function GET(request: NextRequest) {
     const strkPrices = priceTimes.length
       ? await getStrkUsdPriceHistory(Math.min(...priceTimes), Math.max(...priceTimes))
       : [];
+    const recentStrkPriceNeeded = [
+      ...launches.map((row) => Date.parse(row.indexed_at)),
+      ...collections
+        .filter((row) => {
+          const launch = launches.find(
+            (item) => normalizeAddress(item.token_address) === normalizeAddress(row.token_address),
+          );
+          return launch && normalizeAddress(launch.quote_asset) === strkAddress;
+        })
+        .map((row) => Date.parse(row.created_at)),
+    ].some((timestamp) =>
+      Number.isFinite(timestamp) &&
+      timestamp >= now - 15 * 60 * 1000 &&
+      getPriceAtTimestamp(strkPrices, timestamp) === null,
+    );
+    const recentStrkSpotPrice = recentStrkPriceNeeded
+      ? await getStrkUsdSpotPrice()
+      : null;
 
     let launchFeeStrk = 0;
     let launchFeeUsd = 0;
@@ -153,7 +172,12 @@ export async function GET(request: NextRequest) {
     for (const launch of launches) {
       const feeStrk = numeric(launch.launch_fee_strk) ?? 0;
       const timestamp = Date.parse(launch.indexed_at);
-      const price = getPriceAtTimestamp(strkPrices, timestamp);
+      const historicalPrice = getPriceAtTimestamp(strkPrices, timestamp);
+      const price = historicalPrice ?? (
+        timestamp >= now - 15 * 60 * 1000
+          ? recentStrkSpotPrice?.price ?? null
+          : null
+      );
       const usd = price == null ? null : feeStrk * price;
       launchFeesByToken[launch.token_address.toLowerCase()] = usd;
 
@@ -211,10 +235,17 @@ export async function GET(request: NextRequest) {
           ? numeric(launch.current_price_usd)
           : null;
       const quoteTimestamp = Date.parse(row.created_at);
+      const historicalQuotePrice = quoteAddress === strkAddress
+        ? getPriceAtTimestamp(strkPrices, quoteTimestamp)
+        : null;
       const quotePrice = quoteAddress === usdcAddress
         ? 1
         : quoteAddress === strkAddress
-          ? getPriceAtTimestamp(strkPrices, quoteTimestamp)
+          ? historicalQuotePrice ?? (
+              quoteTimestamp >= now - 15 * 60 * 1000
+                ? recentStrkSpotPrice?.price ?? null
+                : null
+            )
           : null;
 
       const tokenUsd = tokenAmount === 0 ? 0 : tokenPrice == null ? null : tokenAmount * tokenPrice;
