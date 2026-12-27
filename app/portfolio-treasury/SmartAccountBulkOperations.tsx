@@ -508,10 +508,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
         }
       };
       await Promise.all(Array.from({ length: Math.min(3, prepared.length) }, () => worker()));
-      const unresolved = prepared.some((item) => {
-        const result = results.find((entry) => entry.walletId === item.wallet.id);
-        return result?.status === "queued";
-      });
+      const unresolved = unresolvedCount > 0;
       if (!unresolved) setPrepared([]);
       setMessage(unresolved
         ? "Some trades are still unresolved. Their original request IDs have been retained to prevent duplicate submissions. Check activity and transaction status before retrying."
