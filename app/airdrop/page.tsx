@@ -56,6 +56,7 @@ export default function AirdropPage() {
   const [fileName, setFileName] = useState("");
   const [gasReserve, setGasReserve] = useState("0.01");
   const [preview, setPreview] = useState<ParsedAirdropRecipient[] | null>(null);
+  const [previewSender, setPreviewSender] = useState("");
   const [statuses, setStatuses] = useState<Record<string, RecipientStatus>>({});
   const [tokenBalance, setTokenBalance] = useState<bigint | null>(null);
   const [strkBalance, setStrkBalance] = useState<bigint | null>(null);
@@ -141,6 +142,7 @@ export default function AirdropPage() {
 
   function clearPreview(nextMessage = "") {
     setPreview(null);
+    setPreviewSender("");
     setStatuses({});
     setTokenBalance(null);
     setStrkBalance(null);
@@ -198,6 +200,7 @@ export default function AirdropPage() {
         throw new Error("Your main wallet does not have the required STRK gas reserve.");
       }
       setPreview(recipients);
+      setPreviewSender(account.address);
       setStatuses(Object.fromEntries(recipients.map((recipient) => [recipient.address.toLowerCase(), "pending" as const])));
       setTokenBalance(available);
       setStrkBalance(currentStrk);
@@ -249,6 +252,9 @@ export default function AirdropPage() {
     try {
       if (!wallet || !account?.address) throw new Error("Connect your Starknet wallet before sending.");
       if (!preview || !selectedToken) throw new Error("Create and review the airdrop preview first.");
+      if (previewSender.toLowerCase() !== account.address.toLowerCase()) {
+        throw new Error("The connected wallet changed after this preview. Recreate the preview with the wallet you intend to send from.");
+      }
       if (pendingHash) throw new Error("The previous transaction is still awaiting confirmation. Check it before sending another batch.");
 
       const firstUnfinished = preview.findIndex((recipient) => {
