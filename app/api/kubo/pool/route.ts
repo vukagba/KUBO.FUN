@@ -626,7 +626,8 @@ export async function GET(request: Request) {
       });
     }
 
-    const end = Math.floor(Date.now() / 60) * 60;
+    // Chart timestamps and database event_timestamp values are Unix seconds.
+    const end = Math.floor(Date.now() / 1000 / 60) * 60;
     const effectiveInterval = intervalInput;
     const historyRange = Math.max(effectiveInterval * 96, 86_400) + effectiveInterval * 2;
     const start = end - historyRange;
