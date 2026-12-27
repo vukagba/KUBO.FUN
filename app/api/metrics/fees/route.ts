@@ -231,6 +231,7 @@ export async function GET(request: NextRequest) {
         : NaN;
       const tokenPrice = launch.price_status === "available" &&
         Number.isFinite(tokenPriceUpdatedAt) &&
+        tokenPriceUpdatedAt <= now + 60_000 &&
         now - tokenPriceUpdatedAt <= 15 * 60 * 1000
           ? numeric(launch.current_price_usd)
           : null;
