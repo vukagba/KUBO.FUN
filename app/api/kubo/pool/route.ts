@@ -542,7 +542,7 @@ export async function GET(request: Request) {
       recentUrl.searchParams.set("token_address", "eq." + tokenAddress);
       recentUrl.searchParams.set("quote_asset", "eq." + quoteAddress);
       recentUrl.searchParams.set("event_timestamp", "gte." + new Date(start * 1000).toISOString());
-      recentUrl.searchParams.set("order", "event_timestamp.asc");
+      recentUrl.searchParams.set("order", "event_timestamp.desc");
       recentUrl.searchParams.set("limit", "10000");
 
       const priorUrl = new URL("/rest/v1/kubo_pool_trades", supabaseUrl);
@@ -579,7 +579,7 @@ export async function GET(request: Request) {
         indexedHistoryTruncated = !!totalText && totalText !== "*" && Number(totalText) > 10_000;
         const rows = await recentResult.value.json();
         if (!Array.isArray(rows)) throw new Error("Indexed trade history returned an invalid response.");
-        indexedTrades = rows as IndexedTrade[];
+        indexedTrades = (rows as IndexedTrade[]).reverse();
       } catch {
         indexedHistoryUnavailable = true;
       }
@@ -726,8 +726,9 @@ export async function GET(request: Request) {
           : derivedVolumeFromStoredPrice;
       const derivedPrice = tokenAmount > 0 && volume > 0 ? volume / tokenAmount : 0;
       const price = Number.isFinite(storedPrice) && storedPrice > 0 ? storedPrice : derivedPrice;
-      const side = String(trade.side ?? "").toUpperCase() === "BUY" ? "BUY" : "SELL";
-      addTrade(timestamp, price, volume, side);
+      const normalizedSide = String(trade.side ?? "").toUpperCase();
+      if (normalizedSide !== "BUY" && normalizedSide !== "SELL") continue;
+      addTrade(timestamp, price, volume, normalizedSide);
     }
 
     const latestIndexedTimestamp = indexedTrades.reduce(
