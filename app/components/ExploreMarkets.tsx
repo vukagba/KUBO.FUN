@@ -258,30 +258,41 @@ export default function ExploreMarkets({
           });
           const stats = await fetch(`/api/kubo/pool?${query}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
           if (!stats?.success) {
-            row.price_status = "KuboFun pool price unavailable";
+            // Never leave a third-party pair price on an official KuboFun
+            // launch card when its exact factory pool could not be verified.
+            row.usd_price = null;
+            row.market_cap_usd = null;
+            row.price_strk = null;
+            row.volume24hUsd = 0;
+            row.trades24h = 0;
+            row.change24h = null;
+            row.price_status = "KuboFun pool data temporarily unavailable";
             return;
           }
           row.price_status = stats.quoteUsdPriceStale
             ? "Recent cached USD conversion"
             : "Live verified KuboFun pool price";
-          if (Number(stats.currentPrice) > 0) {
-            row.usd_price = Number(stats.currentPrice);
-            const rawSupply = String(launch.tokenSupply ?? "");
-            const totalSupply = /^\d+$/.test(rawSupply)
-              ? Number(BigInt(rawSupply)) / 1e18
-              : 0;
-            if (totalSupply > 0) {
-              row.market_cap_usd = Number(stats.currentPrice) * totalSupply;
-            }
-          }
-          if (Number(stats.currentPriceQuote) > 0 && launch.quoteSymbol === "STRK") {
-            row.price_strk = Number(stats.currentPriceQuote);
-          }
-          if (Number(stats.volume24h) > 0) row.volume24hUsd = Number(stats.volume24h);
-          if (Number(stats.tradeCount) > 0) row.trades24h = Number(stats.tradeCount);
-          if (typeof stats.priceChange24h === "number" && Number.isFinite(stats.priceChange24h)) {
-            row.change24h = stats.priceChange24h;
-          }
+          const verifiedPrice = Number(stats.currentPrice);
+          const rawSupply = String(launch.tokenSupply ?? "");
+          const totalSupply = /^\d+$/.test(rawSupply)
+            ? Number(BigInt(rawSupply)) / 1e18
+            : 0;
+          row.usd_price = Number.isFinite(verifiedPrice) && verifiedPrice > 0 ? verifiedPrice : null;
+          row.market_cap_usd = row.usd_price && totalSupply > 0
+            ? row.usd_price * totalSupply
+            : null;
+          row.price_strk = Number(stats.currentPriceQuote) > 0 && launch.quoteSymbol === "STRK"
+            ? Number(stats.currentPriceQuote)
+            : null;
+          row.volume24hUsd = Number.isFinite(Number(stats.volume24h))
+            ? Math.max(0, Number(stats.volume24h))
+            : 0;
+          row.trades24h = Number.isFinite(Number(stats.tradeCount))
+            ? Math.max(0, Number(stats.tradeCount))
+            : 0;
+          row.change24h = typeof stats.priceChange24h === "number" && Number.isFinite(stats.priceChange24h)
+            ? stats.priceChange24h
+            : null;
         });
 
         if (!active) return;
