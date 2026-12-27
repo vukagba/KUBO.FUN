@@ -126,7 +126,8 @@ export async function POST(request: NextRequest) {
       !Number.isSafeInteger(deadline) || deadline <= 0 ||
       !routeCalldata || routeCalldata.length < 1 ||
       routeCalldata.length > MAX_ROUTE_FELTS || routeCalldata.some((item: string | null) => item === null) ||
-      (internalWorkerRequest && !autoTradeRunId)
+      (internalWorkerRequest && (!autoTradeRunId ||
+        typeof body?.sessionKeyId !== "string" || !UUID_PATTERN.test(body.sessionKeyId)))
     ) {
       return NextResponse.json({ error: "The trade request contains invalid fields." }, { status: 400 });
     }
@@ -177,15 +178,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "This owner wallet is not linked to your signed-in KuboFun account." }, { status: 403 });
     }
 
-    const { data: session, error: sessionError } = await admin
+    const sessionQuery = admin
       .from("portfolio_session_keys")
       .select("id, user_id, owner_address, account_address, session_public_key, encrypted_private_key, status, expires_at")
       .eq("user_id", userId)
       .eq("chain_id", STARKNET_MAINNET)
       .eq("account_address", accountAddress)
       .eq("status", "active")
-      .gt("expires_at", new Date().toISOString())
-      .maybeSingle();
+      .gt("expires_at", new Date().toISOString());
+    const { data: session, error: sessionError } = internalWorkerRequest
+      ? await sessionQuery.eq("id", body.sessionKeyId).maybeSingle()
+      : await sessionQuery.maybeSingle();
 
     if (sessionError) throw sessionError;
     if (!session || normalizeAddress(session.owner_address) !== ownerAddress) {
