@@ -13,6 +13,25 @@ const STRK_DECIMALS = 18;
 const USDC_DECIMALS = 6;
 const lastPriceSnapshotWrite = new Map<string, number>();
 
+function getSupabaseRestHeaders(
+  supabaseKey: string,
+  additionalHeaders: Record<string, string> = {},
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    apikey: supabaseKey,
+    ...additionalHeaders,
+  };
+
+  // Supabase's new sb_secret_* keys are API keys, not JWTs. Sending one as
+  // Authorization: Bearer makes PostgREST reject it during JWT validation.
+  // Legacy anon/service_role keys are JWTs and still need the Bearer header.
+  if (!supabaseKey.startsWith("sb_secret_") && !supabaseKey.startsWith("sb_publishable_")) {
+    headers.Authorization = "Bearer " + supabaseKey;
+  }
+
+  return headers;
+}
+
 type EkuboEvent = {
   type: number;
   core_address: string;
@@ -149,10 +168,7 @@ async function getRecentCachedQuoteUsdPrice(
     url.searchParams.set("quote_asset", "eq." + quoteAddress);
     url.searchParams.set("limit", "1");
     const response = await fetch(url.toString(), {
-      headers: {
-        apikey: supabaseKey,
-        Authorization: "Bearer " + supabaseKey,
-      },
+      headers: getSupabaseRestHeaders(supabaseKey),
       cache: "no-store",
       signal: AbortSignal.timeout(6000),
     });
@@ -202,12 +218,10 @@ async function persistLastGoodPoolPrice(
     const timestamp = new Date(now).toISOString();
     const response = await fetch(url.toString(), {
       method: "PATCH",
-      headers: {
-        apikey: supabaseKey,
-        Authorization: "Bearer " + supabaseKey,
+      headers: getSupabaseRestHeaders(supabaseKey, {
         "Content-Type": "application/json",
         Prefer: "return=minimal",
-      },
+      }),
       body: JSON.stringify({
         current_price_usd: currentPriceUsd,
         quote_usd_price: quoteUsdPrice,
@@ -493,19 +507,12 @@ export async function GET(request: Request) {
 
       const [tradesResult, priorTradeResult] = await Promise.allSettled([
         fetch(tradesUrl.toString(), {
-          headers: {
-            apikey: supabaseKey,
-            Authorization: `Bearer ${supabaseKey}`,
-            Prefer: "count=exact",
-          },
+          headers: getSupabaseRestHeaders(supabaseKey, { Prefer: "count=exact" }),
           cache: "no-store",
           signal: AbortSignal.timeout(12_000),
         }),
         fetch(priorTradeUrl.toString(), {
-          headers: {
-            apikey: supabaseKey,
-            Authorization: `Bearer ${supabaseKey}`,
-          },
+          headers: getSupabaseRestHeaders(supabaseKey),
           cache: "no-store",
           signal: AbortSignal.timeout(8_000),
         }),
@@ -721,11 +728,7 @@ export async function GET(request: Request) {
       priorUrl.searchParams.set("order", "event_timestamp.desc");
       priorUrl.searchParams.set("limit", "1");
 
-      const headers = {
-        apikey: supabaseKey,
-        Authorization: "Bearer " + supabaseKey,
-        Prefer: "count=exact",
-      };
+      const headers = getSupabaseRestHeaders(supabaseKey, { Prefer: "count=exact" });
       const [recentResult, priorResult] = await Promise.allSettled([
         fetch(recentUrl.toString(), {
           headers,
