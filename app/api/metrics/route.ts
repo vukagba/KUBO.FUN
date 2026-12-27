@@ -471,7 +471,7 @@ export async function GET(request: NextRequest) {
         // historical quote pricing; the coverage flag prevents it being
         // mistaken for a complete total.
         usdVolume: rows.length > 0 ? usdVolume : null,
-        usdVolumeComplete: rows.length > 0 && usdVolumeCoverage === rows.length,
+        usdVolumeComplete: usdVolumeCoverage === rows.length,
         usdVolumeCoverage,
         usdVolumeSource: usdVolumeCoverage === rows.length && rows.length > 0
           ? "Stored trade values, historical STRK/USD market prices, and USDC at $1"
