@@ -725,11 +725,11 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
       <div className="mt-5 flex flex-wrap items-center gap-3">
         {!preparedSession ? (
           <button className={buttonClass} disabled={busy} onClick={prepareSession}>
-            {busy ? "Preparing…" : "Set up trading access"}
+            {busy ? "Preparing…" : "Approve this wallet once"}
           </button>
         ) : (
           <div className="w-full rounded-xl border border-[#C7A45A]/30 bg-[var(--background)] p-4">
-            <p className="text-xs font-semibold text-[#E5C77E]">Approve trading access for your selected wallet</p>
+            <p className="text-xs font-semibold text-[#E5C77E]">Approve this wallet</p>
             <p className="mt-1 text-[10px] text-[var(--muted)]">Access expires: {new Date(preparedSession.sessionExpiresAt).toLocaleString()} · Approval expires: {new Date(preparedSession.setupExpiresAt).toLocaleString()}</p>
             <ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-5 text-[var(--foreground)]">
               {preparedSession.permissions.map((permission) => <li key={permission}>{permission}</li>)}
@@ -737,11 +737,11 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
             <div className="mt-4 flex flex-wrap gap-3">
               {selectedWallet ? (
                 <button className={buttonClass} disabled={busy} onClick={rotateSession}>
-                  {busy ? "Approving…" : `Approve access for Smart Account ${selectedWallet.id}`}
+                  {busy ? "Approving…" : `Approve wallet`}
                 </button>
               ) : (
                 <button className={buttonClass} disabled={busy} onClick={createSmartAccount}>
-                  {busy ? "Creating and verifying…" : "Create wallet and approve access"}
+                  {busy ? "Creating wallet…" : "Create wallet and approve access"}
                 </button>
               )}
               <button className="rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-semibold text-[var(--foreground)] disabled:opacity-40" disabled={busy} onClick={() => setPreparedSession(null)}>Cancel</button>
@@ -768,7 +768,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
         <div className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
           <div className="flex flex-wrap items-end gap-3">
             <label className="text-xs font-semibold text-[var(--muted)]">
-              Create more wallets (optional)
+              Number of extra wallets
               <p className="mt-1 text-xs font-normal leading-5 text-[var(--muted)]">You already have wallets. You do not need to create more to start trading.</p>
               <input
                 className={fieldClass}
@@ -782,7 +782,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
               />
             </label>
             <button className={buttonClass} disabled={busy || Number(batchWalletQuantity) < 2 || Number(batchWalletQuantity) > Math.min(10, Math.max(0, 100 - (overview?.walletCount ?? 0) - (overview?.legacyWalletCount ?? 0)))} onClick={prepareBatchSessions}>
-              {busy ? "Preparing sessions…" : "Prepare wallet batch"}
+              {busy ? "Preparing sessions…" : "Continue"}
             </button>
           </div>
           {preparedBatchSessions.length > 0 && (
@@ -893,7 +893,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
         </details>
 
         <details className="mt-4 rounded-xl border border-[var(--border)] p-3">
-          <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">Advanced token approvals</summary>
+          <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">Token approvals (only if needed)</summary>
           <div className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
             <h4 className="text-sm font-bold text-[var(--foreground)]">Allow tokens for trading</h4>
             <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
@@ -947,7 +947,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
             <SmartAccountAutoSell wallets={overview.wallets} tokens={tokens} />
           </details>
           <details className="mt-4 rounded-xl border border-[var(--border)] p-3">
-            <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">Advanced: trade with multiple wallets</summary>
+            <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">Trade with multiple wallets</summary>
             <SmartAccountBulkOperations wallets={overview.wallets} tokens={tokens} onConfirmed={refresh} />
           </details>
         </>
