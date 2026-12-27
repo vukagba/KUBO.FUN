@@ -131,12 +131,22 @@ function ensureToken(
       const shouldReplacePrice =
         !token.usd_price ||
         token.usd_price <= 0 ||
-        (incomingLiquidity > 0 && (currentLiquidity <= 0 || incomingLiquidity > currentLiquidity)) ||
+        (incomingLiquidity > 0 && (
+          currentLiquidity <= 0 ||
+          incomingLiquidity > currentLiquidity ||
+          (incomingLiquidity === currentLiquidity && priority(source) > priority(token.priceSource))
+        )) ||
         (incomingLiquidity <= 0 && currentLiquidity <= 0 && priority(source) > priority(token.priceSource));
       if (shouldReplacePrice) {
         token.usd_price = details.usd_price;
         token.priceSource = source ?? token.priceSource;
         token.priceLiquidityUsd = incomingLiquidity;
+        if (details.fdv_usd != null && Number(details.fdv_usd) > 0) {
+          token.fdv_usd = Number(details.fdv_usd);
+        }
+        if (details.market_cap_usd != null && Number(details.market_cap_usd) > 0) {
+          token.market_cap_usd = Number(details.market_cap_usd);
+        }
       }
     }
     if ((!token.price_strk || token.price_strk <= 0) && details.price_strk && details.price_strk > 0) token.price_strk = details.price_strk;
