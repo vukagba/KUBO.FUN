@@ -1443,7 +1443,7 @@ html[data-theme="light"] .kubofun-create-modal details [class*="text-[#E5C47D]"]
 
 html[data-theme="light"] .kubofun-airdrop-page,
 html.light .kubofun-airdrop-page {
-  color: #202631 !important;
+  color: var(--foreground) !important;
 }
 html[data-theme="light"] .kubofun-airdrop-page [class*="bg-[#111D30]"],
 html[data-theme="light"] .kubofun-airdrop-page [class*="bg-[#0B1525]"],
@@ -1453,7 +1453,7 @@ html.light .kubofun-airdrop-page [class*="bg-[#111D30]"],
 html.light .kubofun-airdrop-page [class*="bg-[#0B1525]"],
 html.light .kubofun-airdrop-page [class*="bg-[#101A2A]"],
 html.light .kubofun-airdrop-page [class*="bg-[#26364B]"] {
-  background-color: #FFFFFF !important;
+  background-color: var(--surface) !important;
 }
 html[data-theme="light"] .kubofun-airdrop-page [class*="text-white"],
 html[data-theme="light"] .kubofun-airdrop-page [class*="text-slate-100"],
@@ -1463,7 +1463,7 @@ html.light .kubofun-airdrop-page [class*="text-white"],
 html.light .kubofun-airdrop-page [class*="text-slate-100"],
 html.light .kubofun-airdrop-page [class*="text-slate-200"],
 html.light .kubofun-airdrop-page [class*="text-slate-300"] {
-  color: #202631 !important;
+  color: var(--foreground) !important;
 }
 html[data-theme="light"] .kubofun-airdrop-page [class*="text-slate-400"],
 html[data-theme="light"] .kubofun-airdrop-page [class*="text-slate-500"],
@@ -1471,7 +1471,7 @@ html[data-theme="light"] .kubofun-airdrop-page [class*="text-slate-600"],
 html.light .kubofun-airdrop-page [class*="text-slate-400"],
 html.light .kubofun-airdrop-page [class*="text-slate-500"],
 html.light .kubofun-airdrop-page [class*="text-slate-600"] {
-  color: #657184 !important;
+  color: var(--muted) !important;
 }
 html[data-theme="light"] .kubofun-airdrop-page [class*="text-[#E5C77E]"],
 html[data-theme="light"] .kubofun-airdrop-page [class*="text-[#D6B66C]"],
@@ -1479,11 +1479,11 @@ html[data-theme="light"] .kubofun-airdrop-page [class*="text-[#C7A45A]"],
 html.light .kubofun-airdrop-page [class*="text-[#E5C77E]"],
 html.light .kubofun-airdrop-page [class*="text-[#D6B66C]"],
 html.light .kubofun-airdrop-page [class*="text-[#C7A45A]"] {
-  color: #8A6628 !important;
+  color: var(--accent) !important;
 }
 html[data-theme="light"] .kubofun-airdrop-page [class*="border-white/"],
 html.light .kubofun-airdrop-page [class*="border-white/"] {
-  border-color: #DCE1E8 !important;
+  border-color: var(--border) !important;
 }
 html[data-theme="light"] .kubofun-airdrop-page input,
 html[data-theme="light"] .kubofun-airdrop-page textarea,
@@ -1491,16 +1491,16 @@ html[data-theme="light"] .kubofun-airdrop-page select,
 html.light .kubofun-airdrop-page input,
 html.light .kubofun-airdrop-page textarea,
 html.light .kubofun-airdrop-page select {
-  color: #202631 !important;
-  background-color: #FFFFFF !important;
-  border-color: #D5DBE4 !important;
+  color: var(--foreground) !important;
+  background-color: var(--surface) !important;
+  border-color: var(--border) !important;
   color-scheme: light;
 }
 html[data-theme="light"] .kubofun-airdrop-page input::placeholder,
 html[data-theme="light"] .kubofun-airdrop-page textarea::placeholder,
 html.light .kubofun-airdrop-page input::placeholder,
 html.light .kubofun-airdrop-page textarea::placeholder {
-  color: #8992A0 !important;
+  color: var(--muted) !important;
 }
 html[data-theme="light"] .kubofun-airdrop-page thead,
 html.light .kubofun-airdrop-page thead {
@@ -1519,19 +1519,19 @@ html.light .kubofun-airdrop-page [class*="text-amber-200"] {
 /* The shared token picker inherits the active Kubo theme wherever it is used. */
 html[data-theme="light"] .kubofun-token-select,
 html.light .kubofun-token-select {
-  color: #202631 !important;
+  color: var(--foreground) !important;
 }
 html[data-theme="light"] .kubofun-token-select > button,
 html.light .kubofun-token-select > button {
-  color: #202631 !important;
-  background-color: #FFFFFF !important;
-  border-color: #D5DBE4 !important;
+  color: var(--foreground) !important;
+  background-color: var(--surface) !important;
+  border-color: var(--border) !important;
 }
 html[data-theme="light"] .kubofun-token-select > div[class*="absolute"],
 html.light .kubofun-token-select > div[class*="absolute"] {
-  color: #202631 !important;
-  background-color: #FFFFFF !important;
-  border-color: #D5DBE4 !important;
+  color: var(--foreground) !important;
+  background-color: var(--surface) !important;
+  border-color: var(--border) !important;
   box-shadow: 0 18px 45px rgba(16, 26, 42, .14) !important;
 }
 html[data-theme="light"] .kubofun-token-select [class*="bg-[#26364B]"],
@@ -1540,27 +1540,27 @@ html.light .kubofun-token-select [class*="bg-[#26364B]"] {
 }
 html[data-theme="light"] .kubofun-token-select [class*="text-white"],
 html.light .kubofun-token-select [class*="text-white"] {
-  color: #202631 !important;
+  color: var(--foreground) !important;
 }
 html[data-theme="light"] .kubofun-token-select [class*="text-slate-400"],
 html[data-theme="light"] .kubofun-token-select [class*="text-slate-500"],
 html.light .kubofun-token-select [class*="text-slate-400"],
 html.light .kubofun-token-select [class*="text-slate-500"] {
-  color: #657184 !important;
+  color: var(--muted) !important;
 }
 html[data-theme="light"] .kubofun-token-select [class*="border-white/"],
 html.light .kubofun-token-select [class*="border-white/"] {
-  border-color: #DCE1E8 !important;
+  border-color: var(--border) !important;
 }
 html[data-theme="light"] .kubofun-token-select input,
 html.light .kubofun-token-select input {
-  color: #202631 !important;
+  color: var(--foreground) !important;
   background-color: #F8F9FB !important;
-  border-color: #D5DBE4 !important;
+  border-color: var(--border) !important;
 }
 html[data-theme="light"] .kubofun-token-select input::placeholder,
 html.light .kubofun-token-select input::placeholder {
-  color: #8992A0 !important;
+  color: var(--muted) !important;
 }
 
 
