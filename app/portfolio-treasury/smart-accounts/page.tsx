@@ -100,7 +100,7 @@ export default function SmartAccountsPage() {
           <header className="flex min-h-[76px] flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-3 sm:px-7 lg:px-10">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#C7A45A]">KuboFun Portfolio & Treasury</p>
-              <h1 className="mt-1 text-xl font-bold sm:text-2xl">Smart Accounts</h1>
+              <h1 className="mt-1 text-xl font-bold sm:text-2xl">Multi-Wallet Trading Manager</h1>
               <p className="mt-1 text-xs text-slate-500">Your automated account workspace</p>
             </div>
             <span className="text-xs text-slate-500">Starknet Mainnet</span>
@@ -113,9 +113,9 @@ export default function SmartAccountsPage() {
             </nav>
 
             <div className="mb-6">
-              <h2 className="text-2xl font-black sm:text-3xl">Your smart accounts</h2>
+              <h2 className="text-2xl font-black sm:text-3xl">One master wallet. Independent trading wallets.</h2>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
-                Every smart account belongs to its user. Its separate encrypted session key can execute only owner-approved Ekubo trades. Token permissions and spending limits are enforced on-chain; the owner can revoke the session and recover funds at any time.
+                Create and manage independent child wallets from your connected master wallet. Select multiple wallets to buy or sell separately from their own addresses, review individual balances and transaction history, or sweep a selected token back to your master wallet. Each wallet keeps its own encrypted trade-only session key and owner-controlled on-chain limits.
               </p>
             </div>
 
