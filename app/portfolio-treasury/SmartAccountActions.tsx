@@ -759,6 +759,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-xs font-semibold text-[var(--muted)]">
             Create more wallets (optional)
+            <p className="mt-1 text-xs font-normal leading-5 text-[var(--muted)]">You already have wallets. You do not need to create more to start trading.</p>
             <input
               className={fieldClass}
               type="number"
@@ -865,7 +866,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
         </div>
 
         <div className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
-          <h4 className="text-sm font-bold text-[var(--foreground)]">Owner recovery</h4>
+          <h4 className="text-sm font-bold text-[var(--foreground)]">Send funds back to your wallet</h4>
           <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Send tokens from this child wallet back to your connected wallet.</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
             <select className={fieldClass} value={selectedTokenAddress} onChange={(event) => setSelectedTokenAddress(event.target.value)}>
