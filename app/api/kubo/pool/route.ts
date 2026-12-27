@@ -1028,6 +1028,7 @@ export async function GET(request: Request) {
           10 ** (tokenDecimals - quoteDecimals),
         quoteUsdPrice,
         quoteUsdPriceSource,
+        quoteUsdPriceStale,
         priceCurrency: "USD",
         liquidityUsd: null,
         volume24h,
