@@ -1,6 +1,6 @@
 # Kubo direct-Ekubo deployment configuration
 
-This is a Mainnet-only deployment checklist, not authorization to deploy. Do not deploy contracts or enable launches until the factory and custody contracts compile, pass automated tests and simulations, receive independent review, and you explicitly approve Mainnet deployment.
+This is a Mainnet-only operational guide. The six contract classes and factory are deployed, KuboFun has launched four tokens, and the website is live. This document records operating invariants; further Mainnet transactions and production deployments still require separate approval.
 
 ## Required environment
 
@@ -41,7 +41,7 @@ Deploy `KuboFactory` with constructor arguments in this exact order:
 
 The factory constructor deploys its own Kubo TWAP extension, position-custody contract, and shared buyback burner. The TWAP extension registers its Ekubo call points during construction; custody and burner receive its deployed address, and every Kubo pool uses that address in `PoolKey.extension`. Each successful launch deploys a dedicated holder rewards distributor. The token constructor receives the factory as its initial holder and the custody contract as its only authorized burner.
 
-After independent verification, record the factory deployment block and all contract addresses in the deployment manifest. Set the server-side and public factory environment variables only then. Keep the browser launch flag disabled until compilation, automated tests, simulations and independent review pass, and Mainnet deployment is explicitly approved.
+The factory and child addresses are recorded in `MAINNET_DEPLOYMENT_MANIFEST.md`. The deployment receipt confirms block `19764173`; set `KUBO_FACTORY_START_BLOCK=19764173` in the Kubo environment. Do not set the launch flag true until indexer and end-to-end launch checks are complete.
 
 ## Network addresses
 
@@ -67,22 +67,22 @@ The factory constructor is Mainnet-only and pins Ekubo Core, canonical Ekubo Pos
 - Launched-token fee allocations to burn call the token's custody-authorized burn function and reduce total supply. Quote-asset burn allocations are queued in the Kubo buyback burner. Buyback execution is permissionless; callers can execute the full pending amount or choose a maximum quote amount per chunk. Smaller chunks allow retrying when a full-size swap would breach the 5% TWAP output guard. Only the actual quote spent is deducted from pending, and acquired launched tokens are burned by custody. A reverted chunk leaves the queued balance unchanged and does not block fee collection.
 - Holder fee allocations are transferred to a dedicated per-launch rewards distributor. The creator starts reward epochs and sets claimable amounts for holders; each holder claims their allocation on-chain.
 
-## Verification status and remaining release gates
+## Verification status and remaining operational gates
 
 ### Completed validation — 19 December 2026
 
 **Production contract source**
-- Historical `scarb test`: **13 passed, 0 failed** at release branch commit `69594a323d5d24209b6248b0814982accefe0e8a`.
+- Current release validation: **14 passed, 0 failed** at the validated release source revision.
 - The suite includes Pedersen hash-on-elements and contract-address derivation checks; the Cairo result was cross-checked against the installed Starknet.js runtime.
-- The production TWAP source has since been updated to use explicit, unit-tested 8,192-observation ring-index helpers. A new wraparound/boundary test was added, so the current contract suite and `scarb --release build` must both be rerun against the latest source. The earlier release build at `a150044a8fed3e508a3fce15231fb46f1f59bee5` is historical and does not validate the new TWAP source.
+- The updated TWAP ring-index helpers and wraparound/boundary tests are included in the validated release build; `scarb --release build` passed. The earlier release build at `a150044a8fed3e508a3fce15231fb46f1f59bee5` is historical and does not validate the new TWAP source.
 
 **Mainnet-fork integration**
-- Historical `snforge test`: 3 passed, 0 failed, 0 ignored on fork-test branch commit `d77838a`.
-- The fork-test branch has now been synchronized with the TWAP ring-index changes and extended to exercise native-USDC holder-reward funding, creator allocation, and batch claims. Rerun the updated fork suite with detailed resource and gas reporting before marking this gate complete.
+- Mainnet fork scenarios: **3 passed, 0 failed** on the updated fork-test branch.
+- The fork-test branch has now been synchronized with the TWAP ring-index changes and extended to exercise native-USDC holder-reward funding, creator allocation, and batch claims. The updated fork suite ran successfully with detailed resource and gas reporting. These are fork simulations, not Mainnet transaction costs.
 - The isolated fork-test branch is based directly on production contract source `a150044a8fed3e508a3fce15231fb46f1f59bee5`; it changes only fork-test files and test/debug configuration.
 - Covers pinned Mainnet dependencies, factory deployment, STRK and native-USDC pool creation, Core buy/sell, TWAP history and manipulation resistance, buyback guard and queue preservation, chunked buybacks, and launched-token burns.
 - **Ekubo Router V3.0.13 integration is now PASS:** the advanced fork scenario quotes and executes both buy and sell directions against the newly created Kubo custom-extension pool, then clears output with a 95% minimum and checks token/quote balance deltas. This closes the prior Router fork gate.
-- This is fork simulation evidence only. No Mainnet declaration, deployment, or funds movement occurred.
+- This specific test run is fork simulation evidence only; it did not submit a Mainnet transaction or move funds. Mainnet declarations and factory deployment are recorded separately in `MAINNET_DEPLOYMENT_MANIFEST.md`.
 
 **Frontend**
 - `npm test`: 14 passed, 0 failed, on release branch source before the final type-only swap selector correction.
@@ -108,10 +108,10 @@ The frontend now has a Kubo-specific market-data path under implementation revie
 
 These are source-review observations, not an independent audit or proof against all vulnerabilities.
 
-### Still required before Mainnet
+### Ongoing operational checks
 
-1. **End-to-end wallet/UI review:** test launch, exact 50 STRK approval, launch signing, quote approvals, Router execution and slippage protection, fee collection, creator allocation, holder rewards, charts, portfolio, and token indexing against the final ABI. Use fork/local simulations; do not submit Mainnet transactions.
-2. **Indexer/API review:** verify factory event decoding, pagination under RPC failures, start-block validation, no-factory behavior, and that Kubo discovery cannot fall back to another project's factory or historical launches.
+1. **End-to-end wallet/UI regression:** keep testing launch history, wallet signing, quote approvals, Router execution and slippage protection, fee collection, creator allocation, holder rewards, charts, portfolio, and token indexing against the deployed ABI. Use fork simulations for transaction-path experiments; do not submit additional Mainnet transactions without explicit approval.
+2. **Indexer/API operations:** monitor factory event decoding, pagination under RPC failures, start-block validation, no-factory behavior, and ensure Kubo discovery cannot fall back to another project's factory or historical launches. Reconcile the index against the four recorded launches.
 3. **TWAP/gas review:** benchmark extension storage writes, 30-minute reads, 8,192-observation ring behavior, factory deployment, launch, fee collection, and Router/buyback execution under realistic Mainnet resource bounds. The ring-buffer indexing now has a dedicated boundary/wraparound unit test. For reproducible fork resource measurements, run from `contracts/fork-tests`:
 
    ```bash
@@ -120,9 +120,9 @@ These are source-review observations, not an independent audit or proof against 
 
    Record per-test L1 gas, L1 data gas, L2 gas, Sierra gas, syscall counts, and the per-contract/per-selector gas table. These are fork-simulation estimates, not a substitute for a wallet transaction estimate or actual Mainnet receipt.
 4. **Independent security review:** obtain a separate review of factory authorization, token address derivation, token burner authority, custody NFT ownership, fee accounting, reward epochs/cursors, buyback accounting, and TWAP manipulation assumptions. Use the scope and invariants in [the security review handoff](./SECURITY_REVIEW_HANDOFF.md); an internal source review is not a substitute for an independent auditor.
-5. **Final artifacts and deployment manifest:** rebuild the exact final release contract source, then record Sierra and CASM class hashes, artifact filenames, SHA-256 checksums, dependency versions, and the exact constructor calldata. Existing class hashes are historical build outputs and must not be reused after any contract-source change.
+5. **Deployed artifacts and manifest:** retain the deployed Sierra/CASM class hashes, artifact fingerprints, dependency versions, constructor calldata, declaration transactions, and factory deployment receipt in `MAINNET_DEPLOYMENT_MANIFEST.md`. Rebuild and recalculate hashes only when a new contract-source release is explicitly prepared; never reuse old hashes for changed source.
 6. **Owner/treasury and operations:** confirm the final owner and treasury addresses, independently verify constructor calldata, and prepare production RPC/indexer reliability checks, monitoring, alerts, and an incident-response procedure.
 
-The current GitHub CI runner has previously failed before job steps or runner logs were created. Treat that as an infrastructure issue, not a passing CI result. The successful local frontend and Cairo/fork checks above are the available validation evidence.
+GitHub Actions run 535 and its retry failed without exposing job steps or downloadable logs. Do not count CI as passing. Successful local validation is the available evidence.
 
-No declarations, factory deployment, production deployment, Mainnet transactions, launch enablement, or funds movement may proceed without explicit user approval.
+Contract declarations, factory deployment, initial launches, and the production website deployment have already occurred. This guide does not authorize additional Mainnet transactions, changes to launch readiness, further funds movement, or another production deployment; each requires explicit user approval.
