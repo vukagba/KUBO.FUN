@@ -1741,3 +1741,56 @@ html.light .kubofun-airdrop-page [class*="text-red-300"] {
   font-size: 15px !important;
   line-height: 1.55 !important;
 }
+
+
+/* Smart Accounts workspace: explicit light-theme overrides for the shared Kubo theme. */
+html.light .portfolio-treasury {
+  background: #f5f5f2 !important;
+  color: #1b2430 !important;
+}
+html.light .portfolio-treasury [class*="bg-[#0B"],
+html.light .portfolio-treasury [class*="bg-[#101A"],
+html.light .portfolio-treasury [class*="bg-[#111D"],
+html.light .portfolio-treasury [class*="bg-[#1726"],
+html.light .portfolio-treasury [class*="bg-white/"] {
+  background-color: #ffffff !important;
+}
+html.light .portfolio-treasury [class*="text-white"],
+html.light .portfolio-treasury [class*="text-slate-200"],
+html.light .portfolio-treasury [class*="text-slate-300"],
+html.light .portfolio-treasury [class*="text-[#F4F0E6]"],
+html.light .portfolio-treasury [class*="text-[#E5C77E]"] {
+  color: #263241 !important;
+}
+html.light .portfolio-treasury [class*="text-slate-400"],
+html.light .portfolio-treasury [class*="text-slate-500"],
+html.light .portfolio-treasury [class*="text-[#D6B66C]"],
+html.light .portfolio-treasury [class*="text-[#C7A45A]"] {
+  color: #78602e !important;
+}
+html.light .portfolio-treasury [class*="border-white"],
+html.light .portfolio-treasury [class*="border-[#C7A45A]"] {
+  border-color: #ded8ca !important;
+}
+html.light .portfolio-treasury input,
+html.light .portfolio-treasury select,
+html.light .portfolio-treasury textarea {
+  color: #1b2430 !important;
+  background-color: #ffffff !important;
+  border-color: #d8dce2 !important;
+}
+html.light .portfolio-treasury input::placeholder,
+html.light .portfolio-treasury textarea::placeholder {
+  color: #737d89 !important;
+}
+html.light .portfolio-treasury option {
+  color: #1b2430;
+  background: #ffffff;
+}
+html.light .portfolio-treasury button[class*="text-slate-200"],
+html.light .portfolio-treasury button[class*="text-slate-300"] {
+  color: #344154 !important;
+}
+html.light .portfolio-treasury [class*="text-red-200"] {
+  color: #a32626 !important;
+}
