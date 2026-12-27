@@ -25,7 +25,6 @@ export type PersistedAirdropOperation = {
   statuses: Record<string, AirdropRecipientStatus>;
   recipientInput: string;
   fileName: string;
-  gasReserve: string;
   transactionHash: string;
   pendingHash: string;
   pendingAddresses: string[];
@@ -81,7 +80,6 @@ export function restoreAirdropOperation(
       typeof value.statuses !== "object" ||
       typeof value.recipientInput !== "string" ||
       typeof value.fileName !== "string" ||
-      typeof value.gasReserve !== "string" ||
       typeof value.transactionHash !== "string" ||
       typeof value.pendingHash !== "string" ||
       !Array.isArray(value.pendingAddresses) ||
