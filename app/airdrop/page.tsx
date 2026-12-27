@@ -1,6 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import {
+  airdropOperationStorageKey,
+  restoreAirdropOperation,
+  serializeAirdropOperation,
+  type PersistedAirdropOperation,
+} from "@/lib/starknet/airdrop-operation";
 import { RpcProvider } from "starknet";
 import type { WalletWithStarknetFeatures } from "@starknet-io/get-starknet-wallet-standard/features";
 import { useWallet } from "@/app/components/WalletProvider";
@@ -69,6 +75,7 @@ export default function AirdropPage() {
   const [pendingAddresses, setPendingAddresses] = useState<string[]>([]);
   const [pendingFeeIncluded, setPendingFeeIncluded] = useState(false);
   const [serviceFeePaid, setServiceFeePaid] = useState(false);
+  const [restoredWallet, setRestoredWallet] = useState("");
 
   const provider = useMemo(() => new RpcProvider({ nodeUrl: RPC_URL }), []);
   const selectedToken = useMemo(
@@ -144,6 +151,107 @@ export default function AirdropPage() {
       });
     return () => { active = false; };
   }, []);
+
+  function persistOperation(operation: PersistedAirdropOperation): boolean {
+    try {
+      window.localStorage.setItem(
+        airdropOperationStorageKey(operation.sender),
+        serializeAirdropOperation(operation),
+      );
+      return true;
+    } catch (error) {
+      console.warn("Could not persist the KuboFun airdrop recovery state:", error);
+      return false;
+    }
+  }
+
+  useEffect(() => {
+    const sender = account?.address?.toLowerCase();
+    if (!sender || tokenLoading) return;
+
+    const key = airdropOperationStorageKey(sender);
+    try {
+      const raw = window.localStorage.getItem(key);
+      const restored = raw ? restoreAirdropOperation(raw, sender) : null;
+      if (restored) {
+        setPreview(restored.recipients);
+        setPreviewSender(restored.sender);
+        setStatuses(restored.statuses);
+        setTokenAddress(restored.tokenAddress);
+        setTokens((current) =>
+          current.some((token) => token.address.toLowerCase() === restored.tokenAddress.toLowerCase())
+            ? current
+            : [...current, restored.token],
+        );
+        setRecipientInput(restored.recipientInput);
+        setFileName(restored.fileName);
+        setGasReserve(restored.gasReserve);
+        setTransactionHash(restored.transactionHash);
+        setPendingHash(restored.pendingHash);
+        setPendingAddresses(restored.pendingAddresses);
+        setPendingFeeIncluded(restored.pendingFeeIncluded);
+        setServiceFeePaid(restored.serviceFeePaid);
+        setMessage(
+          restored.pendingHash
+            ? "Recovered this airdrop and its pending transaction. Check confirmation before sending another batch."
+            : "Recovered your previous airdrop progress. Continue this distribution or create a new preview for a new fee.",
+        );
+      } else if (raw) {
+        window.localStorage.removeItem(key);
+        setMessage("A saved airdrop record could not be validated and was cleared. Review the recipients and create a fresh preview.");
+      }
+    } catch (error) {
+      console.warn("Could not restore the KuboFun airdrop recovery state:", error);
+      setMessage("Saved airdrop recovery data could not be read in this browser.");
+    }
+    setRestoredWallet(sender);
+  }, [account?.address, tokenLoading]);
+
+  useEffect(() => {
+    const sender = account?.address?.toLowerCase();
+    if (!sender || restoredWallet !== sender) return;
+
+    const key = airdropOperationStorageKey(sender);
+    if (!preview) {
+      window.localStorage.removeItem(key);
+      return;
+    }
+    if (!selectedToken) return;
+
+    persistOperation({
+      version: 1,
+      sender,
+      tokenAddress: selectedToken.address,
+      token: selectedToken,
+      recipients: preview.map((recipient) => ({
+        ...recipient,
+        rawAmount: recipient.rawAmount.toString(),
+      })),
+      statuses,
+      recipientInput,
+      fileName,
+      gasReserve,
+      transactionHash,
+      pendingHash,
+      pendingAddresses,
+      pendingFeeIncluded,
+      serviceFeePaid,
+    });
+  }, [
+    account?.address,
+    restoredWallet,
+    preview,
+    selectedToken,
+    statuses,
+    recipientInput,
+    fileName,
+    gasReserve,
+    transactionHash,
+    pendingHash,
+    pendingAddresses,
+    pendingFeeIncluded,
+    serviceFeePaid,
+  ]);
 
   function clearPreview(nextMessage = "") {
     setPreview(null);
@@ -298,16 +406,30 @@ export default function AirdropPage() {
       if (includeServiceFee) calls.push(buildErc20TransferCall(STRK_TOKEN_ADDRESS, AIRDROP_FEE_TREASURY, feeDue));
       const hash = await submitWalletTransaction(wallet as WalletWithStarknetFeatures, calls);
       const addresses = batch.map((recipient) => recipient.address);
+      const submittedStatuses = { ...statuses };
+      for (const address of addresses) submittedStatuses[address.toLowerCase()] = "submitted";
+      const savedBeforeWaiting = persistOperation({
+        version: 1,
+        sender: account.address.toLowerCase(),
+        tokenAddress: selectedToken.address,
+        token: selectedToken,
+        recipients: preview.map((recipient) => ({ ...recipient, rawAmount: recipient.rawAmount.toString() })),
+        statuses: submittedStatuses,
+        recipientInput,
+        fileName,
+        gasReserve,
+        transactionHash: hash,
+        pendingHash: hash,
+        pendingAddresses: addresses,
+        pendingFeeIncluded: includeServiceFee,
+        serviceFeePaid,
+      });
       setTransactionHash(hash);
       setPendingHash(hash);
       setPendingAddresses(addresses);
       setPendingFeeIncluded(includeServiceFee);
-      setStatuses((current) => {
-        const next = { ...current };
-        for (const address of addresses) next[address.toLowerCase()] = "submitted";
-        return next;
-      });
-      setMessage("Transaction submitted. Waiting for Starknet confirmation…");
+      setStatuses(submittedStatuses);
+      setMessage(savedBeforeWaiting ? "Transaction submitted. Waiting for Starknet confirmation…" : "Transaction submitted, but browser recovery storage is unavailable. Keep this tab open until confirmation is recorded.");
 
       try {
         await waitForSuccessfulTransaction(provider, hash);
@@ -438,7 +560,7 @@ export default function AirdropPage() {
                 <div className="rounded-xl border border-[#C7A45A]/20 bg-[#C7A45A]/[0.05] p-3">
                   <p className="text-[10px] uppercase tracking-wider text-slate-500">KuboFun service fee</p>
                   <p className="mt-1 text-lg font-extrabold text-[#E5C77E]">{formatTokenAmount(serviceFee, 18)} STRK</p>
-                  <p className="text-[10px] text-slate-500">10 STRK + 0.2 STRK per recipient · charged once</p>
+                  <p className="text-[10px] text-slate-500">10 STRK + 0.2 STRK per recipient · once per airdrop</p>
                   <p className="mt-1 text-[10px] text-slate-500">{serviceFeePaid ? "Paid" : "Included with the first batch"}</p>
                 </div>
                 <div className="rounded-xl border border-white/[0.07] bg-[#0B1525] p-3">
@@ -455,7 +577,7 @@ export default function AirdropPage() {
               <div className="mt-4 space-y-2 text-xs text-slate-400">
                 <p>Available {selectedToken?.symbol}: <span className="font-semibold text-white">{tokenBalance === null ? "—" : formatTokenAmount(tokenBalance, selectedToken?.decimals ?? 18)}</span></p>
                 {strkBalance !== null && <p>Available STRK: <span className="font-semibold text-white">{formatTokenAmount(strkBalance, 18)} STRK</span></p>}
-                <p>Service fee: <span className="font-semibold text-[#E5C77E]">{formatTokenAmount(serviceFee, 18)} STRK</span> {serviceFeePaid ? "(paid)" : "(one-time)"}</p>
+                <p>Service fee: <span className="font-semibold text-[#E5C77E]">{formatTokenAmount(serviceFee, 18)} STRK</span> {serviceFeePaid ? "(paid for this airdrop)" : "(due for this airdrop)"}</p>
                 <p className="break-all text-[10px]">Fee recipient: <span className="font-mono text-slate-500">{shortenAddress(AIRDROP_FEE_TREASURY)}</span></p>
                 {account?.address && <p className="break-all">Sender: <span className="font-mono text-slate-300">{shortenAddress(account.address)}</span></p>}
               </div>
