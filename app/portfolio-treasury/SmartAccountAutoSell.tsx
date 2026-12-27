@@ -134,7 +134,7 @@ export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wal
         </label>
         <label className="grid gap-1 text-xs">Token to sell
           <select value={selectedToken?.address ?? ""} onChange={(event) => setTokenAddress(event.target.value)} className="rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }}>
-            {tokens.map((token) => <option key={token.address} value={token.address}>{token.symbol}</option>)}
+            {tokens.filter((token) => token.symbol.toUpperCase() !== "STRK").map((token) => <option key={token.address} value={token.address}>{token.symbol}</option>)}
           </select>
         </label>
         <label className="grid gap-1 text-xs">Sell each time
