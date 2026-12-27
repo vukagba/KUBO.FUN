@@ -15,12 +15,14 @@ export default function SmartAccountGuide() {
       <div className="mt-3 grid gap-2 sm:grid-cols-5">
         {steps.map((step, index) => (
           <div key={step.title} className="rounded-lg border p-3" style={{ borderColor: "var(--border)" }}>
-            <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold" style={{ background: "var(--accent)", color: "#101A2A" }}>{index + 1}</span>
-              <span className="text-sm font-bold">{step.title}</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold" style={{ background: "var(--accent)", color: "#101A2A" }}>{index + 1}</span>
+                <span className="text-sm font-bold">{step.title}</span>
+              </div>
+              {index < steps.length - 1 ? <span className="text-lg font-bold" style={{ color: "var(--accent)" }} aria-hidden="true">→</span> : null}
             </div>
             <p className="mt-2 text-xs leading-5" style={{ color: "var(--muted)" }}>{step.detail}</p>
-            {index < steps.length - 1 ? <span className="sr-only">Then</span> : null}
           </div>
         ))}
       </div>
