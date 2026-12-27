@@ -158,7 +158,7 @@ export async function POST(request: NextRequest) {
     const { data: session, error: sessionError } = await admin
       .from("portfolio_session_keys")
       .select("id, user_id, owner_address, account_address, session_public_key, encrypted_private_key, status, expires_at")
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .eq("chain_id", STARKNET_MAINNET)
       .eq("account_address", accountAddress)
       .eq("status", "active")
@@ -232,7 +232,7 @@ export async function POST(request: NextRequest) {
     const { data: execution, error: insertError } = await admin
       .from("portfolio_trade_executions")
       .insert({
-        user_id: user.id,
+        user_id: userId,
         request_id: requestId,
         chain_id: STARKNET_MAINNET,
         account_address: accountAddress,
@@ -250,7 +250,7 @@ export async function POST(request: NextRequest) {
       const { data: existing } = await admin
         .from("portfolio_trade_executions")
         .select("status, transaction_hash")
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .eq("request_id", requestId)
         .maybeSingle();
 
@@ -300,7 +300,7 @@ export async function POST(request: NextRequest) {
         updated_at: new Date().toISOString(),
       })
       .eq("id", executionId)
-      .eq("user_id", user.id);
+      .eq("user_id", userId);
     if (submittedRecordError) throw submittedRecordError;
 
     const receipt = await provider.waitForTransaction(submittedTransactionHash) as {
@@ -313,7 +313,7 @@ export async function POST(request: NextRequest) {
         .from("portfolio_trade_executions")
         .update({ status: "reverted", updated_at: new Date().toISOString() })
         .eq("id", executionId)
-        .eq("user_id", user.id);
+        .eq("user_id", userId);
       return NextResponse.json({
         error: "The trade transaction was submitted but reverted on Starknet.",
         transactionHash: submitted.transaction_hash,
@@ -324,7 +324,7 @@ export async function POST(request: NextRequest) {
       .from("portfolio_trade_executions")
       .update({ status: "confirmed", updated_at: new Date().toISOString() })
       .eq("id", executionId)
-      .eq("user_id", user.id);
+      .eq("user_id", userId);
 
     return NextResponse.json({
       status: "confirmed",
