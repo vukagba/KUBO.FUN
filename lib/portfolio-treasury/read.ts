@@ -83,10 +83,15 @@ export async function readPortfolioOverview(
   requireAddress(owner, "connected wallet");
   const rpc = getProvider();
 
-  const [countResult, eligibilityResult] = await Promise.all([
+  const [countResult, legacyCountResult, eligibilityResult] = await Promise.all([
     callRpc(() => rpc.callContract({
       contractAddress: manager,
       entrypoint: "get_wallet_count",
+      calldata: [owner],
+    })),
+    callRpc(() => rpc.callContract({
+      contractAddress: manager,
+      entrypoint: "get_legacy_wallet_count",
       calldata: [owner],
     })),
     callRpc(() => rpc.callContract({
@@ -97,6 +102,10 @@ export async function readPortfolioOverview(
   ]);
 
   const walletCount = Number(BigInt(countResult[0] ?? "0"));
+  const legacyWalletCount = Number(BigInt(legacyCountResult[0] ?? "0"));
+  if (!Number.isSafeInteger(legacyWalletCount) || legacyWalletCount < 0 || legacyWalletCount > MAX_READABLE_WALLETS) {
+    throw new Error("The legacy wallet count returned an unexpected value.");
+  }
 
   if (
     !Number.isSafeInteger(walletCount) ||
@@ -201,6 +210,7 @@ export type SmartAccountWallet = {
 
 export type SmartAccountOverview = {
   walletCount: number;
+  legacyWalletCount: number;
   eligible: boolean;
   wallets: SmartAccountWallet[];
   walletErrors: string[];
@@ -237,6 +247,7 @@ export async function readSmartAccountOverview(
 
   const overview: SmartAccountOverview = {
     walletCount,
+    legacyWalletCount,
     eligible: BigInt(eligibilityResult[0] ?? "0") !== 0n,
     wallets: [],
     walletErrors: [],
