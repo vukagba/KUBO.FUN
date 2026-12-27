@@ -413,34 +413,18 @@ export async function GET(request: Request) {
     }
 
     const end = Math.floor(Date.now() / 60) * 60;
-
-    // Ekubo currently rejects 5-minute candles over a 24-hour range.
-    // Its finest accepted interval for this range is 15 minutes.
-    const effectiveInterval = Math.max(intervalInput, 900);
-    const historyRange =
-      Math.max(effectiveInterval * 96, 86_400) + effectiveInterval * 2;
+    const effectiveInterval = intervalInput;
+    const historyRange = Math.max(effectiveInterval * 96, 86_400) + effectiveInterval * 2;
     const start = end - historyRange;
+    const cutoff24h = end - 86_400;
+    const pricesUrl = "https://prod-api.ekubo.org/tokens/prices?chainId=" + CHAIN_ID;
+    const eventsUrl = "https://prod-api.ekubo.org/tokens/" + CHAIN_ID + "/" + tokenAddress + "/" + quoteAddress + "/events";
 
-    const ohlcUrl = new URL(
-      `https://prod-api.ekubo.org/price/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/ohlc`,
-    );
-    ohlcUrl.searchParams.set("interval", String(effectiveInterval));
-    ohlcUrl.searchParams.set("start", String(start));
-    ohlcUrl.searchParams.set("end", String(end));
-
-    const pricesUrl = `https://prod-api.ekubo.org/tokens/prices?chainId=${CHAIN_ID}`;
-    const eventsUrl = `https://prod-api.ekubo.org/tokens/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/events`;
-    const olderUrl = new URL(ohlcUrl.toString());
-    olderUrl.searchParams.set("interval", "3600");
-    olderUrl.searchParams.set("start", String(end - 96 * 3600 - 2 * 3600));
-    olderUrl.searchParams.set("end", String(end));
-
-    // Independent market-data requests run together instead of serially.
-    const [pricesResult, historyResult, eventsResult, olderResult] = await Promise.allSettled([
+    // Pair-level OHLC is deliberately not used: it can mix other Ekubo pools.
+    // Exact-pool events and KuboFun's own indexed trades are the only chart sources.
+    const [pricesResult, eventsResult] = await Promise.allSettled([
       getOptionalJson(pricesUrl, "Ekubo token USD prices"),
-      getOptionalJson(ohlcUrl.toString(), "Ekubo pair OHLC history"),
       getOptionalJson(eventsUrl, "Ekubo KuboFun pool swap events"),
-      getOptionalJson(olderUrl.toString(), "Ekubo earlier price history"),
     ]);
 
     let quoteUsdPrice = pricesResult.status === "fulfilled" && pricesResult.value
@@ -459,18 +443,16 @@ export async function GET(request: Request) {
       }
     }
     if (!quoteUsdPrice) {
-      throw new Error(`${quoteSymbol}/USD price is unavailable from all configured market sources.`);
+      throw new Error(quoteSymbol + "/USD price is unavailable from all configured market sources.");
     }
 
     const priceScale = 10 ** (tokenDecimals - quoteDecimals) * quoteUsdPrice;
     const currentPrice = sqrtRatio * sqrtRatio * priceScale;
     if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
-      throw new Error("Ekubo returned an invalid current token price.");
+      throw new Error("The exact KuboFun pool returned an invalid current token price.");
     }
 
-    // Historical candles are pair-level OHLC. Current price and pool
-    // verification above are from the exact KuboFun factory pool.
-    let candles: Array<{
+    type PoolCandle = {
       time: number;
       open: number;
       high: number;
@@ -482,229 +464,330 @@ export async function GET(request: Request) {
       sellVolume: number;
       buys: number;
       sells: number;
-    }> = [];
+    };
+    type IndexedTrade = {
+      side: string | null;
+      token_amount: string | number | null;
+      quote_amount: string | number | null;
+      event_timestamp: string;
+      transaction_hash: string;
+      volume_usd: string | number | null;
+      price_usd: string | number | null;
+      quote_usd_price: string | number | null;
+      trader_address: string | null;
+    };
 
-    let historyError: string | null = null;
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+    let indexedTrades: IndexedTrade[] = [];
+    let priorTrade: IndexedTrade | null = null;
+    let indexedHistoryUnavailable = false;
+    let indexedHistoryTruncated = false;
 
-    try {
-      if (historyResult.status === "rejected") throw historyResult.reason;
-      const history = historyResult.value;
-      if (!history) throw new Error("Ekubo pair OHLC history is temporarily unavailable.");
+    if (supabaseUrl && supabaseKey) {
+      const select = "side,token_amount,quote_amount,event_timestamp,transaction_hash,volume_usd,price_usd,quote_usd_price,trader_address";
+      const recentUrl = new URL("/rest/v1/kubo_pool_trades", supabaseUrl);
+      recentUrl.searchParams.set("select", select);
+      recentUrl.searchParams.set("token_address", "eq." + tokenAddress);
+      recentUrl.searchParams.set("quote_asset", "eq." + quoteAddress);
+      recentUrl.searchParams.set("event_timestamp", "gte." + new Date(start * 1000).toISOString());
+      recentUrl.searchParams.set("order", "event_timestamp.asc");
+      recentUrl.searchParams.set("limit", "10000");
 
-      candles = (Array.isArray(history.data) ? history.data : [])
-        .map((item: any) => {
-          const time = toTimestamp(item.start);
-          const quoteVolumeRaw = BigInt(
-            item.volume_quote ?? "0",
-          );
-          const quoteVolume =
-            Number(quoteVolumeRaw) / 10 ** quoteDecimals;
+      const priorUrl = new URL("/rest/v1/kubo_pool_trades", supabaseUrl);
+      priorUrl.searchParams.set("select", select);
+      priorUrl.searchParams.set("token_address", "eq." + tokenAddress);
+      priorUrl.searchParams.set("quote_asset", "eq." + quoteAddress);
+      priorUrl.searchParams.set("event_timestamp", "lt." + new Date(start * 1000).toISOString());
+      priorUrl.searchParams.set("order", "event_timestamp.desc");
+      priorUrl.searchParams.set("limit", "1");
 
-          return {
-            time,
-            open: Number(item.open) * priceScale,
-            high: Number(item.high) * priceScale,
-            low: Number(item.low) * priceScale,
-            close: Number(item.close) * priceScale,
-            volume: quoteVolume * quoteUsdPrice,
-            trades: Number(item.swap_count ?? 0),
-            buyVolume: 0,
-            sellVolume: 0,
-            buys: 0,
-            sells: 0,
-          };
-        })
-        .filter(
-          (item: any) =>
-            item.time > 0 &&
-            [item.open, item.high, item.low, item.close].every(
-              (value: number) =>
-                Number.isFinite(value) && value > 0,
-            ),
-        )
-        .sort((a: any, b: any) => a.time - b.time);
-    } catch (error) {
-      historyError =
-        error instanceof Error
-          ? error.message
-          : "Ekubo candle history is temporarily unavailable.";
-    }
+      const headers = {
+        apikey: supabaseKey,
+        Authorization: "Bearer " + supabaseKey,
+        Prefer: "count=exact",
+      };
+      const [recentResult, priorResult] = await Promise.allSettled([
+        fetch(recentUrl.toString(), {
+          headers,
+          cache: "no-store",
+          signal: AbortSignal.timeout(12_000),
+        }),
+        fetch(priorUrl.toString(), {
+          headers,
+          cache: "no-store",
+          signal: AbortSignal.timeout(8_000),
+        }),
+      ]);
 
-    // If Ekubo's OHLC endpoint is unavailable, reconstruct candles from
-    // the exact pool's swap events. This keeps the chart useful without
-    // mixing in other pools or inventing prices.
-    if (candles.length === 0 && eventsResult.status === "fulfilled" && eventsResult.value) {
-      const events: EkuboEvent[] = Array.isArray(eventsResult.value.data)
-        ? [...eventsResult.value.data]
-        : [];
-      const candleMap = new Map<number, (typeof candles)[number]>();
-
-      events
-        .filter((event) => event.type === 0)
-        .sort((a, b) => toTimestamp(a.timestamp) - toTimestamp(b.timestamp))
-        .forEach((event) => {
-          try {
-            const exactPool =
-              normalizeAddress(event.core_address) === normalizeAddress(network.ekuboCore) &&
-              BigInt(event.extension) === BigInt(extensionAddress) &&
-              BigInt(event.fee) === KUBO_POOL_FEE_1_PERCENT &&
-              Number(BigInt(event.tick_spacing)) === 1;
-            if (!exactPool) return;
-
-            const timestamp = toTimestamp(event.timestamp);
-            if (timestamp < start || timestamp > end) return;
-
-            const deltaToken = BigInt(event.delta0);
-            const deltaQuote = BigInt(event.delta1);
-            if (
-              deltaToken === 0n ||
-              deltaQuote === 0n ||
-              (deltaToken < 0n) === (deltaQuote < 0n)
-            ) return;
-
-            const tokenAmount = Number(deltaToken < 0n ? -deltaToken : deltaToken) / 10 ** tokenDecimals;
-            const quoteAmount = Number(deltaQuote < 0n ? -deltaQuote : deltaQuote) / 10 ** quoteDecimals;
-            if (!(tokenAmount > 0) || !(quoteAmount > 0)) return;
-
-            const price = (quoteAmount / tokenAmount) * priceScale;
-            const volume = quoteAmount * quoteUsdPrice;
-            if (![price, volume].every(Number.isFinite) || price <= 0 || volume < 0) return;
-
-            const bucketTime = Math.floor(timestamp / effectiveInterval) * effectiveInterval;
-            const existing = candleMap.get(bucketTime);
-            const isBuy = deltaToken < 0n;
-            if (existing) {
-              existing.high = Math.max(existing.high, price);
-              existing.low = Math.min(existing.low, price);
-              existing.close = price;
-              existing.volume += volume;
-              existing.trades += 1;
-              if (isBuy) {
-                existing.buys += 1;
-                existing.buyVolume += volume;
-              } else {
-                existing.sells += 1;
-                existing.sellVolume += volume;
-              }
-            } else {
-              candleMap.set(bucketTime, {
-                time: bucketTime,
-                open: price,
-                high: price,
-                low: price,
-                close: price,
-                volume,
-                trades: 1,
-                buyVolume: isBuy ? volume : 0,
-                sellVolume: isBuy ? 0 : volume,
-                buys: isBuy ? 1 : 0,
-                sells: isBuy ? 0 : 1,
-              });
-            }
-          } catch {
-            // Ignore malformed or unrelated swap events.
-          }
-        });
-
-      candles = [...candleMap.values()].sort((a, b) => a.time - b.time);
-      if (candles.length > 0) {
-        historyError = "Ekubo OHLC history was unavailable; candles were reconstructed from exact-pool swap events.";
+      try {
+        if (recentResult.status !== "fulfilled" || !recentResult.value.ok) {
+          throw new Error("Indexed trade history request failed.");
+        }
+        const totalText = recentResult.value.headers.get("content-range")?.split("/")[1];
+        indexedHistoryTruncated = !!totalText && totalText !== "*" && Number(totalText) > 10_000;
+        const rows = await recentResult.value.json();
+        if (!Array.isArray(rows)) throw new Error("Indexed trade history returned an invalid response.");
+        indexedTrades = rows as IndexedTrade[];
+      } catch {
+        indexedHistoryUnavailable = true;
       }
+
+      if (priorResult.status === "fulfilled" && priorResult.value.ok) {
+        const rows = await priorResult.value.json().catch(() => []);
+        priorTrade = Array.isArray(rows) && rows.length ? rows[0] as IndexedTrade : null;
+      }
+    } else {
+      indexedHistoryUnavailable = true;
     }
 
-    // Use the same exact pool filters as the working KuboFun trade-history API.
-    // This keeps buy/sell statistics restricted to KuboFun's factory pool.
+    const candleMap = new Map<number, PoolCandle>();
     let buys24h = 0;
     let sells24h = 0;
     let buyVolume24h = 0;
     let sellVolume24h = 0;
     let exactPoolTradeCount24h = 0;
+    let baselineTimestamp = 0;
+    let baselinePrice = 0;
+    let latestTradeTimestamp = 0;
 
-    try {
-      if (eventsResult.status === "rejected") throw eventsResult.reason;
-      const eventResponse = eventsResult.value;
-      if (!eventResponse) throw new Error("Ekubo KuboFun pool swap events are temporarily unavailable.");
+    const addTrade = (
+      timestamp: number,
+      price: number,
+      volume: number,
+      side: "BUY" | "SELL",
+      countAsTrade = true,
+    ) => {
+      if (
+        timestamp <= 0 ||
+        timestamp < start ||
+        timestamp > end ||
+        !Number.isFinite(price) ||
+        price <= 0 ||
+        !Number.isFinite(volume) ||
+        volume < 0
+      ) return;
 
-      const events: EkuboEvent[] = Array.isArray(eventResponse.data)
-        ? eventResponse.data
-        : [];
+      const bucketTime = Math.floor(timestamp / effectiveInterval) * effectiveInterval;
+      const existing = candleMap.get(bucketTime);
+      const isBuy = side === "BUY";
 
-      for (const event of events) {
-        if (event.type !== 0) continue;
+      if (existing) {
+        existing.high = Math.max(existing.high, price);
+        existing.low = Math.min(existing.low, price);
+        existing.close = price;
+        existing.volume += countAsTrade ? volume : 0;
+        existing.trades += countAsTrade ? 1 : 0;
+        if (countAsTrade && isBuy) {
+          existing.buys += 1;
+          existing.buyVolume += volume;
+        } else if (countAsTrade) {
+          existing.sells += 1;
+          existing.sellVolume += volume;
+        }
+      } else {
+        candleMap.set(bucketTime, {
+          time: bucketTime,
+          open: price,
+          high: price,
+          low: price,
+          close: price,
+          volume: countAsTrade ? volume : 0,
+          trades: countAsTrade ? 1 : 0,
+          buyVolume: countAsTrade && isBuy ? volume : 0,
+          sellVolume: countAsTrade && !isBuy ? volume : 0,
+          buys: countAsTrade && isBuy ? 1 : 0,
+          sells: countAsTrade && !isBuy ? 1 : 0,
+        });
+      }
 
+      if (countAsTrade) latestTradeTimestamp = Math.max(latestTradeTimestamp, timestamp);
+      if (countAsTrade && timestamp >= cutoff24h) {
+        exactPoolTradeCount24h++;
+        if (isBuy) {
+          buys24h++;
+          buyVolume24h += volume;
+        } else {
+          sells24h++;
+          sellVolume24h += volume;
+        }
+      }
+      if (countAsTrade && timestamp <= cutoff24h && timestamp >= cutoff24h - 86_400 && timestamp > baselineTimestamp) {
+        baselineTimestamp = timestamp;
+        baselinePrice = price;
+      }
+    };
+
+    // A prior verified trade seeds a flat, zero-volume line when the selected
+    // period begins during a quiet market. It is never counted as activity.
+    if (priorTrade) {
+      const priorTimestamp = toTimestamp(priorTrade.event_timestamp);
+      const priorPrice = Number(priorTrade.price_usd);
+      if (
+        priorTimestamp > 0 &&
+        priorTimestamp >= start - 7 * 86_400 &&
+        Number.isFinite(priorPrice) &&
+        priorPrice > 0
+      ) {
+        const seedTime = Math.floor(start / effectiveInterval) * effectiveInterval;
+        candleMap.set(seedTime, {
+          time: seedTime,
+          open: priorPrice,
+          high: priorPrice,
+          low: priorPrice,
+          close: priorPrice,
+          volume: 0,
+          trades: 0,
+          buyVolume: 0,
+          sellVolume: 0,
+          buys: 0,
+          sells: 0,
+        });
+        if (priorTimestamp <= cutoff24h && priorTimestamp >= cutoff24h - 86_400) {
+          baselineTimestamp = priorTimestamp;
+          baselinePrice = priorPrice;
+        }
+      }
+    }
+
+    // Historical USD prices and volumes are taken from the verified index.
+    // The current quote USD price is only used for newly observed live events.
+    for (const trade of indexedTrades) {
+      const timestamp = toTimestamp(trade.event_timestamp);
+      const tokenAmount = Number(trade.token_amount);
+      const quoteAmount = Number(trade.quote_amount);
+      const storedQuotePrice = Number(trade.quote_usd_price);
+      const storedPrice = Number(trade.price_usd);
+      const storedVolume = Number(trade.volume_usd);
+      const recentQuotePrice = timestamp >= end - 900
+        ? (Number.isFinite(storedQuotePrice) && storedQuotePrice > 0 ? storedQuotePrice : quoteUsdPrice)
+        : (Number.isFinite(storedQuotePrice) && storedQuotePrice > 0 ? storedQuotePrice : 0);
+      const derivedVolume = Number.isFinite(quoteAmount) && quoteAmount >= 0 && recentQuotePrice > 0
+        ? quoteAmount * recentQuotePrice
+        : 0;
+      const volume = Number.isFinite(storedVolume) && storedVolume > 0
+        ? storedVolume
+        : derivedVolume;
+      const derivedPrice = tokenAmount > 0 && volume > 0 ? volume / tokenAmount : 0;
+      const price = Number.isFinite(storedPrice) && storedPrice > 0 ? storedPrice : derivedPrice;
+      const side = String(trade.side ?? "").toUpperCase() === "BUY" ? "BUY" : "SELL";
+      addTrade(timestamp, price, volume, side);
+    }
+
+    const latestIndexedTimestamp = indexedTrades.reduce(
+      (latest, trade) => Math.max(latest, toTimestamp(trade.event_timestamp)),
+      priorTrade ? toTimestamp(priorTrade.event_timestamp) : 0,
+    );
+
+    // Add only exact-pool events newer than the database checkpoint, avoiding
+    // double-counting trades already persisted by the scheduled indexer.
+    const eventsAvailable = eventsResult.status === "fulfilled" && !!eventsResult.value;
+    const liveEvents: EkuboEvent[] = eventsAvailable && Array.isArray(eventsResult.value.data)
+      ? [...eventsResult.value.data]
+      : [];
+
+    liveEvents
+      .filter((event) => event.type === 0)
+      .sort((a, b) => toTimestamp(a.timestamp) - toTimestamp(b.timestamp))
+      .forEach((event) => {
         try {
-          const isExactPool =
-            normalizeAddress(event.core_address) ===
-              normalizeAddress(network.ekuboCore) &&
+          const exactPool =
+            normalizeAddress(event.core_address) === normalizeAddress(network.ekuboCore) &&
             BigInt(event.extension) === BigInt(extensionAddress) &&
             BigInt(event.fee) === KUBO_POOL_FEE_1_PERCENT &&
             Number(BigInt(event.tick_spacing)) === 1;
-
-          if (!isExactPool) continue;
+          if (!exactPool) return;
 
           const timestamp = toTimestamp(event.timestamp);
-          if (timestamp < end - 86_400 || timestamp > end) continue;
+          if (timestamp < start || timestamp > end || timestamp <= latestIndexedTimestamp) return;
 
           const deltaToken = BigInt(event.delta0);
           const deltaQuote = BigInt(event.delta1);
+          if (deltaToken === 0n || deltaQuote === 0n || (deltaToken < 0n) === (deltaQuote < 0n)) return;
 
-          if (
-            deltaToken === 0n ||
-            deltaQuote === 0n ||
-            (deltaToken < 0n) === (deltaQuote < 0n)
-          ) {
-            continue;
-          }
+          const tokenAmount = Number(deltaToken < 0n ? -deltaToken : deltaToken) / 10 ** tokenDecimals;
+          const quoteAmount = Number(deltaQuote < 0n ? -deltaQuote : deltaQuote) / 10 ** quoteDecimals;
+          if (!(tokenAmount > 0) || !(quoteAmount > 0)) return;
 
-          const quoteAmountUsd =
-            (Number(
-              deltaQuote < 0n ? -deltaQuote : deltaQuote,
-            ) /
-              10 ** quoteDecimals) *
-            quoteUsdPrice;
-
-          exactPoolTradeCount24h++;
-
-          if (deltaToken < 0n) {
-            buys24h++;
-            buyVolume24h += quoteAmountUsd;
-          } else {
-            sells24h++;
-            sellVolume24h += quoteAmountUsd;
-          }
+          const price = (quoteAmount / tokenAmount) * priceScale;
+          const volume = quoteAmount * quoteUsdPrice;
+          addTrade(timestamp, price, volume, deltaToken < 0n ? "BUY" : "SELL");
         } catch {
-          // Ignore malformed or unrelated indexed events.
+          // Ignore malformed or unrelated swap events.
+        }
+      });
+
+    const actualCandles = [...candleMap.values()].sort((a, b) => a.time - b.time);
+    const candles: PoolCandle[] = [];
+    for (const candle of actualCandles) {
+      const previous = candles[candles.length - 1];
+      if (previous) {
+        for (
+          let time = previous.time + effectiveInterval;
+          time < candle.time;
+          time += effectiveInterval
+        ) {
+          candles.push({
+            time,
+            open: previous.close,
+            high: previous.close,
+            low: previous.close,
+            close: previous.close,
+            volume: 0,
+            trades: 0,
+            buyVolume: 0,
+            sellVolume: 0,
+            buys: 0,
+            sells: 0,
+          });
         }
       }
-    } catch {
-      // Price and OHLC data remain usable if the events endpoint is unavailable.
+      candles.push(candle);
     }
 
-    const volume24h = candles
-      .filter((candle) => candle.time >= end - 86_400)
-      .reduce((total, candle) => total + candle.volume, 0);
-
-    // The 24h change compares with the last trade made before 24 hours ago,
-    // which needs older history than the chart window holds.
-    let baseline: { close: number } | null = null;
-    try {
-      if (olderResult.status === "rejected") throw olderResult.reason;
-      const older = olderResult.value;
-      if (!older) throw new Error("Ekubo earlier price history is temporarily unavailable.");
-      const last = (Array.isArray(older.data) ? older.data : [])
-        .map((item: any) => ({ time: toTimestamp(item.start), close: Number(item.close) * priceScale }))
-        .filter((item: any) => item.time > 0 && item.time <= end - 86_400 && item.close > 0)
-        .sort((a: any, b: any) => a.time - b.time)
-        .pop();
-      baseline = last ?? null;
-    } catch {
-      // Without earlier history the change is left blank.
+    // Extend the last verified close to the current bucket with zero volume.
+    // This makes quiet periods readable without fabricating trades or prices.
+    const lastCandle = candles[candles.length - 1];
+    if (lastCandle) {
+      const currentBucket = Math.floor(end / effectiveInterval) * effectiveInterval;
+      for (
+        let time = lastCandle.time + effectiveInterval;
+        time <= currentBucket;
+        time += effectiveInterval
+      ) {
+        candles.push({
+          time,
+          open: lastCandle.close,
+          high: lastCandle.close,
+          low: lastCandle.close,
+          close: lastCandle.close,
+          volume: 0,
+          trades: 0,
+          buyVolume: 0,
+          sellVolume: 0,
+          buys: 0,
+          sells: 0,
+        });
+      }
     }
 
-    const priceChange24h =
-      baseline && baseline.close > 0
-        ? ((currentPrice / baseline.close) - 1) * 100
-        : null;
+    const volume24h = buyVolume24h + sellVolume24h;
+    const priceChange24h = baselinePrice > 0
+      ? ((currentPrice / baselinePrice) - 1) * 100
+      : null;
+
+    let historyError: string | null = null;
+    if (indexedHistoryUnavailable && !eventsAvailable) {
+      historyError = "Exact KuboFun pool history is temporarily unavailable.";
+    } else if (indexedHistoryUnavailable) {
+      historyError = "Chart is using live exact-pool events; indexed history is temporarily unavailable.";
+    } else if (eventsResult.status === "rejected" || !eventsResult.value) {
+      historyError = "Live event feed is unavailable; chart is using indexed exact-pool trades.";
+    } else if (indexedHistoryTruncated) {
+      historyError = "Chart history is limited to the most recent 10,000 indexed trades.";
+    } else if (candles.length === 0) {
+      historyError = "No exact-pool trades were recorded in the selected period.";
+    }
 
     return Response.json(
       {
