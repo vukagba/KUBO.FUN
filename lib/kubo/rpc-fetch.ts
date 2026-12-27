@@ -87,6 +87,14 @@ function retryDelay(attempt: number): number {
   return Math.min(150 * 2 ** (attempt - 1), 900) + Math.floor(Math.random() * 100);
 }
 
+function safeProviderHost(value: string): string {
+  try {
+    return new URL(value).host;
+  } catch {
+    return "configured-rpc";
+  }
+}
+
 export const isBusyError = (text: string) =>
   /-32007|-32011|too many requests|method requested busy|rate.?limit|temporarily unavailable|\b429\b|\b502\b|\b503\b|\b504\b/i.test(text);
 
@@ -99,6 +107,7 @@ export async function rpcFetch(input: RequestInfo | URL, init?: RequestInit): Pr
   const endpoints = getProviderUrls(requestUrl(input));
   let lastResponse: Response | null = null;
   let lastError: unknown = null;
+  let primaryFailureReason: string | null = null;
 
   try {
     for (let attempt = 1; attempt <= MAX_READ_ATTEMPTS; attempt++) {
@@ -113,9 +122,27 @@ export async function rpcFetch(input: RequestInfo | URL, init?: RequestInit): Pr
           response.status === 504 ||
           isBusyError(await response.clone().text());
 
-        if (!busy) return response;
+        if (!busy) {
+          if (
+            attempt > 1 &&
+            endpoint !== endpoints[0] &&
+            primaryFailureReason &&
+            typeof window === "undefined"
+          ) {
+            console.warn("Kubo RPC failover succeeded:", {
+              primary: safeProviderHost(endpoints[0]),
+              fallback: safeProviderHost(endpoint),
+              reason: primaryFailureReason,
+            });
+          }
+          return response;
+        }
+        if (attempt === 1) {
+          primaryFailureReason = "HTTP " + response.status + " or provider rate limit";
+        }
         lastResponse = response;
       } catch (error) {
+        if (attempt === 1) primaryFailureReason = "network error";
         lastError = error;
       }
 
