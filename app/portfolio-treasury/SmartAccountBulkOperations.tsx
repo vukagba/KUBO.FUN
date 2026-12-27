@@ -24,12 +24,14 @@ import {
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { parseAmount, parseSlippageBps } from "@/lib/portfolio-treasury/bulk-validation";
+import TokenSelect from "./TokenSelect";
 
 type Token = {
   address: string;
   name: string;
   symbol: string;
   decimals?: number;
+  logo_url?: string | null;
 };
 
 type Props = {
@@ -137,18 +139,24 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
   const [balancesForToken, setBalancesForToken] = useState("");
   const [balancesLoading, setBalancesLoading] = useState(false);
   const [labels, setLabels] = useState<Record<string, string>>({});
+  const [customTokens, setCustomTokens] = useState<Token[]>([]);
+  const availableTokens = useMemo(() => {
+    const unique = new Map<string, Token>();
+    for (const token of [...tokens, ...customTokens]) unique.set(token.address.toLowerCase(), token);
+    return [...unique.values()];
+  }, [tokens, customTokens]);
 
   const inputToken = useMemo(
-    () => tokens.find((item) => item.address.toLowerCase() === inputAddress.toLowerCase()) ?? null,
-    [tokens, inputAddress],
+    () => availableTokens.find((item) => item.address.toLowerCase() === inputAddress.toLowerCase()) ?? null,
+    [availableTokens, inputAddress],
   );
   const outputToken = useMemo(
-    () => tokens.find((item) => item.address.toLowerCase() === outputAddress.toLowerCase()) ?? null,
-    [tokens, outputAddress],
+    () => availableTokens.find((item) => item.address.toLowerCase() === outputAddress.toLowerCase()) ?? null,
+    [availableTokens, outputAddress],
   );
   const sweepToken = useMemo(
-    () => tokens.find((item) => item.address.toLowerCase() === sweepAddress.toLowerCase()) ?? null,
-    [tokens, sweepAddress],
+    () => availableTokens.find((item) => item.address.toLowerCase() === sweepAddress.toLowerCase()) ?? null,
+    [availableTokens, sweepAddress],
   );
   const selectedWallets = useMemo(
     () => wallets.filter((item) => selectedIds.includes(item.id)),
@@ -163,13 +171,13 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
   }, [wallets]);
 
   useEffect(() => {
-    if (!tokens.length) return;
-    const strk = tokens.find((item) => item.symbol.toUpperCase() === "STRK");
-    const kubo = tokens.find((item) => item.symbol.toUpperCase() === "KUBO");
-    if (!inputAddress) setInputAddress(strk?.address ?? tokens[0].address);
-    if (!outputAddress) setOutputAddress(kubo?.address ?? tokens.find((item) => item.address !== (strk?.address ?? tokens[0].address))?.address ?? "");
-    if (!sweepAddress) setSweepAddress(strk?.address ?? tokens[0].address);
-  }, [tokens, inputAddress, outputAddress, sweepAddress]);
+    if (!availableTokens.length) return;
+    const strk = availableTokens.find((item) => item.symbol.toUpperCase() === "STRK");
+    const kubo = availableTokens.find((item) => item.symbol.toUpperCase() === "KUBO");
+    if (!inputAddress) setInputAddress(strk?.address ?? availableTokens[0].address);
+    if (!outputAddress) setOutputAddress(kubo?.address ?? availableTokens.find((item) => item.address !== (strk?.address ?? availableTokens[0].address))?.address ?? "");
+    if (!sweepAddress) setSweepAddress(strk?.address ?? availableTokens[0].address);
+  }, [availableTokens, inputAddress, outputAddress, sweepAddress]);
 
   useEffect(() => {
     if (!account?.address) return;
