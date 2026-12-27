@@ -169,6 +169,17 @@ export default function AirdropPage() {
     const sender = account?.address?.toLowerCase();
     if (!sender || tokenLoading) return;
 
+    setPreview(null);
+    setPreviewSender("");
+    setStatuses({});
+    setTokenBalance(null);
+    setStrkBalance(null);
+    setTransactionHash("");
+    setPendingHash("");
+    setPendingAddresses([]);
+    setPendingFeeIncluded(false);
+    setServiceFeePaid(false);
+
     const key = airdropOperationStorageKey(sender);
     try {
       const raw = window.localStorage.getItem(key);
@@ -207,13 +218,39 @@ export default function AirdropPage() {
     setRestoredWallet(sender);
   }, [account?.address, tokenLoading]);
 
+  function persistCurrentOperation(overrides: Partial<PersistedAirdropOperation> = {}): boolean {
+    if (!account?.address || !preview || !selectedToken) return false;
+    return persistOperation({
+      version: 1,
+      sender: account.address.toLowerCase(),
+      tokenAddress: selectedToken.address,
+      token: selectedToken,
+      recipients: preview.map((recipient) => ({
+        ...recipient,
+        rawAmount: recipient.rawAmount.toString(),
+      })),
+      statuses,
+      recipientInput,
+      fileName,
+      gasReserve,
+      transactionHash,
+      pendingHash,
+      pendingAddresses,
+      pendingFeeIncluded,
+      serviceFeePaid,
+      ...overrides,
+    });
+  }
+
   useEffect(() => {
     const sender = account?.address?.toLowerCase();
     if (!sender || restoredWallet !== sender) return;
 
     const key = airdropOperationStorageKey(sender);
     if (!preview) {
-      window.localStorage.removeItem(key);
+      try { window.localStorage.removeItem(key); } catch (error) {
+        console.warn("Could not clear the completed KuboFun airdrop recovery record:", error);
+      }
       return;
     }
     if (!selectedToken) return;
@@ -332,24 +369,35 @@ export default function AirdropPage() {
     setMessage("Checking the submitted transaction on Starknet…");
     try {
       await waitForSuccessfulTransaction(provider, pendingHash);
-      setStatuses((current) => {
-        const next = { ...current };
-        for (const address of pendingAddresses) next[address.toLowerCase()] = "confirmed";
-        return next;
+      const confirmedStatuses = { ...statuses };
+      for (const address of pendingAddresses) confirmedStatuses[address.toLowerCase()] = "confirmed";
+      const nextServiceFeePaid = serviceFeePaid || pendingFeeIncluded;
+      persistCurrentOperation({
+        statuses: confirmedStatuses,
+        transactionHash: pendingHash,
+        pendingHash: "",
+        pendingAddresses: [],
+        pendingFeeIncluded: false,
+        serviceFeePaid: nextServiceFeePaid,
       });
+      setStatuses(confirmedStatuses);
       setMessage("Transaction confirmed. The recipients in this batch have received their tokens.");
       setPendingHash("");
       setPendingAddresses([]);
-      if (pendingFeeIncluded) setServiceFeePaid(true);
+      setServiceFeePaid(nextServiceFeePaid);
       setPendingFeeIncluded(false);
     } catch (error) {
       const reason = error instanceof Error ? error.message : "Transaction confirmation is not available yet.";
       if (/reverted on starknet/i.test(reason)) {
-        setStatuses((current) => {
-          const next = { ...current };
-          for (const address of pendingAddresses) next[address.toLowerCase()] = "failed";
-          return next;
+        const failedStatuses = { ...statuses };
+        for (const address of pendingAddresses) failedStatuses[address.toLowerCase()] = "failed";
+        persistCurrentOperation({
+          statuses: failedStatuses,
+          pendingHash: "",
+          pendingAddresses: [],
+          pendingFeeIncluded: false,
         });
+        setStatuses(failedStatuses);
         setPendingHash("");
         setPendingAddresses([]);
         setPendingFeeIncluded(false);
@@ -433,24 +481,36 @@ export default function AirdropPage() {
 
       try {
         await waitForSuccessfulTransaction(provider, hash);
-        setStatuses((current) => {
-          const next = { ...current };
-          for (const address of addresses) next[address.toLowerCase()] = "confirmed";
-          return next;
+        const confirmedStatuses = { ...submittedStatuses };
+        for (const address of addresses) confirmedStatuses[address.toLowerCase()] = "confirmed";
+        const nextServiceFeePaid = serviceFeePaid || includeServiceFee;
+        persistCurrentOperation({
+          statuses: confirmedStatuses,
+          transactionHash: hash,
+          pendingHash: "",
+          pendingAddresses: [],
+          pendingFeeIncluded: false,
+          serviceFeePaid: nextServiceFeePaid,
         });
+        setStatuses(confirmedStatuses);
         setPendingHash("");
         setPendingAddresses([]);
-        if (includeServiceFee) setServiceFeePaid(true);
+        setServiceFeePaid(nextServiceFeePaid);
         setPendingFeeIncluded(false);
         setMessage(`Batch confirmed: ${addresses.length} recipient transfer(s) completed${includeServiceFee ? `; ${formatTokenAmount(feeDue, 18)} STRK service fee paid` : ""}.`);
       } catch (error) {
         const reason = error instanceof Error ? error.message : "Transaction confirmation is not available yet.";
         if (/reverted on starknet/i.test(reason)) {
-          setStatuses((current) => {
-            const next = { ...current };
-            for (const address of addresses) next[address.toLowerCase()] = "failed";
-            return next;
+          const failedStatuses = { ...submittedStatuses };
+          for (const address of addresses) failedStatuses[address.toLowerCase()] = "failed";
+          persistCurrentOperation({
+            statuses: failedStatuses,
+            transactionHash: hash,
+            pendingHash: "",
+            pendingAddresses: [],
+            pendingFeeIncluded: false,
           });
+          setStatuses(failedStatuses);
           setPendingHash("");
           setPendingAddresses([]);
           setPendingFeeIncluded(false);
