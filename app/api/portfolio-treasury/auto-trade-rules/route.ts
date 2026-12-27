@@ -28,11 +28,17 @@ export async function GET(request: NextRequest) {
   if (!user) return NextResponse.json({ error: "Sign in to manage automatic trades." }, { status: 401 });
 
   const admin = createSupabaseAdminClient();
-  const { data, error } = await admin.from("portfolio_auto_trade_rules")
-    .select("id, session_key_id, account_address, token_address, side, amount_per_execution_raw, max_total_raw, successful_total_raw, interval_seconds, min_strk_reserve_raw, status, next_run_at, last_status, last_error, created_at, updated_at")
-    .eq("user_id", user.id).order("created_at", { ascending: false });
-  if (error) return NextResponse.json({ error: "Could not load automatic trade rules." }, { status: 503 });
-  return NextResponse.json({ rules: data ?? [] }, { headers: { "Cache-Control": "no-store" } });
+  const [{ data, error }, { data: sessions, error: sessionError }] = await Promise.all([
+    admin.from("portfolio_auto_trade_rules")
+      .select("id, session_key_id, account_address, token_address, side, amount_per_execution_raw, max_total_raw, successful_total_raw, interval_seconds, min_strk_reserve_raw, status, next_run_at, last_status, last_error, created_at, updated_at")
+      .eq("user_id", user.id).order("created_at", { ascending: false }),
+    admin.from("portfolio_session_keys")
+      .select("id, account_address, expires_at")
+      .eq("user_id", user.id).eq("chain_id", "SN_MAIN").eq("status", "active")
+      .gt("expires_at", new Date().toISOString()).not("account_address", "is", null),
+  ]);
+  if (error || sessionError) return NextResponse.json({ error: "Could not load automatic trade settings." }, { status: 503 });
+  return NextResponse.json({ rules: data ?? [], sessions: sessions ?? [] }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: NextRequest) {
@@ -50,8 +56,8 @@ export async function POST(request: NextRequest) {
     const reserve = typeof body?.minStrkReserveRaw === "string" && RAW.test(body.minStrkReserveRaw) ? BigInt(body.minStrkReserveRaw) : 0n;
     const interval = Number(body?.intervalSeconds ?? 60);
 
-    if (!sessionKeyId || !accountAddress || !tokenAddress || amount <= 0n || maxTotal < amount ||
-        reserve < 0n || !Number.isSafeInteger(interval) || interval < 60 || interval > 86400) {
+    if (!sessionKeyId || !accountAddress || !tokenAddress || amount <= 0n || amount > ((1n << 128n) - 1n) || maxTotal < amount ||
+        reserve <= 0n || !Number.isSafeInteger(interval) || interval < 60 || interval > 86400) {
       return NextResponse.json({ error: "Check the wallet, token, sell amount, total limit and interval." }, { status: 400 });
     }
 
