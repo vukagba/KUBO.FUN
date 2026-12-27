@@ -133,16 +133,7 @@ function GlobalSidebar() {
           </svg>
         </SidebarLink>
 
-        <div aria-disabled="true" className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-transparent px-3 text-sm font-medium text-slate-500/80">
-          <span className="flex h-5 w-5 shrink-0 items-center justify-center">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <path d="M8 9h8M8 13h3m2 0h3" />
-            </svg>
-          </span>
-          <span className="min-w-0 flex-1">Batch Transactions</span>
-          <span className="text-[9px] font-semibold uppercase tracking-wide text-[#B58A3B]">Soon</span>
-        </div>
+
       </nav>
 
     </aside>
