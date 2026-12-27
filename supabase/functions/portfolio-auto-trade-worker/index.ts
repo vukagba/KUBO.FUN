@@ -238,6 +238,7 @@ Deno.serve(async (req: Request) => {
         body: JSON.stringify({
           userId: typedRule.user_id,
           requestId,
+          autoTradeRunId: run.id,
           ownerAddress: session.owner_address,
           accountAddress: typedRule.account_address,
           inputToken: typedRule.token_address,
@@ -254,6 +255,9 @@ Deno.serve(async (req: Request) => {
       if (submitData?.status === "waiting") {
         await finalize(supabase, run.id, "waiting", "0", null, "INSUFFICIENT_GAS", submitData?.error ?? "Waiting for sufficient STRK gas.");
         results.push({ runId: run.id, status: "waiting" });
+      } else if (submitData?.status === "not_submitted") {
+        await finalize(supabase, run.id, "failed", "0", null, "RULE_NO_LONGER_ACTIVE", submitData?.error ?? "The rule was paused before submission. No trade was sent.");
+        results.push({ runId: run.id, status: "failed" });
       } else if (submitResponse.ok && submitData?.status === "confirmed" && txHash) {
         await finalize(supabase, run.id, "successful", sellAmount.toString(), txHash);
         results.push({ runId: run.id, status: "successful" });
