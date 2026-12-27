@@ -11,6 +11,7 @@ const CHAIN_ID = "23448594291968334";
 const Q128 = 2 ** 128;
 const STRK_DECIMALS = 18;
 const USDC_DECIMALS = 6;
+const lastPriceSnapshotWrite = new Map<string, number>();
 
 type EkuboEvent = {
   type: number;
@@ -131,6 +132,102 @@ function getUsdPrice(prices: Record<string, unknown>, address: string) {
 
   const value = Number(entry?.[1]);
   return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+async function getRecentCachedQuoteUsdPrice(
+  tokenAddress: string,
+  quoteAddress: string,
+): Promise<{ price: number; updatedAt: string } | null> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!supabaseUrl || !supabaseKey) return null;
+
+  try {
+    const url = new URL("/rest/v1/kubo_factory_launches", supabaseUrl);
+    url.searchParams.set("select", "quote_usd_price,price_updated_at");
+    url.searchParams.set("token_address", "eq." + tokenAddress);
+    url.searchParams.set("quote_asset", "eq." + quoteAddress);
+    url.searchParams.set("limit", "1");
+    const response = await fetch(url.toString(), {
+      headers: {
+        apikey: supabaseKey,
+        Authorization: "Bearer " + supabaseKey,
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) return null;
+    const rows = await response.json();
+    const row = Array.isArray(rows) ? rows[0] : null;
+    const price = Number(row?.quote_usd_price);
+    const updatedAt = String(row?.price_updated_at ?? "");
+    const updatedAtMs = Date.parse(updatedAt);
+    if (
+      !Number.isFinite(price) ||
+      price <= 0 ||
+      !Number.isFinite(updatedAtMs) ||
+      Date.now() - updatedAtMs > 15 * 60 * 1000 ||
+      updatedAtMs > Date.now() + 60_000
+    ) return null;
+    return { price, updatedAt };
+  } catch {
+    return null;
+  }
+}
+
+async function persistLastGoodPoolPrice(
+  tokenAddress: string,
+  quoteAddress: string,
+  currentPriceUsd: number,
+  quoteUsdPrice: number,
+) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!supabaseUrl || !supabaseKey) return;
+  if (
+    !Number.isFinite(currentPriceUsd) || currentPriceUsd <= 0 ||
+    !Number.isFinite(quoteUsdPrice) || quoteUsdPrice <= 0
+  ) return;
+
+  const key = tokenAddress + ":" + quoteAddress;
+  const now = Date.now();
+  if (now - (lastPriceSnapshotWrite.get(key) ?? 0) < 60_000) return;
+  lastPriceSnapshotWrite.set(key, now);
+
+  try {
+    const url = new URL("/rest/v1/kubo_factory_launches", supabaseUrl);
+    url.searchParams.set("token_address", "eq." + tokenAddress);
+    url.searchParams.set("quote_asset", "eq." + quoteAddress);
+    const timestamp = new Date(now).toISOString();
+    const response = await fetch(url.toString(), {
+      method: "PATCH",
+      headers: {
+        apikey: supabaseKey,
+        Authorization: "Bearer " + supabaseKey,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        current_price_usd: currentPriceUsd,
+        quote_usd_price: quoteUsdPrice,
+        price_status: "available",
+        price_updated_at: timestamp,
+        updated_at: timestamp,
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) {
+      lastPriceSnapshotWrite.delete(key);
+      console.warn("KuboFun last-good pool price snapshot failed:", response.status);
+    }
+  } catch (error) {
+    lastPriceSnapshotWrite.delete(key);
+    console.warn(
+      "KuboFun last-good pool price snapshot failed:",
+      error instanceof Error ? error.message : "Unknown error",
+    );
+  }
 }
 
 function isKuboPoolKey(
