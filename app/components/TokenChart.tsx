@@ -47,6 +47,7 @@ type ChartResponse = {
   sells24h?: number;
   historyError?: string | null;
   quoteUsdPriceSource?: string;
+  quoteUsdPriceStale?: boolean;
   poolStateSource?: string;
   latestTradeTimestamp?: number | null;
   tradeCount24h?: number;
@@ -92,6 +93,7 @@ export default function TokenChart({
   const [sells24h, setSells24h] = useState(0);
   const [historyWarning, setHistoryWarning] = useState("");
   const [quoteUsdPriceSource, setQuoteUsdPriceSource] = useState("");
+  const [quoteUsdPriceStale, setQuoteUsdPriceStale] = useState(false);
   const [poolStateSource, setPoolStateSource] = useState("");
   const [latestTradeTimestamp, setLatestTradeTimestamp] = useState<number | null>(null);
   const [loading, setLoading] = useState(Boolean(quoteAsset));
@@ -150,6 +152,7 @@ export default function TokenChart({
         setSells24h(Number(result.sells24h || 0));
         setHistoryWarning(result.historyError || "");
         setQuoteUsdPriceSource(result.quoteUsdPriceSource || "");
+        setQuoteUsdPriceStale(Boolean(result.quoteUsdPriceStale));
         setPoolStateSource(result.poolStateSource || "");
         setLatestTradeTimestamp(
           result.latestTradeTimestamp != null && Number(result.latestTradeTimestamp) > 0
@@ -341,9 +344,11 @@ export default function TokenChart({
 
       {isDirectToken ? (
         <>
-          {historyWarning && !historyWarning.startsWith("No exact-pool trades") && (
+          {(quoteUsdPriceStale || (historyWarning && !historyWarning.startsWith("No exact-pool trades"))) && (
             <div className="border-b border-white/10 bg-[#17263A] px-5 py-3 text-xs text-amber-200">
-              {historyWarning}
+              {quoteUsdPriceStale
+                ? "The pool price is live, but USD conversion is using a recently saved quote price."
+                : historyWarning}
             </div>
           )}
           {latestCandle && (
