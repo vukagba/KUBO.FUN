@@ -258,8 +258,14 @@ export default function MetricsPage() {
                 This shows when on-chain trades were last indexed, not just when this page refreshed.
               </p>
             </div>
-            <p className={"text-xs font-semibold " + (freshness ? freshness.indexerStale ? "text-amber-300" : "text-emerald-300" : "text-slate-400")}>
-              {freshness ? freshness.indexerStale ? "Indexer behind schedule" : "Indexer current" : "Freshness unknown"}
+            <p className={"text-xs font-semibold " + (freshness ? freshness.indexerStale || freshness.indexerLastErrorPresent ? "text-amber-300" : "text-emerald-300" : "text-slate-400")}>
+              {freshness
+                ? freshness.indexerStale
+                  ? "Indexer behind schedule"
+                  : freshness.indexerLastErrorPresent
+                    ? "Indexer reported an error"
+                    : "Indexer current"
+                : "Freshness unknown"}
             </p>
           </div>
           <div className="mt-3 grid gap-3 text-xs sm:grid-cols-3">
