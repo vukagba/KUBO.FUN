@@ -1,0 +1,187 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+type Wallet = { id: number; address: string };
+type Token = { address: string; symbol: string; name?: string; decimals?: number };
+type Session = { id: string; account_address: string; expires_at: string };
+type Rule = {
+  id: string; session_key_id: string; account_address: string; token_address: string;
+  amount_per_execution_raw: string; max_total_raw: string; successful_total_raw: string;
+  interval_seconds: number; min_strk_reserve_raw: string; status: string;
+  last_status?: string | null; last_error?: string | null;
+};
+type Run = {
+  id: string; rule_id: string; status: string; requested_amount_raw: string;
+  actual_sold_raw: string; transaction_hash?: string | null; error_message?: string | null;
+};
+
+function parseAmount(value: string, decimals: number): bigint {
+  const text = value.trim();
+  if (!/^\d+(\.\d*)?$/.test(text)) throw new Error("Enter a valid token amount.");
+  const [whole, fraction = ""] = text.split(".");
+  if (fraction.length > decimals) throw new Error("Too many decimal places.");
+  return BigInt(whole) * 10n ** BigInt(decimals) +
+    BigInt((fraction + "0".repeat(decimals)).slice(0, decimals) || "0");
+}
+function formatAmount(raw: string, decimals: number): string {
+  const value = BigInt(raw);
+  const scale = 10n ** BigInt(decimals);
+  const whole = value / scale;
+  const fraction = (value % scale).toString().padStart(decimals, "0").slice(0, 6).replace(/0+$/, "");
+  return fraction ? whole.toLocaleString("en-US") + "." + fraction : whole.toLocaleString("en-US");
+}
+function statusLabel(status: string): string {
+  if (status === "queued" || status === "processing" || status === "submitted" || status === "uncertain" || status === "waiting") return "Waiting";
+  if (status === "successful" || status === "completed") return "Successful";
+  if (status === "failed" || status === "needs_attention") return "Failed";
+  if (status === "active") return "Running";
+  if (status === "paused") return "Paused";
+  if (status === "cancelled") return "Cancelled";
+  return status;
+}
+
+export default function SmartAccountAutoSell({ wallets, tokens }: { wallets: Wallet[]; tokens: Token[] }) {
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [rules, setRules] = useState<Rule[]>([]);
+  const [runs, setRuns] = useState<Run[]>([]);
+  const [walletId, setWalletId] = useState("");
+  const [tokenAddress, setTokenAddress] = useState("");
+  const [amount, setAmount] = useState("100000");
+  const [maximum, setMaximum] = useState("4000000");
+  const [reserve, setReserve] = useState("1");
+  const [interval, setInterval] = useState("60");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const automationEnabled = process.env.NEXT_PUBLIC_KUBOFUN_AUTO_TRADE_ENABLED === "true";
+
+  const kubo = useMemo(() => tokens.find((token) => token.symbol.toUpperCase() === "KUBO"), [tokens]);
+  const strk = useMemo(() => tokens.find((token) => token.symbol.toUpperCase() === "STRK"), [tokens]);
+  const selectedWallet = wallets.find((wallet) => String(wallet.id) === walletId) ?? null;
+  const selectedToken = tokens.find((token) => token.address.toLowerCase() === tokenAddress.toLowerCase()) ?? kubo ?? null;
+
+  const load = useCallback(async () => {
+    const response = await fetch("/api/portfolio-treasury/auto-trade-rules", { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data?.error ?? "Could not load automatic sell rules.");
+    setSessions(data.sessions ?? []);
+    setRules(data.rules ?? []);
+    setRuns(data.runs ?? []);
+  }, []);
+
+  useEffect(() => { void load().catch((error) => setMessage(error instanceof Error ? error.message : "Could not load automatic sell rules.")); }, [load]);
+  useEffect(() => {
+    if (!walletId && wallets.length) setWalletId(String(wallets[0].id));
+    if (!tokenAddress && kubo) setTokenAddress(kubo.address);
+  }, [walletId, wallets, tokenAddress, kubo]);
+
+  async function createRule() {
+    setBusy(true); setMessage("");
+    try {
+      if (!selectedWallet || !selectedToken || !strk) throw new Error("Choose a wallet and make sure KUBO and STRK are available in the token list.");
+      const session = sessions.find((item) => item.account_address.toLowerCase() === selectedWallet.address.toLowerCase());
+      if (!session) throw new Error("Activate this wallet's trading session before creating an automatic sell rule.");
+      const decimals = selectedToken.decimals ?? 18;
+      const amountRaw = parseAmount(amount, decimals);
+      const maximumRaw = parseAmount(maximum, decimals);
+      const reserveRaw = parseAmount(reserve, strk.decimals ?? 18);
+      if (amountRaw <= 0n || maximumRaw < amountRaw || reserveRaw <= 0n) throw new Error("The total limit must cover at least one sale, and the STRK gas reserve must be greater than zero.");
+      const response = await fetch("/api/portfolio-treasury/auto-trade-rules", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          sessionKeyId: session.id, accountAddress: selectedWallet.address,
+          tokenAddress: selectedToken.address, amountPerExecutionRaw: amountRaw.toString(),
+          maxTotalRaw: maximumRaw.toString(), minStrkReserveRaw: reserveRaw.toString(),
+          intervalSeconds: Number(interval),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.error ?? "Could not save the sell rule.");
+      setMessage("Automatic sell rule saved. It is paused until the execution service is enabled.");
+      await load();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save the sell rule."); }
+    finally { setBusy(false); }
+  }
+
+  async function updateRule(id: string, action: "start" | "pause" | "cancel") {
+    if (action === "start" && !automationEnabled) return;
+    setBusy(true); setMessage("");
+    try {
+      const response = await fetch("/api/portfolio-treasury/auto-trade-rules", {
+        method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, action }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.error ?? "Could not update this rule.");
+      setMessage(action === "start" ? "Automatic selling started." : action === "pause" ? "Automatic selling paused." : "Automatic selling cancelled.");
+      await load();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not update this rule."); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <section className="mt-5 rounded-xl border p-4" style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--foreground)" }}>
+      <div>
+        <h4 className="text-sm font-bold">Automatic selling</h4>
+        <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>Choose a child wallet, set the sale amount and total limit, then let the rule repeat on schedule.</p>
+      </div>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-xs">Child wallet
+          <select value={walletId} onChange={(event) => setWalletId(event.target.value)} className="rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }}>
+            <option value="">Choose wallet</option>
+            {wallets.map((wallet) => <option key={wallet.id} value={wallet.id}>Smart Account {wallet.id}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs">Token to sell
+          <select value={selectedToken?.address ?? ""} onChange={(event) => setTokenAddress(event.target.value)} className="rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }}>
+            {tokens.map((token) => <option key={token.address} value={token.address}>{token.symbol}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs">Sell each time
+          <input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" className="rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }} />
+        </label>
+        <label className="grid gap-1 text-xs">Maximum total to sell
+          <input value={maximum} onChange={(event) => setMaximum(event.target.value)} inputMode="decimal" className="rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }} />
+        </label>
+        <label className="grid gap-1 text-xs">Repeat every (seconds)
+          <input value={interval} onChange={(event) => setInterval(event.target.value)} inputMode="numeric" className="rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }} />
+        </label>
+        <label className="grid gap-1 text-xs">Keep at least this much STRK for gas
+          <input value={reserve} onChange={(event) => setReserve(event.target.value)} inputMode="decimal" className="rounded-lg border p-2 text-sm" style={{ background: "var(--background)", color: "var(--foreground)", borderColor: "var(--border)" }} />
+        </label>
+      </div>
+      <p className="mt-2 text-[11px]" style={{ color: "var(--muted)" }}>Example: sell 100,000 KUBO every 60 seconds, stopping after 4,000,000 KUBO has been successfully sold. Failed attempts do not count.</p>
+      <button type="button" onClick={() => void createRule()} disabled={busy || !wallets.length || !tokens.length} className="mt-3 rounded-lg border px-4 py-2 text-xs font-bold disabled:opacity-50" style={{ background: "var(--accent)", borderColor: "var(--accent)", color: "#101A2A" }}>
+        {busy ? "Saving…" : "Save sell rule"}
+      </button>
+      {!automationEnabled ? <p className="mt-2 text-xs" style={{ color: "var(--muted)" }}>Rules are saved paused while the live execution service is being completed.</p> : null}
+      {message ? <p className="mt-3 text-xs" style={{ color: "var(--muted)" }}>{message}</p> : null}
+
+      <div className="mt-5 grid gap-3">
+        {rules.map((rule) => {
+          const token = tokens.find((item) => item.address.toLowerCase() === rule.token_address.toLowerCase());
+          const decimals = token?.decimals ?? 18;
+          const latest = runs.find((run) => run.rule_id === rule.id);
+          return (
+            <article key={rule.id} className="rounded-lg border p-3" style={{ borderColor: "var(--border)", background: "var(--background)" }}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold">Smart Account {wallets.find((item) => item.address.toLowerCase() === rule.account_address.toLowerCase())?.id ?? "—"} · {token?.symbol ?? "Token"}</p>
+                <span className="rounded-full border px-2 py-1 text-[10px] font-semibold" style={{ borderColor: "var(--border)", color: "var(--accent)" }}>{statusLabel(rule.status)}</span>
+              </div>
+              <p className="mt-2 text-xs" style={{ color: "var(--muted)" }}>
+                {formatAmount(rule.amount_per_execution_raw, decimals)} each {rule.interval_seconds}s · limit {formatAmount(rule.max_total_raw, decimals)} · sold {formatAmount(rule.successful_total_raw, decimals)}
+              </p>
+              {latest ? <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>Last attempt: {statusLabel(latest.status)}{latest.error_message ? " · " + latest.error_message : ""}</p> : null}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {rule.status === "paused" ? <button type="button" disabled={busy || !automationEnabled} onClick={() => void updateRule(rule.id, "start")} className="rounded-lg border px-3 py-1.5 text-xs disabled:opacity-40" style={{ borderColor: "var(--border)" }}>Start</button> : null}
+                {rule.status === "active" ? <button type="button" disabled={busy} onClick={() => void updateRule(rule.id, "pause")} className="rounded-lg border px-3 py-1.5 text-xs" style={{ borderColor: "var(--border)" }}>Pause</button> : null}
+                {!["completed","cancelled"].includes(rule.status) ? <button type="button" disabled={busy} onClick={() => void updateRule(rule.id, "cancel")} className="rounded-lg border px-3 py-1.5 text-xs" style={{ borderColor: "var(--border)" }}>Cancel</button> : null}
+              </div>
+            </article>
+          );
+        })}
+        {!rules.length ? <p className="text-xs" style={{ color: "var(--muted)" }}>No automatic sell rules yet.</p> : null}
+      </div>
+    </section>
+  );
+}
