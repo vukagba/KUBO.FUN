@@ -446,10 +446,16 @@ export async function GET(request: Request) {
         const storedUsd = Number(trade.volume_usd);
         const quoteAmount = Number(trade.quote_amount);
         const storedQuotePrice = Number(trade.quote_usd_price);
-        const volumeUsd = Number.isFinite(storedUsd) && storedUsd >= 0
+        const tradeTimestamp = toTimestamp(trade.event_timestamp);
+        const quoteUsdForTrade = Number.isFinite(storedQuotePrice) && storedQuotePrice > 0
+          ? storedQuotePrice
+          : tradeTimestamp >= end - 900
+            ? quoteUsdPrice
+            : 0;
+        const volumeUsd = Number.isFinite(storedUsd) && storedUsd > 0
           ? storedUsd
-          : Number.isFinite(quoteAmount) && quoteAmount >= 0
-            ? quoteAmount * (Number.isFinite(storedQuotePrice) && storedQuotePrice > 0 ? storedQuotePrice : quoteUsdPrice)
+          : Number.isFinite(quoteAmount) && quoteAmount > 0 && quoteUsdForTrade > 0
+            ? quoteAmount * quoteUsdForTrade
             : 0;
         if (side === "BUY") {
           buys24h++;
@@ -478,7 +484,7 @@ export async function GET(request: Request) {
         priceChange24h: (() => {
           const priorTimestamp = priorTrade ? toTimestamp(priorTrade.event_timestamp) : 0;
           const priorPrice = Number(priorTrade?.price_usd);
-          return priorTimestamp >= start - 86_400 && priorPrice > 0
+          return priorTimestamp >= start - 5_400 && priorPrice > 0
             ? ((currentPrice / priorPrice) - 1) * 100
             : null;
         })(),
@@ -695,7 +701,7 @@ export async function GET(request: Request) {
           sellVolume24h += volume;
         }
       }
-      if (countAsTrade && timestamp <= cutoff24h && timestamp >= cutoff24h - 86_400 && timestamp > baselineTimestamp) {
+      if (countAsTrade && timestamp <= cutoff24h && timestamp >= cutoff24h - 5_400 && timestamp > baselineTimestamp) {
         baselineTimestamp = timestamp;
         baselinePrice = price;
       }
@@ -726,7 +732,7 @@ export async function GET(request: Request) {
           buys: 0,
           sells: 0,
         });
-        if (priorTimestamp <= cutoff24h && priorTimestamp >= cutoff24h - 86_400) {
+        if (priorTimestamp <= cutoff24h && priorTimestamp >= cutoff24h - 5_400) {
           baselineTimestamp = priorTimestamp;
           baselinePrice = priorPrice;
         }
