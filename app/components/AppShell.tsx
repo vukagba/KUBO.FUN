@@ -50,6 +50,12 @@ function SidebarLink({
 
 function GlobalSidebar() {
   const pathname = usePathname();
+  const [toolsOpen, setToolsOpen] = useState(
+    pathname === "/airdrop" ||
+      pathname.startsWith("/airdrop/") ||
+      pathname === "/portfolio-treasury" ||
+      pathname.startsWith("/portfolio-treasury/"),
+  );
 
   const activeLink = (href: string) =>
     href === "/"
@@ -115,25 +121,55 @@ function GlobalSidebar() {
 
       </nav>
 
-      <p className="mb-2 mt-7 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-600">
-        Tools
-      </p>
-
-      <nav aria-label="Tools" className="flex w-full flex-col gap-1.5">
-        <SidebarLink href="/portfolio-treasury" label="Portfolio & Treasury" active={activeLink("/portfolio-treasury")}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
-            <rect x="3" y="5" width="18" height="14" rx="2" />
-            <path d="M3 10h18M8 15h3" />
+      <nav aria-label="Tools" className="mt-7 flex w-full flex-col gap-1.5">
+        <button
+          type="button"
+          aria-expanded={toolsOpen}
+          aria-controls="global-tools-submenu"
+          onClick={() => setToolsOpen((open) => !open)}
+          className={`kubofun-sidebar-link group flex h-11 w-full items-center gap-3 rounded-xl border px-3 text-sm font-semibold transition ${
+            activeLink("/portfolio-treasury") || activeLink("/airdrop")
+              ? "kubofun-sidebar-link-active"
+              : ""
+          }`}
+        >
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+              <rect x="3" y="7" width="18" height="13" rx="2" />
+              <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2" />
+            </svg>
+          </span>
+          <span>Tools</span>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={`ml-auto h-4 w-4 transition-transform ${toolsOpen ? "rotate-180" : ""}`}
+            aria-hidden="true"
+          >
+            <path d="m6 9 6 6 6-6" />
           </svg>
-        </SidebarLink>
+        </button>
 
-        <SidebarLink href="/airdrop" label="Airdrop / Multi-send" active={activeLink("/airdrop")}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
-            <path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3" />
-          </svg>
-        </SidebarLink>
+        {toolsOpen && (
+          <div id="global-tools-submenu" className="ml-3 flex flex-col gap-1 border-l border-[var(--border)] pl-3">
+            <SidebarLink href="/portfolio-treasury" label="Portfolio & Treasury" active={activeLink("/portfolio-treasury")}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <path d="M3 10h18M8 15h3" />
+              </svg>
+            </SidebarLink>
 
-
+            <SidebarLink href="/airdrop" label="Airdrop / Multi-send" active={activeLink("/airdrop")}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+                <path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3" />
+              </svg>
+            </SidebarLink>
+          </div>
+        )}
       </nav>
 
     </aside>
