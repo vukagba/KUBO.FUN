@@ -317,7 +317,7 @@ export async function POST(request: NextRequest) {
     ]);
     const strkBalance = BigInt(strkBalanceResult[0] ?? "0") +
       (BigInt(strkBalanceResult[1] ?? "0") << 128n);
-    const estimatedGas = BigInt(feeEstimate.suggestedMaxFee ?? feeEstimate.overall_fee);
+    const estimatedGas = BigInt(feeEstimate.overall_fee);
     if (strkBalance < minStrkReserve! + estimatedGas) {
       await admin.from("portfolio_trade_executions")
         .update({ status: "failed", updated_at: new Date().toISOString() })
