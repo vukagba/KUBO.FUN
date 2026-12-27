@@ -78,6 +78,7 @@ export function parseAirdropRecipients(
   const recipients: ParsedAirdropRecipient[] = [];
   const seen = new Set<string>();
   const sender = senderAddress ? normalizeRecipientAddress(senderAddress).toLowerCase() : null;
+  let firstNonEmptyRow = true;
 
   for (let index = 0; index < rows.length; index += 1) {
     const row = rows[index].trim();
@@ -90,13 +91,15 @@ export function parseAirdropRecipients(
       throw new Error(`Line ${index + 1}: ${message}`);
     }
     if (
-      index === 0 &&
+      firstNonEmptyRow &&
       columns.length >= 2 &&
       columns[0].toLowerCase() === "address" &&
       columns[1].toLowerCase() === "amount"
     ) {
+      firstNonEmptyRow = false;
       continue;
     }
+    firstNonEmptyRow = false;
     if (columns.length !== 2) {
       throw new Error(`Line ${index + 1}: use the format address,amount.`);
     }
