@@ -194,6 +194,24 @@ export async function readSmartAccountPoolAllowed(
   return BigInt(result[0] ?? "0") !== 0n;
 }
 
+export async function readSmartAccountTokenPolicy(
+  accountAddress: string,
+  tokenAddress: string,
+): Promise<{ allowed: boolean; maxPerTrade: bigint; dailyLimit: bigint }> {
+  requireAddress(accountAddress, "smart account");
+  requireAddress(tokenAddress, "token");
+  const result = await callRpc(() => getProvider().callContract({
+    contractAddress: accountAddress,
+    entrypoint: "get_token_policy",
+    calldata: [tokenAddress],
+  }));
+  return {
+    allowed: BigInt(result[0] ?? "0") !== 0n,
+    maxPerTrade: BigInt(result[1] ?? "0"),
+    dailyLimit: BigInt(result[2] ?? "0"),
+  };
+}
+
 export type SmartAccountWallet = {
   id: number;
   address: string;
