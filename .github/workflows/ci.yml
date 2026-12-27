@@ -109,6 +109,21 @@ jobs:
       - name: Build web app
         run: npm run build
 
+
+  auto-trade-worker:
+    name: Auto-trade Edge Function typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check the automatic trade worker
+        run: deno check supabase/functions/portfolio-auto-trade-worker/index.ts
+
   cairo:
     name: Cairo release build
     runs-on: ubuntu-latest
