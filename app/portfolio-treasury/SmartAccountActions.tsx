@@ -252,7 +252,7 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
     try {
       if (!account?.address) throw new Error("Connect your owner wallet first.");
       const quantity = Number(batchWalletQuantity);
-      const remainingSlots = Math.max(0, 100 - (overview?.walletCount ?? 0));
+      const remainingSlots = Math.max(0, 100 - (overview?.walletCount ?? 0) - (overview?.legacyWalletCount ?? 0));
       if (!Number.isSafeInteger(quantity) || quantity < 2 || quantity > Math.min(10, remainingSlots)) {
         throw new Error(`Choose between 2 and ${Math.min(10, remainingSlots)} wallets. ${remainingSlots} Smart Account slot(s) remain in this manager.`);
       }
@@ -737,14 +737,14 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
               className={fieldClass}
               type="number"
               min="2"
-              max={Math.min(10, Math.max(0, 100 - (overview?.walletCount ?? 0)))}
+              max={Math.min(10, Math.max(0, 100 - (overview?.walletCount ?? 0) - (overview?.legacyWalletCount ?? 0)))}
               step="1"
               value={batchWalletQuantity}
               disabled={busy}
               onChange={(event) => { setBatchWalletQuantity(event.target.value); setPreparedBatchSessions([]); }}
             />
           </label>
-          <button className={buttonClass} disabled={busy || Number(batchWalletQuantity) < 2 || Number(batchWalletQuantity) > Math.min(10, Math.max(0, 100 - (overview?.walletCount ?? 0)))} onClick={prepareBatchSessions}>
+          <button className={buttonClass} disabled={busy || Number(batchWalletQuantity) < 2 || Number(batchWalletQuantity) > Math.min(10, Math.max(0, 100 - (overview?.walletCount ?? 0) - (overview?.legacyWalletCount ?? 0)))} onClick={prepareBatchSessions}>
             {busy ? "Preparing sessions…" : "Prepare wallet batch"}
           </button>
         </div>
