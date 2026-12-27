@@ -422,6 +422,44 @@ export async function GET(request: NextRequest) {
       ]),
     );
 
+    let indexerLastSuccessAt: string | null = null;
+    let indexerLastScannedBlock: number | null = null;
+    let indexerLastErrorPresent = false;
+    try {
+      const stateUrl = new URL("/rest/v1/kubo_indexer_state", supabaseUrl);
+      stateUrl.searchParams.set("select", "last_success_at,last_scanned_block,last_error,updated_at");
+      stateUrl.searchParams.set("order", "updated_at.desc");
+      stateUrl.searchParams.set("limit", "1");
+      const stateResponse = await fetch(stateUrl.toString(), {
+        headers: {
+          apikey: supabaseKey,
+          Authorization: "Bearer " + supabaseKey,
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(6000),
+      });
+      if (stateResponse.ok) {
+        const stateRows = await stateResponse.json();
+        const state = Array.isArray(stateRows) ? stateRows[0] : null;
+        indexerLastSuccessAt = state?.last_success_at ?? null;
+        indexerLastScannedBlock = Number.isFinite(Number(state?.last_scanned_block))
+          ? Number(state.last_scanned_block)
+          : null;
+        indexerLastErrorPresent = Boolean(state?.last_error);
+      }
+    } catch {
+      // Market statistics remain available if freshness metadata is unavailable.
+    }
+
+    const latestTradeAt = rows.reduce((latest, row) => {
+      const timestamp = Date.parse(row.event_timestamp);
+      return Number.isFinite(timestamp) && timestamp > latest ? timestamp : latest;
+    }, 0);
+    const lastSuccessMs = indexerLastSuccessAt ? Date.parse(indexerLastSuccessAt) : NaN;
+    const indexerStale =
+      !Number.isFinite(lastSuccessMs) ||
+      Date.now() - lastSuccessMs > 45 * 60 * 1000;
+
     return Response.json(
       {
         success: true,
@@ -442,6 +480,13 @@ export async function GET(request: NextRequest) {
         chart,
         buyCount,
         sellCount,
+        dataFreshness: {
+          indexerLastSuccessAt,
+          indexerLastScannedBlock,
+          latestTradeAt: latestTradeAt > 0 ? new Date(latestTradeAt).toISOString() : null,
+          indexerStale,
+          indexerLastErrorPresent,
+        },
         updatedAt: new Date().toISOString(),
       },
       { headers: { "Cache-Control": "no-store" } },
