@@ -687,9 +687,9 @@ export default function SmartAccountActions({ tokens, onConfirmed }: Props) {
     <section className="mt-5 rounded-2xl border border-[#C7A45A]/20 bg-[#111D30] p-5 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="font-bold text-white">Smart Accounts · Session-key Trading</h3>
+          <h3 className="font-bold text-white">Smart Accounts · Independent Wallet Trading</h3>
           <p className="mt-1 text-xs leading-5 text-slate-400">
-            Separate Starknet accounts with owner-controlled token and pool permissions and revocable session keys. Trades can be signed without a fresh wallet prompt, but an always-on strategy scheduler is not enabled yet.
+            Each child account has its own Starknet address and encrypted trade-only session. Use the multi-wallet panel below for batch buys, batch sells, balances, history and wallet sweeps.
           </p>
         </div>
         <span className="rounded-full border border-[#C7A45A]/30 px-3 py-1.5 text-[10px] text-[#E5C77E]">Owner controlled</span>
