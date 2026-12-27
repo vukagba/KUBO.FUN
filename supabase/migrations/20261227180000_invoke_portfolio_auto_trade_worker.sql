@@ -32,7 +32,7 @@ begin
       'Content-Type', 'application/json',
       'x-kubofun-auto-trade-secret', v_secret
     ),
-    timeout_milliseconds := 10000
+    timeout_milliseconds := 140000
   )
   into v_request_id;
 
