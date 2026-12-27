@@ -13,7 +13,7 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://kubo.fun"),
+  metadataBase: new URL("https://kubo-fun.vercel.app"),
   applicationName: "KuboFun",
   title: {
     default: "KuboFun",
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   description: "Launch tokens and trade directly through Ekubo on Starknet Mainnet with KuboFun.",
   openGraph: {
     type: "website",
-    url: "https://kubo.fun",
+    url: "https://kubo-fun.vercel.app",
     siteName: "KuboFun",
     title: "KuboFun",
     description: "Launch tokens and trade directly through Ekubo on Starknet Mainnet.",
