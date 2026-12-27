@@ -325,6 +325,17 @@ export async function GET(request: NextRequest) {
           strkTimestamps.reduce((max, value) => Math.max(max, value), 0),
         )
       : [];
+    const metricsNow = Date.now();
+    const recentSpotNeeded = strkRowsNeedingPrice.some((row) => {
+      const timestamp = Date.parse(row.event_timestamp);
+      return (
+        timestamp >= metricsNow - 15 * 60 * 1000 &&
+        getQuoteUsdPrice(row.quote_asset, timestamp, strkPrices) === null
+      );
+    });
+    const recentStrkSpotPrice = recentSpotNeeded
+      ? await getStrkUsdSpotPrice()
+      : null;
 
     let traderAddressCoverage = 0;
     const usdByBucket = new Map<string, number>();
@@ -339,12 +350,18 @@ export async function GET(request: NextRequest) {
 
       const storedUsd = numeric(row.volume_usd);
       const storedQuoteUsdPrice = numeric(row.quote_usd_price);
+      const tradeTimestamp = Date.parse(row.event_timestamp);
       const quoteUsdPrice = storedUsd !== null
         ? storedQuoteUsdPrice
         : storedQuoteUsdPrice ?? getQuoteUsdPrice(
             row.quote_asset,
-            Date.parse(row.event_timestamp),
+            tradeTimestamp,
             strkPrices,
+          ) ?? (
+            normalizeAddress(row.quote_asset) === normalizeAddress(STRK_ADDRESS) &&
+            tradeTimestamp >= metricsNow - 15 * 60 * 1000
+              ? recentStrkSpotPrice?.price ?? null
+              : null
           );
       const derivedUsd = storedUsd === null
         ? calculateUsdTradeValues(row.quote_amount, null, quoteUsdPrice).volumeUsd
