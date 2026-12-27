@@ -137,6 +137,9 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
   const [activity, setActivity] = useState<SmartActivityEvent[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
   const [activityError, setActivityError] = useState("");
+  const [balances, setBalances] = useState<Record<string, string>>({});
+  const [balancesForToken, setBalancesForToken] = useState("");
+  const [balancesLoading, setBalancesLoading] = useState(false);
   const [labels, setLabels] = useState<Record<string, string>>({});
 
   const inputToken = useMemo(
@@ -195,6 +198,25 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       } catch {
         // Labels remain available in the current page even if storage is unavailable.
       }
+    }
+  }
+
+  async function refreshBalances() {
+    const token = mode === "sweep" ? sweepToken : inputToken;
+    if (!token || !selectedWallets.length) return;
+    setBalancesLoading(true);
+    try {
+      const next: Record<string, string> = {};
+      for (const child of selectedWallets) {
+        const balance = await readChildTokenBalance(child.address, token.address);
+        next[String(child.id)] = balance.toString();
+      }
+      setBalances(next);
+      setBalancesForToken(token.address);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not refresh child-wallet balances.");
+    } finally {
+      setBalancesLoading(false);
     }
   }
 
@@ -493,9 +515,10 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       <div className="mt-5 rounded-xl border border-white/10 bg-[#0B1525] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-sm font-bold text-white">Choose child wallets</h4>
-          <div className="flex gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3 text-xs">
             <button className="text-[#E5C77E]" disabled={busy} onClick={() => setSelectedIds(wallets.map((item) => item.id))}>Select all</button>
             <button className="text-slate-400" disabled={busy} onClick={() => setSelectedIds([])}>Clear</button>
+            <button className="rounded-lg border border-white/15 px-3 py-2 font-semibold text-slate-300 disabled:opacity-40" disabled={busy || balancesLoading || selectedWallets.length === 0} onClick={() => void refreshBalances()}>{balancesLoading ? "Reading balances…" : "Refresh balances"}</button>
           </div>
         </div>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
@@ -519,6 +542,11 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
                   <span className="text-[10px] text-slate-500">#{child.id}</span>
                 </div>
                 <p className="mt-2 break-all font-mono text-[10px] text-slate-500">{child.address}</p>
+                {balancesForToken.toLowerCase() === (mode === "sweep" ? sweepAddress : inputAddress).toLowerCase() && balances[id] !== undefined && (
+                  <p className="mt-2 text-[11px] font-semibold text-[#E5C77E]">
+                    {(mode === "sweep" ? sweepToken : inputToken)?.symbol ?? "Token"} balance: {formatAmount(BigInt(balances[id]), Math.max(0, Math.min((mode === "sweep" ? sweepToken : inputToken)?.decimals ?? 18, 36)))}
+                  </p>
+                )}
                 {checked && mode === "buy" && (
                   <label className="mt-3 block text-xs text-slate-400">
                     Buy amount ({inputToken?.symbol ?? "input token"})
