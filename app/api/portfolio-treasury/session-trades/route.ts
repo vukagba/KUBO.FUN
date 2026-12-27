@@ -49,6 +49,12 @@ function parseU128(value: unknown): bigint | null {
   }
 }
 
+function parseNonNegativeRaw(value: unknown): bigint | null {
+  if (value === undefined || value === null) return 0n;
+  if (typeof value !== "string" || !/^\d{1,78}$/.test(value)) return null;
+  try { return BigInt(value); } catch { return null; }
+}
+
 function parseRequestId(value: unknown): string | null {
   if (typeof value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
     return null;
@@ -104,6 +110,7 @@ export async function POST(request: NextRequest) {
     const outputToken = normalizeAddress(body?.outputToken);
     const grossInput = parseU128(body?.grossInput);
     const minOutput = parseU128(body?.minOutput);
+    const minStrkReserve = parseNonNegativeRaw(body?.minStrkReserveRaw);
     const deadline = Number(body?.deadline);
     const routeCalldata = Array.isArray(body?.routeCalldata)
       ? body.routeCalldata.map((item: unknown) => normalizeFelt(item))
@@ -111,7 +118,7 @@ export async function POST(request: NextRequest) {
 
     if (
       !requestId || !ownerAddress || !accountAddress || !inputToken || !outputToken ||
-      !grossInput || !minOutput || inputToken === outputToken ||
+      !grossInput || !minOutput || minStrkReserve === null || inputToken === outputToken ||
       !Number.isSafeInteger(deadline) || deadline <= 0 ||
       !routeCalldata || routeCalldata.length < 1 ||
       routeCalldata.length > MAX_ROUTE_FELTS || routeCalldata.some((item: string | null) => item === null)
@@ -294,6 +301,32 @@ export async function POST(request: NextRequest) {
       String(deadline),
       ...(routeCalldata as string[]),
     ];
+    // Estimate the actual STRK-denominated invoke fee before broadcasting.
+    // The configured reserve remains untouched above the estimated transaction cost.
+    const [feeEstimate, strkBalanceResult] = await Promise.all([
+      account.estimateInvokeFee({
+        contractAddress: accountAddress,
+        entrypoint: "execute_trade",
+        calldata,
+      }),
+      provider.callContract({
+        contractAddress: KUBO_CHAIN_CONFIG.mainnet.strk,
+        entrypoint: "balance_of",
+        calldata: [accountAddress],
+      }),
+    ]);
+    const strkBalance = BigInt(strkBalanceResult[0] ?? "0") +
+      (BigInt(strkBalanceResult[1] ?? "0") << 128n);
+    const estimatedGas = BigInt(feeEstimate.suggestedMaxFee ?? feeEstimate.overall_fee);
+    if (strkBalance < minStrkReserve! + estimatedGas) {
+      return NextResponse.json({
+        error: "This child wallet needs more STRK to cover the estimated transaction fee and keep its configured reserve.",
+        status: "waiting",
+        requiredStrkRaw: (minStrkReserve! + estimatedGas).toString(),
+        availableStrkRaw: strkBalance.toString(),
+      }, { status: 409 });
+    }
+
     submissionStarted = true;
     const submitted = await account.execute({
       contractAddress: accountAddress,
