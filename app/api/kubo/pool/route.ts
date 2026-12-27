@@ -4,6 +4,7 @@ import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { getFactoryTwapExtension } from "@/lib/kubo/pool-cache";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { KUBO_LAUNCH_CONFIG, KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
+import { getStrkUsdSpotPrice } from "@/lib/kubo/quote-usd";
 
 const CHAIN_ID = "23448594291968334";
 const Q128 = 2 ** 128;
@@ -267,13 +268,25 @@ export async function GET(request: Request) {
       Number(BigInt(pool.pool_state.sqrt_ratio)) / Q128;
 
     if (searchParams.get("summary") === "1") {
-      const prices = await getJson(
+      const prices = await getOptionalJson(
         `https://prod-api.ekubo.org/tokens/prices?chainId=${CHAIN_ID}`,
         "Ekubo token USD prices",
       );
-      const quoteUsdPrice = getUsdPrice(prices, quoteAddress);
+      let quoteUsdPrice = prices ? getUsdPrice(prices, quoteAddress) : 0;
+      let quoteUsdPriceSource = quoteUsdPrice > 0 ? "ekubo" : "unavailable";
+      if (!quoteUsdPrice && quoteSymbol === "USDC") {
+        quoteUsdPrice = 1;
+        quoteUsdPriceSource = "usdc-peg";
+      }
+      if (!quoteUsdPrice && quoteSymbol === "STRK") {
+        const fallbackPrice = await getStrkUsdSpotPrice();
+        if (fallbackPrice) {
+          quoteUsdPrice = fallbackPrice.price;
+          quoteUsdPriceSource = fallbackPrice.source;
+        }
+      }
       if (!quoteUsdPrice) {
-        throw new Error(`${quoteSymbol}/USD price is unavailable from Ekubo market data.`);
+        throw new Error(`${quoteSymbol}/USD price is unavailable from all configured market sources.`);
       }
 
       const end = Math.floor(Date.now() / 1000);
@@ -381,6 +394,7 @@ export async function GET(request: Request) {
         currentPrice,
         currentPriceQuote,
         quoteUsdPrice,
+        quoteUsdPriceSource,
         priceCurrency: "USD",
         liquidityUsd: null,
         volume24h: buyVolume24h + sellVolume24h,
@@ -423,18 +437,29 @@ export async function GET(request: Request) {
 
     // Independent market-data requests run together instead of serially.
     const [pricesResult, historyResult, eventsResult, olderResult] = await Promise.allSettled([
-      getJson(pricesUrl, "Ekubo token USD prices"),
+      getOptionalJson(pricesUrl, "Ekubo token USD prices"),
       getOptionalJson(ohlcUrl.toString(), "Ekubo pair OHLC history"),
       getOptionalJson(eventsUrl, "Ekubo KuboFun pool swap events"),
       getOptionalJson(olderUrl.toString(), "Ekubo earlier price history"),
     ]);
 
-    if (pricesResult.status === "rejected") throw pricesResult.reason;
-    const quoteUsdPrice = getUsdPrice(pricesResult.value, quoteAddress);
+    let quoteUsdPrice = pricesResult.status === "fulfilled" && pricesResult.value
+      ? getUsdPrice(pricesResult.value, quoteAddress)
+      : 0;
+    let quoteUsdPriceSource = quoteUsdPrice > 0 ? "ekubo" : "unavailable";
+    if (!quoteUsdPrice && quoteSymbol === "USDC") {
+      quoteUsdPrice = 1;
+      quoteUsdPriceSource = "usdc-peg";
+    }
+    if (!quoteUsdPrice && quoteSymbol === "STRK") {
+      const fallbackPrice = await getStrkUsdSpotPrice();
+      if (fallbackPrice) {
+        quoteUsdPrice = fallbackPrice.price;
+        quoteUsdPriceSource = fallbackPrice.source;
+      }
+    }
     if (!quoteUsdPrice) {
-      throw new Error(
-        `${quoteSymbol}/USD price is unavailable from Ekubo market data.`,
-      );
+      throw new Error(`${quoteSymbol}/USD price is unavailable from all configured market sources.`);
     }
 
     const priceScale = 10 ** (tokenDecimals - quoteDecimals) * quoteUsdPrice;
@@ -684,7 +709,7 @@ export async function GET(request: Request) {
     return Response.json(
       {
         success: true,
-        source: "Ekubo verified KuboFun pool state and pair OHLC",
+        source: "KuboFun exact factory pool state and swap history",
         network: "Starknet Mainnet",
         token: tokenAddress,
         quoteAsset: quoteSymbol,
@@ -697,6 +722,7 @@ export async function GET(request: Request) {
           sqrtRatio *
           10 ** (tokenDecimals - quoteDecimals),
         quoteUsdPrice,
+        quoteUsdPriceSource,
         priceCurrency: "USD",
         liquidityUsd: null,
         volume24h,
