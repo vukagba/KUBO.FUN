@@ -11,6 +11,7 @@ import {
   buildErc20TransferCall,
   formatTokenAmount,
   parseAirdropRecipients,
+  calculateAirdropServiceFee,
   parseTokenAmount,
   type ParsedAirdropRecipient,
 } from "@/lib/starknet/airdrop";
@@ -32,6 +33,7 @@ type RecipientStatus = "pending" | "submitted" | "confirmed" | "failed";
 
 const KUBO_TOKEN_ADDRESS = "0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4";
 const STRK_TOKEN_ADDRESS = KUBO_CHAIN_CONFIG.mainnet.strk;
+const AIRDROP_FEE_TREASURY = "0x01190c9b2a84d7cca6ff8acedccf05f9a3d0132cf550e752a3d3b857bab0f9aa";
 const MAX_BATCH_RECIPIENTS = 50;
 const RPC_URL = KUBO_CHAIN_CONFIG.mainnet.rpcUrl;
 
@@ -65,6 +67,8 @@ export default function AirdropPage() {
   const [transactionHash, setTransactionHash] = useState("");
   const [pendingHash, setPendingHash] = useState("");
   const [pendingAddresses, setPendingAddresses] = useState<string[]>([]);
+  const [pendingFeeIncluded, setPendingFeeIncluded] = useState(false);
+  const [serviceFeePaid, setServiceFeePaid] = useState(false);
 
   const provider = useMemo(() => new RpcProvider({ nodeUrl: RPC_URL }), []);
   const selectedToken = useMemo(
@@ -77,6 +81,7 @@ export default function AirdropPage() {
   );
   const confirmedCount = preview?.filter((recipient) => statuses[recipient.address.toLowerCase()] === "confirmed").length ?? 0;
   const batchCount = preview ? Math.ceil(preview.length / MAX_BATCH_RECIPIENTS) : 0;
+  const serviceFee = preview ? calculateAirdropServiceFee(preview.length) : 0n;
   const isComplete = Boolean(preview?.length && confirmedCount === preview.length);
 
   useEffect(() => {
@@ -149,6 +154,8 @@ export default function AirdropPage() {
     setTransactionHash("");
     setPendingHash("");
     setPendingAddresses([]);
+    setPendingFeeIncluded(false);
+    setServiceFeePaid(false);
     setMessage(nextMessage);
   }
 
@@ -192,19 +199,18 @@ export default function AirdropPage() {
       }
       const reserve = parseTokenAmount(gasReserve, 18);
       const currentStrk = availableStrk ?? available;
+      const fee = calculateAirdropServiceFee(recipients.length);
       if (selectedToken.address.toLowerCase() === STRK_TOKEN_ADDRESS.toLowerCase()) {
-        if (available - total < reserve) {
-          throw new Error("Your STRK balance must cover the airdrop and the gas reserve.");
-        }
-      } else if (currentStrk < reserve) {
-        throw new Error("Your main wallet does not have the required STRK gas reserve.");
+        if (available - total < reserve + fee) throw new Error(`Your STRK balance must cover the airdrop, ${formatTokenAmount(fee, 18)} STRK service fee, and gas reserve.`);
+      } else if (currentStrk < reserve + fee) {
+        throw new Error(`Your STRK balance must cover the ${formatTokenAmount(fee, 18)} STRK service fee and gas reserve.`);
       }
       setPreview(recipients);
       setPreviewSender(account.address);
       setStatuses(Object.fromEntries(recipients.map((recipient) => [recipient.address.toLowerCase(), "pending" as const])));
       setTokenBalance(available);
       setStrkBalance(currentStrk);
-      setMessage(`Preview ready: ${recipients.length} recipients across ${Math.ceil(recipients.length / MAX_BATCH_RECIPIENTS)} transaction batch(es). No tokens have been sent.`);
+      setMessage(`Preview ready: ${recipients.length} recipients across ${Math.ceil(recipients.length / MAX_BATCH_RECIPIENTS)} transaction batch(es). Service fee: ${formatTokenAmount(fee, 18)} STRK. No tokens have been sent.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not prepare the airdrop preview.");
     } finally {
@@ -226,6 +232,8 @@ export default function AirdropPage() {
       setMessage("Transaction confirmed. The recipients in this batch have received their tokens.");
       setPendingHash("");
       setPendingAddresses([]);
+      if (pendingFeeIncluded) setServiceFeePaid(true);
+      setPendingFeeIncluded(false);
     } catch (error) {
       const reason = error instanceof Error ? error.message : "Transaction confirmation is not available yet.";
       if (/reverted on starknet/i.test(reason)) {
@@ -236,6 +244,7 @@ export default function AirdropPage() {
         });
         setPendingHash("");
         setPendingAddresses([]);
+        setPendingFeeIncluded(false);
         setMessage(reason);
       } else {
         setMessage(`The transaction was submitted but confirmation is still unavailable. Do not resend this batch yet. ${reason}`);
@@ -272,25 +281,27 @@ export default function AirdropPage() {
         throw new Error(`The available ${selectedToken.symbol} balance changed. Refresh the preview before continuing.`);
       }
       const reserve = parseTokenAmount(gasReserve, 18);
+      const includeServiceFee = firstUnfinished === 0 && !serviceFeePaid;
+      const feeDue = includeServiceFee ? calculateAirdropServiceFee(preview.length) : 0n;
       const currentStrk = selectedToken.address.toLowerCase() === STRK_TOKEN_ADDRESS.toLowerCase()
         ? currentBalance
         : await readChildTokenBalance(account.address, STRK_TOKEN_ADDRESS);
       if (selectedToken.address.toLowerCase() === STRK_TOKEN_ADDRESS.toLowerCase()) {
-        if (currentBalance - batchTotal < reserve) {
-          throw new Error("The current STRK balance no longer covers this batch and the gas reserve.");
-        }
-      } else if (currentStrk < reserve) {
-        throw new Error("The current STRK balance is below your required gas reserve.");
+        if (currentBalance - batchTotal < reserve + feeDue) throw new Error(`The current STRK balance must cover this batch, ${formatTokenAmount(feeDue, 18)} STRK service fee, and gas reserve.`);
+      } else if (currentStrk < reserve + feeDue) {
+        throw new Error(`The current STRK balance must cover the ${formatTokenAmount(feeDue, 18)} STRK service fee and gas reserve.`);
       }
 
       const calls = batch.map((recipient) =>
         buildErc20TransferCall(selectedToken.address, recipient.address, recipient.rawAmount),
       );
+      if (includeServiceFee) calls.push(buildErc20TransferCall(STRK_TOKEN_ADDRESS, AIRDROP_FEE_TREASURY, feeDue));
       const hash = await submitWalletTransaction(wallet as WalletWithStarknetFeatures, calls);
       const addresses = batch.map((recipient) => recipient.address);
       setTransactionHash(hash);
       setPendingHash(hash);
       setPendingAddresses(addresses);
+      setPendingFeeIncluded(includeServiceFee);
       setStatuses((current) => {
         const next = { ...current };
         for (const address of addresses) next[address.toLowerCase()] = "submitted";
@@ -307,7 +318,9 @@ export default function AirdropPage() {
         });
         setPendingHash("");
         setPendingAddresses([]);
-        setMessage(`Batch confirmed: ${addresses.length} recipient transfer(s) completed.`);
+        if (includeServiceFee) setServiceFeePaid(true);
+        setPendingFeeIncluded(false);
+        setMessage(`Batch confirmed: ${addresses.length} recipient transfer(s) completed${includeServiceFee ? `; ${formatTokenAmount(feeDue, 18)} STRK service fee paid` : ""}.`);
       } catch (error) {
         const reason = error instanceof Error ? error.message : "Transaction confirmation is not available yet.";
         if (/reverted on starknet/i.test(reason)) {
@@ -318,6 +331,7 @@ export default function AirdropPage() {
           });
           setPendingHash("");
           setPendingAddresses([]);
+          setPendingFeeIncluded(false);
           setMessage(reason);
         } else {
           setMessage(`Transaction submitted, but confirmation is still unavailable. Do not resend this batch yet. ${reason}`);
@@ -421,6 +435,12 @@ export default function AirdropPage() {
                   <p className="text-[10px] uppercase tracking-wider text-slate-500">Total amount</p>
                   <p className="mt-1 break-all text-lg font-extrabold text-[#E5C77E]">{formatTokenAmount(totalAmount, selectedToken?.decimals ?? 18)} {selectedToken?.symbol}</p>
                 </div>
+                <div className="rounded-xl border border-[#C7A45A]/20 bg-[#C7A45A]/[0.05] p-3">
+                  <p className="text-[10px] uppercase tracking-wider text-slate-500">KuboFun service fee</p>
+                  <p className="mt-1 text-lg font-extrabold text-[#E5C77E]">{formatTokenAmount(serviceFee, 18)} STRK</p>
+                  <p className="text-[10px] text-slate-500">10 STRK + 0.2 STRK per recipient · charged once</p>
+                  <p className="mt-1 text-[10px] text-slate-500">{serviceFeePaid ? "Paid" : "Included with the first batch"}</p>
+                </div>
                 <div className="rounded-xl border border-white/[0.07] bg-[#0B1525] p-3">
                   <p className="text-[10px] uppercase tracking-wider text-slate-500">Transactions</p>
                   <p className="mt-1 text-2xl font-extrabold text-white tabular-nums">{batchCount}</p>
@@ -434,7 +454,9 @@ export default function AirdropPage() {
               </div>
               <div className="mt-4 space-y-2 text-xs text-slate-400">
                 <p>Available {selectedToken?.symbol}: <span className="font-semibold text-white">{tokenBalance === null ? "—" : formatTokenAmount(tokenBalance, selectedToken?.decimals ?? 18)}</span></p>
-                {strkBalance !== null && <p>Available STRK for fees: <span className="font-semibold text-white">{formatTokenAmount(strkBalance, 18)} STRK</span></p>}
+                {strkBalance !== null && <p>Available STRK: <span className="font-semibold text-white">{formatTokenAmount(strkBalance, 18)} STRK</span></p>}
+                <p>Service fee: <span className="font-semibold text-[#E5C77E]">{formatTokenAmount(serviceFee, 18)} STRK</span> {serviceFeePaid ? "(paid)" : "(one-time)"}</p>
+                <p className="break-all text-[10px]">Fee recipient: <span className="font-mono text-slate-500">{shortenAddress(AIRDROP_FEE_TREASURY)}</span></p>
                 {account?.address && <p className="break-all">Sender: <span className="font-mono text-slate-300">{shortenAddress(account.address)}</span></p>}
               </div>
               <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/10">
