@@ -40,6 +40,7 @@ type PoolStats = {
   liquidityUsd: number | null;
   currentPrice: number | null;
   quoteUsdPriceStale?: boolean;
+  usdVolumeCoverage?: number;
   trades: RecentTrade[];
 };
 
@@ -245,6 +246,9 @@ export default function HomepageRedesign() {
               liquidityUsd: data.liquidityUsd == null ? null : Number(data.liquidityUsd),
               currentPrice: data.currentPrice == null ? null : Number(data.currentPrice),
               quoteUsdPriceStale: Boolean(data.quoteUsdPriceStale),
+              usdVolumeCoverage: Number.isFinite(Number(data.usdVolumeCoverage))
+                ? Math.max(0, Math.min(1, Number(data.usdVolumeCoverage)))
+                : undefined,
               trades,
             }] as const;
           } catch {
@@ -555,6 +559,9 @@ export default function HomepageRedesign() {
                     <span className="rounded-xl border border-white/15 bg-[#101A2A]/75 px-3 py-2 backdrop-blur-sm">
                       <span className="block text-[9px] font-semibold uppercase tracking-wider text-white/60">24h volume</span>
                       <span className="mt-1 block text-sm font-bold tabular-nums text-white">{stats ? formatUsd(stats.volume24h) : "—"}</span>
+                      {stats?.usdVolumeCoverage != null && stats.usdVolumeCoverage < 1
+                        ? <span className="mt-1 block text-[9px] text-amber-200">{Math.round(stats.usdVolumeCoverage * 100)}% USD coverage</span>
+                        : null}
                     </span>
                   </span>
                   <span className="relative z-10 mt-4 inline-flex items-center justify-center gap-2 text-xs font-bold text-[#F1D99C]">View token <span aria-hidden="true">→</span></span>
