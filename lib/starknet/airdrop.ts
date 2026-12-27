@@ -44,12 +44,37 @@ export function parseTokenAmount(value: string, decimals: number): bigint {
   return amount;
 }
 
+function parseCsvRow(row: string): string[] {
+  const columns: string[] = [];
+  let value = "";
+  let quoted = false;
+  for (let index = 0; index < row.length; index += 1) {
+    const character = row[index];
+    if (character === '"') {
+      if (quoted && row[index + 1] === '"') {
+        value += '"';
+        index += 1;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (character === "," && !quoted) {
+      columns.push(value.trim());
+      value = "";
+    } else {
+      value += character;
+    }
+  }
+  if (quoted) throw new Error("This CSV row contains an unclosed quote.");
+  columns.push(value.trim());
+  return columns;
+}
+
 export function parseAirdropRecipients(
   input: string,
   decimals: number,
   senderAddress?: string,
 ): ParsedAirdropRecipient[] {
-  const rows = input.split(/\r?\n/);
+  const rows = input.replace(/^\uFEFF/, "").split(/\r?\n/);
   const recipients: ParsedAirdropRecipient[] = [];
   const seen = new Set<string>();
   const sender = senderAddress ? normalizeRecipientAddress(senderAddress).toLowerCase() : null;
@@ -57,7 +82,13 @@ export function parseAirdropRecipients(
   for (let index = 0; index < rows.length; index += 1) {
     const row = rows[index].trim();
     if (!row) continue;
-    const columns = row.split(",").map((part) => part.trim());
+    let columns: string[];
+    try {
+      columns = parseCsvRow(row);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Invalid CSV row.";
+      throw new Error(`Line ${index + 1}: ${message}`);
+    }
     if (
       index === 0 &&
       columns.length >= 2 &&
