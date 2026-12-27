@@ -34,6 +34,7 @@ export default function TokenSelect({
   disabled = false,
   placeholder = "Choose token",
   excludeAddress,
+  onResolveAddress,
 }: {
   tokens: TokenSelectOption[];
   value: string;
@@ -42,9 +43,12 @@ export default function TokenSelect({
   disabled?: boolean;
   placeholder?: string;
   excludeAddress?: string;
+  onResolveAddress?: (address: string) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [resolving, setResolving] = useState(false);
+  const [resolveError, setResolveError] = useState("");
   const selected = tokens.find((token) => token.address.toLowerCase() === value.toLowerCase()) ?? null;
   const options = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -71,8 +75,23 @@ export default function TokenSelect({
       {open && (
         <div className="absolute z-50 mt-2 max-h-80 w-full overflow-hidden rounded-xl border border-white/15 bg-[#101A2A] shadow-2xl">
           <div className="border-b border-white/10 p-2">
-            <input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, symbol or address"
+            <input autoFocus value={search} onChange={(event) => { setSearch(event.target.value); setResolveError(""); }} onKeyDown={(event) => {
+              if (event.key === "Enter" && onResolveAddress && /^0x[0-9a-fA-F]{1,64}$/.test(search.trim()) && !tokens.some((token) => token.address.toLowerCase() === search.trim().toLowerCase())) {
+                event.preventDefault();
+                setResolving(true);
+                void onResolveAddress(search.trim()).then(() => { setOpen(false); setSearch(""); setResolveError(""); }).catch((error) => setResolveError(error instanceof Error ? error.message : "Could not resolve this token.")).finally(() => setResolving(false));
+              }
+            }} placeholder="Search name, symbol or paste Starknet address"
               className="w-full rounded-lg border border-white/10 bg-[#0B1525] px-3 py-2.5 text-xs text-white outline-none focus:border-[#C7A45A]/60" />
+            {onResolveAddress && /^0x[0-9a-fA-F]{1,64}$/.test(search.trim()) && !tokens.some((token) => token.address.toLowerCase() === search.trim().toLowerCase()) && (
+              <button type="button" disabled={resolving} onClick={() => {
+                setResolving(true);
+                void onResolveAddress(search.trim()).then(() => { setOpen(false); setSearch(""); setResolveError(""); }).catch((error) => setResolveError(error instanceof Error ? error.message : "Could not resolve this token.")).finally(() => setResolving(false));
+              }} className="mt-2 w-full rounded-lg border border-[#C7A45A]/35 bg-[#C7A45A]/10 px-3 py-2 text-left text-xs font-semibold text-[#E5C77E] disabled:opacity-50">
+                {resolving ? "Checking Starknet token…" : "Import token from contract address"}
+              </button>
+            )}
+            {resolveError && <p className="mt-2 text-xs text-red-300">{resolveError}</p>}
           </div>
           <div className="max-h-64 overflow-y-auto p-1">
             {options.map((token) => (
