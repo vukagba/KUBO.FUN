@@ -45,6 +45,11 @@ type ChartResponse = {
   sellVolume24h?: number;
   buys24h?: number;
   sells24h?: number;
+  historyError?: string | null;
+  quoteUsdPriceSource?: string;
+  poolStateSource?: string;
+  latestTradeTimestamp?: number | null;
+  tradeCount24h?: number;
   error?: string;
 };
 
@@ -85,6 +90,10 @@ export default function TokenChart({
   const [sellVolume24h, setSellVolume24h] = useState(0);
   const [buys24h, setBuys24h] = useState(0);
   const [sells24h, setSells24h] = useState(0);
+  const [historyWarning, setHistoryWarning] = useState("");
+  const [quoteUsdPriceSource, setQuoteUsdPriceSource] = useState("");
+  const [poolStateSource, setPoolStateSource] = useState("");
+  const [latestTradeTimestamp, setLatestTradeTimestamp] = useState<number | null>(null);
   const [loading, setLoading] = useState(Boolean(quoteAsset));
   const [error, setError] = useState("");
   const [dexPairAddress, setDexPairAddress] = useState("");
@@ -139,9 +148,18 @@ export default function TokenChart({
         setSellVolume24h(Number(result.sellVolume24h || 0));
         setBuys24h(Number(result.buys24h || 0));
         setSells24h(Number(result.sells24h || 0));
+        setHistoryWarning(result.historyError || "");
+        setQuoteUsdPriceSource(result.quoteUsdPriceSource || "");
+        setPoolStateSource(result.poolStateSource || "");
+        setLatestTradeTimestamp(
+          result.latestTradeTimestamp != null && Number(result.latestTradeTimestamp) > 0
+            ? Number(result.latestTradeTimestamp)
+            : null
+        );
         setError("");
       } catch (err) {
         if (!cancelled) {
+          setHistoryWarning("");
           setError(friendlyMessage(err, "Could not load Ekubo chart data."));
         }
       } finally {
@@ -300,7 +318,7 @@ export default function TokenChart({
   const formatPercent = (value: number | null) => value == null ? "—" : (value >= 0 ? "+" : "") + value.toFixed(2) + "%";
 
   const latestLabel = useMemo(
-    () => currentPrice == null ? "Waiting for first trade" : isKuboPool ? `${formatPrice(currentPrice)}` : `${formatPrice(currentPrice)} STRK`,
+    () => currentPrice == null ? "Waiting for pool price" : isKuboPool ? `${formatPrice(currentPrice)}` : `${formatPrice(currentPrice)} STRK`,
     [currentPrice, isKuboPool]
   );
 
@@ -315,7 +333,7 @@ export default function TokenChart({
         </div>
         {isDirectToken && (
           <div className="text-right">
-            <p className="text-xs text-slate-400">Latest trade price</p>
+            <p className="text-xs text-slate-400">Current pool price</p>
             <p className="mt-1 text-lg font-bold text-[#F4F0E6]">{latestLabel}</p>
           </div>
         )}
@@ -323,6 +341,11 @@ export default function TokenChart({
 
       {isDirectToken ? (
         <>
+          {historyWarning && !historyWarning.startsWith("No exact-pool trades") && (
+            <div className="border-b border-white/10 bg-[#17263A] px-5 py-3 text-xs text-amber-200">
+              {historyWarning}
+            </div>
+          )}
           {latestCandle && (
             <div className="grid grid-cols-2 gap-px border-b border-white/10 bg-[#17263A] sm:grid-cols-4">
               {[
@@ -371,14 +394,22 @@ export default function TokenChart({
             </div>
           ) : candles.length === 0 ? (
             <div className="flex h-[440px] flex-col items-center justify-center gap-2 px-6 text-center">
-              <p className="text-sm font-semibold text-[#F4F0E6]">No indexed trades yet</p>
-              <p className="max-w-lg text-xs text-slate-400">The chart will draw automatically after the first on-chain buy or sell. No synthetic price history is displayed.</p>
+              <p className="text-sm font-semibold text-[#F4F0E6]">No exact-pool trades in this period</p>
+              <p className="max-w-lg text-xs text-slate-400">The chart only uses verified KuboFun pool swaps. It will show a carried-forward zero-volume line when a recent verified price exists; it will not invent earlier trades.</p>
             </div>
           ) : (
             <div className="relative">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#101A2A] px-4 py-2 text-[11px] text-slate-400">
                 <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-emerald-600/60" />Volume ({isKuboPool ? "USD" : "STRK"})</span>
-                <span>{activeCandle ? `${formatRelativeTime(activeCandle.time)} · ${activeCandle.trades} trades` : "Move over a candle for its details"}</span>
+                <span>
+                  {activeCandle
+                    ? activeCandle.trades > 0
+                      ? `${formatRelativeTime(activeCandle.time)} · ${activeCandle.trades} trades`
+                      : "No swaps in this interval"
+                    : latestTradeTimestamp
+                      ? `Last swap ${formatRelativeTime(latestTradeTimestamp)}`
+                      : "No swaps recorded in this window"}
+                </span>
               </div>
               <div ref={chartContainerRef} className="h-[440px] w-full" />
             </div>
@@ -390,7 +421,9 @@ export default function TokenChart({
             <div><p className="text-[10px] font-semibold text-slate-400">QUOTE ASSET</p><p className="mt-1 text-sm font-bold text-[#F4F0E6]">STRK</p></div>
           </div>}
           <div className="border-t border-white/10 px-5 py-3 text-[11px] text-slate-400">
-            {isKuboPool ? "OHLC candles and current price are read from KuboFun’s verified 1% pool only." : "Market chart data is supplied by DEX Screener."}
+            {isKuboPool
+              ? `Current price: ${poolStateSource === "starknet-core" ? "direct Starknet Core read" : "verified Ekubo pool index"}. Chart: exact-pool swaps only. USD quote source: ${quoteUsdPriceSource || "not reported"}.`
+              : "Market chart data is supplied by DEX Screener."}
           </div>
         </>
       ) : dexPairLoading ? (
