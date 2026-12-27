@@ -33,6 +33,11 @@ describe("Starknet airdrop helpers", () => {
     expect(rows).toHaveLength(2);
   });
 
+  it("accepts quoted CSV values and an Excel byte-order mark", () => {
+    const rows = parseAirdropRecipients("\uFEFFaddress,amount\n\\"0x456\\",\\"2.5\\"", 1);
+    expect(rows[0].rawAmount).toBe(25n);
+  });
+
   it("rejects duplicate recipients and the sender address", () => {
     expect(() => parseAirdropRecipients("0x456,1\n0x0456,2", 18)).toThrow(/more than once/i);
     expect(() => parseAirdropRecipients("0x456,1", 18, "0x456")).toThrow(/connected wallet itself/i);
