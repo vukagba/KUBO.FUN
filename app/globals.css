@@ -1713,3 +1713,31 @@ html[data-theme="light"] .kubofun-airdrop-page [class*="text-red-300"],
 html.light .kubofun-airdrop-page [class*="text-red-300"] {
   color: #B42318 !important;
 }
+
+
+/* Airdrop typography: make all supporting text comfortably readable. */
+.kubofun-airdrop-page :is(p, label, li, th, td, input, textarea, select, button, a) {
+  font-size: 15px !important;
+  line-height: 1.55 !important;
+}
+.kubofun-airdrop-page [class~="text-xs"],
+.kubofun-airdrop-page [class~="text-[10px]"],
+.kubofun-airdrop-page [class~="text-[11px]"],
+.kubofun-airdrop-page [class~="text-[12px]"] {
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+}
+.kubofun-airdrop-page [class~="text-sm"] {
+  font-size: 15px !important;
+  line-height: 1.55 !important;
+}
+.kubofun-airdrop-page input,
+.kubofun-airdrop-page textarea,
+.kubofun-airdrop-page select {
+  font-size: 16px !important;
+}
+.kubofun-airdrop-page table th,
+.kubofun-airdrop-page table td {
+  font-size: 15px !important;
+  line-height: 1.55 !important;
+}
