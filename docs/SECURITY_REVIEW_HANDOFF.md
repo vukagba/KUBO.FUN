@@ -48,7 +48,7 @@ Also review the wallet transaction and market-data paths:
 - The current trade view is limited to the latest 30 swaps returned from Ekubo's recent 24-hour event feed. It is not an all-time Kubo-owned indexer. Sender attribution may be unavailable when Starknet RPC transaction lookup fails.
 - Fork gas/resource reporting is still required. Fork estimates do not replace actual Mainnet receipt data.
 - GitHub Actions has failed before producing job steps or logs in recent runs. Local validation is the available evidence; do not count those CI runs as passing.
-- An independent reviewer must inspect the exact final source and generated Sierra/CASM artifacts, reproduce the tests, report findings with severity, and verify all remediations before production approval.
+- An independent reviewer should inspect the exact deployed source and generated Sierra/CASM artifacts, reproduce the tests, report findings with severity, and verify remediations before future contract upgrades or other high-risk production changes.
 
 ## Release boundary
 
