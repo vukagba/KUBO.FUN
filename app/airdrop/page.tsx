@@ -18,7 +18,6 @@ import {
   formatTokenAmount,
   parseAirdropRecipients,
   calculateAirdropServiceFee,
-  parseTokenAmount,
   type ParsedAirdropRecipient,
 } from "@/lib/starknet/airdrop";
 import {
@@ -62,7 +61,6 @@ export default function AirdropPage() {
   const [tokenError, setTokenError] = useState("");
   const [recipientInput, setRecipientInput] = useState("address,amount\n");
   const [fileName, setFileName] = useState("");
-  const [gasReserve, setGasReserve] = useState("0.01");
   const [preview, setPreview] = useState<ParsedAirdropRecipient[] | null>(null);
   const [previewSender, setPreviewSender] = useState("");
   const [statuses, setStatuses] = useState<Record<string, RecipientStatus>>({});
@@ -196,7 +194,6 @@ export default function AirdropPage() {
         );
         setRecipientInput(restored.recipientInput);
         setFileName(restored.fileName);
-        setGasReserve(restored.gasReserve);
         setTransactionHash(restored.transactionHash);
         setPendingHash(restored.pendingHash);
         setPendingAddresses(restored.pendingAddresses);
@@ -232,7 +229,6 @@ export default function AirdropPage() {
       statuses,
       recipientInput,
       fileName,
-      gasReserve,
       transactionHash,
       pendingHash,
       pendingAddresses,
@@ -267,7 +263,6 @@ export default function AirdropPage() {
       statuses,
       recipientInput,
       fileName,
-      gasReserve,
       transactionHash,
       pendingHash,
       pendingAddresses,
@@ -282,7 +277,6 @@ export default function AirdropPage() {
     statuses,
     recipientInput,
     fileName,
-    gasReserve,
     transactionHash,
     pendingHash,
     pendingAddresses,
@@ -342,13 +336,12 @@ export default function AirdropPage() {
       if (total > available) {
         throw new Error(`Insufficient ${selectedToken.symbol} balance. Required: ${formatTokenAmount(total, selectedToken.decimals)}; available: ${formatTokenAmount(available, selectedToken.decimals)}.`);
       }
-      const reserve = parseTokenAmount(gasReserve, 18);
       const currentStrk = availableStrk ?? available;
       const fee = calculateAirdropServiceFee(recipients.length);
       if (selectedToken.address.toLowerCase() === STRK_TOKEN_ADDRESS.toLowerCase()) {
-        if (available - total < reserve + fee) throw new Error(`Your STRK balance must cover the airdrop, ${formatTokenAmount(fee, 18)} STRK service fee, and gas reserve.`);
-      } else if (currentStrk < reserve + fee) {
-        throw new Error(`Your STRK balance must cover the ${formatTokenAmount(fee, 18)} STRK service fee and gas reserve.`);
+        if (available - total < fee) throw new Error(`Your STRK balance must cover the airdrop and ${formatTokenAmount(fee, 18)} STRK service fee.`);
+      } else if (currentStrk < fee) {
+        throw new Error(`Your STRK balance must cover the ${formatTokenAmount(fee, 18)} STRK service fee.`);
       }
       setPreview(recipients);
       setPreviewSender(account.address);
@@ -436,16 +429,15 @@ export default function AirdropPage() {
       if (batchTotal > currentBalance) {
         throw new Error(`The available ${selectedToken.symbol} balance changed. Refresh the preview before continuing.`);
       }
-      const reserve = parseTokenAmount(gasReserve, 18);
       const includeServiceFee = firstUnfinished === 0 && !serviceFeePaid;
       const feeDue = includeServiceFee ? calculateAirdropServiceFee(preview.length) : 0n;
       const currentStrk = selectedToken.address.toLowerCase() === STRK_TOKEN_ADDRESS.toLowerCase()
         ? currentBalance
         : await readChildTokenBalance(account.address, STRK_TOKEN_ADDRESS);
       if (selectedToken.address.toLowerCase() === STRK_TOKEN_ADDRESS.toLowerCase()) {
-        if (currentBalance - batchTotal < reserve + feeDue) throw new Error(`The current STRK balance must cover this batch, ${formatTokenAmount(feeDue, 18)} STRK service fee, and gas reserve.`);
-      } else if (currentStrk < reserve + feeDue) {
-        throw new Error(`The current STRK balance must cover the ${formatTokenAmount(feeDue, 18)} STRK service fee and gas reserve.`);
+        if (currentBalance - batchTotal < feeDue) throw new Error(`The current STRK balance must cover this batch and ${formatTokenAmount(feeDue, 18)} STRK service fee.`);
+      } else if (currentStrk < feeDue) {
+        throw new Error(`The current STRK balance must cover the ${formatTokenAmount(feeDue, 18)} STRK service fee.`);
       }
 
       const calls = batch.map((recipient) =>
@@ -465,7 +457,6 @@ export default function AirdropPage() {
         statuses: submittedStatuses,
         recipientInput,
         fileName,
-        gasReserve,
         transactionHash: hash,
         pendingHash: hash,
         pendingAddresses: addresses,
@@ -559,19 +550,6 @@ export default function AirdropPage() {
             />
             {tokenError && <p className="mt-2 text-xs text-red-300">{tokenError}</p>}
             {selectedToken && <p className="mt-2 break-all font-mono text-[10px] text-slate-500">{selectedToken.address} · {selectedToken.decimals} decimals</p>}
-          </div>
-
-          <div className="mt-4">
-            <label className="mb-2 block text-xs font-semibold text-slate-400" htmlFor="airdrop-gas-reserve">Minimum STRK gas reserve</label>
-            <input
-              id="airdrop-gas-reserve"
-              value={gasReserve}
-              onChange={(event) => { setGasReserve(event.target.value); clearPreview(); }}
-              disabled={busy || Boolean(pendingHash)}
-              inputMode="decimal"
-              className="w-full rounded-xl border border-white/10 bg-[#0B1525] px-3 py-3 text-sm text-white outline-none focus:border-[#C7A45A]/60"
-            />
-            <p className="mt-1 text-[11px] text-slate-500">Kept aside in STRK for network fees. This is your chosen reserve, not a fee estimate.</p>
           </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
