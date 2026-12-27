@@ -57,7 +57,7 @@ export default function TokenSelect({
 
 
   return (
-    <div className="relative">
+    <div className="kubofun-token-select relative">
       <span className="mb-2 block text-xs font-semibold text-slate-400">{label}</span>
       <button type="button" disabled={disabled} onClick={() => setOpen((current) => !current)}
         className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-[#0B1525] px-3 py-3 text-left text-sm text-white outline-none hover:border-[#C7A45A]/50 focus:border-[#C7A45A]/60 disabled:opacity-50">

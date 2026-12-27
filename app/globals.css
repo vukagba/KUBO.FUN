@@ -1420,3 +1420,165 @@ html.light .kubofun-create-modal details [class*="text-slate-4"],
 html[data-theme="light"] .kubofun-create-modal details [class*="text-slate-4"] { color: #5B6475 !important; }
 html.light .kubofun-create-modal details [class*="text-[#E5C47D]"],
 html[data-theme="light"] .kubofun-create-modal details [class*="text-[#E5C47D]"] { color: #8A6418 !important; }
+
+
+/* Airdrop / Multi-send: use the shared Kubo theme instead of fixed dark-only colours. */
+.kubofun-airdrop-page {
+  color: var(--foreground);
+}
+.kubofun-airdrop-page section {
+  border-color: var(--border);
+}
+.kubofun-airdrop-page input,
+.kubofun-airdrop-page textarea,
+.kubofun-airdrop-page select {
+  color-scheme: inherit;
+}
+.kubofun-airdrop-page :focus-visible {
+  outline-color: var(--accent);
+}
+.kubofun-airdrop-page .kubofun-token-select {
+  color: var(--foreground);
+}
+
+html[data-theme="light"] .kubofun-airdrop-page,
+html.light .kubofun-airdrop-page {
+  color: var(--foreground) !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="bg-[#111D30]"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="bg-[#0B1525]"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="bg-[#101A2A]"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="bg-[#26364B]"],
+html.light .kubofun-airdrop-page [class*="bg-[#111D30]"],
+html.light .kubofun-airdrop-page [class*="bg-[#0B1525]"],
+html.light .kubofun-airdrop-page [class*="bg-[#101A2A]"],
+html.light .kubofun-airdrop-page [class*="bg-[#26364B]"] {
+  background-color: var(--surface) !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-white"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-slate-100"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-slate-200"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-slate-300"],
+html.light .kubofun-airdrop-page [class*="text-white"],
+html.light .kubofun-airdrop-page [class*="text-slate-100"],
+html.light .kubofun-airdrop-page [class*="text-slate-200"],
+html.light .kubofun-airdrop-page [class*="text-slate-300"] {
+  color: var(--foreground) !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-slate-400"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-slate-500"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-slate-600"],
+html.light .kubofun-airdrop-page [class*="text-slate-400"],
+html.light .kubofun-airdrop-page [class*="text-slate-500"],
+html.light .kubofun-airdrop-page [class*="text-slate-600"] {
+  color: var(--muted) !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-[#E5C77E]"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-[#D6B66C]"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-[#C7A45A]"],
+html.light .kubofun-airdrop-page [class*="text-[#E5C77E]"],
+html.light .kubofun-airdrop-page [class*="text-[#D6B66C]"],
+html.light .kubofun-airdrop-page [class*="text-[#C7A45A]"] {
+  color: var(--accent) !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="border-white/"],
+html.light .kubofun-airdrop-page [class*="border-white/"] {
+  border-color: var(--border) !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page input,
+html[data-theme="light"] .kubofun-airdrop-page textarea,
+html[data-theme="light"] .kubofun-airdrop-page select,
+html.light .kubofun-airdrop-page input,
+html.light .kubofun-airdrop-page textarea,
+html.light .kubofun-airdrop-page select {
+  color: var(--foreground) !important;
+  background-color: var(--surface) !important;
+  border-color: var(--border) !important;
+  color-scheme: light;
+}
+html[data-theme="light"] .kubofun-airdrop-page input::placeholder,
+html[data-theme="light"] .kubofun-airdrop-page textarea::placeholder,
+html.light .kubofun-airdrop-page input::placeholder,
+html.light .kubofun-airdrop-page textarea::placeholder {
+  color: var(--muted) !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page thead,
+html.light .kubofun-airdrop-page thead {
+  background-color: #EEF1F5 !important;
+  color: #475467 !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page tbody tr,
+html.light .kubofun-airdrop-page tbody tr {
+  border-color: #E1E5EB !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-amber-200"],
+html.light .kubofun-airdrop-page [class*="text-amber-200"] {
+  color: #8A5A13 !important;
+}
+
+/* The shared token picker inherits the active Kubo theme wherever it is used. */
+html[data-theme="light"] .kubofun-token-select,
+html.light .kubofun-token-select {
+  color: var(--foreground) !important;
+}
+html[data-theme="light"] .kubofun-token-select > button,
+html.light .kubofun-token-select > button {
+  color: var(--foreground) !important;
+  background-color: var(--surface) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme="light"] .kubofun-token-select > div[class*="absolute"],
+html.light .kubofun-token-select > div[class*="absolute"] {
+  color: var(--foreground) !important;
+  background-color: var(--surface) !important;
+  border-color: var(--border) !important;
+  box-shadow: 0 18px 45px rgba(16, 26, 42, .14) !important;
+}
+html[data-theme="light"] .kubofun-token-select [class*="bg-[#26364B]"],
+html.light .kubofun-token-select [class*="bg-[#26364B]"] {
+  background-color: #EEF1F5 !important;
+}
+html[data-theme="light"] .kubofun-token-select [class*="text-white"],
+html.light .kubofun-token-select [class*="text-white"] {
+  color: var(--foreground) !important;
+}
+html[data-theme="light"] .kubofun-token-select [class*="text-slate-400"],
+html[data-theme="light"] .kubofun-token-select [class*="text-slate-500"],
+html.light .kubofun-token-select [class*="text-slate-400"],
+html.light .kubofun-token-select [class*="text-slate-500"] {
+  color: var(--muted) !important;
+}
+html[data-theme="light"] .kubofun-token-select [class*="border-white/"],
+html.light .kubofun-token-select [class*="border-white/"] {
+  border-color: var(--border) !important;
+}
+html[data-theme="light"] .kubofun-token-select input,
+html.light .kubofun-token-select input {
+  color: var(--foreground) !important;
+  background-color: #F8F9FB !important;
+  border-color: var(--border) !important;
+}
+html[data-theme="light"] .kubofun-token-select input::placeholder,
+html.light .kubofun-token-select input::placeholder {
+  color: var(--muted) !important;
+}
+
+
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-emerald-200"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-emerald-300"],
+html.light .kubofun-airdrop-page [class*="text-emerald-200"],
+html.light .kubofun-airdrop-page [class*="text-emerald-300"] {
+  color: #167447 !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-red-300"],
+html.light .kubofun-airdrop-page [class*="text-red-300"] {
+  color: #B42318 !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="border-emerald-400"],
+html.light .kubofun-airdrop-page [class*="border-emerald-400"] {
+  border-color: rgba(22, 116, 71, .24) !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="bg-emerald-400"],
+html.light .kubofun-airdrop-page [class*="bg-emerald-400"] {
+  background-color: rgba(22, 116, 71, .08) !important;
+}
