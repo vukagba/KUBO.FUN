@@ -24,6 +24,7 @@ type FactoryLaunch = {
   blockNumber: number;
   logoUrl?: string | null;
   launchedAt?: number | null;
+  tokenSupply?: string | null;
 };
 
 type LaunchResponse = {
@@ -38,6 +39,7 @@ type PoolStats = {
   volume24h: number;
   liquidityUsd: number | null;
   currentPrice: number | null;
+  quoteUsdPriceStale?: boolean;
   trades: RecentTrade[];
 };
 
@@ -101,6 +103,15 @@ async function mapWithConcurrency<T, R>(
 
 function formatCount(value: number) {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value);
+}
+
+function formatTokenPrice(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value) || value <= 0) return "Unavailable";
+  return new Intl.NumberFormat("en-US", {
+    maximumSignificantDigits: 6,
+    minimumSignificantDigits: 2,
+    useGrouping: false,
+  }).format(value);
 }
 
 function formatUsd(value: number | null | undefined) {
@@ -233,6 +244,7 @@ export default function HomepageRedesign() {
               volume24h: Number.isFinite(Number(data.volume24h)) ? Math.max(0, Number(data.volume24h)) : 0,
               liquidityUsd: data.liquidityUsd == null ? null : Number(data.liquidityUsd),
               currentPrice: data.currentPrice == null ? null : Number(data.currentPrice),
+              quoteUsdPriceStale: Boolean(data.quoteUsdPriceStale),
               trades,
             }] as const;
           } catch {
@@ -522,9 +534,28 @@ export default function HomepageRedesign() {
                   </span>
                   <span className="relative z-10 mt-auto block truncate text-xl font-black text-white drop-shadow-lg group-hover:text-[#F1D99C]">{launch.name || "Unknown token"}<VerifiedBadge address={launch.token} /></span>
                   <span className="relative z-10 mt-1 block text-sm font-semibold text-white/80 drop-shadow">{launch.symbol || "UNKNOWN"} · {launch.launchedAt ? new Date(launch.launchedAt * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "KuboFun factory launch"}</span>
-                  <span className="relative z-10 mt-4 grid grid-cols-2 gap-2 text-left">
-                    <span className="rounded-lg border border-white/15 bg-[#101A2A]/75 px-2.5 py-1.5 backdrop-blur-sm"><span className="block text-[9px] font-semibold uppercase tracking-wider text-white/60">24h trades</span><span className="mt-1 block text-sm font-bold tabular-nums text-white">{stats ? formatCount(stats.tradeCount) : "—"}</span></span>
-                    <span className="rounded-xl border border-white/15 bg-[#101A2A]/75 px-3 py-2 backdrop-blur-sm"><span className="block text-[9px] font-semibold uppercase tracking-wider text-white/60">24h volume</span><span className="mt-1 block text-sm font-bold tabular-nums text-white">{stats ? formatUsd(stats.volume24h) : "—"}</span></span>
+                  <span className="relative z-10 mt-4 grid grid-cols-2 gap-2 text-left sm:grid-cols-4">
+                    <span className="rounded-lg border border-white/15 bg-[#101A2A]/75 px-2.5 py-1.5 backdrop-blur-sm">
+                      <span className="block text-[9px] font-semibold uppercase tracking-wider text-white/60">Price</span>
+                      <span className="mt-1 block truncate text-sm font-bold tabular-nums text-white">{stats ? formatUsd(stats.currentPrice) : "—"}</span>
+                      {stats?.quoteUsdPriceStale ? <span className="mt-1 block text-[9px] text-amber-200">Cached USD conversion</span> : null}
+                    </span>
+                    <span className="rounded-lg border border-white/15 bg-[#101A2A]/75 px-2.5 py-1.5 backdrop-blur-sm">
+                      <span className="block text-[9px] font-semibold uppercase tracking-wider text-white/60">FDV</span>
+                      <span className="mt-1 block truncate text-sm font-bold tabular-nums text-white">
+                        {stats?.currentPrice && /^\d+$/.test(String(launch.tokenSupply ?? ""))
+                          ? formatUsd(stats.currentPrice * (Number(BigInt(String(launch.tokenSupply))) / 1e18))
+                          : "—"}
+                      </span>
+                    </span>
+                    <span className="rounded-lg border border-white/15 bg-[#101A2A]/75 px-2.5 py-1.5 backdrop-blur-sm">
+                      <span className="block text-[9px] font-semibold uppercase tracking-wider text-white/60">24h trades</span>
+                      <span className="mt-1 block text-sm font-bold tabular-nums text-white">{stats ? formatCount(stats.tradeCount) : "—"}</span>
+                    </span>
+                    <span className="rounded-xl border border-white/15 bg-[#101A2A]/75 px-3 py-2 backdrop-blur-sm">
+                      <span className="block text-[9px] font-semibold uppercase tracking-wider text-white/60">24h volume</span>
+                      <span className="mt-1 block text-sm font-bold tabular-nums text-white">{stats ? formatUsd(stats.volume24h) : "—"}</span>
+                    </span>
                   </span>
                   <span className="relative z-10 mt-4 inline-flex items-center justify-center gap-2 text-xs font-bold text-[#F1D99C]">View token <span aria-hidden="true">→</span></span>
                 </Link>
