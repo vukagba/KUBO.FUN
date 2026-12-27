@@ -452,6 +452,9 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
                 }
               }
             }
+            // From this point a lost HTTP response may still mean the server broadcast.
+            // Keep the same request ID until the authenticated status endpoint resolves it.
+            tradeUnresolved = true;
             const response = await fetch("/api/portfolio-treasury/session-trades", {
               method: "POST",
               headers: { "content-type": "application/json" },
@@ -471,11 +474,14 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
             if (data?.transactionHash) pendingHash = data.transactionHash as string;
             let finalStatus = data?.status as string | undefined;
             if (finalStatus !== "confirmed") {
-              tradeUnresolved = finalStatus === "processing" || finalStatus === "submitted" || response.status >= 500;
+              if (finalStatus === "failed" || finalStatus === "reverted") tradeUnresolved = false;
               for (let attempt = 0; attempt < 15 && finalStatus !== "confirmed"; attempt += 1) {
                 const statusResponse = await fetch("/api/portfolio-treasury/session-trades/status?requestId=" + encodeURIComponent(item.requestId), { cache: "no-store" });
                 if (!statusResponse.ok) {
-                  if (statusResponse.status === 404) throw new Error("The trade request was not recorded; prepare the trade again.");
+                  if (statusResponse.status === 404) {
+                    tradeUnresolved = false;
+                    throw new Error("The trade request was not recorded; prepare the trade again.");
+                  }
                   tradeUnresolved = true;
                   break;
                 }
@@ -483,7 +489,10 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
                 finalStatus = statusData.status as string;
                 if (statusData.transactionHash) pendingHash = statusData.transactionHash as string;
                 if (finalStatus === "confirmed") break;
-                if (finalStatus === "failed" || finalStatus === "reverted") { tradeUnresolved = false; throw new Error("The child-wallet trade " + finalStatus + ". Prepare a fresh quote before retrying."); }
+                if (finalStatus === "failed" || finalStatus === "reverted") {
+                  tradeUnresolved = false;
+                  throw new Error("The child-wallet trade " + finalStatus + ". Prepare a fresh quote before retrying.");
+                }
                 tradeUnresolved = true;
                 await new Promise((resolve) => setTimeout(resolve, 2000));
               }
