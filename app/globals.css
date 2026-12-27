@@ -1562,3 +1562,23 @@ html[data-theme="light"] .kubofun-token-select input::placeholder,
 html.light .kubofun-token-select input::placeholder {
   color: #8992A0 !important;
 }
+
+
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-emerald-200"],
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-emerald-300"],
+html.light .kubofun-airdrop-page [class*="text-emerald-200"],
+html.light .kubofun-airdrop-page [class*="text-emerald-300"] {
+  color: #167447 !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="text-red-300"],
+html.light .kubofun-airdrop-page [class*="text-red-300"] {
+  color: #B42318 !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="border-emerald-400"],
+html.light .kubofun-airdrop-page [class*="border-emerald-400"] {
+  border-color: rgba(22, 116, 71, .24) !important;
+}
+html[data-theme="light"] .kubofun-airdrop-page [class*="bg-emerald-400"],
+html.light .kubofun-airdrop-page [class*="bg-emerald-400"] {
+  background-color: rgba(22, 116, 71, .08) !important;
+}
