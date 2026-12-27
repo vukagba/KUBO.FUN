@@ -192,3 +192,97 @@ export function calculateUsdTradeValues(
     priceUsd: priceUsd !== null && Number.isFinite(priceUsd) ? priceUsd : null,
   };
 }
+
+
+export type SpotUsdPrice = {
+  price: number;
+  source: "coingecko" | "dexscreener";
+  updatedAt: number;
+};
+
+let spotPriceCache: { value: SpotUsdPrice | null; expiresAt: number } | null = null;
+let spotPriceInFlight: Promise<SpotUsdPrice | null> | null = null;
+
+/**
+ * Independent current STRK/USD sources used when Ekubo's token-price feed
+ * is unavailable. The result is short-lived and always carries its source.
+ */
+export async function getStrkUsdSpotPrice(): Promise<SpotUsdPrice | null> {
+  const now = Date.now();
+  if (spotPriceCache && spotPriceCache.expiresAt > now) return spotPriceCache.value;
+  if (spotPriceInFlight) return spotPriceInFlight;
+
+  const request = (async (): Promise<SpotUsdPrice | null> => {
+    const coinGeckoUrl = "https://api.coingecko.com/api/v3/simple/price?ids=starknet&vs_currencies=usd";
+    try {
+      const response = await fetch(coinGeckoUrl, {
+        headers: { Accept: "application/json" },
+        next: { revalidate: 60 },
+        signal: AbortSignal.timeout(7000),
+      });
+      if (response.ok) {
+        const body = await response.json();
+        const price = Number(body?.starknet?.usd);
+        if (Number.isFinite(price) && price > 0) {
+          return { price, source: "coingecko", updatedAt: Date.now() };
+        }
+      }
+    } catch {
+      // Try the independent DEX market feed below.
+    }
+
+    const tokenAddress = KUBO_CHAIN_CONFIG.mainnet.strk;
+    try {
+      const response = await fetch(
+        "https://api.dexscreener.com/latest/dex/tokens/" + encodeURIComponent(tokenAddress),
+        {
+          headers: { Accept: "application/json" },
+          next: { revalidate: 60 },
+          signal: AbortSignal.timeout(7000),
+        },
+      );
+      if (!response.ok) return null;
+      const body = await response.json();
+      const pairs = Array.isArray(body?.pairs) ? body.pairs : [];
+      const candidates = pairs
+        .filter((pair: any) => String(pair.chainId ?? "").toLowerCase() === "starknet")
+        .map((pair: any) => {
+          const base = normalizeAddress(String(pair.baseToken?.address ?? ""));
+          const quote = normalizeAddress(String(pair.quoteToken?.address ?? ""));
+          const priceUsd = Number(pair.priceUsd);
+          const priceNative = Number(pair.priceNative);
+          const price = base === normalizeAddress(tokenAddress)
+            ? priceUsd
+            : quote === normalizeAddress(tokenAddress) && priceNative > 0
+              ? priceUsd / priceNative
+              : NaN;
+          const liquidity = Number(pair.liquidity?.usd);
+          return {
+            price,
+            liquidity: Number.isFinite(liquidity) && liquidity > 0 ? liquidity : 0,
+          };
+        })
+        .filter((pair: any) => Number.isFinite(pair.price) && pair.price > 0)
+        .sort((a: any, b: any) => b.liquidity - a.liquidity);
+
+      const price = candidates[0]?.price;
+      return Number.isFinite(price) && price > 0
+        ? { price, source: "dexscreener", updatedAt: Date.now() }
+        : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  spotPriceInFlight = request;
+  try {
+    const value = await request;
+    spotPriceCache = {
+      value,
+      expiresAt: Date.now() + (value ? 60_000 : 10_000),
+    };
+    return value;
+  } finally {
+    if (spotPriceInFlight === request) spotPriceInFlight = null;
+  }
+}
