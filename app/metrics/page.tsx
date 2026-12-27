@@ -303,7 +303,11 @@ export default function MetricsPage() {
             label="USD volume"
             value={metrics ? money(metrics.usdVolume) : "—"}
             detail={metrics
-              ? (metrics.usdVolumeComplete ? "Complete verified USD valuation" : `Partial · ${metrics.usdVolumeCoverage} of ${metrics.tradeCount} trades have USD values`)
+              ? metrics.tradeCount === 0
+                ? "No indexed trades in the selected period"
+                : metrics.usdVolumeComplete
+                  ? "Complete verified USD valuation"
+                  : `Partial · ${metrics.usdVolumeCoverage} of ${metrics.tradeCount} trades have USD values`
               : "In the selected period"}
           />
         </section>
