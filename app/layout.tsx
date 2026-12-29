@@ -19,7 +19,8 @@ export const metadata: Metadata = {
     default: "KuboFun — Starknet Token Launchpad & Markets",
     template: "%s | KuboFun",
   },
-  description: "Launch tokens and trade directly through Ekubo on Starknet Mainnet with KuboFun.",
+  description: "Launch tokens, discover Starknet markets and trade through Ekubo liquidity on Starknet Mainnet with KuboFun.",
+  alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     url: "https://kubofun.app",
