@@ -16,7 +16,9 @@ export async function generateMetadata({ params }: RouteContext): Promise<Metada
       description: "Explore token information, liquidity and trading activity on Starknet with KuboFun.",
       url: `${SITE_URL}${canonical}`,
       type: "website",
+      images: [{ url: `${SITE_URL}${canonical}/opengraph-image`, width: 1200, height: 630, alt: "Starknet token market on KuboFun" }],
     },
+    twitter: { card: "summary_large_image", title: "Starknet Token Market | KuboFun", description: "Explore token information, liquidity and trading activity on Starknet with KuboFun.", images: [`${SITE_URL}${canonical}/opengraph-image`] },
   };
   if (!/^0x[0-9a-f]{1,64}$/i.test(address)) return fallback;
 
@@ -37,8 +39,8 @@ export async function generateMetadata({ params }: RouteContext): Promise<Metada
       title,
       description,
       alternates: { canonical },
-      openGraph: { title: `${title} | KuboFun`, description, url: `${SITE_URL}${canonical}`, type: "website" },
-      twitter: { card: "summary", title: `${title} | KuboFun`, description },
+      openGraph: { title: `${title} | KuboFun`, description, url: `${SITE_URL}${canonical}`, type: "website", images: [{ url: `${SITE_URL}${canonical}/opengraph-image`, width: 1200, height: 630, alt: `${title} on KuboFun` }] },
+      twitter: { card: "summary_large_image", title: `${title} | KuboFun`, description, images: [`${SITE_URL}${canonical}/opengraph-image`] },
     };
   } catch {
     return fallback;
