@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-export const dynamic = "force-dynamic";
 const ADDRESS = /^0x[0-9a-fA-F]{1,64}$/;
 
 function cleanText(value: unknown, max: number) {
