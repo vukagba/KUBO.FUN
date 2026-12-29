@@ -485,7 +485,7 @@ export async function GET(request: Request) {
           Authorization: `Bearer ${supabaseKey}`,
           Accept: "application/json",
         };
-        const [indexedResponse, priorResponse] = await Promise.all([
+        const [indexedResult, priorResult] = await Promise.allSettled([
           fetch(indexedTradesUrl.toString(), {
             headers,
             cache: "no-store",
@@ -498,8 +498,8 @@ export async function GET(request: Request) {
           }),
         ]);
 
-        if (indexedResponse.ok) {
-          const rows: any[] = await indexedResponse.json();
+        if (indexedResult.status === "fulfilled" && indexedResult.value.ok) {
+          const rows: any[] = await indexedResult.value.json();
           const indexedTrades = rows
             .map((row) => {
               const timestamp = toTimestamp(row.event_timestamp);
@@ -581,7 +581,15 @@ export async function GET(request: Request) {
 
             const indexedCandles = [...candleMap.values()].sort((a, b) => a.time - b.time);
             const recentTrades = indexedTrades.filter((trade) => trade.timestamp >= cutoff);
-            const priorRows: any[] = priorResponse.ok ? await priorResponse.json() : [];
+            let priorRows: any[] = [];
+            if (priorResult.status === "fulfilled" && priorResult.value.ok) {
+              try {
+                const parsedPrior = await priorResult.value.json();
+                if (Array.isArray(parsedPrior)) priorRows = parsedPrior;
+              } catch {
+                // A missing prior trade only affects 24-hour change, not chart candles.
+              }
+            }
             const prior = priorRows[0];
             const priorPriceStored = Number(prior?.price_usd);
             const priorTokenAmount = Number(prior?.token_amount);
