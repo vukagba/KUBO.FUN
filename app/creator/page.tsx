@@ -24,7 +24,7 @@ type Launch = {
   logoUrl?: string | null;
 };
 
-type Stats = { price: number; change: number | null; volume: number; trades: number; closes: number[] };
+type Stats = { price: number; change: number | null; volume: number; trades: number; closes: number[]; loaded: boolean; available: boolean };
 
 function sameAddress(left: string, right: string) {
   try { return BigInt(left) === BigInt(right); }
@@ -33,6 +33,17 @@ function sameAddress(left: string, right: string) {
 
 function short(value: string) {
   return value ? `${value.slice(0, 8)}…${value.slice(-6)}` : "—";
+}
+
+async function mapLimit<T>(items: T[], limit: number, task: (item: T) => Promise<void>) {
+  let index = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (index < items.length) {
+      const item = items[index++];
+      await task(item);
+    }
+  });
+  await Promise.all(workers);
 }
 
 function formatSupply(raw: string) {
@@ -53,19 +64,34 @@ export default function CreatorDashboardPage() {
   // Price, volume and a small chart for each of your tokens.
   useEffect(() => {
     let active = true;
-    void (async () => {
-      for (const launch of launches) {
-        const query = new URLSearchParams({ token: launch.token, quoteAsset: launch.quoteSymbol, interval: "900" });
-        const data = await fetch(`/api/kubo/pool?${query}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
-        if (!active) return;
-        if (data?.success) setStats((all) => ({ ...all, [launch.token]: { price: Number(data.currentPrice) || 0, change: data.priceChange24h ?? null, volume: Number(data.volume24h) || 0, trades: Number(data.tradeCount) || 0, closes: (data.candles ?? []).map((c: { close: number }) => c.close) } }));
-      }
-    })();
+    setStats({});
+    void mapLimit(launches, 3, async (launch) => {
+      const query = new URLSearchParams({ token: launch.token, quoteAsset: launch.quoteSymbol, interval: "900" });
+      const data = await fetch(`/api/kubo/pool?${query}`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(15_000),
+      }).then((r) => r.json()).catch(() => null);
+      if (!active) return;
+      const available = data?.success === true;
+      setStats((all) => ({
+        ...all,
+        [launch.token]: {
+          price: available ? Number(data.currentPrice) || 0 : 0,
+          change: available ? data.priceChange24h ?? null : null,
+          volume: available ? Number(data.volume24h) || 0 : 0,
+          trades: available ? Number(data.tradeCount) || 0 : 0,
+          closes: available ? (data.candles ?? []).map((c: { close: number }) => c.close) : [],
+          loaded: true,
+          available,
+        },
+      }));
+    });
     return () => { active = false; };
   }, [launches, refresh]);
 
-  const loaded = launches.map((l) => stats[l.token]).filter(Boolean);
+  const loaded = launches.map((l) => stats[l.token]).filter((item): item is Stats => Boolean(item?.loaded));
   const complete = loaded.length === launches.length;
+  const allAvailable = complete && loaded.every((item) => item.available);
   const usd = (value: number) => `$${value.toLocaleString("en-US", { maximumSignificantDigits: 4 })}`;
   const spark = (values: number[]) => {
     const low = Math.min(...values), span = Math.max(...values) - low;
@@ -132,7 +158,7 @@ export default function CreatorDashboardPage() {
         ) : (
           <div className="mt-7 space-y-6">
             <div className="grid gap-4 sm:grid-cols-3">
-              {[["Your tokens", String(launches.length)], ["24h volume", complete ? usd(loaded.reduce((n, x) => n + x.volume, 0)) : "Loading…"], ["24h trades", complete ? String(loaded.reduce((n, x) => n + x.trades, 0)) : "Loading…"]].map(([label, value]) => (
+              {[["Your tokens", String(launches.length)], ["24h volume", !complete ? "Loading…" : allAvailable ? usd(loaded.reduce((n, x) => n + x.volume, 0)) : "Partial"], ["24h trades", !complete ? "Loading…" : allAvailable ? String(loaded.reduce((n, x) => n + x.trades, 0)) : "Partial"]].map(([label, value]) => (
                 <TiltCard key={label} className="p-5"><p className="text-xs text-slate-400">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p></TiltCard>
               ))}
             </div>
