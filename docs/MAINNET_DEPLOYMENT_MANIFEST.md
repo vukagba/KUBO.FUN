@@ -1,4 +1,6 @@
-# Kubo Mainnet deployment manifest
+# KuboFun Mainnet deployment manifest
+
+> **Historical deployment note — 29 December 2026:** This document is a pre-deployment planning record, not the current production deployment record. KuboFun's Starknet Mainnet factory is already deployed and in use at `0x7a88c82355665b3c104bcf2b7bd323789a66a629a188ec59c3d74c5e80b73dd`. The public launch registry currently reports four indexed factory launches. Verify current class hashes, constructor values, start blocks and position IDs against the live chain before any redeployment or upgrade. The factory has undergone an independent audit; this document is not the audit report.
 
 Status: **not deployment authorization**. This manifest records the exact constructor order and pinned dependencies. The class-hash fields must be filled from the final release artifacts produced after the current source changes compile and pass tests. Never substitute hashes from an earlier build.
 
@@ -152,4 +154,4 @@ Deployment, declaration, Mainnet transactions, enabling launches, and any funds 
 6. Prepare monitoring, indexer configuration, incident response, and keep launch readiness disabled until approved.
 7. Obtain explicit approval for declarations, then separate explicit approval for factory deployment.
 
-No classes have been declared from this manifest, no Kubo factory or pool has been deployed, no Mainnet transaction has been submitted, and no funds have moved.
+At the time this historical manifest was written, no classes had been declared from this manifest, no Kubo factory or pool had been deployed, and no Mainnet transaction had been submitted. The factory has since been deployed and is in use; verify current chain state independently.
