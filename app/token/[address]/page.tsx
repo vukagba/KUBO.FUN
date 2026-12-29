@@ -1,4 +1,5 @@
-import TokenDetailsClient, { type OwnLaunch, type Token } from "./TokenDetailsClient";
+import TokenDetailsClient, { type InitialPoolStats, type OwnLaunch, type Token } from "./TokenDetailsClient";
+import { headers } from "next/headers";
 import { loadTokenRegistry, normalizeRegistryAddress } from "@/lib/kubo/token-registry";
 
 type RouteContext = { params: Promise<{ address: string }> };
@@ -10,6 +11,7 @@ export default async function TokenDetailsPage({ params }: RouteContext) {
 
   let initialToken: Token | null = null;
   let initialLaunch: OwnLaunch | null = null;
+  let initialPoolStats: InitialPoolStats | null = null;
 
   if (normalizedAddress) {
     try {
@@ -59,11 +61,50 @@ export default async function TokenDetailsPage({ params }: RouteContext) {
     }
   }
 
+  if (normalizedAddress && initialLaunch && initialToken) {
+    try {
+      const requestHeaders = await headers();
+      const host = (requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "kubofun.app").split(",")[0].trim();
+      const protocol = (requestHeaders.get("x-forwarded-proto") ?? "https").split(",")[0].trim();
+      const query = new URLSearchParams({
+        token: normalizedAddress,
+        quoteAsset: initialLaunch.quoteSymbol,
+        interval: "300",
+        summary: "1",
+        positionId: initialLaunch.positionId,
+      });
+      const response = await fetch(protocol + "://" + host + "/api/kubo/pool?" + query.toString(), {
+        cache: "no-store",
+      });
+      if (response.ok) {
+        const pool = await response.json();
+        if (pool?.success) {
+          const currentPrice = Number(pool.currentPrice);
+          const priceChange24h = pool.priceChange24h == null ? null : Number(pool.priceChange24h);
+          const volume24h = pool.volume24h == null ? null : Number(pool.volume24h);
+          const liquidityUsd = pool.liquidityUsd == null ? null : Number(pool.liquidityUsd);
+          initialPoolStats = {
+            priceChange24h: priceChange24h != null && Number.isFinite(priceChange24h) ? priceChange24h : null,
+            volume24h: volume24h != null && Number.isFinite(volume24h) && volume24h >= 0 ? volume24h : null,
+            tradeCount: Number.isFinite(Number(pool.tradeCount)) ? Number(pool.tradeCount) : 0,
+            liquidityUsd: liquidityUsd != null && Number.isFinite(liquidityUsd) && liquidityUsd >= 0 ? liquidityUsd : null,
+          };
+          if (Number.isFinite(currentPrice) && currentPrice > 0) {
+            initialToken = { ...initialToken, usd_price: currentPrice, liquidityUsd: initialPoolStats.liquidityUsd };
+          }
+        }
+      }
+    } catch {
+      // The client continues to load pool stats if server-side enrichment is unavailable.
+    }
+  }
+
   return (
     <TokenDetailsClient
       address={address}
       initialToken={initialToken}
       initialLaunch={initialLaunch}
+      initialPoolStats={initialPoolStats}
     />
   );
 }
