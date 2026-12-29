@@ -12,6 +12,17 @@ import Extras, { type Info } from "./Extras";
 type Data = { trades: Trade[]; balances: Record<string, string>; incomplete: boolean };
 
 const fmt = (v: number) => v.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+
+async function mapLimit<T>(items: T[], limit: number, task: (item: T) => Promise<void>) {
+  let index = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (index < items.length) {
+      const item = items[index++];
+      await task(item);
+    }
+  });
+  await Promise.all(workers);
+}
 const box = "rounded-2xl border border-white/10 bg-[#17263A] p-4";
 const button = "rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold";
 
@@ -110,7 +121,7 @@ export default function MyTradesPage() {
         next[token]?.quoteSymbol &&
         !(Number(next[token]?.usd) > 0),
       );
-      await Promise.all(launchTokens.map(async (token) => {
+      await mapLimit(launchTokens, 3, async (token) => {
         const tokenInfo = next[token];
         if (!tokenInfo?.quoteSymbol) return;
         try {
@@ -131,7 +142,7 @@ export default function MyTradesPage() {
         } catch {
           // Price data is optional; keep the trade history available.
         }
-      }));
+      });
 
       setInfo(next);
       setData({ trades, balances, incomplete });
