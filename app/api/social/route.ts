@@ -91,17 +91,28 @@ export async function POST(request: Request) {
       .insert({ token_address: token, author_user_id: user.id, body: text })
       .select("id").single();
     if (error) return NextResponse.json({ error: error.code === "23505" ? "That post already exists." : "Could not publish your thesis." }, { status: 400 });
-    const { data: walletIdentity } = await supabase.from("wallet_auth_identities")
-      .select("address")
-      .eq("user_id", user.id)
-      .eq("chain_id", "23448594291968334")
-      .maybeSingle();
     await supabase.from("kubofun_social_profiles").upsert({
       user_id: user.id,
-      display_name: walletIdentity?.address ? walletIdentity.address.slice(0, 8) + "…" + walletIdentity.address.slice(-6) : "Kubo trader",
+      display_name: "Kubo trader",
       updated_at: new Date().toISOString(),
     }, { onConflict: "user_id", ignoreDuplicates: true });
     return NextResponse.json({ success: true, id: data.id });
+  }
+
+  if (action === "profile") {
+    const username = cleanText(body.username, 24);
+    const displayName = cleanText(body.displayName, 40);
+    const bio = cleanText(body.bio, 280);
+    if (!/^[a-zA-Z0-9_]{3,24}$/.test(username)) return NextResponse.json({ error: "Username must be 3–24 characters using letters, numbers or underscores." }, { status: 400 });
+    const { error } = await supabase.from("kubofun_social_profiles").upsert({
+      user_id: user.id,
+      username,
+      display_name: displayName || username,
+      bio,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "user_id" });
+    if (error) return NextResponse.json({ error: error.code === "23505" ? "That username is already taken." : "Could not save your profile." }, { status: 400 });
+    return NextResponse.json({ success: true });
   }
 
   if (action === "like") {
