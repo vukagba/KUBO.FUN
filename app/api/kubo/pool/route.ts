@@ -191,11 +191,14 @@ export async function GET(request: Request) {
       throw new Error("KuboFun factory address is not configured.");
     }
 
-    const expectedExtensionAddress = requestedPositionId
-      ? null
-      : normalizeAddress(await getFactoryTwapExtension(factoryAddress));
+    // Always verify the factory's deployed extension, even when a caller
+    // supplies a position NFT ID. The ID narrows the lookup; it must not bypass
+    // verification that the pool belongs to the configured KuboFun factory.
+    const expectedExtensionAddress = normalizeAddress(
+      await getFactoryTwapExtension(factoryAddress),
+    );
 
-    if (expectedExtensionAddress && BigInt(expectedExtensionAddress) === 0n) {
+    if (BigInt(expectedExtensionAddress) === 0n) {
       throw new Error("KuboFun factory did not return a deployed TWAP extension.");
     }
 
