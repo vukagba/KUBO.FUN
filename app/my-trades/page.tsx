@@ -12,6 +12,17 @@ import Extras, { type Info } from "./Extras";
 type Data = { trades: Trade[]; balances: Record<string, string>; incomplete: boolean };
 
 const fmt = (v: number) => v.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+
+async function mapLimit<T>(items: T[], limit: number, task: (item: T) => Promise<void>) {
+  let index = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (index < items.length) {
+      const item = items[index++];
+      await task(item);
+    }
+  });
+  await Promise.all(workers);
+}
 const box = "rounded-2xl border border-white/10 bg-[#17263A] p-4";
 const button = "rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold";
 
@@ -51,8 +62,15 @@ export default function MyTradesPage() {
       const [list, launches] = await Promise.all(["/api/ekubo/tokens", "/api/launches"].map(get));
       const next: Record<string, Info> = {};
       for (const t of list.tokens ?? []) next[norm(t.address)] = { symbol: t.symbol, decimals: Number(t.decimals ?? 18), logo: t.logo_url, usd: Number(t.usd_price) || undefined };
-      for (const l of launches.launches ?? []) next[norm(l.token)] = { ...next[norm(l.token)], symbol: l.symbol, decimals: 18, logo: l.logoUrl ?? next[norm(l.token)]?.logo };
-      setInfo(next);
+      for (const l of launches.launches ?? []) next[norm(l.token)] = {
+        ...next[norm(l.token)],
+        symbol: l.symbol,
+        decimals: 18,
+        logo: l.logoUrl ?? next[norm(l.token)]?.logo,
+        quoteSymbol: l.quoteSymbol === "STRK" || l.quoteSymbol === "USDC" ? l.quoteSymbol : undefined,
+        usd: undefined,
+        isKuboLaunch: true,
+      };
 
       // 1. Find the wallet's transactions, 2. read them a few at a time.
       const base = `/api/my-trades?wallet=${address}`;
@@ -93,8 +111,41 @@ export default function MyTradesPage() {
         setData({ trades: current(), balances: {}, incomplete });
       }
       const trades = current();
-      const tokens = [...new Set(trades.map((t) => t.token))].slice(0, 20);
+      const tokens = [...new Set(trades.map((t) => norm(t.token)))].slice(0, 20);
       const { balances } = await get(`${base}&balances=${tokens.join(",")}`);
+
+      // Use the verified KuboFun factory pool for launch-token USD prices.
+      // Only tokens in this wallet's trade history are queried; missing market
+      // data remains unavailable instead of being estimated.
+      const launchTokens = tokens.filter((token) =>
+        next[token]?.isKuboLaunch &&
+        next[token]?.quoteSymbol,
+      );
+      await mapLimit(launchTokens, 3, async (token) => {
+        const tokenInfo = next[token];
+        if (!tokenInfo?.quoteSymbol) return;
+        try {
+          const params = new URLSearchParams({
+            token,
+            quoteAsset: tokenInfo.quoteSymbol,
+            summary: "1",
+          });
+          const response = await fetch(`/api/kubo/pool?${params.toString()}`, {
+            cache: "no-store",
+            signal: AbortSignal.timeout(15_000),
+          });
+          if (!response.ok) return;
+          const pool = await response.json();
+          const price = Number(pool?.currentPrice);
+          if (pool?.success === true && Number.isFinite(price) && price > 0) {
+            tokenInfo.usd = price;
+          }
+        } catch {
+          // Price data is optional; keep the trade history available.
+        }
+      });
+
+      setInfo(next);
       setData({ trades, balances, incomplete });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Your trades could not be loaded.");
@@ -104,7 +155,10 @@ export default function MyTradesPage() {
   }, [address]);
   useEffect(() => { void load(); }, [load]);
 
-  const meta = (token: string): Info => info[token] ?? { symbol: `${token.slice(0, 6)}…`, decimals: 18 };
+  const meta = (token: string): Info => {
+    try { return info[norm(token)] ?? info[token] ?? { symbol: `${token.slice(0, 6)}…`, decimals: 18 }; }
+    catch { return { symbol: `${token.slice(0, 6)}…`, decimals: 18 }; }
+  };
   const units = (raw: string, token: string) => Number(raw) / 10 ** meta(token).decimals;
   const since = days ? nowSeconds - days * 86_400 : 0;
   const shown = (data?.trades ?? []).filter((t) => (side === "ALL" || t.side === side) && t.time >= since && meta(t.token).symbol.toLowerCase().includes(search.toLowerCase()));

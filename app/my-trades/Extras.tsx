@@ -5,7 +5,7 @@ import Link from "next/link";
 import VerifiedBadge from "@/app/components/VerifiedBadge";
 import { norm, type Trade } from "@/lib/kubo/wallet-trades";
 
-export type Info = { symbol: string; decimals: number; logo?: string; usd?: number };
+export type Info = { symbol: string; decimals: number; logo?: string; usd?: number; quoteSymbol?: "STRK" | "USDC"; isKuboLaunch?: boolean };
 type Props = { trades: Trade[]; balances: Record<string, string>; info: Record<string, Info>; tab: "overview" | "holdings" | "history" };
 type Market = { price?: number; change?: number | null; latest: { side: string; quoteAmount: string; quoteSymbol?: string; timestamp: number; transactionHash: string }[] };
 

@@ -1,5 +1,5 @@
-// Public Starknet RPC nodes can return -32007 / HTTP 429 when reads arrive
-// in bursts. Keep read concurrency low per server instance and retry only
+// Public Starknet RPC nodes can return transient -32001 / -32007 / -32011 / HTTP 429
+// errors when reads arrive in bursts. Keep read concurrency low and retry only
 // idempotent read methods. Transaction submissions are always sent once.
 const READ_ONLY = /^starknet_(call|get|chainId|blockNumber|spec)/;
 const MAX_CONCURRENT_READS = 2;
@@ -41,7 +41,7 @@ function retryDelay(response: Response, attempt: number): number {
 }
 
 export const isBusyError = (text: string) =>
-  /-32007|too many requests|method requested busy|\b429\b/i.test(text);
+  /-32001|-32007|-32011|unable to complete request at this time|cu limit exceeded|request too fast per second|too many requests|method requested busy|\b429\b/i.test(text);
 
 export async function rpcFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   let method = "";

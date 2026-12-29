@@ -863,19 +863,35 @@ html[data-theme="light"] .kubofun-theme-page {
   color: #202938 !important;
 }
 
+html[data-theme="light"] .kubofun-theme-page [class*="bg-[#0B1220]"],
+html[data-theme="light"] .kubofun-theme-page [class*="bg-[#0B1525]"],
 html[data-theme="light"] .kubofun-theme-page [class*="bg-[#101A2A]"],
-html[data-theme="light"] .kubofun-theme-page [class*="bg-[#17263A]"],
+html[data-theme="light"] .kubofun-theme-page [class*="bg-[#111D30]"],
 html[data-theme="light"] .kubofun-theme-page [class*="bg-[#142238]"],
+html[data-theme="light"] .kubofun-theme-page [class*="bg-[#17263A]"],
+html[data-theme="light"] .kubofun-theme-page [class*="bg-[#182333]"],
+html[data-theme="light"] .kubofun-theme-page [class*="bg-[#202E40]"],
+html[data-theme="light"] .kubofun-theme-page [class*="bg-[#26364B]"],
 html[data-theme="light"] .kubofun-theme-page [class*="bg-white/5"] {
   background-color: #ffffff !important;
 }
 
 html[data-theme="light"] .kubofun-theme-page [class*="text-[#F4F0E6]"],
+html[data-theme="light"] .kubofun-theme-page [class*="text-[#F3F0E8]"],
+html[data-theme="light"] .kubofun-theme-page [class*="text-white"],
 html[data-theme="light"] .kubofun-theme-page [class*="text-slate-100"],
 html[data-theme="light"] .kubofun-theme-page [class*="text-slate-200"],
 html[data-theme="light"] .kubofun-theme-page [class*="text-slate-300"],
 html[data-theme="light"] .kubofun-theme-page [class*="text-slate-400"] {
   color: #465164 !important;
+}
+
+html[data-theme="light"] .kubofun-theme-page [class*="text-[#C7A45A]"],
+html[data-theme="light"] .kubofun-theme-page [class*="text-[#D6B66C]"],
+html[data-theme="light"] .kubofun-theme-page [class*="text-[#D8B66C]"],
+html[data-theme="light"] .kubofun-theme-page [class*="text-[#E5C77E]"],
+html[data-theme="light"] .kubofun-theme-page [class*="text-[#B58A3B]"] {
+  color: #785B21 !important;
 }
 
 html[data-theme="light"] .kubofun-theme-page [class*="border-white/"] {

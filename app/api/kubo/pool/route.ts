@@ -5,6 +5,8 @@ import { getFactoryTwapExtension } from "@/lib/kubo/pool-cache";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { KUBO_LAUNCH_CONFIG, KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
 
+export const maxDuration = 30;
+
 const CHAIN_ID = "23448594291968334";
 const Q128 = 2 ** 128;
 const STRK_DECIMALS = 18;
@@ -191,11 +193,14 @@ export async function GET(request: Request) {
       throw new Error("KuboFun factory address is not configured.");
     }
 
-    const expectedExtensionAddress = requestedPositionId
-      ? null
-      : normalizeAddress(await getFactoryTwapExtension(factoryAddress));
+    // Always verify the factory's deployed extension, even when a caller
+    // supplies a position NFT ID. The ID narrows the lookup; it must not bypass
+    // verification that the pool belongs to the configured KuboFun factory.
+    const expectedExtensionAddress = normalizeAddress(
+      await getFactoryTwapExtension(factoryAddress),
+    );
 
-    if (expectedExtensionAddress && BigInt(expectedExtensionAddress) === 0n) {
+    if (BigInt(expectedExtensionAddress) === 0n) {
       throw new Error("KuboFun factory did not return a deployed TWAP extension.");
     }
 
@@ -315,7 +320,7 @@ export async function GET(request: Request) {
       priorTradeUrl.searchParams.set("order", "event_timestamp.desc");
       priorTradeUrl.searchParams.set("limit", "1");
 
-      const [tradesResponse, priorTradeResponse] = await Promise.all([
+      const [tradesResult, priorResult] = await Promise.allSettled([
         fetch(tradesUrl.toString(), {
           headers: {
             apikey: supabaseKey,
@@ -334,15 +339,26 @@ export async function GET(request: Request) {
           signal: AbortSignal.timeout(8_000),
         }),
       ]);
+      if (tradesResult.status !== "fulfilled") {
+        throw new Error("KuboFun indexed trades request is temporarily unavailable.");
+      }
+      const tradesResponse = tradesResult.value;
       if (!tradesResponse.ok) {
         const detail = await tradesResponse.text().catch(() => "");
         throw new Error(`KuboFun indexed trades request failed (${tradesResponse.status})${detail ? `: ${detail.slice(0, 180)}` : ""}`);
       }
-      if (!priorTradeResponse.ok) {
-        throw new Error(`KuboFun 24h baseline request failed (${priorTradeResponse.status}).`);
-      }
 
-      const priorRows = await priorTradeResponse.json() as Array<{ price_usd: string | number | null; event_timestamp: string }>;
+      // A missing 24-hour baseline only makes price change unavailable; it
+      // must not hide the current verified pool price or recent trade volume.
+      let priorRows: Array<{ price_usd: string | number | null; event_timestamp: string }> = [];
+      if (priorResult.status === "fulfilled" && priorResult.value.ok) {
+        try {
+          const rows = await priorResult.value.json();
+          if (Array.isArray(rows)) priorRows = rows;
+        } catch {
+          // Keep current price and volume available without a 24-hour baseline.
+        }
+      }
       const priorPrice = Number(priorRows?.[0]?.price_usd);
 
       const indexedTrades = await tradesResponse.json() as Array<{
@@ -367,6 +383,7 @@ export async function GET(request: Request) {
       let sells24h = 0;
       let buyVolume24h = 0;
       let sellVolume24h = 0;
+      let usdVolumeCoverage = 0;
       const recentTrades = indexedTrades.slice(0, 5).map((trade) => ({
         side: String(trade.side ?? "").toUpperCase() === "BUY" ? "BUY" as const : "SELL" as const,
         tokenAmount: String(trade.token_amount ?? "0"),
@@ -378,14 +395,21 @@ export async function GET(request: Request) {
 
       for (const trade of indexedTrades) {
         const side = String(trade.side ?? "").toUpperCase();
-        const storedUsd = Number(trade.volume_usd);
-        const quoteAmount = Number(trade.quote_amount);
-        const storedQuotePrice = Number(trade.quote_usd_price);
-        const volumeUsd = Number.isFinite(storedUsd) && storedUsd >= 0
+        const storedUsd = trade.volume_usd == null ? NaN : Number(trade.volume_usd);
+        const quoteAmount = trade.quote_amount == null ? NaN : Number(trade.quote_amount);
+        const storedQuotePrice = trade.quote_usd_price == null ? NaN : Number(trade.quote_usd_price);
+        const hasUsdValue = Number.isFinite(storedUsd) && storedUsd >= 0;
+        const hasHistoricalQuoteValue =
+          Number.isFinite(quoteAmount) &&
+          quoteAmount >= 0 &&
+          Number.isFinite(storedQuotePrice) &&
+          storedQuotePrice > 0;
+        const volumeUsd = hasUsdValue
           ? storedUsd
-          : Number.isFinite(quoteAmount) && quoteAmount >= 0
-            ? quoteAmount * (Number.isFinite(storedQuotePrice) && storedQuotePrice > 0 ? storedQuotePrice : quoteUsdPrice)
+          : hasHistoricalQuoteValue
+            ? quoteAmount * storedQuotePrice
             : 0;
+        if (hasUsdValue || hasHistoricalQuoteValue) usdVolumeCoverage++;
         if (side === "BUY") {
           buys24h++;
           buyVolume24h += volumeUsd;
@@ -416,6 +440,8 @@ export async function GET(request: Request) {
             ? ((currentPrice / priorPrice) - 1) * 100
             : null,
         tradeCount,
+        usdVolumeCoverage,
+        usdVolumeMissing: Math.max(0, tradeCount - usdVolumeCoverage),
         buyVolume24h,
         sellVolume24h,
         buys24h,
@@ -428,7 +454,20 @@ export async function GET(request: Request) {
       });
     }
 
-    const end = Math.floor(Date.now() / 60) * 60;
+    const pricesUrl = `https://prod-api.ekubo.org/tokens/prices?chainId=${CHAIN_ID}`;
+    const marketPrices = await getJson(pricesUrl, "Ekubo token USD prices");
+    const indexedQuoteUsdPrice = getUsdPrice(marketPrices, quoteAddress);
+    if (!indexedQuoteUsdPrice) {
+      throw new Error(`${quoteSymbol}/USD price is unavailable from Ekubo market data.`);
+    }
+    const indexedCurrentPriceQuote =
+      sqrtRatio * sqrtRatio * 10 ** (tokenDecimals - quoteDecimals);
+    const indexedCurrentPrice = indexedCurrentPriceQuote * indexedQuoteUsdPrice;
+    if (!Number.isFinite(indexedCurrentPrice) || indexedCurrentPrice <= 0) {
+      throw new Error("Ekubo returned an invalid current token price.");
+    }
+
+    const end = Math.floor(Date.now() / 60_000) * 60;
 
     // Ekubo currently rejects 5-minute candles over a 24-hour range.
     // Its finest accepted interval for this range is 15 minutes.
@@ -437,6 +476,222 @@ export async function GET(request: Request) {
       Math.max(effectiveInterval * 96, 86_400) + effectiveInterval * 2;
     const start = end - historyRange;
 
+    // Prefer KuboFun's own verified on-chain trade index for chart candles.
+    // Ekubo's public OHLC endpoint is pair-level and can be unavailable or
+    // include activity outside the factory pool.
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey =
+      process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.SUPABASE_SECRET_KEY;
+
+    if (supabaseUrl && supabaseKey) {
+      try {
+        const indexedStart = end - Math.max(historyRange, 96 * 3_600);
+        const indexedTradesUrl = new URL("/rest/v1/kubo_pool_trades", supabaseUrl);
+        indexedTradesUrl.searchParams.set(
+          "select",
+          "side,price_usd,volume_usd,event_timestamp,token_amount,quote_amount,quote_usd_price,transaction_hash,trader_address",
+        );
+        indexedTradesUrl.searchParams.set("token_address", `eq.${tokenAddress}`);
+        indexedTradesUrl.searchParams.set("quote_asset", `eq.${quoteAddress}`);
+        indexedTradesUrl.searchParams.set(
+          "event_timestamp",
+          `gte.${new Date(indexedStart * 1000).toISOString()}`,
+        );
+        indexedTradesUrl.searchParams.set("order", "event_timestamp.desc");
+        indexedTradesUrl.searchParams.set("limit", "10000");
+
+        const cutoff = end - 86_400;
+        const priorTradeUrl = new URL("/rest/v1/kubo_pool_trades", supabaseUrl);
+        priorTradeUrl.searchParams.set(
+          "select",
+          "price_usd,token_amount,quote_amount,quote_usd_price",
+        );
+        priorTradeUrl.searchParams.set("token_address", `eq.${tokenAddress}`);
+        priorTradeUrl.searchParams.set("quote_asset", `eq.${quoteAddress}`);
+        priorTradeUrl.searchParams.set(
+          "event_timestamp",
+          `lt.${new Date(cutoff * 1000).toISOString()}`,
+        );
+        priorTradeUrl.searchParams.set("order", "event_timestamp.desc");
+        priorTradeUrl.searchParams.set("limit", "1");
+
+        const headers = {
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+          Accept: "application/json",
+        };
+        const [indexedResult, priorResult] = await Promise.allSettled([
+          fetch(indexedTradesUrl.toString(), {
+            headers,
+            cache: "no-store",
+            signal: AbortSignal.timeout(12_000),
+          }),
+          fetch(priorTradeUrl.toString(), {
+            headers,
+            cache: "no-store",
+            signal: AbortSignal.timeout(8_000),
+          }),
+        ]);
+
+        if (indexedResult.status === "fulfilled" && indexedResult.value.ok) {
+          const rows: any[] = await indexedResult.value.json();
+          const indexedTrades = rows
+            .map((row) => {
+              const timestamp = toTimestamp(row.event_timestamp);
+              const tokenAmount = Number(row.token_amount);
+              const quoteAmount = Number(row.quote_amount);
+              const storedQuotePrice = Number(row.quote_usd_price);
+              const tradeQuoteUsd = Number.isFinite(storedQuotePrice) && storedQuotePrice > 0
+                ? storedQuotePrice
+                : 0;
+              const storedPrice = Number(row.price_usd);
+              const price = Number.isFinite(storedPrice) && storedPrice > 0
+                ? storedPrice
+                : tokenAmount > 0 && quoteAmount > 0
+                  ? (quoteAmount / tokenAmount) * tradeQuoteUsd
+                  : 0;
+              const storedVolume = Number(row.volume_usd);
+              const volume = Number.isFinite(storedVolume) && storedVolume > 0
+                ? storedVolume
+                : Number.isFinite(quoteAmount) && quoteAmount >= 0
+                  ? quoteAmount * tradeQuoteUsd
+                  : 0;
+              return {
+                side: String(row.side ?? "").toUpperCase(),
+                tokenAmount: String(row.token_amount ?? "0"),
+                quoteAmount: String(row.quote_amount ?? "0"),
+                timestamp,
+                price,
+                volume,
+                transactionHash: String(row.transaction_hash ?? ""),
+                trader: row.trader_address ? String(row.trader_address) : null,
+              };
+            })
+            .filter((trade) =>
+              trade.timestamp >= indexedStart &&
+              trade.timestamp <= end &&
+              (trade.side === "BUY" || trade.side === "SELL") &&
+              Number.isFinite(trade.price) &&
+              trade.price > 0 &&
+              Number.isFinite(trade.volume) &&
+              trade.volume >= 0,
+            )
+            .sort((a, b) => a.timestamp - b.timestamp);
+
+          if (indexedTrades.length > 0) {
+            const candleMap = new Map<number, (typeof candles)[number]>();
+            for (const trade of indexedTrades) {
+              const bucketTime = Math.floor(trade.timestamp / effectiveInterval) * effectiveInterval;
+              const isBuy = trade.side === "BUY";
+              const existing = candleMap.get(bucketTime);
+              if (existing) {
+                existing.high = Math.max(existing.high, trade.price);
+                existing.low = Math.min(existing.low, trade.price);
+                existing.close = trade.price;
+                existing.volume += trade.volume;
+                existing.trades += 1;
+                if (isBuy) {
+                  existing.buys += 1;
+                  existing.buyVolume += trade.volume;
+                } else if (trade.side === "SELL") {
+                  existing.sells += 1;
+                  existing.sellVolume += trade.volume;
+                }
+              } else {
+                candleMap.set(bucketTime, {
+                  time: bucketTime,
+                  open: trade.price,
+                  high: trade.price,
+                  low: trade.price,
+                  close: trade.price,
+                  volume: trade.volume,
+                  trades: 1,
+                  buyVolume: isBuy ? trade.volume : 0,
+                  sellVolume: trade.side === "SELL" ? trade.volume : 0,
+                  buys: isBuy ? 1 : 0,
+                  sells: trade.side === "SELL" ? 1 : 0,
+                });
+              }
+            }
+
+            const indexedCandles = [...candleMap.values()].sort((a, b) => a.time - b.time);
+            const recentTrades = indexedTrades.filter((trade) => trade.timestamp >= cutoff);
+            let priorRows: any[] = [];
+            if (priorResult.status === "fulfilled" && priorResult.value.ok) {
+              try {
+                const parsedPrior = await priorResult.value.json();
+                if (Array.isArray(parsedPrior)) priorRows = parsedPrior;
+              } catch {
+                // A missing prior trade only affects 24-hour change, not chart candles.
+              }
+            }
+            const prior = priorRows[0];
+            const priorPriceStored = Number(prior?.price_usd);
+            const priorTokenAmount = Number(prior?.token_amount);
+            const priorQuoteAmount = Number(prior?.quote_amount);
+            const priorQuoteUsdPrice = Number(prior?.quote_usd_price);
+            const priorPrice = Number.isFinite(priorPriceStored) && priorPriceStored > 0
+              ? priorPriceStored
+              : priorTokenAmount > 0 && priorQuoteAmount > 0
+                ? (priorQuoteAmount / priorTokenAmount) *
+                  (Number.isFinite(priorQuoteUsdPrice) && priorQuoteUsdPrice > 0 ? priorQuoteUsdPrice : 0)
+                : 0;
+            const buys = recentTrades.filter((trade) => trade.side === "BUY");
+            const sells = recentTrades.filter((trade) => trade.side === "SELL");
+            const buyVolume24h = buys.reduce((sum, trade) => sum + trade.volume, 0);
+            const sellVolume24h = sells.reduce((sum, trade) => sum + trade.volume, 0);
+
+            return Response.json({
+              success: true,
+              source: "KuboFun verified on-chain trade index",
+              network: "Starknet Mainnet",
+              token: tokenAddress,
+              quoteAsset: quoteSymbol,
+              poolId: null,
+              positionId: pool.id ?? null,
+              twapExtension: extensionAddress,
+              currentPrice: indexedCurrentPrice,
+              currentPriceQuote: indexedCurrentPriceQuote,
+              quoteUsdPrice: indexedQuoteUsdPrice,
+              priceCurrency: "USD",
+              liquidityUsd: null,
+              volume24h: buyVolume24h + sellVolume24h,
+              priceChange24h:
+                recentTrades.length > 0 && priorPrice > 0
+                  ? ((indexedCurrentPrice / priorPrice) - 1) * 100
+                  : null,
+              tradeCount: recentTrades.length,
+              buyVolume24h,
+              sellVolume24h,
+              buys24h: buys.length,
+              sells24h: sells.length,
+              trades: recentTrades
+                .slice()
+                .sort((a, b) => b.timestamp - a.timestamp)
+                .slice(0, 100)
+                .map((trade) => ({
+                  side: trade.side,
+                  tokenAmount: trade.tokenAmount,
+                  quoteAmount: trade.quoteAmount,
+                  timestamp: trade.timestamp,
+                  transactionHash: trade.transactionHash,
+                  trader: trade.trader,
+                })),
+              candles: indexedCandles,
+              chartInterval: effectiveInterval,
+              historyError: null,
+              historySource: "KuboFun verified on-chain trade index",
+            }, {
+              headers: { "Cache-Control": "no-store" },
+            });
+          }
+        }
+      } catch {
+        // The external Ekubo history fallback below remains available.
+      }
+    }
+
     const ohlcUrl = new URL(
       `https://prod-api.ekubo.org/price/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/ohlc`,
     );
@@ -444,7 +699,6 @@ export async function GET(request: Request) {
     ohlcUrl.searchParams.set("start", String(start));
     ohlcUrl.searchParams.set("end", String(end));
 
-    const pricesUrl = `https://prod-api.ekubo.org/tokens/prices?chainId=${CHAIN_ID}`;
     const eventsUrl = `https://prod-api.ekubo.org/tokens/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/events`;
     const olderUrl = new URL(ohlcUrl.toString());
     olderUrl.searchParams.set("interval", "3600");
@@ -453,7 +707,7 @@ export async function GET(request: Request) {
 
     // Independent market-data requests run together instead of serially.
     const [pricesResult, historyResult, eventsResult, olderResult] = await Promise.allSettled([
-      getJson(pricesUrl, "Ekubo token USD prices"),
+      Promise.resolve(marketPrices),
       getOptionalJson(ohlcUrl.toString(), "Ekubo pair OHLC history"),
       getOptionalJson(eventsUrl, "Ekubo KuboFun pool swap events"),
       getOptionalJson(olderUrl.toString(), "Ekubo earlier price history"),

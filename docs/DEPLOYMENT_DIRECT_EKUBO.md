@@ -1,6 +1,6 @@
 # KuboFun direct-Ekubo deployment configuration
 
-> **Current status — 29 December 2026:** This is a historical deployment checklist, not the live deployment state. KuboFun's factory is already deployed and in use on Starknet Mainnet at `0x7a88c82355665b3c104bcf2b7bd323789a66a629a188ec59c3d74c5e80b73dd`. Do not use this checklist to redeploy or change production configuration. Verify the live factory, start block and contract class hashes against the current production environment and Starknet before any future maintenance. The factory has undergone an audit; this document is not the audit report.
+> **Current status — 29 December 2026:** This is a historical deployment checklist, not the live deployment state. KuboFun's factory is already deployed and in use on Starknet Mainnet at `0x07a88c82355665b3c104bcf2b7bd323789a66a629a188ec59c3d74c5e80b73dd`. Do not use this checklist to redeploy or change production configuration. Verify the live factory, start block and contract class hashes against the current production environment and Starknet before any future maintenance. The factory has undergone an audit; this document is not the audit report.
 
 This is a Mainnet-only historical deployment checklist, not authorization to deploy. The factory is already deployed and launches are enabled in production. For any future redeployment or upgrade, require reproducible builds, automated tests, simulations, independent review of the exact source and explicit project-owner approval.
 

@@ -1,14 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { estimateTokens, firstBuyCalls, parseAmount, predictToken } from "@/lib/kubo/first-buy";
 import TiltCard from "@/app/creator/TiltCard";
 import { friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import { CallData, byteArray, uint256, walletV6, type TypedData } from "starknet";
 import type { Call } from "@starknet-io/types-js";
 import { useWallet } from "./WalletProvider";
-import { RpcProvider, hash as chainHash } from "starknet";
-import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { isKuboQuoteAssetEnabled } from "@/lib/kubo/launch-config";
@@ -23,31 +20,6 @@ const LAUNCH_FEE = 50n * 10n ** 18n;
 const FIXED_SUPPLY = "1,000,000,000";
 const MAX_IMAGE_SIZE = 8 * 1024 * 1024;
 const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp"];
-
-function rpcFelt(value: unknown, label: string): string {
-  let current = value;
-  for (let depth = 0; depth < 5; depth++) {
-    if (typeof current === "bigint" || typeof current === "string" || typeof current === "number") {
-      const text = String(current).trim();
-      if (/^(0x[0-9a-f]+|[0-9]+)$/i.test(text)) return text;
-      break;
-    }
-    if (Array.isArray(current)) {
-      if (current.length === 0) break;
-      current = current[0];
-      continue;
-    }
-    if (current && typeof current === "object") {
-      const record = current as Record<string, unknown>;
-      const next = record.value ?? record.result ?? record.data ?? record.res ?? record.felt;
-      if (next === undefined) break;
-      current = next;
-      continue;
-    }
-    break;
-  }
-  throw new Error(`Could not read the ${label} from the Starknet RPC response.`);
-}
 
 type ImageFile = {
   file: File;
@@ -126,7 +98,6 @@ export default function CreateToken() {
   const [recoveryTokenAddress, setRecoveryTokenAddress] = useState("");
   const [recoveryTransactionHash, setRecoveryTransactionHash] = useState("");
   const [logo, setLogo] = useState<ImageFile | null>(null);
-  const [firstBuy, setFirstBuy] = useState("");
   const [imageError, setImageError] = useState("");
   const previewUrls = useRef<string[]>([]);
 
@@ -246,17 +217,6 @@ export default function CreateToken() {
     );
   }
 
-  function firstBuyNote() {
-    try {
-      const spend = parseAmount(firstBuy, quoteAsset === "STRK" ? 18 : 6);
-      if (spend === 0n) return "You buy in the same transaction as the launch, before anyone else.";
-      const tokens = Number(estimateTokens(spend, quoteAsset) / 10n ** 18n);
-      return `About ${tokens.toLocaleString("en-US")} tokens (${(tokens / 10_000_000).toFixed(2)}% of supply). Paid on top of the 50 STRK fee.`;
-    } catch (error) {
-      return error instanceof Error ? error.message : "Check the amount.";
-    }
-  }
-
   async function launchToken() {
     setError("");
     setTxHash("");
@@ -311,7 +271,6 @@ export default function CreateToken() {
         uint256.bnToUint256(LAUNCH_FEE),
       ]);
       const salt = createLaunchSalt();
-      const spend = parseAmount(firstBuy, quoteAsset === "STRK" ? 18 : 6);
       const launchCalldata = CallData.compile([
         byteArray.byteArrayFromString(name.trim()),
         byteArray.byteArrayFromString(symbol.trim()),
@@ -331,35 +290,6 @@ export default function CreateToken() {
           calldata: launchCalldata,
         },
       ];
-
-      if (spend > 0n) {
-        if (!account) throw new Error("Connect your wallet again, then retry.");
-        const provider = new RpcProvider({ nodeUrl: NETWORK_CONFIG.rpcUrl, baseFetch: rpcFetch });
-        const [classHash, custody, extension] = await Promise.all([
-          provider.getStorageAt(FACTORY, chainHash.getSelectorFromName("token_class_hash")),
-          provider.getStorageAt(FACTORY, chainHash.getSelectorFromName("position_custody")),
-          provider.callContract({ contractAddress: FACTORY, entrypoint: "get_twap_extension" }),
-        ]);
-        const token = predictToken({
-          factory: FACTORY,
-          classHash: rpcFelt(classHash, "factory token class hash"),
-          custody: rpcFelt(custody, "factory position custody"),
-          name: name.trim(),
-          symbol: symbol.trim(),
-          salt,
-          quoteAddress,
-        });
-        // Accept at most 2% less than the estimate, otherwise nothing happens.
-        const minimum = (estimateTokens(spend, quoteAsset) * 98n) / 100n;
-        calls.push(...firstBuyCalls({
-          token,
-          quoteAddress,
-          extension: rpcFelt(extension, "TWAP extension address"),
-          spend,
-          minimum,
-          recipient: account.address,
-        }));
-      }
 
       const hash = await submitWalletTransaction(wallet, calls);
       setTxHash(hash);
@@ -729,11 +659,6 @@ export default function CreateToken() {
 
                   <p className="text-sm text-slate-300">Trading fee 1%: you get 40%, KuboFun 40%, Ekubo 20%.</p>
 
-                  <label className={labelClass}>
-                    Your first buy (optional)
-                    <input className={inputClass} inputMode="decimal" placeholder={`Amount in ${quoteAsset}, e.g. 100`} value={firstBuy} onChange={(event) => setFirstBuy(event.target.value)} />
-                    <span className="mt-1 block text-xs text-slate-400">{firstBuyNote()}</span>
-                  </label>
                 </section>
 
                 <section className="space-y-4">

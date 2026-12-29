@@ -296,7 +296,7 @@ export default function PortfolioTreasuryPage() {
   const totalStrkBalance = Object.values(coreBalances).reduce((total, balance) => total + (balance.strk ?? 0n), 0n);
 
   return (
-    <div className="portfolio-treasury min-h-screen bg-[#0B1220] text-[#F4F0E6]">
+    <div className="portfolio-treasury kubofun-theme-page min-h-screen bg-[#0B1220] text-[#F4F0E6]">
       <div className="flex min-h-screen">
         <aside className="hidden w-64 shrink-0 flex-col border-r border-white/[0.08] bg-[#101A2A]/70 p-5 lg:sticky lg:top-[68px] lg:h-[calc(100vh-68px)] lg:overflow-y-auto lg:flex">
           <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">Workspace</p>
