@@ -44,7 +44,7 @@ const tabs = [["trending", "Trending"], ["all", "All markets"], ["new", "New lau
 type View = (typeof tabs)[number][0];
 type LayoutMode = "showcase" | "cards" | "list";
 const layoutOptions: Array<[LayoutMode, string]> = [["showcase", "Showcase"], ["cards", "Cards"], ["list", "List"]];
-const sortOptions = [["trending", "Trending"], ["volume", "Volume"], ["newest", "Newest"], ["mc", "MC"]] as const;
+const sortOptions = [["trending", "Trending"], ["volume", "Volume"], ["gainers", "Gainers"], ["losers", "Losers"], ["liquidity", "Liquidity"], ["trades", "Trades"], ["newest", "Newest"], ["mc", "Market cap"]] as const;
 
 async function mapWithConcurrency<T>(
   items: T[],
@@ -292,6 +292,14 @@ export default function ExploreMarkets({
         return newest(b) - newest(a);
       }
       if (sort === "volume") return b.volume24hUsd - a.volume24hUsd;
+      if (sort === "liquidity") return (b.liquidityUsd ?? 0) - (a.liquidityUsd ?? 0);
+      if (sort === "trades") return b.trades24h - a.trades24h;
+      if (sort === "gainers" || sort === "losers") {
+        if (a.change24h == null && b.change24h == null) return 0;
+        if (a.change24h == null) return 1;
+        if (b.change24h == null) return -1;
+        return sort === "gainers" ? b.change24h - a.change24h : a.change24h - b.change24h;
+      }
       if (sort === "mc") return (b.market_cap_usd || 0) - (a.market_cap_usd || 0);
       const score = (token: MarketToken) => (token.trendScore ?? 0) * 1000 + Math.log1p(token.volume24hUsd) * 3 + Math.log1p(token.buys24h) * 2 + Math.log1p(token.trades24h) * 0.75;
       return score(b) - score(a) || b.volume24hUsd - a.volume24hUsd || b.buys24h - a.buys24h || Date.parse(b.created_at || "") - Date.parse(a.created_at || "");
@@ -325,9 +333,9 @@ export default function ExploreMarkets({
           <Link href="/markets/sources/launchy" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">Launchy</Link>
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-white/10 bg-[#202E40] p-4">
-            <p className="text-xs font-medium text-slate-400">Indexed tokens</p>
+            <p className="text-xs font-medium text-slate-400">Indexed ecosystem tokens</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{tokens.length.toLocaleString()}</p>
           </div>
           <div className="rounded-2xl border border-white/10 bg-[#202E40] p-4">
@@ -337,6 +345,11 @@ export default function ExploreMarkets({
           <div className="rounded-2xl border border-white/10 bg-[#202E40] p-4">
             <p className="text-xs font-medium text-slate-400">Active data feeds</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{sourceCount}</p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-[#202E40] p-4">
+            <p className="text-xs font-medium text-slate-400">Current results</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{filtered.length.toLocaleString()}</p>
+            <p className="mt-1 text-[11px] text-slate-500">After the selected view and search</p>
           </div>
         </div>
 
