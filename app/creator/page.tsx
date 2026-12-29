@@ -66,21 +66,38 @@ export default function CreatorDashboardPage() {
     let active = true;
     setStats({});
     void mapLimit(launches, 3, async (launch) => {
-      const query = new URLSearchParams({ token: launch.token, quoteAsset: launch.quoteSymbol, interval: "900" });
-      const data = await fetch(`/api/kubo/pool?${query}`, {
-        cache: "no-store",
-        signal: AbortSignal.timeout(15_000),
-      }).then((r) => r.json()).catch(() => null);
+      const common = {
+        token: launch.token,
+        quoteAsset: launch.quoteSymbol,
+        positionId: launch.positionId,
+      };
+      const summaryQuery = new URLSearchParams({ ...common, summary: "1" });
+      const historyQuery = new URLSearchParams({ ...common, interval: "900" });
+      const [summary, history] = await Promise.all([
+        fetch(`/api/kubo/pool?${summaryQuery}`, {
+          cache: "no-store",
+          signal: AbortSignal.timeout(15_000),
+        }).then((r) => r.json()).catch(() => null),
+        fetch(`/api/kubo/pool?${historyQuery}`, {
+          cache: "no-store",
+          signal: AbortSignal.timeout(15_000),
+        }).then((r) => r.json()).catch(() => null),
+      ]);
       if (!active) return;
-      const available = data?.success === true;
+      const available = summary?.success === true;
+      const historyAvailable = history?.success === true;
+      const summaryPrice = Number(summary?.currentPrice);
+      const historyPrice = Number(history?.currentPrice);
       setStats((all) => ({
         ...all,
         [launch.token]: {
-          price: available ? Number(data.currentPrice) || 0 : 0,
-          change: available ? data.priceChange24h ?? null : null,
-          volume: available ? Number(data.volume24h) || 0 : 0,
-          trades: available ? Number(data.tradeCount) || 0 : 0,
-          closes: available ? (data.candles ?? []).map((c: { close: number }) => c.close) : [],
+          price: Number.isFinite(summaryPrice) && summaryPrice > 0
+            ? summaryPrice
+            : Number.isFinite(historyPrice) && historyPrice > 0 ? historyPrice : 0,
+          change: available ? summary.priceChange24h ?? null : null,
+          volume: available ? Number(summary.volume24h) || 0 : 0,
+          trades: available ? Number(summary.tradeCount) || 0 : 0,
+          closes: historyAvailable ? (history.candles ?? []).map((c: { close: number }) => c.close) : [],
           loaded: true,
           available,
         },
