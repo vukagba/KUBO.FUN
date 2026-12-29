@@ -116,6 +116,7 @@ export default function TokenSocialFeed({ tokenAddress, tokenSymbol }: { tokenAd
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#D6B66C]">KuboFun Social</p>
           <h2 className="mt-1 text-lg font-bold text-[#F4F0E6]">{tokenSymbol} community</h2>
         </div>
+        <a href="/community" className="rounded-lg border border-[#D6B66C]/35 px-3 py-2 text-xs font-semibold text-[#D6B66C] hover:bg-[#D6B66C]/10">Discover traders ↗</a>
         <div className="flex rounded-xl border border-white/10 bg-[#0B1422] p-1">
           {(["everyone", "following"] as const).map((item) => (
             <button key={item} type="button" onClick={() => setFeed(item)} className={`rounded-lg px-3 py-2 text-xs font-semibold capitalize ${feed === item ? "bg-[#D6B66C] text-[#101A2A]" : "text-slate-400 hover:text-white"}`}>{item === "everyone" ? "Everyone" : "Following"}</button>
