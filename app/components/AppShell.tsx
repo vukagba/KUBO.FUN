@@ -125,6 +125,10 @@ function GlobalSidebar() {
           </svg>
         </SidebarLink>
 
+        <SidebarLink href="/community" label="Social Trading" active={activeLink("/community") || activeLink("/trader")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M15 15a5 5 0 0 1 6 4"/></svg>
+        </SidebarLink>
+
       </nav>
 
       <nav aria-label="Tools" className="mt-7 flex w-full flex-col gap-1.5">
