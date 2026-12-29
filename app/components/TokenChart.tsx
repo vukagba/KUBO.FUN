@@ -93,7 +93,7 @@ export default function TokenChart({
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<any>(null);
-  const markersRef = useRef<ReturnType<typeof createSeriesMarkers> | null>(null);
+  const markersRef = useRef<any>(null);
   const volumeSeriesRef = useRef<any>(null);
 
   const isKuboPool = Boolean(quoteAsset);
