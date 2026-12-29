@@ -13,6 +13,7 @@ import Link from "next/link";
 import TokenChart from "@/app/components/TokenChart";
 import BubbleMap from "@/app/components/BubbleMap";
 import ExternalTokenTrade from "@/app/components/ExternalTokenTrade";
+import TokenSocialFeed from "@/app/components/TokenSocialFeed";
 
 type Token = {
   name: string;
@@ -727,6 +728,7 @@ function TokenDetailsContent() {
                   tokenAddress={address}
                   quoteAsset={ownLaunch?.quoteSymbol ?? null}
                 />
+                <TokenSocialFeed tokenAddress={address} tokenSymbol={token.symbol} />
                 {ownLaunch && (
                   <CreatorFeeSettings
                     creator={ownLaunch.creator}
