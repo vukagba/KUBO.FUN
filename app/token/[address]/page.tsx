@@ -24,12 +24,9 @@ export default async function TokenDetailsPage({ params }: RouteContext) {
         const rawSupply = registryToken.provenance.token_supply_raw;
         let totalSupply: number | null = null;
 
-        if (rawSupply != null && decimals != null && Number.isFinite(decimals) && decimals >= 0) {
-          try {
-            totalSupply = Number(BigInt(String(rawSupply))) / Math.pow(10, decimals);
-          } catch {
-            totalSupply = null;
-          }
+        const rawSupplyNumber = Number(rawSupply);
+        if (rawSupply != null && Number.isFinite(rawSupplyNumber) && decimals != null && Number.isFinite(decimals) && decimals >= 0) {
+          totalSupply = rawSupplyNumber / Math.pow(10, decimals);
         }
 
         initialToken = {

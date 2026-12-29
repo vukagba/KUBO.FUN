@@ -502,6 +502,14 @@ function TokenDetailsContent({
           ? factoryPrice
           : dexPrice ?? ekuboPrice ?? quotePrice;
 
+        const factorySupplyRaw = ownLaunchMatch
+          ? Number(ownLaunchMatch.tokenSupply ?? ownLaunchMatch.totalSupply)
+          : Number.NaN;
+        const factorySupply =
+          Number.isFinite(factorySupplyRaw)
+            ? factorySupplyRaw / Math.pow(10, decimals ?? 18)
+            : null;
+
         const liquidityTokenAmount =
           liquidityToken?.liquidityToken != null &&
           Number.isFinite(Number(liquidityToken.liquidityToken))
@@ -555,7 +563,9 @@ function TokenDetailsContent({
           total_supply:
             ekuboToken?.total_supply ??
             starkscanSupply ??
-            (ownLaunchMatch ? Number(BigInt(ownLaunchMatch.tokenSupply ?? ownLaunchMatch.totalSupply)) / Math.pow(10, decimals ?? 18) : null),
+            factorySupply ??
+            initialToken?.total_supply ??
+            null,
 
           usd_price: usdPrice,
 
