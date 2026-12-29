@@ -51,8 +51,14 @@ export default function MyTradesPage() {
       const [list, launches] = await Promise.all(["/api/ekubo/tokens", "/api/launches"].map(get));
       const next: Record<string, Info> = {};
       for (const t of list.tokens ?? []) next[norm(t.address)] = { symbol: t.symbol, decimals: Number(t.decimals ?? 18), logo: t.logo_url, usd: Number(t.usd_price) || undefined };
-      for (const l of launches.launches ?? []) next[norm(l.token)] = { ...next[norm(l.token)], symbol: l.symbol, decimals: 18, logo: l.logoUrl ?? next[norm(l.token)]?.logo };
-      setInfo(next);
+      for (const l of launches.launches ?? []) next[norm(l.token)] = {
+        ...next[norm(l.token)],
+        symbol: l.symbol,
+        decimals: 18,
+        logo: l.logoUrl ?? next[norm(l.token)]?.logo,
+        quoteSymbol: l.quoteSymbol === "STRK" || l.quoteSymbol === "USDC" ? l.quoteSymbol : undefined,
+        isKuboLaunch: true,
+      };
 
       // 1. Find the wallet's transactions, 2. read them a few at a time.
       const base = `/api/my-trades?wallet=${address}`;
@@ -95,6 +101,37 @@ export default function MyTradesPage() {
       const trades = current();
       const tokens = [...new Set(trades.map((t) => t.token))].slice(0, 20);
       const { balances } = await get(`${base}&balances=${tokens.join(",")}`);
+
+      // Use the verified KuboFun factory pool for launch-token USD prices.
+      // Only tokens in this wallet's trade history are queried; missing market
+      // data remains unavailable instead of being estimated.
+      const launchTokens = tokens.filter((token) =>
+        next[token]?.isKuboLaunch &&
+        next[token]?.quoteSymbol &&
+        !(Number(next[token]?.usd) > 0),
+      );
+      await Promise.all(launchTokens.map(async (token) => {
+        try {
+          const params = new URLSearchParams({
+            token,
+            quoteAsset: next[token].quoteSymbol!,
+          });
+          const response = await fetch(`/api/kubo/pool?${params.toString()}`, {
+            cache: "no-store",
+            signal: AbortSignal.timeout(15_000),
+          });
+          if (!response.ok) return;
+          const pool = await response.json();
+          const price = Number(pool?.currentPrice);
+          if (pool?.success === true && Number.isFinite(price) && price > 0) {
+            next[token].usd = price;
+          }
+        } catch {
+          // Price data is optional; keep the trade history available.
+        }
+      }));
+
+      setInfo(next);
       setData({ trades, balances, incomplete });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Your trades could not be loaded.");
