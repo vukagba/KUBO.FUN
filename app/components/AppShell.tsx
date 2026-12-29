@@ -389,6 +389,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
             <div>
               <h2 className="text-xs font-extrabold uppercase tracking-[0.16em] text-[var(--foreground)]">Ecosystem</h2>
               <ul className="mt-4 space-y-3 text-sm text-[var(--muted)]">
+                <li><a href="https://github.com/vukagba/KUBO.FUN/tree/main/docs" target="_blank" rel="noreferrer" className="hover:text-[var(--accent)]">Developer docs ↗</a></li>
                 <li><a href="https://ekubo.org/swap?outputCurrency=0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4&amount=1&inputCurrency=0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d&chainId=0x534e5f4d41494e" target="_blank" rel="noreferrer" className="hover:text-[var(--accent)]">Trade on Ekubo ↗</a></li>
                 <li><a href="https://voyager.online/contract/0x02323Bf6Affe6B9B694A8A8bE7fd8994683101347F18c6C619E43197d7A49Ca4" target="_blank" rel="noreferrer" className="hover:text-[var(--accent)]">Voyager ↗</a></li>
                 <li><a href="https://starkscan.co/contract/0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4?tab=transfers" target="_blank" rel="noreferrer" className="hover:text-[var(--accent)]">Starkscan ↗</a></li>
