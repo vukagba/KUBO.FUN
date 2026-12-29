@@ -318,7 +318,7 @@ export async function GET(request: Request) {
       priorTradeUrl.searchParams.set("order", "event_timestamp.desc");
       priorTradeUrl.searchParams.set("limit", "1");
 
-      const [tradesResponse, priorTradeResponse] = await Promise.all([
+      const [tradesResult, priorResult] = await Promise.allSettled([
         fetch(tradesUrl.toString(), {
           headers: {
             apikey: supabaseKey,
@@ -337,15 +337,26 @@ export async function GET(request: Request) {
           signal: AbortSignal.timeout(8_000),
         }),
       ]);
+      if (tradesResult.status !== "fulfilled") {
+        throw new Error("KuboFun indexed trades request is temporarily unavailable.");
+      }
+      const tradesResponse = tradesResult.value;
       if (!tradesResponse.ok) {
         const detail = await tradesResponse.text().catch(() => "");
         throw new Error(`KuboFun indexed trades request failed (${tradesResponse.status})${detail ? `: ${detail.slice(0, 180)}` : ""}`);
       }
-      if (!priorTradeResponse.ok) {
-        throw new Error(`KuboFun 24h baseline request failed (${priorTradeResponse.status}).`);
-      }
 
-      const priorRows = await priorTradeResponse.json() as Array<{ price_usd: string | number | null; event_timestamp: string }>;
+      // A missing 24-hour baseline only makes price change unavailable; it
+      // must not hide the current verified pool price or recent trade volume.
+      let priorRows: Array<{ price_usd: string | number | null; event_timestamp: string }> = [];
+      if (priorResult.status === "fulfilled" && priorResult.value.ok) {
+        try {
+          const rows = await priorResult.value.json();
+          if (Array.isArray(rows)) priorRows = rows;
+        } catch {
+          // Keep current price and volume available without a 24-hour baseline.
+        }
+      }
       const priorPrice = Number(priorRows?.[0]?.price_usd);
 
       const indexedTrades = await tradesResponse.json() as Array<{
