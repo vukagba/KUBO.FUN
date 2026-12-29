@@ -38,6 +38,7 @@ type PoolStats = {
   volume24h: number;
   liquidityUsd: number | null;
   currentPrice: number | null;
+  priceChange24h: number | null;
   trades: RecentTrade[];
 };
 
@@ -110,6 +111,15 @@ function formatUsd(value: number | null | undefined) {
     currency: "USD",
     notation: value >= 10_000 ? "compact" : "standard",
     maximumFractionDigits: value >= 1 ? 2 : 6,
+  }).format(value);
+}
+
+function formatTokenPrice(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value) || value <= 0) return "—";
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumSignificantDigits: 6,
   }).format(value);
 }
 
@@ -233,6 +243,7 @@ export default function HomepageRedesign() {
               volume24h: Number.isFinite(Number(data.volume24h)) ? Math.max(0, Number(data.volume24h)) : 0,
               liquidityUsd: data.liquidityUsd == null ? null : Number(data.liquidityUsd),
               currentPrice: data.currentPrice == null ? null : Number(data.currentPrice),
+              priceChange24h: typeof data.priceChange24h === "number" && Number.isFinite(data.priceChange24h) ? data.priceChange24h : null,
               trades,
             }] as const;
           } catch {
@@ -463,6 +474,12 @@ export default function HomepageRedesign() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-[var(--foreground)] group-hover:text-[#B58A3B]">{market.name || market.symbol}<VerifiedBadge address={market.token} /></span>
                     <span className="mt-0.5 block truncate text-[11px] text-[var(--muted)]">{market.symbol} · {!market.stats ? "Stats updating" : market.stats.tradeCount === 0 ? "No trades today" : `${formatCount(market.stats.tradeCount)} ${market.stats.tradeCount === 1 ? "trade" : "trades"}`}</span>
+                    <span className="mt-1 flex items-center gap-2 text-[11px] font-semibold tabular-nums">
+                      <span className="text-[var(--foreground)]">{formatTokenPrice(market.stats?.currentPrice)}</span>
+                      <span className={market.stats?.priceChange24h == null ? "text-[var(--muted)]" : market.stats.priceChange24h < 0 ? "text-rose-500" : "text-emerald-500"}>
+                        {market.stats?.priceChange24h == null ? "24h —" : `${market.stats.priceChange24h > 0 ? "+" : ""}${market.stats.priceChange24h.toFixed(2)}%`}
+                      </span>
+                    </span>
                     <span className="mt-1 block text-[10px] font-medium text-[var(--muted)]">{market.stats && market.stats.tradeCount > 0 ? `24h volume ${formatUsd(market.stats.volume24h)}` : "Be the first to trade"}</span>
                   </span>
                   <span className="text-sm text-[#B58A3B]" aria-hidden="true">↗</span>

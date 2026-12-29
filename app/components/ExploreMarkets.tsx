@@ -75,10 +75,19 @@ function shortAddress(value: string) {
 
 function money(value: number | null | undefined) {
   if (value == null || !Number.isFinite(value) || value <= 0) return "—";
-  if (value >= 1_000_000_000) return `$${(value / 1_000_000_000).toFixed(2)}B`;
-  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
-  if (value >= 1_000) return `$${(value / 1_000).toFixed(2)}K`;
-  return `$${value.toFixed(2)}`;
+  if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(2)}B`;
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(2)}K`;
+  return `${value.toFixed(2)}`;
+}
+
+function tokenPrice(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value) || value <= 0) return "—";
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumSignificantDigits: 6,
+  }).format(value);
 }
 
 export default function ExploreMarkets({
@@ -395,19 +404,21 @@ export default function ExploreMarkets({
           <>
             {layoutMode === "list" ? (
               <div className="mt-4 overflow-hidden rounded-2xl border border-white/10 bg-[#202E40]">
-                <div className="hidden grid-cols-[minmax(0,2fr)_repeat(3,minmax(100px,1fr))_auto] gap-4 border-b border-white/10 bg-[#182333] px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:grid">
-                  <span>Token</span><span>Market cap</span><span>24h volume</span><span>24h trades</span><span></span>
+                <div className="hidden grid-cols-[minmax(0,2fr)_repeat(5,minmax(80px,1fr))_auto] gap-4 border-b border-white/10 bg-[#182333] px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:grid">
+                  <span>Token</span><span>Price</span><span>24h</span><span>Market cap</span><span>24h volume</span><span>24h trades</span><span></span>
                 </div>
                 {paginatedTokens.map((token, index) => {
                   const href = `/token/${encodeURIComponent(token.address)}`;
                   const pinned = isKubo(token.address);
                   const rank = (safeCurrentPage - 1) * TOKENS_PER_PAGE + index + 1;
                   return (
-                    <div key={token.address} className={`grid grid-cols-1 gap-3 border-b border-white/5 px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(100px,1fr))_auto] sm:items-center sm:gap-4 ${pinned ? "bg-[#26364B]" : "hover:bg-[#26364B]/60"}`}>
+                    <div key={token.address} className={`grid grid-cols-1 gap-3 border-b border-white/5 px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,2fr)_repeat(5,minmax(80px,1fr))_auto] sm:items-center sm:gap-4 ${pinned ? "bg-[#26364B]" : "hover:bg-[#26364B]/60"}`}>
                       <Link href={href} className="flex min-w-0 items-center gap-3">
                         {token.logo_url ? <img src={token.logo_url} alt={`${token.name} logo`} className="h-10 w-10 shrink-0 rounded-full border border-white/10 bg-[#182333] object-cover" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#182333] text-sm font-bold">{token.symbol.slice(0, 1)}</span>}
                         <span className="min-w-0"><span className="block truncate text-sm font-bold text-[#F3F0E8]">{token.name}<VerifiedBadge address={token.address} /> <span className="text-slate-400">{token.symbol}</span></span><span className="block truncate text-[11px] text-slate-500">{pinned ? "OFFICIAL · PINNED" : `#${rank}`} · {shortAddress(token.address)}</span></span>
                       </Link>
+                      <div className="flex items-center justify-between sm:block"><span className="text-[10px] text-slate-500 sm:hidden">Price</span><span className="text-sm font-semibold tabular-nums">{tokenPrice(token.usd_price)}</span></div>
+                      <div className="flex items-center justify-between sm:block"><span className="text-[10px] text-slate-500 sm:hidden">24h</span><span className="text-sm font-semibold tabular-nums"><Change value={token.change24h} /></span></div>
                       <div className="flex items-center justify-between sm:block"><span className="text-[10px] text-slate-500 sm:hidden">Market cap</span><span className="text-sm font-semibold tabular-nums">{money(token.market_cap_usd)}</span></div>
                       <div className="flex items-center justify-between sm:block"><span className="text-[10px] text-slate-500 sm:hidden">24h volume</span><span className="text-sm font-semibold tabular-nums">{money(token.volume24hUsd)}</span></div>
                       <div className="flex items-center justify-between sm:block"><span className="text-[10px] text-slate-500 sm:hidden">24h trades</span><span className="text-sm font-semibold tabular-nums">{token.trades24h.toLocaleString()}</span></div>
@@ -442,7 +453,8 @@ export default function ExploreMarkets({
                               <span className="block truncate text-2xl font-black text-white drop-shadow-lg">{token.name}<VerifiedBadge address={token.address} /></span>
                               <span className="mt-1 block text-sm font-semibold text-white/80">{token.symbol} · {shortAddress(token.address)}</span>
                             </Link>
-                            <div className="mt-5 grid grid-cols-3 gap-2 rounded-xl border border-white/15 bg-[#101A2A]/75 p-3 text-left backdrop-blur-sm">
+                            <div className="mt-5 grid grid-cols-2 xl:grid-cols-4 gap-2 rounded-xl border border-white/15 bg-[#101A2A]/75 p-3 text-left backdrop-blur-sm">
+                              <div><p className="text-[9px] font-semibold uppercase tracking-wider text-white/60">Price</p><p className="mt-1 truncate text-sm font-bold tabular-nums text-white">{tokenPrice(token.usd_price)}</p></div>
                               <div><p className="text-[9px] font-semibold uppercase tracking-wider text-white/60">Market cap</p><p className="mt-1 truncate text-sm font-bold tabular-nums text-white">{money(token.market_cap_usd)}</p></div>
                               <div><p className="text-[9px] font-semibold uppercase tracking-wider text-white/60">24h volume</p><p className="mt-1 truncate text-sm font-bold tabular-nums text-white">{money(token.volume24hUsd)}</p></div>
                               <div><p className="text-[9px] font-semibold uppercase tracking-wider text-white/60">24h trades</p><p className="mt-1 truncate text-sm font-bold tabular-nums text-white">{token.trades24h.toLocaleString()}</p></div>
@@ -465,7 +477,8 @@ export default function ExploreMarkets({
                             </Link>
                             <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-bold ${pinned ? "border-[#D6B66C]/50 bg-[#D6B66C]/15 text-[#E8CB82]" : "border-white/10 bg-[#182333] text-slate-400"}`}>{pinned ? "OFFICIAL · PINNED" : `#${rank}`}</span>
                           </div>
-                          <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl border border-white/5 bg-[#182333] p-3 text-left">
+                          <div className="mt-4 grid grid-cols-2 xl:grid-cols-4 gap-3 rounded-xl border border-white/5 bg-[#182333] p-3 text-left">
+                            <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Price</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-slate-100">{tokenPrice(token.usd_price)}</p></div>
                             <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Market cap</p><p className="mt-1 truncate text-sm font-semibold tabular-nums text-slate-100">{money(token.market_cap_usd)}</p></div>
                             <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">24h volume</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{money(token.volume24hUsd)}</p></div>
                             <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">24h trades</p><p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">{token.trades24h.toLocaleString()}</p></div>
