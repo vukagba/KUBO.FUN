@@ -91,7 +91,9 @@ export default function CreatorDashboardPage() {
 
   const loaded = launches.map((l) => stats[l.token]).filter((item): item is Stats => Boolean(item?.loaded));
   const complete = loaded.length === launches.length;
-  const allAvailable = complete && loaded.every((item) => item.available);
+  const availableCount = loaded.filter((item) => item.available).length;
+  const allAvailable = complete && availableCount === launches.length;
+  const summaryState = !complete ? "Loading…" : availableCount === 0 ? "Unavailable" : allAvailable ? "ready" : "Partial";
   const usd = (value: number) => `$${value.toLocaleString("en-US", { maximumSignificantDigits: 4 })}`;
   const spark = (values: number[]) => {
     const low = Math.min(...values), span = Math.max(...values) - low;
@@ -158,7 +160,7 @@ export default function CreatorDashboardPage() {
         ) : (
           <div className="mt-7 space-y-6">
             <div className="grid gap-4 sm:grid-cols-3">
-              {[["Your tokens", String(launches.length)], ["24h volume", !complete ? "Loading…" : allAvailable ? usd(loaded.reduce((n, x) => n + x.volume, 0)) : "Partial"], ["24h trades", !complete ? "Loading…" : allAvailable ? String(loaded.reduce((n, x) => n + x.trades, 0)) : "Partial"]].map(([label, value]) => (
+              {[["Your tokens", String(launches.length)], ["24h volume", summaryState === "ready" ? usd(loaded.reduce((n, x) => n + x.volume, 0)) : summaryState], ["24h trades", summaryState === "ready" ? String(loaded.reduce((n, x) => n + x.trades, 0)) : summaryState]].map(([label, value]) => (
                 <TiltCard key={label} className="p-5"><p className="text-xs text-slate-400">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p></TiltCard>
               ))}
             </div>
