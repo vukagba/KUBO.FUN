@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: RouteContext): Promise<Metada
 
   if (!token) {
     const title = normalizedAddress
-      ? `Starknet token ${normalizedAddress.slice(0, 8)}…${normalizedAddress.slice(-6)} | KuboFun`
+      ? `Starknet token ${normalizedAddress.slice(0, 8)}…${normalizedAddress.slice(-6)}`
       : "Starknet token | KuboFun";
     return {
       title,
@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: RouteContext): Promise<Metada
     };
   }
 
-  const title = `${token.name} (${token.symbol}) | KuboFun`;
+  const title = `${token.name} (${token.symbol})`;
   const description = typeof token.description === "string" && token.description.trim()
     ? token.description.trim().slice(0, 180)
     : `View ${token.name} (${token.symbol}) on KuboFun: verified launch details, market activity and trading on Starknet.`;
