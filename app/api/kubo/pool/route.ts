@@ -515,7 +515,7 @@ export async function GET(request: Request) {
                   ? (quoteAmount / tokenAmount) * tradeQuoteUsd
                   : 0;
               const storedVolume = Number(row.volume_usd);
-              const volume = Number.isFinite(storedVolume) && storedVolume >= 0
+              const volume = Number.isFinite(storedVolume) && storedVolume > 0
                 ? storedVolume
                 : Number.isFinite(quoteAmount) && quoteAmount >= 0
                   ? quoteAmount * tradeQuoteUsd
@@ -534,6 +534,7 @@ export async function GET(request: Request) {
             .filter((trade) =>
               trade.timestamp >= start &&
               trade.timestamp <= end &&
+              (trade.side === "BUY" || trade.side === "SELL") &&
               Number.isFinite(trade.price) &&
               trade.price > 0 &&
               Number.isFinite(trade.volume) &&
