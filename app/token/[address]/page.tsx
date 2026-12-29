@@ -80,14 +80,14 @@ export default async function TokenDetailsPage({ params }: RouteContext) {
         const pool = await response.json();
         if (pool?.success) {
           const currentPrice = Number(pool.currentPrice);
-          const priceChange24h = Number(pool.priceChange24h);
-          const volume24h = Number(pool.volume24h);
-          const liquidityUsd = Number(pool.liquidityUsd);
+          const priceChange24h = pool.priceChange24h == null ? null : Number(pool.priceChange24h);
+          const volume24h = pool.volume24h == null ? null : Number(pool.volume24h);
+          const liquidityUsd = pool.liquidityUsd == null ? null : Number(pool.liquidityUsd);
           initialPoolStats = {
-            priceChange24h: Number.isFinite(priceChange24h) ? priceChange24h : null,
-            volume24h: Number.isFinite(volume24h) && volume24h >= 0 ? volume24h : null,
+            priceChange24h: priceChange24h != null && Number.isFinite(priceChange24h) ? priceChange24h : null,
+            volume24h: volume24h != null && Number.isFinite(volume24h) && volume24h >= 0 ? volume24h : null,
             tradeCount: Number.isFinite(Number(pool.tradeCount)) ? Number(pool.tradeCount) : 0,
-            liquidityUsd: Number.isFinite(liquidityUsd) && liquidityUsd >= 0 ? liquidityUsd : null,
+            liquidityUsd: liquidityUsd != null && Number.isFinite(liquidityUsd) && liquidityUsd >= 0 ? liquidityUsd : null,
           };
           if (Number.isFinite(currentPrice) && currentPrice > 0) {
             initialToken = { ...initialToken, usd_price: currentPrice, liquidityUsd: initialPoolStats.liquidityUsd };
