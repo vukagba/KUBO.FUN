@@ -1,0 +1,1 @@
+create index if not exists kubofun_thesis_comments_author_created_idx on public.kubofun_thesis_comments (author_user_id, created_at desc);
