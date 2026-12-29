@@ -1,8 +1,69 @@
-import TokenDetailsClient, { type InitialPoolStats, type OwnLaunch, type Token } from "./TokenDetailsClient";
+import type { Metadata } from "next";
+import { cache } from "react";
 import { headers } from "next/headers";
+import TokenDetailsClient, { type InitialPoolStats, type OwnLaunch, type Token } from "./TokenDetailsClient";
 import { loadTokenRegistry, normalizeRegistryAddress } from "@/lib/kubo/token-registry";
 
 type RouteContext = { params: Promise<{ address: string }> };
+
+const getRegistryToken = cache(async (address: string): Promise<Awaited<ReturnType<typeof loadTokenRegistry>>[number] | null> => {
+  const [token] = await loadTokenRegistry({ kind: "address", address });
+  return token ?? null;
+});
+
+export async function generateMetadata({ params }: RouteContext): Promise<Metadata> {
+  const { address: rawAddress } = await params;
+  const normalizedAddress = normalizeRegistryAddress(rawAddress);
+  const canonical = normalizedAddress ? `/token/${normalizedAddress}` : "/markets";
+  let token: Awaited<ReturnType<typeof getRegistryToken>> = null;
+
+  if (normalizedAddress) {
+    try {
+      token = await getRegistryToken(normalizedAddress);
+    } catch {
+      // Keep a safe generic title if the verified registry is temporarily unavailable.
+    }
+  }
+
+  if (!token) {
+    const title = normalizedAddress
+      ? `Starknet token ${normalizedAddress.slice(0, 8)}…${normalizedAddress.slice(-6)} | KuboFun`
+      : "Starknet token | KuboFun";
+    return {
+      title,
+      description: "View Starknet token market information and trading on KuboFun.",
+      alternates: { canonical },
+      robots: { index: false, follow: true },
+    };
+  }
+
+  const title = `${token.name} (${token.symbol}) | KuboFun`;
+  const description = typeof token.description === "string" && token.description.trim()
+    ? token.description.trim().slice(0, 180)
+    : `View ${token.name} (${token.symbol}) on KuboFun: verified launch details, market activity and trading on Starknet.`;
+  const imageAlt = `${token.name} (${token.symbol}) on KuboFun`;
+
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      type: "website",
+      siteName: "KuboFun",
+      url: canonical,
+      title,
+      description,
+      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: imageAlt }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [{ url: "/opengraph-image", alt: imageAlt }],
+    },
+    robots: { index: true, follow: true },
+  };
+};
 
 export default async function TokenDetailsPage({ params }: RouteContext) {
   const { address: rawAddress } = await params;
@@ -15,10 +76,7 @@ export default async function TokenDetailsPage({ params }: RouteContext) {
 
   if (normalizedAddress) {
     try {
-      const [registryToken] = await loadTokenRegistry({
-        kind: "address",
-        address: normalizedAddress,
-      });
+      const registryToken = await getRegistryToken(normalizedAddress);
 
       if (registryToken) {
         const decimals =
