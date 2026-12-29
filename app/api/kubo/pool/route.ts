@@ -637,15 +637,15 @@ export async function GET(request: Request) {
               quoteAsset: quoteSymbol,
               positionId: pool.id ?? null,
               twapExtension: extensionAddress,
-              currentPrice: indexedCurrentPrice,
-              currentPriceQuote: indexedCurrentPriceQuote,
-              quoteUsdPrice: indexedQuoteUsdPrice,
+              indexedCurrentPrice: indexedCurrentPrice,
+              indexedCurrentPriceQuote: indexedCurrentPriceQuote,
+              indexedQuoteUsdPrice: indexedQuoteUsdPrice,
               priceCurrency: "USD",
               liquidityUsd: null,
               volume24h: buyVolume24h + sellVolume24h,
               priceChange24h:
                 recentTrades.length > 0 && priorPrice > 0
-                  ? ((currentPrice / priorPrice) - 1) * 100
+                  ? ((indexedCurrentPrice / priorPrice) - 1) * 100
                   : null,
               tradeCount: recentTrades.length,
               buyVolume24h,
