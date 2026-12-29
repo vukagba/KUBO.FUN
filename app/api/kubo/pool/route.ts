@@ -459,11 +459,12 @@ export async function GET(request: Request) {
         indexedTradesUrl.searchParams.set("quote_asset", `eq.${quoteAddress}`);
         indexedTradesUrl.searchParams.set(
           "event_timestamp",
-          `gte.${new Date(start * 1000).toISOString()}`,
+          `gte.${new Date(indexedStart * 1000).toISOString()}`,
         );
         indexedTradesUrl.searchParams.set("order", "event_timestamp.asc");
         indexedTradesUrl.searchParams.set("limit", "10000");
 
+        const indexedStart = end - Math.max(historyRange, 96 * 3_600);
         const cutoff = end - 86_400;
         const priorTradeUrl = new URL("/rest/v1/kubo_pool_trades", supabaseUrl);
         priorTradeUrl.searchParams.set(
@@ -532,7 +533,7 @@ export async function GET(request: Request) {
               };
             })
             .filter((trade) =>
-              trade.timestamp >= start &&
+              trade.timestamp >= indexedStart &&
               trade.timestamp <= end &&
               (trade.side === "BUY" || trade.side === "SELL") &&
               Number.isFinite(trade.price) &&
