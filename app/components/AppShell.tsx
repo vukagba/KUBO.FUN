@@ -90,6 +90,10 @@ function GlobalSidebar() {
           </svg>
         </SidebarLink>
 
+        <SidebarLink href="/community" label="Social Trading" active={activeLink("/community") || activeLink("/trader")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M15 15a5 5 0 0 1 6 4"/></svg>
+        </SidebarLink>
+
         <SidebarLink href="/watchlist" label="Watchlist" active={activeLink("/watchlist")}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
             <path d="M6 4.5h12v16l-6-3.8-6 3.8z" />
@@ -123,10 +127,6 @@ function GlobalSidebar() {
             <path d="M4 19V5m0 14h16" />
             <path d="m7 14 4-4 3 3 5-7" />
           </svg>
-        </SidebarLink>
-
-        <SidebarLink href="/community" label="Social Trading" active={activeLink("/community") || activeLink("/trader")}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M15 15a5 5 0 0 1 6 4"/></svg>
         </SidebarLink>
 
       </nav>
