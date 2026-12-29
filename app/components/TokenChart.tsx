@@ -93,6 +93,7 @@ export default function TokenChart({
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<any>(null);
+  const markersRef = useRef<ReturnType<typeof createSeriesMarkers> | null>(null);
   const volumeSeriesRef = useRef<any>(null);
 
   const isKuboPool = Boolean(quoteAsset);
@@ -259,6 +260,7 @@ export default function TokenChart({
 
     chartRef.current = chart;
     candleSeriesRef.current = candleSeries;
+    markersRef.current = createSeriesMarkers(candleSeries, []);
     volumeSeriesRef.current = volumeSeries;
 
     chart.subscribeCrosshairMove((param) => {
@@ -287,6 +289,7 @@ export default function TokenChart({
       resizeObserver.disconnect();
       chartRef.current = null;
       candleSeriesRef.current = null;
+      markersRef.current = null;
       volumeSeriesRef.current = null;
       chart.remove();
     };
@@ -322,7 +325,7 @@ export default function TokenChart({
         size: 1,
       }];
     });
-    createSeriesMarkers(candleSeriesRef.current, markers);
+    markersRef.current?.setMarkers(markers);
     chartRef.current?.timeScale().fitContent();
   }, [candles, isDirectToken, verifiedTrades, interval]);
 
