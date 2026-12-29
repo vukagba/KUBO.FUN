@@ -24,6 +24,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { isWatched as isTokenWatched, toggleWatchlist, WATCHLIST_UPDATED_EVENT } from "@/lib/kubo/watchlist";
 import TokenMetadataInlineEditor from "@/app/components/TokenMetadataInlineEditor";
+import TokenSocialFeed from "@/app/components/TokenSocialFeed";
 const TokenChart = dynamic(() => import("@/app/components/TokenChart"), {
   ssr: false,
   loading: () => <div className="min-h-[320px] animate-pulse rounded-xl bg-white/5" />,
@@ -823,6 +824,8 @@ function TokenDetailsContent({
                     quoteSymbol={ownLaunch.quoteSymbol}
                   />
                 )}
+
+                <TokenSocialFeed tokenAddress={address} tokenSymbol={token.symbol} />
 
                 <section className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-[#101A2A]">
                   <div className="flex flex-wrap gap-1 border-b border-white/10 p-3">
