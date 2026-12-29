@@ -183,7 +183,7 @@ function TokenDetailsContent({
   const [error, setError] = useState("");
   const [copyMessage, setCopyMessage] = useState("");
   const [watched, setWatched] = useState(false);
-  const [activeTab, setActiveTab] = useState<"trades" | "holders" | "your-trades" | "top-traders">("trades");
+  const [activeTab, setActiveTab] = useState<"community" | "trades" | "holders" | "your-trades" | "top-traders">("community");
 
   useEffect(() => {
     if (!address) return;
@@ -693,17 +693,6 @@ function TokenDetailsContent({
 
   return (
     <main className="kubofun-theme-page min-h-screen bg-[#101A2A] text-[#F4F0E6]">
-      <header className="border-b border-white/10 bg-[#101A2A]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-          <Link
-            href="/"
-            className="ml-auto rounded-lg border border-white/10 px-4 py-2 text-sm text-[#F4F0E6] hover:bg-[#101A2A]"
-          >
-            ← Back to tokens
-          </Link>
-        </div>
-      </header>
-
       <div className="mx-auto max-w-[1500px] px-4 py-6 md:px-6">
         {loading && (
           <div className="rounded-2xl border border-[#D8B65C] p-12 text-center text-[#F4F0E6]">
@@ -762,6 +751,8 @@ function TokenDetailsContent({
                 >
                   {watched ? "★ Saved" : "☆ Add to watchlist"}
                 </button>
+                <button type="button" onClick={() => { setActiveTab("community"); document.getElementById("token-community")?.scrollIntoView({ behavior: "smooth" }); }} className="rounded-lg bg-[#D6B66C] px-4 py-2 text-sm font-bold text-[#101A2A] shadow-lg transition hover:-translate-y-0.5">💬 Join the talk</button>
+                <a href={`https://x.com/intent/post?text=${encodeURIComponent(`Talking about $${token.symbol} on KuboFun`)}&url=${encodeURIComponent(`https://kubofun.app/token/${address}`)}`} target="_blank" rel="noreferrer" className="rounded-lg border border-white/10 px-4 py-2 text-sm font-semibold transition hover:-translate-y-0.5">Share on X</a>
                 <Link href="/markets" className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#F4F0E6] hover:bg-[#101A2A]">← Markets</Link>
               </div>
             </section>
@@ -799,37 +790,10 @@ function TokenDetailsContent({
                   quoteAsset={ownLaunch?.quoteSymbol ?? null}
                   positionId={ownLaunch?.positionId ?? null}
                 />
-                {ownLaunch && (
-                  <CreatorFeeSettings
-                    creator={ownLaunch.creator}
-                    positionId={ownLaunch.positionId}
-                    launchTokenAddress={address}
-                    quoteSymbol={ownLaunch.quoteSymbol}
-                  />
-                )}
-                {ownLaunch && token && (
-                  <HolderRewardsManager
-                    creator={ownLaunch.creator}
-                    positionId={ownLaunch.positionId}
-                    launchTokenAddress={address}
-                    launchTokenSymbol={token.symbol}
-                    quoteSymbol={ownLaunch.quoteSymbol}
-                  />
-                )}
-                {ownLaunch && token && (
-                  <HolderRewardsClaim
-                    positionId={ownLaunch.positionId}
-                    launchTokenAddress={address}
-                    launchTokenSymbol={token.symbol}
-                    quoteSymbol={ownLaunch.quoteSymbol}
-                  />
-                )}
-
-                <TokenSocialFeed tokenAddress={address} tokenSymbol={token.symbol} />
-
-                <section className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-[#101A2A]">
+                <section id="token-community" className="mt-5 scroll-mt-24 overflow-hidden rounded-2xl border border-white/10 bg-[#101A2A]">
                   <div className="flex flex-wrap gap-1 border-b border-white/10 p-3">
                     {([
+                      ["community", "💬 Community"],
                       ["trades", "Trades"],
                       ["your-trades", "Your trades"],
                       ["top-traders", "Top traders"],
@@ -848,6 +812,10 @@ function TokenDetailsContent({
                     >
                       Holders <span aria-hidden="true">↗</span>
                     </Link>
+                  </div>
+
+                  <div className={activeTab === "community" ? "px-3 pb-3 sm:px-4 [&>section]:mt-3" : "hidden"}>
+                    <TokenSocialFeed tokenAddress={address} tokenSymbol={token.symbol} />
                   </div>
 
                   {activeTab === "trades" && (
@@ -887,6 +855,39 @@ function TokenDetailsContent({
                     </div>
                   )}
                 </section>
+
+                {ownLaunch && (
+                  <details className="mt-5 rounded-2xl border border-white/10 p-4">
+                    <summary className="cursor-pointer text-sm font-semibold">Holder rewards and creator tools</summary>
+                    <div className="mt-2">
+                {ownLaunch && (
+                  <CreatorFeeSettings
+                    creator={ownLaunch.creator}
+                    positionId={ownLaunch.positionId}
+                    launchTokenAddress={address}
+                    quoteSymbol={ownLaunch.quoteSymbol}
+                  />
+                )}
+                {ownLaunch && token && (
+                  <HolderRewardsManager
+                    creator={ownLaunch.creator}
+                    positionId={ownLaunch.positionId}
+                    launchTokenAddress={address}
+                    launchTokenSymbol={token.symbol}
+                    quoteSymbol={ownLaunch.quoteSymbol}
+                  />
+                )}
+                {ownLaunch && token && (
+                  <HolderRewardsClaim
+                    positionId={ownLaunch.positionId}
+                    launchTokenAddress={address}
+                    launchTokenSymbol={token.symbol}
+                    quoteSymbol={ownLaunch.quoteSymbol}
+                  />
+                )}
+                    </div>
+                  </details>
+                )}
               </div>
 
               <aside className="overflow-hidden rounded-2xl border border-white/10 bg-[#101A2A] xl:sticky xl:top-5">
@@ -896,16 +897,6 @@ function TokenDetailsContent({
                   <p className="mt-2 text-xs leading-5 text-[#F4F0E6]">Trading is routed through the token&apos;s available Starknet pool.</p>
                 </div>
                 <div className="space-y-4 p-5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-[#F4F0E6]">Price</span>
-                    <strong className="text-sm">{displayedTokenPrice}</strong>
-                  </div>
-                  <div className="grid grid-cols-1 gap-2">
-                    <div className="rounded-lg bg-[#101A2A] p-3">
-                      <p className="text-[10px] uppercase text-[#F4F0E6]">24h volume</p>
-                      <p className="mt-1 text-sm font-bold">{displayedVolumeText}</p>
-                    </div>
-                  </div>
                   <ExternalTokenTrade
                     tokenAddress={address}
                     tokenSymbol={token.symbol}
