@@ -3,8 +3,12 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function GET() {
  const supabase=await createServerSupabaseClient();
- const [{data:{user}},profilesResult,followsResult,thesesResult]=await Promise.all([
-  supabase.auth.getUser(),
+ const {data:{user}}=await supabase.auth.getUser();
+ if(user){
+  const {error}=await supabase.from("kubofun_social_profiles").upsert({user_id:user.id,display_name:"Kubo trader",updated_at:new Date().toISOString()},{onConflict:"user_id",ignoreDuplicates:true});
+  if(error) return NextResponse.json({error:"Could not prepare your trader profile."},{status:500});
+ }
+ const [profilesResult,followsResult,thesesResult]=await Promise.all([
   supabase.from("kubofun_social_profiles").select("user_id,username,display_name,avatar_url,bio,created_at").order("updated_at",{ascending:false}).limit(100),
   supabase.from("kubofun_social_follows").select("follower_user_id,followed_user_id").limit(5000),
   supabase.from("kubofun_token_theses").select("id,author_user_id,token_address,body,created_at").order("created_at",{ascending:false}).limit(3000)
