@@ -5,6 +5,7 @@ import { rpcFetch, friendlyMessage } from "@/lib/kubo/rpc-fetch";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import VerifiedBadge from "@/app/components/VerifiedBadge";
 import { RpcProvider } from "starknet";
+import Link from "next/link";
 import { useWallet } from "../components/WalletProvider";
 import WalletConnect from "../components/WalletConnect";
 
@@ -208,6 +209,16 @@ export default function PortfolioPage() {
     return sum + Number(formatUnits(token.balance, token.decimals, 12)) * token.usd_price;
   }, 0);
   const pricedCount = holdings.filter((token) => token.usd_price != null).length;
+  const allocationItems = useMemo(() => holdings
+    .map((token) => ({
+      token,
+      value: token.balance == null || token.usd_price == null
+        ? 0
+        : Number(formatUnits(token.balance, token.decimals, 12)) * token.usd_price,
+    }))
+    .filter((item) => item.value > 0)
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 5), [holdings]);
 
   return (
     <main className="kubofun-theme-page min-h-screen bg-[#101A2A] px-4 py-8 text-[#F4F0E6] sm:px-6 lg:px-10">
@@ -248,6 +259,49 @@ export default function PortfolioPage() {
                 <p className="text-sm text-slate-400">Wallet address</p>
                 <p className="mt-3 break-all text-base font-semibold">{shortAddress(account.address)}</p>
                 <p className="mt-2 text-xs text-slate-400">{lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString()}` : "Waiting for balances"}</p>
+              </div>
+            </section>
+
+            <section className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)]">
+              <div className="rounded-2xl border border-white/10 bg-[#17263A] p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-semibold">Asset allocation</h2>
+                    <p className="mt-1 text-xs text-slate-400">Largest holdings by their latest available USD value</p>
+                  </div>
+                  <span className="text-xs text-slate-400">{pricedCount} priced assets</span>
+                </div>
+                {allocationItems.length === 0 ? (
+                  <p className="mt-6 text-sm text-slate-400">Allocation will appear when token prices are available.</p>
+                ) : (
+                  <div className="mt-5 space-y-4">
+                    {allocationItems.map(({ token, value }) => {
+                      const share = totalUsd > 0 ? Math.min(100, value / totalUsd * 100) : 0;
+                      return (
+                        <div key={token.address}>
+                          <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
+                            <span className="min-w-0 truncate font-medium">{token.symbol}</span>
+                            <span className="shrink-0 tabular-nums text-slate-400">{share.toFixed(1)}% · {money(value)}</span>
+                          </div>
+                          <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                            <div className="h-full rounded-full bg-[#D6B66C]" style={{ width: `${share}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                <p className="mt-4 text-[11px] leading-5 text-slate-500">Allocation excludes assets without a current USD price and is based on estimated balances.</p>
+              </div>
+              <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#17263A] p-5">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#D6B66C]">Trading performance</p>
+                  <h2 className="mt-2 text-lg font-semibold">Understand your results</h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-400">Review average buy prices, realized and unrealized profit or loss, your trade history and downloadable records.</p>
+                </div>
+                <Link href="/my-trades" className="mt-6 inline-flex w-fit items-center rounded-xl border border-[#D6B66C]/50 px-4 py-2.5 text-sm font-semibold text-[#D6B66C] transition-colors hover:bg-[#D6B66C]/10">
+                  View trading performance
+                </Link>
               </div>
             </section>
 
