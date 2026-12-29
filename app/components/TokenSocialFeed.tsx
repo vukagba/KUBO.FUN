@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
 type SocialProfile = { user_id: string; username: string | null; display_name: string | null; avatar_url: string | null; bio: string | null };
-type SocialComment = { id: string; body: string; created_at: string; profile: SocialProfile | null };
+type SocialComment = { id: string; author_user_id: string; body: string; created_at: string; profile: SocialProfile | null };
 type SocialPost = {
   id: string; author_user_id: string; body: string; created_at: string;
   profile: SocialProfile | null; likeCount: number; liked: boolean; following: boolean; isOwn: boolean; comments: SocialComment[];
