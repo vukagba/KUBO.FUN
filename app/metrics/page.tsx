@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import TiltCard from "@/app/creator/TiltCard";
+import { calculateKuboTreasuryShare } from "@/lib/kubo/fee-split";
 
 type Launch = {
   token: string;
@@ -60,8 +61,6 @@ type FeeMetrics = {
 };
 
 type Period = "24h" | "7d" | "30d" | "all";
-
-const KUBO_TREASURY_FEE_SHARE = 0.4;
 
 const PERIODS: { value: Period; label: string }[] = [
   { value: "24h", label: "24H" },
@@ -137,7 +136,7 @@ export default function MetricsPage() {
       setAllTime({
         volume: trades?.success && trades.usdVolumeCoverage === trades.tradeCount ? trades.usdVolume : null,
         launch: fees?.success ? fees.launchFees.totalUsd : null,
-        pool: fees?.success && fees.collectedPoolFees.totalUsd != null ? fees.collectedPoolFees.totalUsd * KUBO_TREASURY_FEE_SHARE : null,
+        pool: fees?.success && fees.collectedPoolFees.totalUsd != null ? calculateKuboTreasuryShare(fees.collectedPoolFees.totalUsd) : null,
       });
     }
     void loadAll();
