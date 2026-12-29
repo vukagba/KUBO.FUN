@@ -1,5 +1,4 @@
--- Wallet-first Starknet authentication for StarkSwap.
--- Apply this migration in Supabase before enabling wallet sign-in.
+-- Wallet-first Starknet authentication for KuboFun.
 -- All writes are server-only through the Supabase service-role key.
 
 create table if not exists public.wallet_auth_identities (
@@ -41,6 +40,6 @@ grant all on public.wallet_auth_identities to service_role;
 grant all on public.wallet_auth_challenges to service_role;
 
 comment on table public.wallet_auth_identities is
-  'Verified Starknet wallet identities mapped to Supabase Auth users.';
+  'Verified Starknet wallet identities mapped to KuboFun Supabase Auth users.';
 comment on table public.wallet_auth_challenges is
   'Short-lived, one-use SNIP-12 sign-in challenges. Service-role access only.';

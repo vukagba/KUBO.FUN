@@ -35,4 +35,4 @@ revoke all on public.portfolio_session_keys from anon, authenticated;
 grant all on public.portfolio_session_keys to service_role;
 
 comment on table public.portfolio_session_keys is
-  'Encrypted Starknet trade-only session keys. Service-role access only; never expose encrypted key material to browser clients.';
+  'Encrypted Starknet trade-only session keys. Service-role access only; never expose encrypted key material to browser clients.'
