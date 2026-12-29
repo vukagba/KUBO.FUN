@@ -43,8 +43,8 @@ export async function GET(request: Request) {
   const thesisIds = (theses ?? []).map((item) => item.id);
   const [profileResult, likeResult, commentResult, followingResult] = await Promise.all([
     ids.length ? supabase.from("kubofun_social_profiles").select("user_id,username,display_name,avatar_url,bio").in("user_id", ids) : Promise.resolve({ data: [], error: null }),
-    thesisIds.length ? supabase.from("kubofun_thesis_likes").select("thesis_id,user_id").in("thesis_id", thesisIds) : Promise.resolve({ data: [], error: null }),
-    thesisIds.length ? supabase.from("kubofun_thesis_comments").select("id,thesis_id,author_user_id,body,created_at").in("thesis_id", thesisIds).order("created_at", { ascending: true }) : Promise.resolve({ data: [], error: null }),
+    thesisIds.length ? supabase.from("kubofun_thesis_likes").select("thesis_id,user_id").in("thesis_id", thesisIds).limit(2000) : Promise.resolve({ data: [], error: null }),
+    thesisIds.length ? supabase.from("kubofun_thesis_comments").select("id,thesis_id,author_user_id,body,created_at").in("thesis_id", thesisIds).order("created_at", { ascending: true }).limit(200) : Promise.resolve({ data: [], error: null }),
     user && ids.length ? supabase.from("kubofun_social_follows").select("followed_user_id").eq("follower_user_id", user.id).in("followed_user_id", ids) : Promise.resolve({ data: [], error: null }),
   ]);
   if (profileResult.error || likeResult.error || commentResult.error || followingResult.error) {
@@ -82,13 +82,23 @@ export async function POST(request: Request) {
     const token = cleanText(body.token, 66).toLowerCase();
     const text = cleanText(body.body, 1200);
     if (!ADDRESS.test(token) || text.length < 1) return NextResponse.json({ error: "Enter a valid token and thesis." }, { status: 400 });
+    const { count: recentPosts } = await supabase.from("kubofun_token_theses")
+      .select("id", { count: "exact", head: true })
+      .eq("author_user_id", user.id)
+      .gte("created_at", new Date(Date.now() - 60_000).toISOString());
+    if ((recentPosts ?? 0) >= 3) return NextResponse.json({ error: "Please wait a minute before publishing another thesis." }, { status: 429 });
     const { data, error } = await supabase.from("kubofun_token_theses")
       .insert({ token_address: token, author_user_id: user.id, body: text })
       .select("id").single();
     if (error) return NextResponse.json({ error: error.code === "23505" ? "That post already exists." : "Could not publish your thesis." }, { status: 400 });
+    const { data: walletIdentity } = await supabase.from("wallet_auth_identities")
+      .select("address")
+      .eq("user_id", user.id)
+      .eq("chain_id", "23448594291968334")
+      .maybeSingle();
     await supabase.from("kubofun_social_profiles").upsert({
       user_id: user.id,
-      display_name: cleanText(user.user_metadata?.wallet_address, 40) || user.email?.split("@")[0] || "Kubo trader",
+      display_name: walletIdentity?.address ? walletIdentity.address.slice(0, 8) + "…" + walletIdentity.address.slice(-6) : "Kubo trader",
       updated_at: new Date().toISOString(),
     }, { onConflict: "user_id", ignoreDuplicates: true });
     return NextResponse.json({ success: true, id: data.id });
@@ -109,6 +119,11 @@ export async function POST(request: Request) {
     const thesisId = cleanText(body.thesisId, 40);
     const text = cleanText(body.body, 800);
     if (!/^[0-9a-f-]{36}$/i.test(thesisId) || !text) return NextResponse.json({ error: "Enter a comment." }, { status: 400 });
+    const { count: recentComments } = await supabase.from("kubofun_thesis_comments")
+      .select("id", { count: "exact", head: true })
+      .eq("author_user_id", user.id)
+      .gte("created_at", new Date(Date.now() - 60_000).toISOString());
+    if ((recentComments ?? 0) >= 8) return NextResponse.json({ error: "Please slow down before adding another comment." }, { status: 429 });
     const { error } = await supabase.from("kubofun_thesis_comments").insert({ thesis_id: thesisId, author_user_id: user.id, body: text });
     if (error) return NextResponse.json({ error: "Could not publish comment." }, { status: 400 });
     return NextResponse.json({ success: true });
