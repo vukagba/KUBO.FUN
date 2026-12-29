@@ -1387,12 +1387,12 @@ html.light .portfolio-treasury .text-emerald-300,
 html[data-theme="light"] .portfolio-treasury .text-emerald-300 { color: #087443 !important; }
 html.light .portfolio-treasury .text-amber-200,
 html[data-theme="light"] .portfolio-treasury .text-amber-200 { color: #8A5B12 !important; }
-html.light .portfolio-treasury .text-[#E5C77E],
-html[data-theme="light"] .portfolio-treasury .text-[#E5C77E],
-html.light .portfolio-treasury .text-[#D6B66C],
-html[data-theme="light"] .portfolio-treasury .text-[#D6B66C],
-html.light .portfolio-treasury .text-[#C7A45A],
-html[data-theme="light"] .portfolio-treasury .text-[#C7A45A] { color: #8A682B !important; }
+html.light .portfolio-treasury .text-\\[\\#E5C77E\\],
+html[data-theme="light"] .portfolio-treasury .text-\\[\\#E5C77E\\],
+html.light .portfolio-treasury .text-\\[\\#D6B66C\\],
+html[data-theme="light"] .portfolio-treasury .text-\\[\\#D6B66C\\],
+html.light .portfolio-treasury .text-\\[\\#C7A45A\\],
+html[data-theme="light"] .portfolio-treasury .text-\\[\\#C7A45A\\] { color: #8A682B !important; }
 html.light .portfolio-treasury button.bg-\[\#C7A45A\],
 html[data-theme="light"] .portfolio-treasury button.bg-\[\#C7A45A\] {
   background-color: #C7A45A !important;

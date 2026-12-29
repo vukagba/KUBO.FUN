@@ -24,13 +24,13 @@ export const metadata: Metadata = {
     type: "website",
     url: "https://kubofun.app",
     siteName: "KuboFun",
-    title: "KuboFun",
-    description: "Launch tokens and trade directly through Ekubo on Starknet Mainnet.",
+    title: "KuboFun — Starknet Token Launchpad & Markets",
+    description: "Launch tokens, discover Starknet markets and trade through Ekubo liquidity on Starknet Mainnet with KuboFun.",
   },
   twitter: {
     card: "summary",
-    title: "KuboFun",
-    description: "Launch tokens and trade directly through Ekubo on Starknet Mainnet.",
+    title: "KuboFun — Starknet Token Launchpad & Markets",
+    description: "Launch tokens, discover Starknet markets and trade through Ekubo liquidity on Starknet Mainnet with KuboFun.",
   },
 };
 

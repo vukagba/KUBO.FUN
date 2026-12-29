@@ -9,7 +9,7 @@ import { useWallet } from "./WalletProvider";
 import WalletConnect from "./WalletConnect";
 import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
-import { parseSlippageBps } from "@/lib/kubo/slippage";
+import { HIGH_SLIPPAGE_CONFIRMATION_BPS, parseSlippageBps } from "@/lib/kubo/slippage";
 
 type EkuboSwapProps = {
   initialTokenAddress?: string;
@@ -536,7 +536,7 @@ export default function EkuboSwap({
     }
     if (inputAmount > MAX_U128) { setMessage("This trade is larger than the router's supported input size."); return; }
 
-    if (slippageBps > 200n && !window.confirm(
+    if (slippageBps > HIGH_SLIPPAGE_CONFIRMATION_BPS && !window.confirm(
       `You selected ${activeSlippage}% slippage. This is unusually high and may result in a significantly worse execution price. Continue only if you understand the risk.`,
     )) return;
 
@@ -908,7 +908,7 @@ export default function EkuboSwap({
                 ))}
               </div>
               {slippageMode === "custom" && <input value={customSlippage} onChange={e => setCustomSlippage(e.target.value)}
-                inputMode="decimal" aria-label="Custom slippage percentage" placeholder="0.01–5%"
+                inputMode="decimal" min="0.01" max="5" aria-label="Custom slippage percentage" placeholder="0.01–5%"
                 className="mt-3 w-full rounded-lg border border-white/15 bg-[#182333] px-3 py-2 text-sm text-white outline-none focus:border-[#D6B66C]" />}
             </div>
 
