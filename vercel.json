@@ -5,6 +5,11 @@
       "schedule": "7,22,37,52 * * * *",
       "path": "/api/cron/index-pool-trades",
       "requestMethod": "GET"
+    },
+    "kubofun-position-fee-collection": {
+      "path": "/api/cron/collect-position-fees",
+      "schedule": "*/30 * * * *",
+      "requestMethod": "GET"
     }
   }
 }
