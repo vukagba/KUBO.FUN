@@ -6,7 +6,7 @@ import { loadTokenRegistry, normalizeRegistryAddress } from "@/lib/kubo/token-re
 
 type RouteContext = { params: Promise<{ address: string }> };
 
-const getRegistryToken = cache(async (address: string) => {
+const getRegistryToken = cache(async (address: string): Promise<Awaited<ReturnType<typeof loadTokenRegistry>>[number] | null> => {
   const [token] = await loadTokenRegistry({ kind: "address", address });
   return token ?? null;
 });
