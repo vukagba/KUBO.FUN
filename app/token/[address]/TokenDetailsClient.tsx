@@ -574,8 +574,8 @@ function TokenDetailsContent({
 
         setToken({
           ...finalToken,
-          name: finalToken.name === "Unknown token" && ownLaunchMatch ? (ownLaunchMatch.name || "Unknown token") : finalToken.name,
-          symbol: finalToken.symbol === "UNKNOWN" && ownLaunchMatch ? (ownLaunchMatch.symbol || "UNKNOWN") : finalToken.symbol,
+          name: finalToken.name === "Unknown token" ? (initialToken?.name || ownLaunchMatch?.name || "Unknown token") : finalToken.name,
+          symbol: finalToken.symbol === "UNKNOWN" ? (initialToken?.symbol || ownLaunchMatch?.symbol || "UNKNOWN") : finalToken.symbol,
         });
         setOwnLaunch(ownLaunchMatch ? {
           creator: ownLaunchMatch.creator,
@@ -584,7 +584,7 @@ function TokenDetailsContent({
           positionId: String(ownLaunchMatch.positionId),
           quoteSymbol: ownLaunchMatch.quoteSymbol === "STRK" ? "STRK" : "USDC",
           transactionHash: ownLaunchMatch.transactionHash,
-        } : null);
+        } : initialLaunch);
         setMarketQuote(fetchedMarketQuote);
         setDexData(dex);
       } catch (err) {
