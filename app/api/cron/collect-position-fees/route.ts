@@ -3,6 +3,7 @@ import { Account, RpcProvider, hash } from "starknet";
 import { timingSafeEqual } from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
+import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 
 export const maxDuration = 60;
 
@@ -109,6 +110,7 @@ export async function GET(request: NextRequest) {
 
     const provider = new RpcProvider({
       nodeUrl: KUBO_CHAIN_CONFIG.mainnet.rpcUrl,
+      baseFetch: rpcFetch,
     });
 
     const supabase = createSupabaseAdminClient();
