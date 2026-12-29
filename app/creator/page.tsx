@@ -147,7 +147,7 @@ export default function CreatorDashboardPage() {
                       <h2 className="text-lg font-bold">{launch.name}<VerifiedBadge address={launch.token} /> <span className="text-sm font-medium text-slate-400">${launch.symbol}</span></h2>
                       <p className="mt-1 text-xs text-slate-400">{short(launch.token)}</p>
                     </div>
-                    {data && data.closes.length > 1 && <svg viewBox="0 0 120 38" className="h-10 w-32" aria-label="Recent price"><polyline points={spark(data.closes)} fill="none" stroke="#D6B66C" strokeWidth="2" /></svg>}
+                    {data && data.closes.length > 1 && <svg viewBox="0 0 120 38" className="h-10 w-32" aria-label="Recent price"><polyline points={spark(data.closes)} fill="none" stroke="#22C55E" strokeWidth="2" /></svg>}
                     <div className="text-right">
                       <p className="font-bold">{data?.price ? usd(data.price) : "—"}</p>
                       {data?.price ? <p className="text-xs text-slate-400">Market value {usd(data.price * Number(BigInt(launch.tokenSupply) / 10n ** 18n))}</p> : null}

@@ -101,11 +101,11 @@ function VolumeChart({ points, format }: { points: { key: string; label: string;
   return (
     <div className="mt-4">
       <p className="h-5 text-sm font-semibold">{shown ? `${shown.label}: ${format(shown.value)}` : `Highest: ${format(max)}`}</p>
-      <div className="mt-4 flex h-56 items-end justify-center gap-1.5 overflow-x-auto border-b-4 border-[#D6B66D]/30 px-2 pt-3">
+      <div className="mt-4 flex h-56 items-end justify-center gap-1.5 overflow-x-auto border-b-4 border-emerald-500/30 px-2 pt-3">
         {points.map((p) => (
           <button key={p.key} type="button" aria-label={`${p.label}: ${format(p.value)}`} onMouseEnter={() => setActive(p.key)} onFocus={() => setActive(p.key)} className="relative flex h-full min-w-[8px] max-w-[64px] flex-1 items-end">
-            <span className="relative block w-full bg-gradient-to-t from-[#8A6A28] to-[#E3C57E] transition-[filter] hover:brightness-110" style={{ height: max ? `${(p.value / max) * 100}%` : 0, minHeight: p.value ? 4 : 0 }}>
-              {p.value > 0 && <><span className="absolute -top-1.5 left-0 h-1.5 w-full origin-bottom -skew-x-[45deg] bg-[#F3DFA8]" /><span className="absolute -right-1.5 top-0 h-full w-1.5 origin-left -skew-y-[45deg] bg-[#6F531D]" /></>}
+            <span className="relative block w-full bg-gradient-to-t from-[#065F46] to-[#34D399] transition-[filter] hover:brightness-110" style={{ height: max ? `${(p.value / max) * 100}%` : 0, minHeight: p.value ? 4 : 0 }}>
+              {p.value > 0 && <><span className="absolute -top-1.5 left-0 h-1.5 w-full origin-bottom -skew-x-[45deg] bg-[#A7F3D0]" /><span className="absolute -right-1.5 top-0 h-full w-1.5 origin-left -skew-y-[45deg] bg-[#064E3B]" /></>}
             </span>
           </button>
         ))}
