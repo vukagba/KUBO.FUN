@@ -198,19 +198,23 @@ export default function PortfolioPage() {
           Boolean(item.quoteSymbol),
       );
       await mapLimit(heldLaunches, 3, async (token) => {
-        const params = new URLSearchParams({
-          token: token.address,
-          quoteAsset: token.quoteSymbol!,
-        });
-        const response = await fetch(`/api/kubo/pool?${params.toString()}`, {
-          cache: "no-store",
-          signal: AbortSignal.timeout(15_000),
-        });
-        if (!response.ok) return null;
-        const data = await response.json();
-        const price = Number(data?.currentPrice);
-        if (data?.success === true && Number.isFinite(price) && price > 0) {
-          token.usd_price = price;
+        try {
+          const params = new URLSearchParams({
+            token: token.address,
+            quoteAsset: token.quoteSymbol!,
+          });
+          const response = await fetch(`/api/kubo/pool?${params.toString()}`, {
+            cache: "no-store",
+            signal: AbortSignal.timeout(15_000),
+          });
+          if (!response.ok) return null;
+          const data = await response.json();
+          const price = Number(data?.currentPrice);
+          if (data?.success === true && Number.isFinite(price) && price > 0) {
+            token.usd_price = price;
+          }
+        } catch {
+          // Pricing is optional; never fail wallet balance loading because of a market-data outage.
         }
         return null;
       });
