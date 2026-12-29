@@ -6,7 +6,7 @@ type SocialProfile = { user_id: string; username: string | null; display_name: s
 type SocialComment = { id: string; body: string; created_at: string; profile: SocialProfile | null };
 type SocialPost = {
   id: string; author_user_id: string; body: string; created_at: string;
-  profile: SocialProfile | null; likeCount: number; liked: boolean; following: boolean; comments: SocialComment[];
+  profile: SocialProfile | null; likeCount: number; liked: boolean; following: boolean; isOwn: boolean; comments: SocialComment[];
 };
 
 function shortName(profile: SocialProfile | null, id: string) {
@@ -143,10 +143,10 @@ export default function TokenSocialFeed({ tokenAddress, tokenSymbol }: { tokenAd
                 <Avatar profile={post.profile} id={post.author_user_id} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="text-sm font-bold text-[#F4F0E6]">{shortName(post.profile, post.author_user_id)}</span>
+                    <a href={`/trader/${post.author_user_id}`} className="text-sm font-bold text-[#F4F0E6] hover:text-[#D6B66C]">{shortName(post.profile, post.author_user_id)}</a>
                     {post.profile?.username && <span className="text-xs text-slate-500">@{post.profile.username}</span>}
                     <span className="text-xs text-slate-500">· {ago(post.created_at)}</span>
-                    {signedIn && post.author_user_id !== undefined && <button type="button" disabled={busy === post.author_user_id} onClick={() => void follow(post)} className="ml-auto text-xs font-semibold text-[#D6B66C] hover:text-[#E5C982] disabled:opacity-50">{post.following ? "Following" : "Follow"}</button>}
+                    {signedIn && !post.isOwn && <button type="button" disabled={busy === post.author_user_id} onClick={() => void follow(post)} className="ml-auto text-xs font-semibold text-[#D6B66C] hover:text-[#E5C982] disabled:opacity-50">{post.following ? "Following" : "Follow"}</button>}
                   </div>
                   <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-slate-200">{post.body}</p>
                   <div className="mt-4 flex items-center gap-4">
@@ -154,7 +154,7 @@ export default function TokenSocialFeed({ tokenAddress, tokenSymbol }: { tokenAd
                     <button type="button" onClick={() => setExpanded(expanded === post.id ? null : post.id)} className="text-xs font-semibold text-slate-400 hover:text-white">💬 {post.comments.length} comments</button>
                   </div>
                   {expanded === post.id && <div className="mt-4 space-y-3 border-t border-white/10 pt-4">
-                    {post.comments.map((item) => <div key={item.id} className="flex gap-2"><Avatar profile={item.profile} id={item.author_user_id} /><div className="min-w-0 flex-1 rounded-xl bg-[#0B1422] p-3"><p className="text-xs font-semibold text-[#D6B66C]">{shortName(item.profile, item.author_user_id)} <span className="font-normal text-slate-500">· {ago(item.created_at)}</span></p><p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-slate-300">{item.body}</p></div></div>)}
+                    {post.comments.map((item) => <div key={item.id} className="flex gap-2"><Avatar profile={item.profile} id={item.author_user_id} /><div className="min-w-0 flex-1 rounded-xl bg-[#0B1422] p-3"><p className="text-xs font-semibold text-[#D6B66C]"><a href={`/trader/${item.author_user_id}`}>{shortName(item.profile, item.author_user_id)}</a> <span className="font-normal text-slate-500">· {ago(item.created_at)}</span></p><p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-slate-300">{item.body}</p></div></div>)}
                     <form onSubmit={(event) => void comment(event, post)} className="flex gap-2">
                       <input value={commentDrafts[post.id] || ""} onChange={(event) => setCommentDrafts((current) => ({ ...current, [post.id]: event.target.value }))} maxLength={800} placeholder="Add to the discussion..." className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0B1422] px-3 py-2 text-xs text-white outline-none focus:border-[#D6B66C]/60" />
                       <button disabled={!commentDrafts[post.id]?.trim() || busy === `comment-${post.id}`} className="rounded-lg border border-[#D6B66C]/40 px-3 text-xs font-semibold text-[#D6B66C] disabled:opacity-40">Reply</button>
