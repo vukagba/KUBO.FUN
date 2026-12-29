@@ -34,47 +34,63 @@ export default function HolderRewardsClaim({
   const quoteTokenAddress = quoteSymbol === "STRK" ? network.strk : network.usdc;
   const quoteDecimals = quoteSymbol === "STRK" ? 18 : 6;
 
-  const [asset, setAsset] = useState<"launch" | "quote">("launch");
   const [distributor, setDistributor] = useState("");
-  const [claimable, setClaimable] = useState(0n);
+  const [claimableToken, setClaimableToken] = useState(0n);
+  const [claimableQuote, setClaimableQuote] = useState(0n);
   const [loading, setLoading] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [message, setMessage] = useState("");
 
-  const rewardToken = asset === "launch" ? launchTokenAddress : quoteTokenAddress;
-  const rewardSymbol = asset === "launch" ? launchTokenSymbol : quoteSymbol;
-  const rewardDecimals = asset === "launch" ? 18 : quoteDecimals;
-
   const loadClaimable = useCallback(async () => {
     if (!factoryAddress || !account?.address) {
-      setClaimable(0n);
+      setDistributor("");
+      setClaimableToken(0n);
+      setClaimableQuote(0n);
       return;
     }
+
     const provider = new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch });
     const distributorResult = await provider.callContract({
       contractAddress: factoryAddress,
       entrypoint: "get_rewards_distributor",
       calldata: [positionId],
     });
-    const address = distributorResult[0] ?? "";
-    if (!address || BigInt(address) === 0n) {
+    const distributorAddress = distributorResult[0] ?? "";
+
+    if (!distributorAddress || BigInt(distributorAddress) === 0n) {
       setDistributor("");
-      setClaimable(0n);
+      setClaimableToken(0n);
+      setClaimableQuote(0n);
       return;
     }
-    setDistributor(address);
-    const result = await provider.callContract({
-      contractAddress: address,
-      entrypoint: "get_claimable_total",
-      calldata: [rewardToken, account.address],
-    });
-    setClaimable(BigInt(result[0] ?? "0"));
-  }, [factoryAddress, account?.address, positionId, rewardToken]);
+
+    setDistributor(distributorAddress);
+    const [tokenResult, quoteResult] = await Promise.all([
+      provider.callContract({
+        contractAddress: distributorAddress,
+        entrypoint: "get_claimable_total",
+        calldata: [launchTokenAddress, account.address],
+      }),
+      provider.callContract({
+        contractAddress: distributorAddress,
+        entrypoint: "get_claimable_total",
+        calldata: [quoteTokenAddress, account.address],
+      }),
+    ]);
+
+    setClaimableToken(BigInt(tokenResult[0] ?? "0"));
+    setClaimableQuote(BigInt(quoteResult[0] ?? "0"));
+  }, [factoryAddress, account?.address, positionId, launchTokenAddress, quoteTokenAddress]);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    const refresh = () => void loadClaimable();
+    const refresh = () => {
+      void loadClaimable().catch((error) => {
+        if (active) setMessage(friendlyMessage(error, "Could not load holder rewards."));
+      });
+    };
+
     window.addEventListener("kubo-holder-rewards-updated", refresh);
     void loadClaimable()
       .catch((error) => {
@@ -83,6 +99,7 @@ export default function HolderRewardsClaim({
       .finally(() => {
         if (active) setLoading(false);
       });
+
     return () => {
       active = false;
       window.removeEventListener("kubo-holder-rewards-updated", refresh);
@@ -91,23 +108,34 @@ export default function HolderRewardsClaim({
 
   async function claimRewards() {
     if (!wallet || !account?.address) {
-      setMessage("Connect your wallet to claim holder rewards.");
+      setMessage("Connect your wallet to claim rewards.");
       return;
     }
-    if (!distributor || claimable === 0n) {
-      setMessage("There are no holder rewards available for this asset.");
-      return;
-    }
+
+    if (!distributor || (claimableToken === 0n && claimableQuote === 0n)) return;
+
     setClaiming(true);
     setMessage("");
     try {
-      const transactionHash = await submitWalletTransaction(wallet, [{
-        contract_address: distributor,
-        entry_point: "claim_next_batch",
-        calldata: [rewardToken, "50"],
-      }]);
-      await waitForSuccessfulTransaction(new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch }), transactionHash);
-      setMessage(`Claim batch confirmed: ${transactionHash}. If rewards remain, claim again to continue through older epochs.`);
+      const calls = [
+        ...(claimableToken > 0n ? [{
+          contract_address: distributor,
+          entry_point: "claim_next_batch",
+          calldata: [launchTokenAddress, "50"],
+        }] : []),
+        ...(claimableQuote > 0n ? [{
+          contract_address: distributor,
+          entry_point: "claim_next_batch",
+          calldata: [quoteTokenAddress, "50"],
+        }] : []),
+      ];
+
+      const transactionHash = await submitWalletTransaction(wallet, calls);
+      await waitForSuccessfulTransaction(
+        new RpcProvider({ nodeUrl: RPC_URL, baseFetch: rpcFetch }),
+        transactionHash,
+      );
+      setMessage("Rewards claimed successfully.");
       await loadClaimable();
     } catch (error) {
       setMessage(friendlyMessage(error, "Could not claim holder rewards.", true));
@@ -116,44 +144,38 @@ export default function HolderRewardsClaim({
     }
   }
 
+  const hasRewards = claimableToken > 0n || claimableQuote > 0n;
+
   return (
-    <section className="mt-4 rounded-2xl border border-white/10 bg-[#101A2A] p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-base font-semibold text-[#F4F0E6]">Holder rewards</h3>
-          <p className="mt-1 text-xs leading-5 text-slate-400">
-            Claim rewards in batches of up to 50 epochs. Repeat to continue through older distributions.
-          </p>
-        </div>
-        <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">On-chain claims</span>
+    <section className="kubofun-holder-rewards mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#101A2A] px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <h3 className="text-sm font-semibold text-[#F4F0E6]">Claimable rewards</h3>
+        <p className="text-sm text-[#F4F0E6]">
+          <span className="text-slate-400">{launchTokenSymbol}</span>{" "}
+          <strong>{loading ? "…" : formatRawAmount(claimableToken, 18)}</strong>
+        </p>
+        <p className="text-sm text-[#F4F0E6]">
+          <span className="text-slate-400">{quoteSymbol}</span>{" "}
+          <strong>{loading ? "…" : formatRawAmount(claimableQuote, quoteDecimals)}</strong>
+        </p>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <label htmlFor="kubo-claim-asset" className="text-xs text-slate-400">Reward asset</label>
-        <select
-          id="kubo-claim-asset"
-          value={asset}
-          onChange={(event) => setAsset(event.target.value as "launch" | "quote")}
-          className="rounded-lg border border-white/10 bg-[#17263A] px-3 py-2 text-sm text-[#F4F0E6]"
-        >
-          <option value="launch">{launchTokenSymbol}</option>
-          <option value="quote">{quoteSymbol}</option>
-        </select>
-        <span className="text-sm font-semibold text-[#F4F0E6]">
-          {loading ? "Checking…" : `${formatRawAmount(claimable, rewardDecimals)} ${rewardSymbol}`}
-        </span>
+      {wallet ? (
         <button
           type="button"
           onClick={() => void claimRewards()}
-          disabled={!wallet || loading || claiming || claimable === 0n}
-          className="rounded-lg bg-[#D8B65C] px-4 py-2.5 text-sm font-semibold text-[#101A2A] disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={loading || claiming || !hasRewards}
+          className="rounded-lg bg-[#D8B65C] px-4 py-2 text-sm font-semibold text-[#101A2A] transition hover:bg-[#E5C77E] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {claiming ? "Claiming…" : "Claim rewards"}
         </button>
-      </div>
+      ) : (
+        <WalletConnect />
+      )}
 
-      {message && <p className="mt-3 break-all text-xs text-slate-300">{message}</p>}
-      {!wallet && <div className="mt-3"><WalletConnect /></div>}
+      {message && (
+        <p role="status" className="w-full text-xs text-slate-400">{message}</p>
+      )}
     </section>
   );
 }
