@@ -202,6 +202,7 @@ export default function PortfolioPage() {
           const params = new URLSearchParams({
             token: token.address,
             quoteAsset: token.quoteSymbol!,
+            summary: "1",
           });
           const response = await fetch(`/api/kubo/pool?${params.toString()}`, {
             cache: "no-store",
