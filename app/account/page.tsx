@@ -15,6 +15,12 @@ export default async function AccountPage() {
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) redirect("/login?next=%2Faccount");
 
+  const { data: socialProfile } = await supabase
+    .from("kubofun_social_profiles")
+    .select("avatar_url")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
   const isWalletAccount = user.user_metadata?.auth_method === "wallet";
   const walletAddress = typeof user.user_metadata?.wallet_address === "string"
     ? user.user_metadata.wallet_address
