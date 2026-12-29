@@ -4,6 +4,7 @@ export type WatchlistItem = {
   symbol: string;
   logoUrl?: string | null;
   addedAt: number;
+  lastAlertAt?: number;
 };
 
 const STORAGE_KEY = "kubofun:watchlist:v1";
@@ -64,3 +65,11 @@ export function clearWatchlist() {
 }
 
 export const WATCHLIST_UPDATED_EVENT = UPDATED_EVENT;
+
+
+export function markWatchlistAlert(address: string, timestamp = Date.now()) {
+  const key = normalizeAddress(address);
+  writeWatchlist(getWatchlist().map((item) =>
+    normalizeAddress(item.address) === key ? { ...item, lastAlertAt: timestamp } : item
+  ));
+}
