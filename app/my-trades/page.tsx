@@ -128,6 +128,7 @@ export default function MyTradesPage() {
           const params = new URLSearchParams({
             token,
             quoteAsset: tokenInfo.quoteSymbol,
+            summary: "1",
           });
           const response = await fetch(`/api/kubo/pool?${params.toString()}`, {
             cache: "no-store",
