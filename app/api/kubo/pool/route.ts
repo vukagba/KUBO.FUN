@@ -508,7 +508,7 @@ export async function GET(request: Request) {
               const storedQuotePrice = Number(row.quote_usd_price);
               const tradeQuoteUsd = Number.isFinite(storedQuotePrice) && storedQuotePrice > 0
                 ? storedQuotePrice
-                : quoteUsdPrice;
+                : 0;
               const storedPrice = Number(row.price_usd);
               const price = Number.isFinite(storedPrice) && storedPrice > 0
                 ? storedPrice
@@ -599,7 +599,7 @@ export async function GET(request: Request) {
               ? priorPriceStored
               : priorTokenAmount > 0 && priorQuoteAmount > 0
                 ? (priorQuoteAmount / priorTokenAmount) *
-                  (Number.isFinite(priorQuoteUsdPrice) && priorQuoteUsdPrice > 0 ? priorQuoteUsdPrice : quoteUsdPrice)
+                  (Number.isFinite(priorQuoteUsdPrice) && priorQuoteUsdPrice > 0 ? priorQuoteUsdPrice : 0)
                 : 0;
             const buys = recentTrades.filter((trade) => trade.side === "BUY");
             const sells = recentTrades.filter((trade) => trade.side === "SELL");
