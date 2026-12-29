@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getKuboDevUserIds } from "@/lib/social/dev";
 
 const ADDRESS = /^0x[0-9a-fA-F]{1,64}$/;
 const clean = (v: unknown, max: number) => typeof v === "string" ? v.trim().slice(0, max) : "";
@@ -23,7 +24,8 @@ export async function GET(request: Request) {
   if (feed === "following") query = query.in("author_user_id", followedIds);
   const { data: theses, error } = await query;
   if (error) return NextResponse.json({ error: "Could not load token discussions." }, { status: 500 });
-  const ids = [...new Set((theses ?? []).map(x => x.author_user_id))];
+  const commentRowsForAuthors = await supabase.from("kubofun_thesis_comments").select("author_user_id").in("thesis_id", (theses ?? []).map(x => x.id));
+  const ids = [...new Set([...(theses ?? []).map(x => x.author_user_id), ...(commentRowsForAuthors.data ?? []).map(x => x.author_user_id)])];
   const thesisIds = (theses ?? []).map(x => x.id);
   const [profiles, likes, comments, follows] = await Promise.all([
     ids.length ? supabase.from("kubofun_social_profiles").select("user_id,username,display_name,avatar_url,bio").in("user_id", ids) : Promise.resolve({data:[],error:null}),
@@ -32,7 +34,8 @@ export async function GET(request: Request) {
     user && ids.length ? supabase.from("kubofun_social_follows").select("followed_user_id").eq("follower_user_id", user.id).in("followed_user_id", ids) : Promise.resolve({data:[],error:null}),
   ]);
   if (profiles.error || likes.error || comments.error || follows.error) return NextResponse.json({error:"Could not load social activity."},{status:500});
-  const profileMap = new Map((profiles.data ?? []).map(x => [x.user_id,x]));
+  const devUserIds = await getKuboDevUserIds(ids);
+  const profileMap = new Map((profiles.data ?? []).map(x => [x.user_id,{...x,isDev:devUserIds.has(x.user_id)}]));
   const likeRows = likes.data ?? [], commentRows = comments.data ?? [];
   const liked = new Set(likeRows.filter(x => user && x.user_id === user.id).map(x => x.thesis_id));
   const followed = new Set((follows.data ?? []).map(x => x.followed_user_id));
