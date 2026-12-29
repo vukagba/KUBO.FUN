@@ -14,6 +14,7 @@ type MarketToken = {
   address: string;
   name: string;
   symbol: string;
+  decimals?: number;
   logo_url?: string | null;
   usd_price?: number | null;
   fdv_usd?: number | null;
@@ -127,7 +128,7 @@ export default function WatchlistPage() {
                   <span className="text-sm tabular-nums">{money(market?.volume24hUsd)}</span>
                   <span className="text-sm tabular-nums">{money(market?.liquidityUsd)}</span>
                   <div className="flex items-center gap-2">
-                    <Link href={`/swap?tokenIn=${encodeURIComponent(saved.address)}&tokenName=${encodeURIComponent(name)}&tokenSymbol=${encodeURIComponent(symbol)}`} className="rounded-lg border border-[#D6B66C]/40 px-3 py-2 text-xs font-semibold text-[#D6B66C] hover:bg-[#D6B66C]/10">Swap</Link>
+                    <Link href={`/swap?tokenIn=${encodeURIComponent(saved.address)}&tokenName=${encodeURIComponent(name)}&tokenSymbol=${encodeURIComponent(symbol)}&tokenDecimals=${market?.decimals ?? 18}`} className="rounded-lg border border-[#D6B66C]/40 px-3 py-2 text-xs font-semibold text-[#D6B66C] hover:bg-[#D6B66C]/10">Swap</Link>
                     <button type="button" onClick={() => removeFromWatchlist(saved.address)} aria-label={`Remove ${symbol} from watchlist`} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/5">Remove</button>
                   </div>
                 </div>
