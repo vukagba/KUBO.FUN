@@ -68,6 +68,7 @@ export default function MyTradesPage() {
         decimals: 18,
         logo: l.logoUrl ?? next[norm(l.token)]?.logo,
         quoteSymbol: l.quoteSymbol === "STRK" || l.quoteSymbol === "USDC" ? l.quoteSymbol : undefined,
+        usd: undefined,
         isKuboLaunch: true,
       };
 
@@ -118,8 +119,7 @@ export default function MyTradesPage() {
       // data remains unavailable instead of being estimated.
       const launchTokens = tokens.filter((token) =>
         next[token]?.isKuboLaunch &&
-        next[token]?.quoteSymbol &&
-        !(Number(next[token]?.usd) > 0),
+        next[token]?.quoteSymbol,
       );
       await mapLimit(launchTokens, 3, async (token) => {
         const tokenInfo = next[token];
