@@ -6,6 +6,7 @@ import {
   ColorType,
   HistogramSeries,
   createChart,
+  createSeriesMarkers,
   type IChartApi,
   type UTCTimestamp,
 } from "lightweight-charts";
@@ -72,6 +73,7 @@ export default function TokenChart({
 }) {
   const [interval, setInterval] = useState<number>(300);
   const [candles, setCandles] = useState<Candle[]>([]);
+  const [verifiedTrades, setVerifiedTrades] = useState<Array<{ timestamp: number; side: "BUY" | "SELL"; trader: string | null; transactionHash: string }>>([]);
   const [selectedCandle, setSelectedCandle] = useState<Candle | null>(null);
   const candlesRef = useRef<Candle[]>([]);
   candlesRef.current = candles;
@@ -163,6 +165,23 @@ export default function TokenChart({
     };
   }, [isDirectToken, isKuboPool, tokenAddress, quoteAsset, interval]);
 
+  useEffect(() => {
+    if (!isDirectToken) { setVerifiedTrades([]); return; }
+    let cancelled = false;
+    async function loadVerifiedTrades() {
+      try {
+        const params = new URLSearchParams({ token: tokenAddress, quoteAsset: quoteAsset ?? "STRK", limit: "30" });
+        const response = await fetch("/api/trades?" + params.toString(), { cache: "no-store" });
+        const result = await response.json();
+        if (!cancelled && response.ok && result?.success && Array.isArray(result.trades)) {
+          setVerifiedTrades(result.trades.filter((trade: any) => Number.isFinite(Number(trade.timestamp)) && Number(trade.timestamp) > 0 && (trade.side === "BUY" || trade.side === "SELL")));
+        }
+      } catch { if (!cancelled) setVerifiedTrades([]); }
+    }
+    void loadVerifiedTrades();
+    const refresh = window.setInterval(() => void loadVerifiedTrades(), 30000);
+    return () => { cancelled = true; window.clearInterval(refresh); };
+  }, [isDirectToken, tokenAddress, quoteAsset]);
   useEffect(() => {
     if (isDirectToken) return;
 
@@ -287,8 +306,25 @@ export default function TokenChart({
       value: candle.volume,
       color: candle.close >= candle.open ? "rgba(22, 163, 74, 0.28)" : "rgba(220, 38, 38, 0.28)",
     })));
+    const candleTimes = candles.map((candle) => candle.time).sort((a, b) => a - b);
+    const markers = verifiedTrades.flatMap((trade) => {
+      const tradeTime = Math.floor(trade.timestamp / interval) * interval;
+      let matched = 0;
+      for (const candleTime of candleTimes) { if (candleTime > tradeTime) break; matched = candleTime; }
+      if (!matched) return [];
+      const wallet = trade.trader ? trade.trader.slice(0, 6) + "…" + trade.trader.slice(-4) : "wallet unavailable";
+      return [{
+        time: matched as UTCTimestamp,
+        position: trade.side === "BUY" ? "belowBar" as const : "aboveBar" as const,
+        color: trade.side === "BUY" ? "#16a34a" : "#dc2626",
+        shape: trade.side === "BUY" ? "arrowUp" as const : "arrowDown" as const,
+        text: trade.side + " " + wallet,
+        size: 1,
+      }];
+    });
+    createSeriesMarkers(candleSeriesRef.current, markers);
     chartRef.current?.timeScale().fitContent();
-  }, [candles, isDirectToken]);
+  }, [candles, isDirectToken, verifiedTrades, interval]);
 
   const latestCandle = candles.length ? candles[candles.length - 1] : null;
   const activeCandle = selectedCandle ?? latestCandle;
