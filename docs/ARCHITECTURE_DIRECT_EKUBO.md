@@ -1,6 +1,6 @@
 # Kubo.fun — Direct-to-Ekubo Launch Architecture
 
-Status: historical architecture baseline. KuboFun's factory is now deployed and in use on Starknet Mainnet, and the factory has undergone an independent audit. This document is not a current deployment manifest or audit report; verify the exact deployed addresses, source commit and audit scope independently.
+Status: historical architecture baseline. KuboFun's factory is now deployed and in use on Starknet Mainnet, and the factory has undergone an audit. This document is not a current deployment manifest or audit report; verify the exact deployed addresses, source commit and audit scope independently.
 
 ## Product invariants
 
@@ -90,14 +90,14 @@ The sequence must be atomic where the chain and contract interfaces allow it. An
 - The initial range uses tick spacing 1, starts exactly at its inclusive lower boundary, and extends to Ekubo's maximum valid tick. This is the token0-only active configuration: buyers bring token1 quote assets to buy token0 launch tokens.
 - Kubo custody uses `mint_v2` plus `deposit_amounts` with an explicit token0 amount and zero token1 amount. It clears only the unique launch token's leftover balance back to custody and verifies the shared quote-token balance in Ekubo Positions is unchanged. This avoids sweeping another LP's quote-token dust.
 - Kubo custody verifies the pool tick, position amounts, non-zero liquidity, at least 95% supply allocation, and NFT ownership. The NFT is held by custody, which exposes no transfer or principal-withdrawal method.
-- The custody contract deliberately has no entrypoint for NFT transfer, position withdrawal, or principal recovery. These are initial implementation drafts and have not yet been compiled or independently audited.
+- The custody contract deliberately has no entrypoint for NFT transfer, position withdrawal, or principal recovery. These are initial implementation drafts and have not yet been compiled or audited.
 - Added exact 0.128 fixed-point fee encoding and unit tests for the net fee split and creator wallet/holder/burn allocation math in the TypeScript configuration layer.
 - Added a custody-authorized burn method to KuboToken; the factory includes custody in each token's constructor calldata as its only burn controller.
 - Added a dedicated Kubo buyback burner that uses Ekubo Core.lock/locked to spend quote fees buying the launch token, and a per-launch rewards distributor with creator-managed claim epochs.
 - Added `KuboTwapExtension`, registered by the factory and embedded in every Kubo pool key. It snapshots cumulative pre-swap ticks, exposes a fixed 30-minute geometric TWAP, and keeps a bounded 8,192-observation ring per pool. The buyback burner now derives its 5% minimum-output reference from this TWAP and fails closed until a complete history window is available. This is an unreviewed implementation draft, not an audit or deployment approval.
 - Kubo custody now fixes treasury to 50% of net collected LP fees and lets each creator configure the remaining 50% across wallet, holder rewards, and burn/buyback. Allocation changes are restricted through the factory to the launch creator; fee collection and execution of already-queued buybacks are permissionless because all recipients are fixed by custody and buyback output is burned.
 - Removed the rejected treasury quote-budget calculator, vault contract, and treasury budget tests. Pragma is retained only as an optional read-only STRK/USD reference for future display/analytics; it is not queried during launch and does not fund or transfer quote liquidity. No treasury-funded launch path remains in this branch.
-- The replacement launch path must be compiled, independently audited, and validated through local simulations before any explicitly approved Starknet Mainnet deployment. Mainnet verification must confirm a token-only concentrated position establishes the target initial price and accepts buyer-funded quote assets without hidden quote reserves.
+- The replacement launch path must be compiled, audited, and validated through local simulations before any explicitly approved Starknet Mainnet deployment. Mainnet verification must confirm a token-only concentrated position establishes the target initial price and accepts buyer-funded quote assets without hidden quote reserves.
 
 ## Migration work still required
 

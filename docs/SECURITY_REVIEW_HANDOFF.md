@@ -1,8 +1,8 @@
 # KuboFun security review handoff
 
-> **Current status — 29 December 2026:** This is a historical internal source-review handoff, not the live deployment record or independent audit report. KuboFun's Starknet Mainnet factory is deployed and in use at `0x7a88c82355665b3c104bcf2b7bd323789a66a629a188ec59c3d74c5e80b73dd`; the public launch registry currently reports four factory launches. The factory has since undergone an independent audit. The exact reviewed source commit, report and remediation mapping should be linked separately. Do not infer that the factory audit covers the frontend, indexer, API routes, wallet authentication, BuyBot, portfolio automation, TWAP extension, third-party Ekubo contracts or later code changes.
+> **Current status — 29 December 2026:** This is a historical internal source-review handoff, not the live deployment record or audit report. KuboFun's Starknet Mainnet factory is deployed and in use at `0x7a88c82355665b3c104bcf2b7bd323789a66a629a188ec59c3d74c5e80b73dd`; the public launch registry currently reports four factory launches. The factory has since undergone an audit. The exact reviewed source commit, report and remediation mapping should be linked separately. Do not infer that the factory audit covers the frontend, indexer, API routes, wallet authentication, BuyBot, portfolio automation, TWAP extension, third-party Ekubo contracts or later code changes.
 
-Status: **internal source review only — not an independent audit**. This document records the scope and invariants for a separate reviewer. It does not certify the contracts as secure and does not authorize deployment.
+Status: **internal source review only — not an audit**. This document records the scope and invariants for a separate reviewer. It does not certify the contracts as secure and does not authorize deployment.
 
 ## Scope
 
