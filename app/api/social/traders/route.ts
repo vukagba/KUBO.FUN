@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getKuboDevUserIds } from "@/lib/social/dev";
 
 export async function GET() {
  const supabase=await createServerSupabaseClient();
@@ -15,6 +16,7 @@ export async function GET() {
  ]);
  if(profilesResult.error||followsResult.error||thesesResult.error) return NextResponse.json({error:"Could not load trader directory."},{status:500});
  const follows=followsResult.data??[], theses=thesesResult.data??[];
- const traders=(profilesResult.data??[]).map(p=>{const authored=theses.filter(t=>t.author_user_id===p.user_id);return {...p,followers:follows.filter(f=>f.followed_user_id===p.user_id).length,following:follows.filter(f=>f.follower_user_id===p.user_id).length,thesisCount:authored.length,latestThesis:authored[0]??null,isFollowing:Boolean(user&&follows.some(f=>f.follower_user_id===user.id&&f.followed_user_id===p.user_id)),isSelf:user?.id===p.user_id};}).sort((a,b)=>b.followers-a.followers||b.thesisCount-a.thesisCount);
+ const devUserIds=await getKuboDevUserIds((profilesResult.data??[]).map(p=>p.user_id));
+ const traders=(profilesResult.data??[]).map(p=>{const authored=theses.filter(t=>t.author_user_id===p.user_id);return {...p,isDev:devUserIds.has(p.user_id),followers:follows.filter(f=>f.followed_user_id===p.user_id).length,following:follows.filter(f=>f.follower_user_id===p.user_id).length,thesisCount:authored.length,latestThesis:authored[0]??null,isFollowing:Boolean(user&&follows.some(f=>f.follower_user_id===user.id&&f.followed_user_id===p.user_id)),isSelf:user?.id===p.user_id};}).sort((a,b)=>b.followers-a.followers||b.thesisCount-a.thesisCount);
  return NextResponse.json({traders,signedIn:Boolean(user)},{headers:{"Cache-Control":"no-store"}});
 }
