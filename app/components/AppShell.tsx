@@ -90,6 +90,12 @@ function GlobalSidebar() {
           </svg>
         </SidebarLink>
 
+        <SidebarLink href="/watchlist" label="Watchlist" active={activeLink("/watchlist")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+            <path d="M6 4.5h12v16l-6-3.8-6 3.8z" />
+          </svg>
+        </SidebarLink>
+
         <SidebarLink href="/swap" label="Swap" active={activeLink("/swap")}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
             <path d="M7 7h13l-3-3M20 7l-3 3M17 17H4l3 3M4 17l3-3" />
@@ -376,6 +382,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
                 <li><Link href="/markets" className="hover:text-[var(--accent)]">Explore</Link></li>
                 <li><Link href="/swap" className="hover:text-[var(--accent)]">Swap</Link></li>
                 <li><Link href="/my-trades" className="hover:text-[var(--accent)]">My Trades</Link></li>
+                <li><Link href="/watchlist" className="hover:text-[var(--accent)]">Watchlist</Link></li>
                 <li><Link href="/creator" className="hover:text-[var(--accent)]">Creator Dashboard</Link></li>
               </ul>
             </div>
