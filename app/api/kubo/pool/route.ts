@@ -450,6 +450,7 @@ export async function GET(request: Request) {
 
     if (supabaseUrl && supabaseKey) {
       try {
+        const indexedStart = end - Math.max(historyRange, 96 * 3_600);
         const indexedTradesUrl = new URL("/rest/v1/kubo_pool_trades", supabaseUrl);
         indexedTradesUrl.searchParams.set(
           "select",
@@ -464,7 +465,6 @@ export async function GET(request: Request) {
         indexedTradesUrl.searchParams.set("order", "event_timestamp.asc");
         indexedTradesUrl.searchParams.set("limit", "10000");
 
-        const indexedStart = end - Math.max(historyRange, 96 * 3_600);
         const cutoff = end - 86_400;
         const priorTradeUrl = new URL("/rest/v1/kubo_pool_trades", supabaseUrl);
         priorTradeUrl.searchParams.set(
