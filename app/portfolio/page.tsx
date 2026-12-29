@@ -20,6 +20,8 @@ type PortfolioToken = {
   decimals: number;
   logo_url?: string | null;
   usd_price?: number | null;
+  positionId?: string;
+  quoteSymbol?: "STRK" | "USDC";
   balance?: bigint;
 };
 
@@ -111,6 +113,10 @@ export default function PortfolioPage() {
           usd_price: Number(raw?.usd_price ?? raw?.priceUsd ?? previous?.usd_price) > 0
             ? Number(raw?.usd_price ?? raw?.priceUsd ?? previous?.usd_price)
             : previous?.usd_price ?? null,
+          positionId: raw?.positionId || previous?.positionId,
+          quoteSymbol: raw?.quoteSymbol === "STRK" || raw?.quoteSymbol === "USDC"
+            ? raw.quoteSymbol
+            : previous?.quoteSymbol,
         });
       };
 
@@ -130,6 +136,8 @@ export default function PortfolioPage() {
           address: token.token,
           logo_url: token.logoUrl,
           usd_price: token.usd_price ?? null,
+          positionId: token.positionId,
+          quoteSymbol: token.quoteSymbol,
         });
         const indexed = byAddress.get(factoryAddress);
         if (indexed) {
@@ -182,6 +190,36 @@ export default function PortfolioPage() {
         const raw = BigInt(result[0] ?? "0") + (BigInt(result[1] ?? "0") << 128n);
         return raw > 0n ? { ...token, balance: raw } : null;
       });
+
+      // Price only held KuboFun launches from their verified Ekubo position.
+      // The API checks the factory position and derives USD from its quote asset;
+      // if market data is unavailable, the portfolio keeps the price unavailable.
+      const heldLaunches = balances.filter(
+        (item): item is PortfolioToken & { balance: bigint } =>
+          item !== null &&
+          factoryLaunchAddresses.has(item.address.toLowerCase()) &&
+          Boolean(item.positionId) &&
+          Boolean(item.quoteSymbol),
+      );
+      await mapLimit(heldLaunches, 3, async (token) => {
+        const params = new URLSearchParams({
+          token: token.address,
+          positionId: token.positionId!,
+          quoteAsset: token.quoteSymbol!,
+        });
+        const response = await fetch(`/api/kubo/pool?${params.toString()}`, {
+          cache: "no-store",
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (!response.ok) return null;
+        const data = await response.json();
+        const price = Number(data?.currentPrice);
+        if (data?.success === true && Number.isFinite(price) && price > 0) {
+          token.usd_price = price;
+        }
+        return null;
+      });
+
       setHoldings(balances.filter((item): item is PortfolioToken & { balance: bigint } => item !== null).sort((a, b) => {
         const av = a.usd_price == null || a.balance == null ? -1 : Number(formatUnits(a.balance, a.decimals, 12)) * a.usd_price;
         const bv = b.usd_price == null || b.balance == null ? -1 : Number(formatUnits(b.balance, b.decimals, 12)) * b.usd_price;
