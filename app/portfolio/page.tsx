@@ -20,7 +20,6 @@ type PortfolioToken = {
   decimals: number;
   logo_url?: string | null;
   usd_price?: number | null;
-  positionId?: string;
   quoteSymbol?: "STRK" | "USDC";
   balance?: bigint;
 };
@@ -113,7 +112,6 @@ export default function PortfolioPage() {
           usd_price: Number(raw?.usd_price ?? raw?.priceUsd ?? previous?.usd_price) > 0
             ? Number(raw?.usd_price ?? raw?.priceUsd ?? previous?.usd_price)
             : previous?.usd_price ?? null,
-          positionId: raw?.positionId || previous?.positionId,
           quoteSymbol: raw?.quoteSymbol === "STRK" || raw?.quoteSymbol === "USDC"
             ? raw.quoteSymbol
             : previous?.quoteSymbol,
@@ -136,7 +134,6 @@ export default function PortfolioPage() {
           address: token.token,
           logo_url: token.logoUrl,
           usd_price: token.usd_price ?? null,
-          positionId: token.positionId,
           quoteSymbol: token.quoteSymbol,
         });
         const indexed = byAddress.get(factoryAddress);
@@ -198,13 +195,11 @@ export default function PortfolioPage() {
         (item): item is PortfolioToken & { balance: bigint } =>
           item !== null &&
           factoryLaunchAddresses.has(item.address.toLowerCase()) &&
-          Boolean(item.positionId) &&
           Boolean(item.quoteSymbol),
       );
       await mapLimit(heldLaunches, 3, async (token) => {
         const params = new URLSearchParams({
           token: token.address,
-          positionId: token.positionId!,
           quoteAsset: token.quoteSymbol!,
         });
         const response = await fetch(`/api/kubo/pool?${params.toString()}`, {
