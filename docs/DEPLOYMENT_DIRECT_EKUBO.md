@@ -1,6 +1,8 @@
-# Kubo direct-Ekubo deployment configuration
+# KuboFun direct-Ekubo deployment configuration
 
-This is a Mainnet-only deployment checklist, not authorization to deploy. Do not deploy contracts or enable launches until the factory and custody contracts compile, pass automated tests and simulations, receive independent review, and you explicitly approve Mainnet deployment.
+> **Current status — 29 December 2026:** This is a historical deployment checklist, not the live deployment state. KuboFun's factory is already deployed and in use on Starknet Mainnet at `0x7a88c82355665b3c104bcf2b7bd323789a66a629a188ec59c3d74c5e80b73dd`. Do not use this checklist to redeploy or change production configuration. Verify the live factory, start block and contract class hashes against the current production environment and Starknet before any future maintenance. The factory has undergone an independent audit; this document is not the audit report.
+
+This is a Mainnet-only historical deployment checklist, not authorization to deploy. The factory is already deployed and launches are enabled in production. For any future redeployment or upgrade, require reproducible builds, automated tests, simulations, independent review of the exact source and explicit project-owner approval.
 
 ## Required environment
 
@@ -9,7 +11,7 @@ This is a Mainnet-only deployment checklist, not authorization to deploy. Do not
 | \`NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS\` | Factory address used by the browser wallet |
 | \`KUBO_DIRECT_EKUBO_FACTORY_ADDRESS\` | Same factory address for server-side event indexing |
 | \`KUBO_FACTORY_START_BLOCK\` | Block where the factory was deployed |
-| \`NEXT_PUBLIC_KUBO_DIRECT_EKUBO_READY\` | Must remain \`false\` until all launch checks are approved |
+| \`NEXT_PUBLIC_KUBO_DIRECT_EKUBO_READY\` | Production is currently \`true\`; only change it for an explicitly approved maintenance or incident response after verifying the live factory |
 
 Never put private keys, wallet credentials, or API secrets in public environment variables.
 
