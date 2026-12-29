@@ -157,7 +157,7 @@ export default function CreatorDashboardPage() {
                   <div className="mt-4 flex flex-wrap gap-2">
                     <Link href={href} className="kubo-primary-cta inline-flex h-9 items-center rounded-lg px-4 text-xs font-bold">Trade</Link>
                     <button type="button" className={action} onClick={() => void navigator.clipboard.writeText(launch.token).then(() => setCopied(launch.token))}>{copied === launch.token ? "Copied" : "Copy address"}</button>
-                    <a className={action} target="_blank" rel="noreferrer" href={`https://t.me/share/url?url=${encodeURIComponent(`https://kubo-fun.vercel.app${href}`)}&text=${encodeURIComponent(`Check out $${launch.symbol} on KUBOFUN`)}`}>Share on Telegram</a>
+                    <a className={action} target="_blank" rel="noreferrer" href={`https://t.me/share/url?url=${encodeURIComponent(`https://kubofun.app${href}`)}&text=${encodeURIComponent(`Check out $${launch.symbol} on KUBOFUN`)}`}>Share on Telegram</a>
                   </div>
                   <details className="mt-4 border-t border-white/10 pt-3">
                     <summary className="cursor-pointer text-sm font-semibold">Manage fees</summary>
