@@ -412,7 +412,7 @@ export async function GET() {
       sourceStatus,
       volume24hUsd: ekuboStats.volume24hUsd,
       tokens: output,
-    });
+    }, { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120" } });
   } catch (error) {
     return Response.json({
       success: false,

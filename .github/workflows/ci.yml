@@ -7,6 +7,8 @@ on:
       - feat/kubo-direct-ekubo-foundation
       - feat/kubo-zero-capital-4000-mcap
       - feat/kubo-independent-product-cleanup
+      - fix/smart-account-amount-token-picker
+      - feat/kubofun-product-improvements
   push:
     branches:
       - main
@@ -14,6 +16,8 @@ on:
       - feat/kubo-direct-ekubo-foundation
       - feat/kubo-zero-capital-4000-mcap
       - feat/kubo-independent-product-cleanup
+      - fix/smart-account-amount-token-picker
+      - feat/kubofun-product-improvements
       - integration/portfolio-treasury-production
       - feat/smart-wallet-multi-trading-manager
   workflow_dispatch:

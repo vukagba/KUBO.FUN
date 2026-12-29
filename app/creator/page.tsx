@@ -147,7 +147,7 @@ export default function CreatorDashboardPage() {
                       <h2 className="text-lg font-bold">{launch.name}<VerifiedBadge address={launch.token} /> <span className="text-sm font-medium text-slate-400">${launch.symbol}</span></h2>
                       <p className="mt-1 text-xs text-slate-400">{short(launch.token)}</p>
                     </div>
-                    {data && data.closes.length > 1 && <svg viewBox="0 0 120 38" className="h-10 w-32" aria-label="Recent price"><polyline points={spark(data.closes)} fill="none" stroke="#D6B66C" strokeWidth="2" /></svg>}
+                    {data && data.closes.length > 1 && <svg viewBox="0 0 120 38" className="h-10 w-32" aria-label="Recent price"><polyline points={spark(data.closes)} fill="none" stroke="#22C55E" strokeWidth="2" /></svg>}
                     <div className="text-right">
                       <p className="font-bold">{data?.price ? usd(data.price) : "—"}</p>
                       {data?.price ? <p className="text-xs text-slate-400">Market value {usd(data.price * Number(BigInt(launch.tokenSupply) / 10n ** 18n))}</p> : null}
@@ -157,7 +157,7 @@ export default function CreatorDashboardPage() {
                   <div className="mt-4 flex flex-wrap gap-2">
                     <Link href={href} className="kubo-primary-cta inline-flex h-9 items-center rounded-lg px-4 text-xs font-bold">Trade</Link>
                     <button type="button" className={action} onClick={() => void navigator.clipboard.writeText(launch.token).then(() => setCopied(launch.token))}>{copied === launch.token ? "Copied" : "Copy address"}</button>
-                    <a className={action} target="_blank" rel="noreferrer" href={`https://t.me/share/url?url=${encodeURIComponent(`https://kubo-fun.vercel.app${href}`)}&text=${encodeURIComponent(`Check out $${launch.symbol} on KUBOFUN`)}`}>Share on Telegram</a>
+                    <a className={action} target="_blank" rel="noreferrer" href={`https://t.me/share/url?url=${encodeURIComponent(`https://kubofun.app${href}`)}&text=${encodeURIComponent(`Check out $${launch.symbol} on KUBOFUN`)}`}>Share on Telegram</a>
                   </div>
                   <details className="mt-4 border-t border-white/10 pt-3">
                     <summary className="cursor-pointer text-sm font-semibold">Manage fees</summary>

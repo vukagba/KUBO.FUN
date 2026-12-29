@@ -90,6 +90,12 @@ function GlobalSidebar() {
           </svg>
         </SidebarLink>
 
+        <SidebarLink href="/watchlist" label="Watchlist" active={activeLink("/watchlist")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+            <path d="M6 4.5h12v16l-6-3.8-6 3.8z" />
+          </svg>
+        </SidebarLink>
+
         <SidebarLink href="/swap" label="Swap" active={activeLink("/swap")}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
             <path d="M7 7h13l-3-3M20 7l-3 3M17 17H4l3 3M4 17l3-3" />
@@ -173,6 +179,60 @@ function GlobalSidebar() {
       </nav>
 
     </aside>
+  );
+}
+
+function MobileBottomNav() {
+  const pathname = usePathname();
+  if (pathname === "/login" || pathname.startsWith("/login/")) return null;
+
+  const items = [
+    {
+      href: "/",
+      label: "Home",
+      icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" /></svg>,
+    },
+    {
+      href: "/markets",
+      label: "Explore",
+      icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5"><circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></svg>,
+    },
+    {
+      href: "/swap",
+      label: "Swap",
+      icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M7 7h13l-3-3M20 7l-3 3M17 17H4l3 3M4 17l3-3" /></svg>,
+    },
+    {
+      href: "/watchlist",
+      label: "Watchlist",
+      icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M6 4.5h12v16l-6-3.8-6 3.8z" /></svg>,
+    },
+    {
+      href: "/my-trades",
+      label: "Trades",
+      icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M4 5h16M4 12h16M4 19h16" /><circle cx="7" cy="5" r="1" fill="currentColor" /><circle cx="7" cy="12" r="1" fill="currentColor" /><circle cx="7" cy="19" r="1" fill="currentColor" /></svg>,
+    },
+  ];
+
+  return (
+    <nav aria-label="Mobile primary navigation" className="fixed inset-x-0 bottom-0 z-[80] border-t border-[var(--border)] bg-[var(--surface)] px-1 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+6px)] shadow-[0_-8px_24px_rgba(0,0,0,0.12)] backdrop-blur-xl md:hidden">
+      <div className="mx-auto flex max-w-xl items-stretch gap-1">
+        {items.map((item) => {
+          const active = item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(item.href + "/");
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-2 transition ${active ? "bg-[var(--accent)]/10 text-[var(--accent)]" : "text-[var(--muted)] hover:text-[var(--foreground)]"}`}
+            >
+              {item.icon}
+              <span className="whitespace-nowrap text-[9px] font-semibold leading-none">{item.label}</span>
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
   );
 }
 
@@ -344,7 +404,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
     <>
       <GlobalSidebar />
 
-      <div className="min-h-screen md:pl-[220px]">
+      <div className="min-h-screen pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-0 md:pl-[220px]">
         <header className="sticky top-0 z-[90] flex h-[68px] items-center justify-end gap-2 border-b border-[#A98743]/20 bg-[#101A2A]/90 px-4 backdrop-blur-xl sm:px-6">
           <Link href="/" className="mr-auto flex items-center gap-1.5 md:hidden"><BrandLogo width={36} height={36} className="kubofun-mobile-brand-mark h-9 w-9 shrink-0 object-contain" /><span className="kubofun-mobile-brand-wordmark text-sm font-black text-[var(--foreground)] max-[359px]:hidden">KUBO<span className="text-[#B58A3B]">FUN</span></span></Link>
           <GlobalSearch />
@@ -376,12 +436,14 @@ function AppShellContent({ children }: { children: ReactNode }) {
                 <li><Link href="/markets" className="hover:text-[var(--accent)]">Explore</Link></li>
                 <li><Link href="/swap" className="hover:text-[var(--accent)]">Swap</Link></li>
                 <li><Link href="/my-trades" className="hover:text-[var(--accent)]">My Trades</Link></li>
+                <li><Link href="/watchlist" className="hover:text-[var(--accent)]">Watchlist</Link></li>
                 <li><Link href="/creator" className="hover:text-[var(--accent)]">Creator Dashboard</Link></li>
               </ul>
             </div>
             <div>
               <h2 className="text-xs font-extrabold uppercase tracking-[0.16em] text-[var(--foreground)]">Ecosystem</h2>
               <ul className="mt-4 space-y-3 text-sm text-[var(--muted)]">
+                <li><a href="https://github.com/vukagba/KUBO.FUN/tree/main/docs" target="_blank" rel="noreferrer" className="hover:text-[var(--accent)]">Developer docs ↗</a></li>
                 <li><a href="https://ekubo.org/swap?outputCurrency=0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4&amount=1&inputCurrency=0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d&chainId=0x534e5f4d41494e" target="_blank" rel="noreferrer" className="hover:text-[var(--accent)]">Trade on Ekubo ↗</a></li>
                 <li><a href="https://voyager.online/contract/0x02323Bf6Affe6B9B694A8A8bE7fd8994683101347F18c6C619E43197d7A49Ca4" target="_blank" rel="noreferrer" className="hover:text-[var(--accent)]">Voyager ↗</a></li>
                 <li><a href="https://starkscan.co/contract/0x2323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4?tab=transfers" target="_blank" rel="noreferrer" className="hover:text-[var(--accent)]">Starkscan ↗</a></li>
@@ -407,6 +469,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
         </footer>
 
       </div>
+      <MobileBottomNav />
     </>
   );
 }

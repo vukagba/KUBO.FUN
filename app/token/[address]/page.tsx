@@ -23,6 +23,7 @@ const HolderRewardsClaim = dynamic(() => import("@/app/components/HolderRewardsC
 import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import { isWatched as isTokenWatched, toggleWatchlist, WATCHLIST_UPDATED_EVENT } from "@/lib/kubo/watchlist";
 import TokenMetadataInlineEditor from "@/app/components/TokenMetadataInlineEditor";
 const TokenChart = dynamic(() => import("@/app/components/TokenChart"), {
   ssr: false,
@@ -158,7 +159,20 @@ function TokenDetailsContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copyMessage, setCopyMessage] = useState("");
+  const [watched, setWatched] = useState(false);
   const [activeTab, setActiveTab] = useState<"trades" | "holders" | "your-trades" | "top-traders">("trades");
+
+  useEffect(() => {
+    if (!address) return;
+    const sync = () => setWatched(isTokenWatched(address));
+    sync();
+    window.addEventListener(WATCHLIST_UPDATED_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(WATCHLIST_UPDATED_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, [address]);
 
   useEffect(() => {
     if (!address) return;
@@ -701,7 +715,20 @@ function TokenDetailsContent() {
                   />
                 </div>
               </div>
-              <Link href="/" className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#F4F0E6] hover:bg-[#101A2A]">← Markets</Link>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  aria-pressed={watched}
+                  onClick={() => {
+                    if (!token) return;
+                    setWatched(toggleWatchlist({ address, name: token.name, symbol: token.symbol, logoUrl: token.logo_url }));
+                  }}
+                  className="rounded-lg border border-[#D6B66C]/40 px-4 py-2 text-sm font-semibold text-[#D6B66C] transition hover:bg-[#D6B66C]/10"
+                >
+                  {watched ? "★ Saved" : "☆ Add to watchlist"}
+                </button>
+                <Link href="/markets" className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#F4F0E6] hover:bg-[#101A2A]">← Markets</Link>
+              </div>
             </section>
 
             <section className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
