@@ -111,10 +111,12 @@ export default function MyTradesPage() {
         !(Number(next[token]?.usd) > 0),
       );
       await Promise.all(launchTokens.map(async (token) => {
+        const tokenInfo = next[token];
+        if (!tokenInfo?.quoteSymbol) return;
         try {
           const params = new URLSearchParams({
             token,
-            quoteAsset: next[token].quoteSymbol!,
+            quoteAsset: tokenInfo.quoteSymbol,
           });
           const response = await fetch(`/api/kubo/pool?${params.toString()}`, {
             cache: "no-store",
@@ -124,7 +126,7 @@ export default function MyTradesPage() {
           const pool = await response.json();
           const price = Number(pool?.currentPrice);
           if (pool?.success === true && Number.isFinite(price) && price > 0) {
-            next[token].usd = price;
+            tokenInfo.usd = price;
           }
         } catch {
           // Price data is optional; keep the trade history available.
