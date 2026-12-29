@@ -53,3 +53,18 @@ create policy "Public read thesis likes" on public.kubofun_thesis_likes for sele
 create policy "Owners manage thesis likes" on public.kubofun_thesis_likes for all to authenticated using((select auth.uid())=user_id) with check((select auth.uid())=user_id);
 grant select on public.kubofun_social_profiles,kubofun_social_follows,kubofun_token_theses,kubofun_thesis_comments,kubofun_thesis_likes to anon,authenticated;
 grant insert,update,delete on public.kubofun_social_profiles,kubofun_social_follows,kubofun_token_theses,kubofun_thesis_comments,kubofun_thesis_likes to authenticated;
+
+-- Publicly readable profile images; uploads are restricted to each user's own folder.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('kubofun-avatars', 'kubofun-avatars', true, 3145728, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = true, file_size_limit = 3145728, allowed_mime_types = excluded.allowed_mime_types;
+
+create policy "Public read KuboFun avatars" on storage.objects
+for select using (bucket_id = 'kubofun-avatars');
+create policy "Users upload own KuboFun avatar" on storage.objects
+for insert to authenticated
+with check (bucket_id = 'kubofun-avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "Users update own KuboFun avatar" on storage.objects
+for update to authenticated
+using (bucket_id = 'kubofun-avatars' and (storage.foldername(name))[1] = (select auth.uid())::text)
+with check (bucket_id = 'kubofun-avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
