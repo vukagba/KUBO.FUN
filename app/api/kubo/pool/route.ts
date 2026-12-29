@@ -646,6 +646,7 @@ export async function GET(request: Request) {
               network: "Starknet Mainnet",
               token: tokenAddress,
               quoteAsset: quoteSymbol,
+              poolId: null,
               positionId: pool.id ?? null,
               twapExtension: extensionAddress,
               currentPrice: indexedCurrentPrice,
@@ -676,6 +677,7 @@ export async function GET(request: Request) {
                   trader: trade.trader,
                 })),
               candles: indexedCandles,
+              chartInterval: effectiveInterval,
               historyError: null,
               historySource: "KuboFun verified on-chain trade index",
             }, {
