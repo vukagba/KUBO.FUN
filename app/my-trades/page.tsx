@@ -99,7 +99,7 @@ export default function MyTradesPage() {
         setData({ trades: current(), balances: {}, incomplete });
       }
       const trades = current();
-      const tokens = [...new Set(trades.map((t) => t.token))].slice(0, 20);
+      const tokens = [...new Set(trades.map((t) => norm(t.token)))].slice(0, 20);
       const { balances } = await get(`${base}&balances=${tokens.join(",")}`);
 
       // Use the verified KuboFun factory pool for launch-token USD prices.
@@ -143,7 +143,10 @@ export default function MyTradesPage() {
   }, [address]);
   useEffect(() => { void load(); }, [load]);
 
-  const meta = (token: string): Info => info[token] ?? { symbol: `${token.slice(0, 6)}…`, decimals: 18 };
+  const meta = (token: string): Info => {
+    try { return info[norm(token)] ?? info[token] ?? { symbol: `${token.slice(0, 6)}…`, decimals: 18 }; }
+    catch { return { symbol: `${token.slice(0, 6)}…`, decimals: 18 }; }
+  };
   const units = (raw: string, token: string) => Number(raw) / 10 ** meta(token).decimals;
   const since = days ? nowSeconds - days * 86_400 : 0;
   const shown = (data?.trades ?? []).filter((t) => (side === "ALL" || t.side === side) && t.time >= since && meta(t.token).symbol.toLowerCase().includes(search.toLowerCase()));
