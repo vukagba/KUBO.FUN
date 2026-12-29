@@ -61,6 +61,8 @@ type FeeMetrics = {
 
 type Period = "24h" | "7d" | "30d" | "all";
 
+const KUBO_TREASURY_FEE_SHARE = 0.4;
+
 const PERIODS: { value: Period; label: string }[] = [
   { value: "24h", label: "24H" },
   { value: "7d", label: "7D" },
@@ -135,7 +137,7 @@ export default function MetricsPage() {
       setAllTime({
         volume: trades?.success && trades.usdVolumeCoverage === trades.tradeCount ? trades.usdVolume : null,
         launch: fees?.success ? fees.launchFees.totalUsd : null,
-        pool: fees?.success && fees.collectedPoolFees.totalUsd != null ? fees.collectedPoolFees.totalUsd * 0.5 : null,
+        pool: fees?.success && fees.collectedPoolFees.totalUsd != null ? fees.collectedPoolFees.totalUsd * KUBO_TREASURY_FEE_SHARE : null,
       });
     }
     void loadAll();
@@ -246,7 +248,7 @@ export default function MetricsPage() {
           <p className="text-xs text-slate-400">Since launch. The period buttons do not change these.</p>
           <div className="mt-3 grid gap-4 md:grid-cols-2">
             <Stat big label="All-time trading volume · USD" value={allTime ? money(allTime.volume) : "Loading…"} detail="Every indexed KuboFun pool trade" />
-            <Stat big label="All-time launchpad revenue · USD" value={allTime ? money(revenue) : "Loading…"} detail={allTime ? `Launch fees ${money(allTime.launch)} + Kubo’s share of collected pool fees ${money(allTime.pool)}` : "Launch fees and collected pool fees"} />
+            <Stat big label="All-time launchpad revenue · estimated USD" value={allTime ? money(revenue) : "Loading…"} detail={allTime ? `Launch fees ${money(allTime.launch)} + Kubo’s 40% share of confirmed pool-fee collections ${money(allTime.pool)}` : "Launch fees and Kubo’s share of confirmed pool-fee collections"} />
           </div>
         </section>
 
@@ -276,7 +278,7 @@ export default function MetricsPage() {
 
         <section className="mt-5 grid gap-4 sm:grid-cols-2">
           <Stat label={`${period.toUpperCase()} estimated treasury trading fees`} value={metrics?.usdVolume == null ? "—" : money(metrics.usdVolume * 0.004)} detail="Estimate: 0.4% of pool volume. Not all of it may be collected yet." />
-          <Stat label={`${period.toUpperCase()} collected pool fees · USD estimate`} value={feeMetrics ? money(feeMetrics.collectedPoolFees.totalUsd) : "—"} detail="Total of confirmed collections, before the creator and treasury split" />
+          <Stat label={`${period.toUpperCase()} collected pool fees · USD estimate`} value={feeMetrics ? money(feeMetrics.collectedPoolFees.totalUsd) : "—"} detail="Total confirmed collection amounts before the published 40% creator / 40% Kubo / 20% Ekubo split" />
         </section>
 
         <p className="mt-4 text-[11px] leading-5 text-slate-500">
