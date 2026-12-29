@@ -4,6 +4,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import AuthControl from "@/app/components/AuthControl";
 import WalletSignIn from "@/app/components/WalletSignIn";
+import ProfilePhotoUpload from "@/app/components/ProfilePhotoUpload";
 
 export default async function AccountPage() {
   // This page depends on the visitor's Supabase session and must render per request.
@@ -13,6 +14,12 @@ export default async function AccountPage() {
   const supabase = await createServerSupabaseClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) redirect("/login?next=%2Faccount");
+
+  const { data: socialProfile } = await supabase
+    .from("kubofun_social_profiles")
+    .select("avatar_url")
+    .eq("user_id", user.id)
+    .maybeSingle();
 
   const isWalletAccount = user.user_metadata?.auth_method === "wallet";
   const walletAddress = typeof user.user_metadata?.wallet_address === "string"
@@ -37,6 +44,7 @@ export default async function AccountPage() {
       <section className="mx-auto w-full max-w-2xl rounded-2xl border border-white/10 bg-[#17263A] p-7 shadow-sm">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">KuboFun account</p>
         <h1 className="mt-4 text-2xl font-bold tracking-tight">Your account</h1>
+        <ProfilePhotoUpload initialAvatarUrl={socialProfile?.avatar_url ?? null} />
 
         <div className="mt-7 rounded-xl border border-white/10 p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
