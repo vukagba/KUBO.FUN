@@ -370,6 +370,7 @@ export async function GET(request: Request) {
       let sells24h = 0;
       let buyVolume24h = 0;
       let sellVolume24h = 0;
+      let usdVolumeCoverage = 0;
       const recentTrades = indexedTrades.slice(0, 5).map((trade) => ({
         side: String(trade.side ?? "").toUpperCase() === "BUY" ? "BUY" as const : "SELL" as const,
         tokenAmount: String(trade.token_amount ?? "0"),
@@ -381,14 +382,21 @@ export async function GET(request: Request) {
 
       for (const trade of indexedTrades) {
         const side = String(trade.side ?? "").toUpperCase();
-        const storedUsd = Number(trade.volume_usd);
-        const quoteAmount = Number(trade.quote_amount);
-        const storedQuotePrice = Number(trade.quote_usd_price);
-        const volumeUsd = Number.isFinite(storedUsd) && storedUsd >= 0
+        const storedUsd = trade.volume_usd == null ? NaN : Number(trade.volume_usd);
+        const quoteAmount = trade.quote_amount == null ? NaN : Number(trade.quote_amount);
+        const storedQuotePrice = trade.quote_usd_price == null ? NaN : Number(trade.quote_usd_price);
+        const hasUsdValue = Number.isFinite(storedUsd) && storedUsd >= 0;
+        const hasHistoricalQuoteValue =
+          Number.isFinite(quoteAmount) &&
+          quoteAmount >= 0 &&
+          Number.isFinite(storedQuotePrice) &&
+          storedQuotePrice > 0;
+        const volumeUsd = hasUsdValue
           ? storedUsd
-          : Number.isFinite(quoteAmount) && quoteAmount >= 0
-            ? quoteAmount * (Number.isFinite(storedQuotePrice) && storedQuotePrice > 0 ? storedQuotePrice : quoteUsdPrice)
+          : hasHistoricalQuoteValue
+            ? quoteAmount * storedQuotePrice
             : 0;
+        if (hasUsdValue || hasHistoricalQuoteValue) usdVolumeCoverage++;
         if (side === "BUY") {
           buys24h++;
           buyVolume24h += volumeUsd;
@@ -419,6 +427,8 @@ export async function GET(request: Request) {
             ? ((currentPrice / priorPrice) - 1) * 100
             : null,
         tradeCount,
+        usdVolumeCoverage,
+        usdVolumeMissing: Math.max(0, tradeCount - usdVolumeCoverage),
         buyVolume24h,
         sellVolume24h,
         buys24h,
