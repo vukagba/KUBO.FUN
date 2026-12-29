@@ -462,7 +462,7 @@ export async function GET(request: Request) {
           "event_timestamp",
           `gte.${new Date(indexedStart * 1000).toISOString()}`,
         );
-        indexedTradesUrl.searchParams.set("order", "event_timestamp.asc");
+        indexedTradesUrl.searchParams.set("order", "event_timestamp.desc");
         indexedTradesUrl.searchParams.set("limit", "10000");
 
         const cutoff = end - 86_400;
