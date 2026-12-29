@@ -164,7 +164,7 @@ export default function WatchlistPage() {
 
         {items.length === 0 ? (
           <section className="rounded-2xl border border-white/10 bg-[#17263A] px-6 py-16 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#22344A] text-2xl text-[#D6B66C]">☆</div>
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#17263A] text-2xl text-[#D6B66C]">☆</div>
             <h2 className="text-xl font-semibold">Your watchlist is empty</h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-slate-400">Open any token page and select “Add to watchlist” to save it here.</p>
             <Link href="/markets" className="mt-5 inline-flex rounded-xl bg-[#D6B66C] px-4 py-2.5 text-sm font-bold text-[#101A2A]">Explore markets</Link>
@@ -183,7 +183,7 @@ export default function WatchlistPage() {
               return (
                 <div key={saved.address} className="grid grid-cols-1 gap-3 border-b border-white/10 px-4 py-4 last:border-0 hover:bg-white/[0.03] md:grid-cols-[minmax(220px,2fr)_1fr_1fr_1fr_1fr_auto] md:items-center md:gap-4 md:px-5">
                   <Link href={`/token/${encodeURIComponent(saved.address)}`} className="flex min-w-0 items-center gap-3">
-                    {market?.logo_url || saved.logoUrl ? <img src={market?.logo_url || saved.logoUrl || ""} alt="" className="h-10 w-10 shrink-0 rounded-full border border-white/10 object-cover" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#22344A] font-bold">{symbol.slice(0, 1)}</span>}
+                    {market?.logo_url || saved.logoUrl ? <img src={market?.logo_url || saved.logoUrl || ""} alt="" className="h-10 w-10 shrink-0 rounded-full border border-white/10 object-cover" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#17263A] font-bold">{symbol.slice(0, 1)}</span>}
                     <span className="min-w-0"><span className="block truncate text-sm font-semibold">{name}</span><span className="block text-xs text-slate-400">{symbol} · {shortAddress(saved.address)}</span></span>
                   </Link>
                   <span className="text-sm tabular-nums md:text-left">{market?.usd_price ? money(market.usd_price) : "Price unavailable"}</span>
@@ -199,7 +199,7 @@ export default function WatchlistPage() {
             })}
           </section>
         )}
-        <p className="mt-4 text-xs leading-5 text-slate-500">Market prices and liquidity are estimates from connected Starknet data providers. Price alerts notify when a watched token crosses +10% or −10% 24-hour movement; alerts run only while this page is open. Tokens without current provider data remain saved with their name and contract address.</p>
+        <p className="mt-4 text-xs leading-5 text-slate-400">Market prices and liquidity are estimates from connected Starknet data providers. Price alerts notify when a watched token crosses +10% or −10% 24-hour movement; alerts run only while this page is open. Tokens without current provider data remain saved with their name and contract address.</p>
       </div>
     </main>
   );

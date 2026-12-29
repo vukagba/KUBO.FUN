@@ -284,7 +284,7 @@ export default function PortfolioPage() {
                             <span className="shrink-0 tabular-nums text-slate-400">{share.toFixed(1)}% · {money(value)}</span>
                           </div>
                           <div className="h-2 overflow-hidden rounded-full bg-white/10">
-                            <div className="h-full rounded-full bg-[#D6B66C]" style={{ width: `${share}%` }} />
+                            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${share}%` }} />
                           </div>
                         </div>
                       );
