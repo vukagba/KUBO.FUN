@@ -467,7 +467,7 @@ export async function GET(request: Request) {
       throw new Error("Ekubo returned an invalid current token price.");
     }
 
-    const end = Math.floor(Date.now() / 60) * 60;
+    const end = Math.floor(Date.now() / 60_000) * 60;
 
     // Ekubo currently rejects 5-minute candles over a 24-hour range.
     // Its finest accepted interval for this range is 15 minutes.
