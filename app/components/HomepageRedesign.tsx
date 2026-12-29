@@ -476,7 +476,7 @@ export default function HomepageRedesign() {
                     <span className="mt-0.5 block truncate text-[11px] text-[var(--muted)]">{market.symbol} · {!market.stats ? "Stats updating" : market.stats.tradeCount === 0 ? "No trades today" : `${formatCount(market.stats.tradeCount)} ${market.stats.tradeCount === 1 ? "trade" : "trades"}`}</span>
                     <span className="mt-1 flex items-center gap-2 text-[11px] font-semibold tabular-nums">
                       <span className="text-[var(--foreground)]">{formatTokenPrice(market.stats?.currentPrice)}</span>
-                      <span className={market.stats?.priceChange24h == null ? "text-[var(--muted)]" : market.stats.priceChange24h < 0 ? "text-rose-500" : "text-emerald-500"}>
+                      <span className={market.stats?.priceChange24h == null ? "text-[var(--muted)]" : market.stats.priceChange24h < 0 ? "kubofun-negative-change" : "kubofun-positive-change"}>
                         {market.stats?.priceChange24h == null ? "24h —" : `${market.stats.priceChange24h > 0 ? "+" : ""}${market.stats.priceChange24h.toFixed(2)}%`}
                       </span>
                     </span>

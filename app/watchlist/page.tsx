@@ -90,7 +90,7 @@ export default function WatchlistPage() {
               const movement = (current.change24h > 0 ? "+" : "") + current.change24h.toFixed(2) + "%";
               new Notification(current.symbol + " is moving " + direction, {
                 body: current.name + " crossed " + movement + " over 24 hours on Starknet.",
-                icon: "/icon.svg",
+                icon: "/kubofun-logo-clear.png",
               });
               markWatchlistAlert(saved.address, now);
             }

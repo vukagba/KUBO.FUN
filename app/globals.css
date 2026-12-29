@@ -1808,3 +1808,10 @@ html.light .portfolio-treasury button[class*="text-slate-300"] {
 html.light .portfolio-treasury [class*="text-red-200"] {
   color: #a32626 !important;
 }
+
+
+/* Price movement colors retain contrast in both KuboFun themes. */
+.kubofun-positive-change { color: #34D399; }
+.kubofun-negative-change { color: #FB7185; }
+html[data-theme="light"] .kubofun-positive-change { color: #047857 !important; }
+html[data-theme="light"] .kubofun-negative-change { color: #BE123C !important; }

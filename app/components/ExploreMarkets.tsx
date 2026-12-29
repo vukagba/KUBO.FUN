@@ -66,7 +66,7 @@ async function mapWithConcurrency<T>(
 
 function Change({ value }: { value?: number | null }) {
   if (value == null) return <span className="text-slate-500">—</span>;
-  return <span className={value < 0 ? "text-rose-500" : "text-emerald-500"}>{value > 0 ? "+" : ""}{value.toFixed(2)}%</span>;
+  return <span className={value < 0 ? "kubofun-negative-change" : "kubofun-positive-change"}>{value > 0 ? "+" : ""}{value.toFixed(2)}%</span>;
 }
 
 function shortAddress(value: string) {
