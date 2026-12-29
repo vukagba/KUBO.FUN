@@ -403,6 +403,28 @@ export default function HomepageRedesign() {
       </section>
 
       {/* Trending includes factory launches only. */}
+      <section className="mx-auto max-w-7xl px-5 pb-12 pt-2">
+        <div className="mb-6 max-w-3xl">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#B58A3B]">Why KuboFun</p>
+          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--foreground)] sm:text-3xl">A real market from launch. No bonding-curve graduation.</h2>
+          <p className="mt-3 text-sm leading-6 text-[var(--muted)]">Launch fixed-supply tokens into configured Ekubo liquidity, then use the same platform to discover markets, trade and track creator economics.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { title: "Direct Ekubo markets", body: "Tokens launch into their configured Ekubo market. There is no bonding-curve phase or graduation step." },
+            { title: "Fixed-supply launches", body: "A clear one-billion-token supply and published opening-price model make launch economics easier to understand." },
+            { title: "Transparent fee split", body: "The 1% pool fee is allocated 40% to creators, 40% to KuboFun and 20% to Ekubo." },
+            { title: "Built-in market tools", body: "Discover Starknet tokens, follow trading activity and manage your portfolio and creator tools in one place." },
+          ].map((item) => (
+            <article key={item.title} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+              <h3 className="text-sm font-bold text-[var(--foreground)]">{item.title}</h3>
+              <p className="mt-2 text-xs leading-5 text-[var(--muted)]">{item.body}</p>
+            </article>
+          ))}
+        </div>
+        <p className="mt-4 text-[11px] leading-5 text-[var(--muted)]">The 50 STRK token-launch fee is separate from Ekubo pool swap fees and network fees. No creator liquidity deposit is required for the configured one-sided launch market.</p>
+      </section>
+
       <section id="trending" className="mx-auto max-w-7xl px-5 pb-8 pt-8 lg:pt-10">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
