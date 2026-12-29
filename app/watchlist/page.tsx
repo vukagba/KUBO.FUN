@@ -153,7 +153,7 @@ export default function WatchlistPage() {
             <p className="mt-2 max-w-2xl text-sm text-slate-400">Keep an eye on tokens you care about. Your watchlist is saved in this browser and does not require a wallet connection.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={togglePriceAlerts} className={notificationsEnabled ? "rounded-xl border border-emerald-400/40 px-4 py-2.5 text-sm font-semibold text-emerald-300" : "rounded-xl border border-white/15 bg-[#17263A] px-4 py-2.5 text-sm font-semibold"}>{notificationsEnabled ? "Disable price alerts" : "Enable price alerts"}</button>
+            {items.length > 0 && <button type="button" onClick={togglePriceAlerts} className={notificationsEnabled ? "rounded-xl border border-emerald-400/40 px-4 py-2.5 text-sm font-semibold text-emerald-300" : "rounded-xl border border-white/15 bg-[#17263A] px-4 py-2.5 text-sm font-semibold"}>{notificationsEnabled ? "Disable price alerts" : "Enable price alerts"}</button>}
             <button type="button" onClick={() => setRefreshKey((value) => value + 1)} disabled={refreshing} className="rounded-xl border border-white/15 bg-[#17263A] px-4 py-2.5 text-sm font-semibold disabled:opacity-50">{refreshing ? "Refreshing…" : "Refresh markets"}</button>
             {items.length > 0 && <button type="button" onClick={clearWatchlist} className="rounded-xl border border-rose-400/30 px-4 py-2.5 text-sm font-semibold text-rose-300 hover:bg-rose-400/10">Clear all</button>}
           </div>
