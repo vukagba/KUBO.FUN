@@ -5,6 +5,8 @@ import { getFactoryTwapExtension } from "@/lib/kubo/pool-cache";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { KUBO_LAUNCH_CONFIG, KUBO_POOL_FEE_1_PERCENT } from "@/lib/kubo/launch-config";
 
+export const maxDuration = 30;
+
 const CHAIN_ID = "23448594291968334";
 const Q128 = 2 ** 128;
 const STRK_DECIMALS = 18;
@@ -523,7 +525,7 @@ export async function GET(request: Request) {
           fetch(indexedTradesUrl.toString(), {
             headers,
             cache: "no-store",
-            signal: AbortSignal.timeout(8_000),
+            signal: AbortSignal.timeout(12_000),
           }),
           fetch(priorTradeUrl.toString(), {
             headers,
