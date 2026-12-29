@@ -441,6 +441,19 @@ export async function GET(request: Request) {
       });
     }
 
+    const pricesUrl = `https://prod-api.ekubo.org/tokens/prices?chainId=${CHAIN_ID}`;
+    const marketPrices = await getJson(pricesUrl, "Ekubo token USD prices");
+    const indexedQuoteUsdPrice = getUsdPrice(marketPrices, quoteAddress);
+    if (!indexedQuoteUsdPrice) {
+      throw new Error(`${quoteSymbol}/USD price is unavailable from Ekubo market data.`);
+    }
+    const indexedCurrentPriceQuote =
+      sqrtRatio * sqrtRatio * 10 ** (tokenDecimals - quoteDecimals);
+    const indexedCurrentPrice = indexedCurrentPriceQuote * indexedQuoteUsdPrice;
+    if (!Number.isFinite(indexedCurrentPrice) || indexedCurrentPrice <= 0) {
+      throw new Error("Ekubo returned an invalid current token price.");
+    }
+
     const end = Math.floor(Date.now() / 60) * 60;
 
     // Ekubo currently rejects 5-minute candles over a 24-hour range.
@@ -624,9 +637,9 @@ export async function GET(request: Request) {
               quoteAsset: quoteSymbol,
               positionId: pool.id ?? null,
               twapExtension: extensionAddress,
-              currentPrice,
-              currentPriceQuote,
-              quoteUsdPrice,
+              currentPrice: indexedCurrentPrice,
+              currentPriceQuote: indexedCurrentPriceQuote,
+              quoteUsdPrice: indexedQuoteUsdPrice,
               priceCurrency: "USD",
               liquidityUsd: null,
               volume24h: buyVolume24h + sellVolume24h,
@@ -671,7 +684,6 @@ export async function GET(request: Request) {
     ohlcUrl.searchParams.set("start", String(start));
     ohlcUrl.searchParams.set("end", String(end));
 
-    const pricesUrl = `https://prod-api.ekubo.org/tokens/prices?chainId=${CHAIN_ID}`;
     const eventsUrl = `https://prod-api.ekubo.org/tokens/${CHAIN_ID}/${tokenAddress}/${quoteAddress}/events`;
     const olderUrl = new URL(ohlcUrl.toString());
     olderUrl.searchParams.set("interval", "3600");
@@ -680,7 +692,7 @@ export async function GET(request: Request) {
 
     // Independent market-data requests run together instead of serially.
     const [pricesResult, historyResult, eventsResult, olderResult] = await Promise.allSettled([
-      getJson(pricesUrl, "Ekubo token USD prices"),
+      Promise.resolve(marketPrices),
       getOptionalJson(ohlcUrl.toString(), "Ekubo pair OHLC history"),
       getOptionalJson(eventsUrl, "Ekubo KuboFun pool swap events"),
       getOptionalJson(olderUrl.toString(), "Ekubo earlier price history"),
