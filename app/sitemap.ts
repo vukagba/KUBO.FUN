@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 const SITE_URL = "https://kubofun.app";
-const publicRoutes = ["", "/markets", "/discover", "/swap", "/metrics", "/legal/terms", "/legal/privacy", "/legal/risk", "/legal/security", "/legal/report-bug"];
+const publicRoutes = ["", "/markets", "/discover", "/swap", "/metrics", "/airdrop", "/markets/sources/ekubo", "/markets/sources/dex-screener", "/markets/sources/launchy", "/legal/terms", "/legal/privacy", "/legal/risk", "/legal/security", "/legal/report-bug"];
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
   const entries: MetadataRoute.Sitemap = publicRoutes.map((route) => ({
