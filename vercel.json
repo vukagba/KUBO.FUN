@@ -1,13 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [
-    {
+  "schedules": {
+    "kubofun-pool-trade-indexing": {
       "path": "/api/cron/index-pool-trades",
-      "schedule": "7,22,37,52 * * * *"
+      "schedule": "7,22,37,52 * * * *",
+      "requestMethod": "GET"
     },
-    {
+    "kubofun-position-fee-collection": {
       "path": "/api/cron/collect-position-fees",
-      "schedule": "*/30 * * * *"
+      "schedule": "*/30 * * * *",
+      "requestMethod": "GET"
     }
-  ]
+  }
 }
