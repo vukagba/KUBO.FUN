@@ -61,6 +61,7 @@ export async function GET(request: Request) {
     likeCount: likes.filter((x) => x.thesis_id === item.id).length,
     liked: liked.has(item.id),
     following: followed.has(item.author_user_id),
+    isOwn: user?.id === item.author_user_id,
     comments: comments.filter((x) => x.thesis_id === item.id).map((x) => ({
       ...x, profile: profiles.get(x.author_user_id) ?? null,
     })),
