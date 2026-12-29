@@ -2,7 +2,7 @@
 
 > **Historical deployment note — 29 December 2026:** This document is a pre-deployment planning record, not the current production deployment record. KuboFun's Starknet Mainnet factory is already deployed and in use at `0x7a88c82355665b3c104bcf2b7bd323789a66a629a188ec59c3d74c5e80b73dd`. The public launch registry currently reports four indexed factory launches. Verify current class hashes, constructor values, start blocks and position IDs against the live chain before any redeployment or upgrade. The factory has undergone an independent audit; this document is not the audit report.
 
-Status: **not deployment authorization**. This manifest records the exact constructor order and pinned dependencies. The class-hash fields must be filled from the final release artifacts produced after the current source changes compile and pass tests. Never substitute hashes from an earlier build.
+Status: **not deployment authorization**. This manifest records the constructor order and pinned dependencies from a historical pre-deployment plan. Its class-hash fields are not authoritative for the current production factory. Verify the live class hash and constructor state against Starknet before any future redeployment or upgrade; never substitute historical hashes.
 
 ## Confirmed deployment identities (user supplied)
 
