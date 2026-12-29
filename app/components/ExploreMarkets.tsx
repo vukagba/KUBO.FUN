@@ -248,9 +248,10 @@ export default function ExploreMarkets({
           if (!stats?.success) return;
           if (Number(stats.currentPrice) > 0) {
             row.usd_price = Number(stats.currentPrice);
-            const rawSupply = String(launch.tokenSupply ?? "");
-            const totalSupply = /^\d+$/.test(rawSupply)
-              ? Number(BigInt(rawSupply)) / 1e18
+            const rawSupply = Number(launch.tokenSupply ?? launch.totalSupply);
+            const decimals = Number(row.decimals ?? launch.decimals ?? 18);
+            const totalSupply = Number.isFinite(rawSupply) && rawSupply > 0 && Number.isFinite(decimals) && decimals >= 0
+              ? rawSupply / Math.pow(10, decimals)
               : 0;
             if (totalSupply > 0) {
               row.market_cap_usd = Number(stats.currentPrice) * totalSupply;
