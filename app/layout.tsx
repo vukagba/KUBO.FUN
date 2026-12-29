@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     description: "Launch tokens, discover Starknet markets and trade through Ekubo liquidity on Starknet Mainnet with KuboFun.",
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "KuboFun — Starknet Token Launchpad & Markets",
     description: "Launch tokens, discover Starknet markets and trade through Ekubo liquidity on Starknet Mainnet with KuboFun.",
   },
