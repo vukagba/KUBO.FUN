@@ -523,7 +523,7 @@ export default function AirdropPage() {
   const unfinishedCount = (preview?.length ?? 0) - confirmedCount;
 
   return (
-    <div className="kubofun-airdrop-page mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="kubofun-airdrop-page kubofun-theme-page mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-7">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#C7A45A]">KuboFun tools</p>
         <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Airdrop / Multi-send</h1>
