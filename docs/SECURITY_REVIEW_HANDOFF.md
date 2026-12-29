@@ -44,7 +44,7 @@ Also review the wallet transaction and market-data paths:
 
 - Contract unit tests and Mainnet-fork scenarios have passed on earlier source revisions. The current TWAP ring helpers and extended holder-reward fork scenario require one new run; see `docs/DEPLOYMENT_DIRECT_EKUBO.md`.
 - The fork tests exercise the pinned Mainnet dependencies and Router against a local Mainnet fork. They do not move funds or submit Mainnet transactions.
-- No Kubo factory or Kubo pool is deployed on Mainnet. Therefore live Kubo launch-event indexing, pool OHLC/TVL, trade-event decoding, and browser wallet flows cannot be proven end-to-end until a separately approved deployment or a controlled integration environment exists.
+- At the time this historical handoff was first written, no Kubo factory or Kubo pool had yet been deployed on Mainnet. That statement is superseded by the current-status update above. Therefore live Kubo launch-event indexing, pool OHLC/TVL, trade-event decoding, and browser wallet flows cannot be proven end-to-end until a separately approved deployment or a controlled integration environment exists.
 - The current trade view is limited to the latest 30 swaps returned from Ekubo's recent 24-hour event feed. It is not an all-time Kubo-owned indexer. Sender attribution may be unavailable when Starknet RPC transaction lookup fails.
 - Fork gas/resource reporting is still required. Fork estimates do not replace actual Mainnet receipt data.
 - GitHub Actions has failed before producing job steps or logs in recent runs. Local validation is the available evidence; do not count those CI runs as passing.

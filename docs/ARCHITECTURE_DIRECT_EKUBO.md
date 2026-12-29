@@ -1,6 +1,6 @@
 # Kubo.fun — Direct-to-Ekubo Launch Architecture
 
-Status: design baseline; not audited and not deployable.
+Status: historical architecture baseline. KuboFun's factory is now deployed and in use on Starknet Mainnet, and the factory has undergone an independent audit. This document is not a current deployment manifest or audit report; verify the exact deployed addresses, source commit and audit scope independently.
 
 ## Product invariants
 

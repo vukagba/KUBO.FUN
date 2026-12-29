@@ -82,7 +82,7 @@ The factory constructor is Mainnet-only and pins Ekubo Core, canonical Ekubo Pos
 - The isolated fork-test branch is based directly on production contract source `a150044a8fed3e508a3fce15231fb46f1f59bee5`; it changes only fork-test files and test/debug configuration.
 - Covers pinned Mainnet dependencies, factory deployment, STRK and native-USDC pool creation, Core buy/sell, TWAP history and manipulation resistance, buyback guard and queue preservation, chunked buybacks, and launched-token burns.
 - **Ekubo Router V3.0.13 integration is now PASS:** the advanced fork scenario quotes and executes both buy and sell directions against the newly created Kubo custom-extension pool, then clears output with a 95% minimum and checks token/quote balance deltas. This closes the prior Router fork gate.
-- This is fork simulation evidence only. No Mainnet declaration, deployment, or funds movement occurred.
+- This is fork simulation evidence only. At the time this historical checklist was recorded, no Mainnet declaration, deployment, or funds movement had occurred. The factory has since been deployed and is in use.
 
 **Frontend**
 - `npm test`: 14 passed, 0 failed, on release branch source before the final type-only swap selector correction.
