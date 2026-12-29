@@ -250,7 +250,7 @@ export async function GET(request: NextRequest) {
         tokenFeeValuation: "estimate",
       },
       updatedAt: new Date().toISOString(),
-    }, { headers: { "Cache-Control": "no-store" } });
+    }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } });
   } catch (error) {
     console.error("Kubofun fee metrics failed:", error);
     return NextResponse.json({

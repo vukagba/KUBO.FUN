@@ -9,6 +9,7 @@ import { useWallet } from "./WalletProvider";
 import WalletConnect from "./WalletConnect";
 import { submitWalletTransaction } from "@/lib/starknet/wallet-transactions";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
+import { HIGH_SLIPPAGE_CONFIRMATION_BPS, parseSlippageBps } from "@/lib/kubo/slippage";
 
 type EkuboSwapProps = {
   initialTokenAddress?: string;
@@ -188,16 +189,6 @@ function buildRouterSwaps(quote: EkuboQuote, tokenIn: Token, tokenOut: Token, in
   return swaps;
 }
 
-function parseSlippage(value: string): bigint {
-  if (!/^\d{1,2}(\.\d{1,2})?$/.test(value)) {
-    throw new Error("Slippage must be between 0.01% and 49%.");
-  }
-  const [whole, fraction = ""] = value.split(".");
-  const bps = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
-  if (bps < 1n || bps > 4900n) throw new Error("Slippage must be between 0.01% and 49%.");
-  return bps;
-}
-
 export default function EkuboSwap({
   initialTokenAddress,
   initialTokenSymbol = "TOKEN",
@@ -319,7 +310,7 @@ export default function EkuboSwap({
 
   const activeSlippage = slippageMode === "custom" ? customSlippage : slippageMode;
   const slippageBps = useMemo(() => {
-    try { return parseSlippage(activeSlippage); } catch { return null; }
+    try { return parseSlippageBps(activeSlippage); } catch { return null; }
   }, [activeSlippage]);
 
   const outputAmount = quote ? BigInt(quote.total_calculated) : 0n;
@@ -544,6 +535,10 @@ export default function EkuboSwap({
       return;
     }
     if (inputAmount > MAX_U128) { setMessage("This trade is larger than the router's supported input size."); return; }
+
+    if (slippageBps > HIGH_SLIPPAGE_CONFIRMATION_BPS && !window.confirm(
+      `You selected ${activeSlippage}% slippage. This is unusually high and may result in a significantly worse execution price. Continue only if you understand the risk.`,
+    )) return;
 
     setBusy(true);
     try {
@@ -902,7 +897,7 @@ export default function EkuboSwap({
             <div className="mt-6 rounded-xl border border-white/10 bg-[#202E40] p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-xs font-semibold">Slippage tolerance</span>
-                <span className="text-[10px] text-slate-400">Maximum 49%</span>
+                <span className="text-[10px] text-slate-400">Maximum 5%</span>
               </div>
               <div className="mt-3 grid grid-cols-4 gap-2">
                 {(["0.5", "1", "5", "custom"] as const).map(value => (
@@ -913,7 +908,7 @@ export default function EkuboSwap({
                 ))}
               </div>
               {slippageMode === "custom" && <input value={customSlippage} onChange={e => setCustomSlippage(e.target.value)}
-                inputMode="decimal" aria-label="Custom slippage percentage" placeholder="0.01–49%"
+                inputMode="decimal" min="0.01" max="5" aria-label="Custom slippage percentage" placeholder="0.01–5%"
                 className="mt-3 w-full rounded-lg border border-white/15 bg-[#182333] px-3 py-2 text-sm text-white outline-none focus:border-[#D6B66C]" />}
             </div>
 

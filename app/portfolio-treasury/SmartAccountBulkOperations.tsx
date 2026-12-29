@@ -24,12 +24,14 @@ import {
 import { RpcProvider } from "starknet";
 import { KUBO_CHAIN_CONFIG } from "@/lib/kubo/network-config";
 import { parseAmount, parseSlippageBps } from "@/lib/portfolio-treasury/bulk-validation";
+import TokenSelect from "./TokenSelect";
 
 type Token = {
   address: string;
   name: string;
   symbol: string;
   decimals?: number;
+  logo_url?: string | null;
 };
 
 type Props = {
@@ -137,18 +139,24 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
   const [balancesForToken, setBalancesForToken] = useState("");
   const [balancesLoading, setBalancesLoading] = useState(false);
   const [labels, setLabels] = useState<Record<string, string>>({});
+  const [customTokens, setCustomTokens] = useState<Token[]>([]);
+  const availableTokens = useMemo(() => {
+    const unique = new Map<string, Token>();
+    for (const token of [...tokens, ...customTokens]) unique.set(token.address.toLowerCase(), token);
+    return [...unique.values()];
+  }, [tokens, customTokens]);
 
   const inputToken = useMemo(
-    () => tokens.find((item) => item.address.toLowerCase() === inputAddress.toLowerCase()) ?? null,
-    [tokens, inputAddress],
+    () => availableTokens.find((item) => item.address.toLowerCase() === inputAddress.toLowerCase()) ?? null,
+    [availableTokens, inputAddress],
   );
   const outputToken = useMemo(
-    () => tokens.find((item) => item.address.toLowerCase() === outputAddress.toLowerCase()) ?? null,
-    [tokens, outputAddress],
+    () => availableTokens.find((item) => item.address.toLowerCase() === outputAddress.toLowerCase()) ?? null,
+    [availableTokens, outputAddress],
   );
   const sweepToken = useMemo(
-    () => tokens.find((item) => item.address.toLowerCase() === sweepAddress.toLowerCase()) ?? null,
-    [tokens, sweepAddress],
+    () => availableTokens.find((item) => item.address.toLowerCase() === sweepAddress.toLowerCase()) ?? null,
+    [availableTokens, sweepAddress],
   );
   const selectedWallets = useMemo(
     () => wallets.filter((item) => selectedIds.includes(item.id)),
@@ -163,13 +171,13 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
   }, [wallets]);
 
   useEffect(() => {
-    if (!tokens.length) return;
-    const strk = tokens.find((item) => item.symbol.toUpperCase() === "STRK");
-    const kubo = tokens.find((item) => item.symbol.toUpperCase() === "KUBO");
-    if (!inputAddress) setInputAddress(strk?.address ?? tokens[0].address);
-    if (!outputAddress) setOutputAddress(kubo?.address ?? tokens.find((item) => item.address !== (strk?.address ?? tokens[0].address))?.address ?? "");
-    if (!sweepAddress) setSweepAddress(strk?.address ?? tokens[0].address);
-  }, [tokens, inputAddress, outputAddress, sweepAddress]);
+    if (!availableTokens.length) return;
+    const strk = availableTokens.find((item) => item.symbol.toUpperCase() === "STRK");
+    const kubo = availableTokens.find((item) => item.symbol.toUpperCase() === "KUBO");
+    if (!inputAddress) setInputAddress(strk?.address ?? availableTokens[0].address);
+    if (!outputAddress) setOutputAddress(kubo?.address ?? availableTokens.find((item) => item.address !== (strk?.address ?? availableTokens[0].address))?.address ?? "");
+    if (!sweepAddress) setSweepAddress(strk?.address ?? availableTokens[0].address);
+  }, [availableTokens, inputAddress, outputAddress, sweepAddress]);
 
   useEffect(() => {
     if (!account?.address) return;
@@ -194,6 +202,69 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       } catch {
         // Labels remain available in the current page even if storage is unavailable.
       }
+    }
+  }
+
+  async function resolveTokenAddress(address: string, target: "input" | "output" | "sweep") {
+    const normalized = address.trim();
+    if (!/^0x[0-9a-fA-F]{1,64}$/.test(normalized) || BigInt(normalized) === 0n) {
+      throw new Error("Paste a valid, non-zero Starknet contract address.");
+    }
+    const existing = availableTokens.find((token) => token.address.toLowerCase() === normalized.toLowerCase());
+    if (existing) {
+      if (target === "input") setInputAddress(existing.address);
+      else if (target === "output") setOutputAddress(existing.address);
+      else setSweepAddress(existing.address);
+      return;
+    }
+    const response = await fetch("/api/ekubo/token?address=" + encodeURIComponent(normalized), { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok || !data?.success || !data?.token) {
+      throw new Error(data?.error || "This address is not a readable Starknet token contract.");
+    }
+    const token: Token = {
+      address: String(data.token.address),
+      name: String(data.token.name),
+      symbol: String(data.token.symbol),
+      decimals: Number(data.token.decimals),
+      logo_url: null,
+    };
+    if (!Number.isInteger(token.decimals) || token.decimals! < 0 || token.decimals! > 36) {
+      throw new Error("The token returned invalid decimal metadata.");
+    }
+    setCustomTokens((current) => [...current.filter((item) => item.address.toLowerCase() !== token.address.toLowerCase()), token]);
+    if (target === "input") setInputAddress(token.address);
+    else if (target === "output") setOutputAddress(token.address);
+    else setSweepAddress(token.address);
+    setAmounts({});
+    setPrepared([]);
+    setPendingPermissionCalls([]);
+    setMessage(token.symbol + " was verified on Starknet and added to this token selector.");
+  }
+
+  async function fillMaxAmount(child: SmartAccountWallet) {
+    if (!inputToken) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const decimals = Math.max(0, Math.min(inputToken.decimals ?? 18, 36));
+      const balance = await readChildTokenBalance(child.address, inputToken.address);
+      const isStrkInput = inputToken.address.toLowerCase() === KUBO_CHAIN_CONFIG.mainnet.strk.toLowerCase();
+      let spendable = balance;
+      if (isStrkInput) {
+        if (!strkReserve.trim()) throw new Error("Enter the STRK fee reserve first, then use MAX.");
+        const reserve = parseAmount(strkReserve, decimals);
+        spendable = balance > reserve ? balance - reserve : 0n;
+      }
+      if (spendable <= 0n) throw new Error("No spendable " + inputToken.symbol + " balance is available in this wallet.");
+      setAmounts((current) => ({ ...current, [String(child.id)]: formatAmount(spendable, decimals) }));
+      setBalances((current) => ({ ...current, [String(child.id)]: balance.toString() }));
+      setBalancesForToken(inputToken.address);
+      setPrepared([]);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not read this wallet balance.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -296,9 +367,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
           continue;
         }
 
-        const grossInput = mode === "buy"
-          ? parseAmount(amounts[String(child.id)] ?? "", inputDecimals)
-          : spendableBalance;
+        const grossInput = parseAmount(amounts[String(child.id)] ?? "", inputDecimals);
         if (grossInput <= 0n || grossInput > MAX_U128) {
           throw new Error(`${labels[String(child.id)] || `Wallet ${child.id}`}: enter a valid trade amount.`);
         }
@@ -597,8 +666,8 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       </div>
 
       <div className="mt-5 flex flex-wrap gap-2">
-        <button className={mode === "buy" ? buttonClass : "rounded-xl border border-[var(--border)] px-4 py-3 text-sm text-[var(--foreground)]"} disabled={busy} onClick={() => { if (mode !== "buy") { setInputAddress(outputAddress); setOutputAddress(inputAddress); } setMode("buy"); setPrepared([]); setPendingPermissionCalls([]); }}>Buy</button>
-        <button className={mode === "sell" ? buttonClass : "rounded-xl border border-[var(--border)] px-4 py-3 text-sm text-[var(--foreground)]"} disabled={busy} onClick={() => { if (mode !== "sell") { setInputAddress(outputAddress); setOutputAddress(inputAddress); } setMode("sell"); setPrepared([]); setPendingPermissionCalls([]); }}>Sell</button>
+        <button className={mode === "buy" ? buttonClass : "rounded-xl border border-[var(--border)] px-4 py-3 text-sm text-[var(--foreground)]"} disabled={busy} onClick={() => { if (mode !== "buy") { setInputAddress(outputAddress); setOutputAddress(inputAddress); } setMode("buy"); setAmounts({}); setPrepared([]); setPendingPermissionCalls([]); }}>Buy</button>
+        <button className={mode === "sell" ? buttonClass : "rounded-xl border border-[var(--border)] px-4 py-3 text-sm text-[var(--foreground)]"} disabled={busy} onClick={() => { if (mode !== "sell") { setInputAddress(outputAddress); setOutputAddress(inputAddress); } setMode("sell"); setAmounts({}); setPrepared([]); setPendingPermissionCalls([]); }}>Sell</button>
         <button className={mode === "sweep" ? buttonClass : "rounded-xl border border-[var(--border)] px-4 py-3 text-sm text-[var(--foreground)]"} disabled={busy} onClick={() => { setMode("sweep"); setPrepared([]); }}>Wallet Sweep</button>
       </div>
 
@@ -637,14 +706,21 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
                     {(mode === "sweep" ? sweepToken : inputToken)?.symbol ?? "Token"} balance: {formatAmount(BigInt(balances[id]), Math.max(0, Math.min((mode === "sweep" ? sweepToken : inputToken)?.decimals ?? 18, 36)))}
                   </p>
                 )}
-                {checked && mode === "buy" && (
-                  <label className="mt-3 block text-xs text-[var(--muted)]">
-                    Buy amount ({inputToken?.symbol ?? "input token"})
-                    <input className={fieldClass} inputMode="decimal" placeholder="Amount for this wallet" value={amounts[id] ?? ""} disabled={busy} onChange={(event) => { setAmounts((current) => ({ ...current, [id]: event.target.value })); setPrepared([]); }} />
-                  </label>
-                )}
-                {checked && mode === "sell" && (
-                  <p className="mt-3 text-[11px] text-[var(--muted)]">Will sell the available {inputToken?.symbol ?? "selected token"} balance in this wallet.</p>
+                {checked && mode !== "sweep" && (
+                  <div className="mt-3">
+                    <label className="block text-xs text-[var(--muted)]">
+                      {mode === "buy" ? "Buy" : "Sell"} amount ({inputToken?.symbol ?? "token"})
+                      <input className={fieldClass} inputMode="decimal" placeholder={"Enter " + (inputToken?.symbol ?? "token") + " amount"} value={amounts[id] ?? ""} disabled={busy} onChange={(event) => { setAmounts((current) => ({ ...current, [id]: event.target.value })); setPrepared([]); }} />
+                    </label>
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <span className="text-[10px] text-[var(--muted)]">
+                        {balancesForToken.toLowerCase() === inputAddress.toLowerCase() && balances[id] !== undefined
+                          ? "Available: " + formatAmount(BigInt(balances[id]), Math.max(0, Math.min(inputToken?.decimals ?? 18, 36))) + " " + (inputToken?.symbol ?? "")
+                          : "Read balance when using MAX"}
+                      </span>
+                      <button type="button" disabled={busy || !inputToken} onClick={() => void fillMaxAmount(child)} className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-[10px] font-bold text-[var(--accent)] disabled:opacity-40">MAX</button>
+                    </div>
+                  </div>
                 )}
               </div>
             );
@@ -655,16 +731,8 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
       {mode !== "sweep" ? (
         <>
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
-            <label className="text-xs font-semibold text-[var(--muted)]">Sell / spend token
-              <select className={fieldClass} value={inputAddress} disabled={busy} onChange={(event) => { setInputAddress(event.target.value); setPrepared([]); }}>
-                {tokens.map((token) => <option key={token.address} value={token.address}>{token.symbol} · {token.name}</option>)}
-              </select>
-            </label>
-            <label className="text-xs font-semibold text-[var(--muted)]">Buy / receive token
-              <select className={fieldClass} value={outputAddress} disabled={busy} onChange={(event) => { setOutputAddress(event.target.value); setPrepared([]); }}>
-                {tokens.filter((token) => token.address.toLowerCase() !== inputAddress.toLowerCase()).map((token) => <option key={token.address} value={token.address}>{token.symbol} · {token.name}</option>)}
-              </select>
-            </label>
+            <TokenSelect tokens={availableTokens} value={inputAddress} onChange={(address) => { setInputAddress(address); setAmounts({}); setPrepared([]); setPendingPermissionCalls([]); }} label="Sell / spend token" disabled={busy} onResolveAddress={(address) => resolveTokenAddress(address, "input")} />
+            <TokenSelect tokens={availableTokens} value={outputAddress} onChange={(address) => { setOutputAddress(address); setPrepared([]); setPendingPermissionCalls([]); }} label="Buy / receive token" disabled={busy} excludeAddress={inputAddress} onResolveAddress={(address) => resolveTokenAddress(address, "output")} />
             <label className="text-xs font-semibold text-[var(--muted)]">Slippage tolerance (%)
               <input className={fieldClass} value={slippage} disabled={busy} inputMode="decimal" onChange={(event) => { setSlippage(event.target.value); setPrepared([]); }} />
             </label>
@@ -680,11 +748,9 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
         </>
       ) : (
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <label className="text-xs font-semibold text-[var(--muted)]">Asset to sweep to master wallet
-            <select className={fieldClass} value={sweepAddress} disabled={busy} onChange={(event) => setSweepAddress(event.target.value)}>
-              {tokens.map((token) => <option key={token.address} value={token.address}>{token.symbol} · {token.name}</option>)}
-            </select>
-          </label>
+          <div>
+            <TokenSelect tokens={availableTokens} value={sweepAddress} onChange={setSweepAddress} label="Asset to sweep to master wallet" disabled={busy} onResolveAddress={(address) => resolveTokenAddress(address, "sweep")} />
+          </div>
           <p className="self-end text-xs leading-5 text-[var(--muted)]">The master wallet pays the transaction fee. Each child wallet authorizes its own withdrawal call. Sweep one asset type per transaction.</p>
         </div>
       )}
@@ -726,7 +792,7 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
         ) : prepared.length > 0 ? (
           <button className={buttonClass} disabled={busy} onClick={executeBulkTrades}>{busy ? "Executing child trades…" : `${mode === "buy" ? "BUY" : "SELL"} ${prepared.length} SELECTED WALLET(S)`}</button>
         ) : (
-          <button className={buttonClass} disabled={busy || selectedWallets.length === 0 || !inputToken || !outputToken || (inputToken.address.toLowerCase() === KUBO_CHAIN_CONFIG.mainnet.strk.toLowerCase() && !strkReserve.trim()) || (mode === "buy" && selectedWallets.some((item) => !(amounts[String(item.id)] ?? "").trim()))} onClick={prepareTrades}>{busy ? "Preparing quotes…" : mode === "buy" ? "Get buy quote" : "Get sell quote"}</button>
+          <button className={buttonClass} disabled={busy || selectedWallets.length === 0 || !inputToken || !outputToken || (inputToken.address.toLowerCase() === KUBO_CHAIN_CONFIG.mainnet.strk.toLowerCase() && !strkReserve.trim()) || selectedWallets.some((item) => !(amounts[String(item.id)] ?? "").trim())} onClick={prepareTrades}>{busy ? "Preparing quotes…" : mode === "buy" ? "Get buy quote" : "Get sell quote"}</button>
         )}
       </div>
 
@@ -761,9 +827,9 @@ export default function SmartAccountBulkOperations({ wallets, tokens, onConfirme
         {!activityLoading && !activityError && activity.length === 0 && <p className="mt-3 text-xs text-[var(--muted)]">No confirmed Smart Account trades or withdrawals have been found yet.</p>}
         <div className="mt-3 space-y-3">
           {activity.map((item) => {
-            const input = tokens.find((token) => token.address.toLowerCase() === (item.inputToken ?? "").toLowerCase());
-            const output = tokens.find((token) => token.address.toLowerCase() === (item.outputToken ?? "").toLowerCase());
-            const token = tokens.find((entry) => entry.address.toLowerCase() === (item.token ?? "").toLowerCase());
+            const input = availableTokens.find((token) => token.address.toLowerCase() === (item.inputToken ?? "").toLowerCase());
+            const output = availableTokens.find((token) => token.address.toLowerCase() === (item.outputToken ?? "").toLowerCase());
+            const token = availableTokens.find((entry) => entry.address.toLowerCase() === (item.token ?? "").toLowerCase());
             const inputDecimals = Math.max(0, Math.min(input?.decimals ?? 18, 36));
             const outputDecimals = Math.max(0, Math.min(output?.decimals ?? 18, 36));
             const tokenDecimals = Math.max(0, Math.min(token?.decimals ?? 18, 36));

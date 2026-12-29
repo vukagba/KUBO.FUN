@@ -1,6 +1,8 @@
-# Kubo Mainnet release artifact manifest
+# KuboFun Mainnet release artifact manifest
 
-Status: **built and fingerprinted; not declared or deployed**.
+> **Historical artifact note — 29 December 2026:** This manifest records an earlier pre-deployment build and is not proof of the currently deployed Mainnet bytecode. KuboFun's factory is now deployed and in use at `0x7a88c82355665b3c104bcf2b7bd323789a66a629a188ec59c3d74c5e80b73dd`. Do not use the historical class hashes below to redeploy or upgrade production without matching them to the exact live contract and current reviewed source. The factory has since undergone an audit; this manifest does not contain the audit report or define its scope.
+
+Historical status at the time this manifest was created: built and fingerprinted before deployment. The factory has since been deployed; the hashes below must be independently reconciled with the live contract before use.
 
 - Repository: `vukagba/KUBO.FUN`
 - Release branch: `feat/kubo-independent-product-cleanup`
@@ -40,7 +42,7 @@ These hashes and checksums identify the exact contract artifacts from the source
 - Treasury address: **not yet confirmed**
 - Deployment account/address and signing method: **not yet confirmed**
 - Constructor calldata: must be independently assembled and reviewed against the constructor ABI and the verified addresses in `lib/kubo/network-config.ts`.
-- Independent security audit: **not completed**. This manifest is not an audit or deployment authorization.
+- The factory audit has since been completed. This manifest is not the audit report; verify the exact reviewed source commit and scope. It is not deployment authorization.
 
 ## Network constants recorded in the deployment runbook
 

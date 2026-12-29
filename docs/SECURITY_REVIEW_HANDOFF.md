@@ -1,6 +1,10 @@
-# Kubo security review handoff
+# KuboFun security review handoff
 
-Status: **internal source review only — not an independent audit**. This document records the scope and invariants for a separate reviewer. It does not certify the contracts as secure and does not authorize deployment.
+> **Current status — 29 December 2026:** This is a historical internal source-review handoff, not the live deployment record or audit report. KuboFun's Starknet Mainnet factory is deployed and in use at `0x7a88c82355665b3c104bcf2b7bd323789a66a629a188ec59c3d74c5e80b73dd`; the public launch registry currently reports four factory launches. The factory has since undergone an audit. The exact reviewed source commit, report and remediation mapping should be linked separately. Do not infer that the factory audit covers the frontend, indexer, API routes, wallet authentication, BuyBot, portfolio automation, TWAP extension, third-party Ekubo contracts or later code changes.
+
+**Database and authentication posture checked 29 December 2026:** The public application tables are not directly granted to the `anon` or `authenticated` roles; token metadata reads and writes go through server-side routes using the Supabase service role. The tables flagged by the security advisor have row-level security enabled, with no public policies by design. Do not add public policies merely to clear advisor notices. The sign-in UI currently uses Starknet wallet authentication and email magic links, not password login. Supabase leaked-password protection is unavailable on the current Free plan; revisit this before introducing password-based sign-in.
+
+Status: **internal source review only — not an audit**. This document records the scope and invariants for a separate reviewer. It does not certify the contracts as secure and does not authorize deployment.
 
 ## Scope
 
@@ -44,7 +48,7 @@ Also review the wallet transaction and market-data paths:
 
 - Contract unit tests and Mainnet-fork scenarios have passed on earlier source revisions. The current TWAP ring helpers and extended holder-reward fork scenario require one new run; see `docs/DEPLOYMENT_DIRECT_EKUBO.md`.
 - The fork tests exercise the pinned Mainnet dependencies and Router against a local Mainnet fork. They do not move funds or submit Mainnet transactions.
-- No Kubo factory or Kubo pool is deployed on Mainnet. Therefore live Kubo launch-event indexing, pool OHLC/TVL, trade-event decoding, and browser wallet flows cannot be proven end-to-end until a separately approved deployment or a controlled integration environment exists.
+- At the time this historical handoff was first written, no Kubo factory or Kubo pool had yet been deployed on Mainnet. That statement is no longer current. The production factory and launch markets are now in use; live event indexing, pool metrics, trade decoding and wallet flows must be verified against the current production build and chain state.
 - The current trade view is limited to the latest 30 swaps returned from Ekubo's recent 24-hour event feed. It is not an all-time Kubo-owned indexer. Sender attribution may be unavailable when Starknet RPC transaction lookup fails.
 - Fork gas/resource reporting is still required. Fork estimates do not replace actual Mainnet receipt data.
 - GitHub Actions has failed before producing job steps or logs in recent runs. Local validation is the available evidence; do not count those CI runs as passing.

@@ -13,24 +13,25 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://kubo-fun.vercel.app"),
+  metadataBase: new URL("https://kubofun.app"),
   applicationName: "KuboFun",
   title: {
-    default: "KuboFun",
+    default: "KuboFun — Starknet Token Launchpad & Markets",
     template: "%s | KuboFun",
   },
-  description: "Launch tokens and trade directly through Ekubo on Starknet Mainnet with KuboFun.",
+  description: "Launch tokens, discover Starknet markets and trade through Ekubo liquidity on Starknet Mainnet with KuboFun.",
+  alternates: { canonical: "/" },
   openGraph: {
     type: "website",
-    url: "https://kubo-fun.vercel.app",
+    url: "https://kubofun.app",
     siteName: "KuboFun",
-    title: "KuboFun",
-    description: "Launch tokens and trade directly through Ekubo on Starknet Mainnet.",
+    title: "KuboFun — Starknet Token Launchpad & Markets",
+    description: "Launch tokens, discover Starknet markets and trade through Ekubo liquidity on Starknet Mainnet with KuboFun.",
   },
   twitter: {
-    card: "summary",
-    title: "KuboFun",
-    description: "Launch tokens and trade directly through Ekubo on Starknet Mainnet.",
+    card: "summary_large_image",
+    title: "KuboFun — Starknet Token Launchpad & Markets",
+    description: "Launch tokens, discover Starknet markets and trade through Ekubo liquidity on Starknet Mainnet with KuboFun.",
   },
 };
 

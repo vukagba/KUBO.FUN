@@ -38,6 +38,7 @@ type PoolStats = {
   volume24h: number;
   liquidityUsd: number | null;
   currentPrice: number | null;
+  priceChange24h: number | null;
   trades: RecentTrade[];
 };
 
@@ -110,6 +111,15 @@ function formatUsd(value: number | null | undefined) {
     currency: "USD",
     notation: value >= 10_000 ? "compact" : "standard",
     maximumFractionDigits: value >= 1 ? 2 : 6,
+  }).format(value);
+}
+
+function formatTokenPrice(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value) || value <= 0) return "—";
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumSignificantDigits: 6,
   }).format(value);
 }
 
@@ -233,6 +243,7 @@ export default function HomepageRedesign() {
               volume24h: Number.isFinite(Number(data.volume24h)) ? Math.max(0, Number(data.volume24h)) : 0,
               liquidityUsd: data.liquidityUsd == null ? null : Number(data.liquidityUsd),
               currentPrice: data.currentPrice == null ? null : Number(data.currentPrice),
+              priceChange24h: typeof data.priceChange24h === "number" && Number.isFinite(data.priceChange24h) ? data.priceChange24h : null,
               trades,
             }] as const;
           } catch {
@@ -403,6 +414,28 @@ export default function HomepageRedesign() {
       </section>
 
       {/* Trending includes factory launches only. */}
+      <section className="mx-auto max-w-7xl px-5 pb-12 pt-2">
+        <div className="mb-6 max-w-3xl">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#B58A3B]">Why KuboFun</p>
+          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--foreground)] sm:text-3xl">A real market from launch. No bonding-curve graduation.</h2>
+          <p className="mt-3 text-sm leading-6 text-[var(--muted)]">Launch fixed-supply tokens into configured Ekubo liquidity, then use the same platform to discover markets, trade and track creator economics.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { title: "Direct Ekubo markets", body: "Tokens launch into their configured Ekubo market. There is no bonding-curve phase or graduation step." },
+            { title: "Fixed-supply launches", body: "A clear one-billion-token supply and published opening-price model make launch economics easier to understand." },
+            { title: "Transparent fee split", body: "The 1% pool fee is allocated 40% to creators, 40% to KuboFun and 20% to Ekubo." },
+            { title: "Built-in market tools", body: "Discover Starknet tokens, follow trading activity and manage your portfolio and creator tools in one place." },
+          ].map((item) => (
+            <article key={item.title} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+              <h3 className="text-sm font-bold text-[var(--foreground)]">{item.title}</h3>
+              <p className="mt-2 text-xs leading-5 text-[var(--muted)]">{item.body}</p>
+            </article>
+          ))}
+        </div>
+        <p className="mt-4 text-[11px] leading-5 text-[var(--muted)]">The 50 STRK token-launch fee is separate from Ekubo pool swap fees and network fees. No creator liquidity deposit is required for the configured one-sided launch market.</p>
+      </section>
+
       <section id="trending" className="mx-auto max-w-7xl px-5 pb-8 pt-8 lg:pt-10">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -441,6 +474,12 @@ export default function HomepageRedesign() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-[var(--foreground)] group-hover:text-[#B58A3B]">{market.name || market.symbol}<VerifiedBadge address={market.token} /></span>
                     <span className="mt-0.5 block truncate text-[11px] text-[var(--muted)]">{market.symbol} · {!market.stats ? "Stats updating" : market.stats.tradeCount === 0 ? "No trades today" : `${formatCount(market.stats.tradeCount)} ${market.stats.tradeCount === 1 ? "trade" : "trades"}`}</span>
+                    <span className="mt-1 flex items-center gap-2 text-[11px] font-semibold tabular-nums">
+                      <span className="text-[var(--foreground)]">{formatTokenPrice(market.stats?.currentPrice)}</span>
+                      <span className={market.stats?.priceChange24h == null ? "text-[var(--muted)]" : market.stats.priceChange24h < 0 ? "kubofun-negative-change" : "kubofun-positive-change"}>
+                        {market.stats?.priceChange24h == null ? "24h —" : `${market.stats.priceChange24h > 0 ? "+" : ""}${market.stats.priceChange24h.toFixed(2)}%`}
+                      </span>
+                    </span>
                     <span className="mt-1 block text-[10px] font-medium text-[var(--muted)]">{market.stats && market.stats.tradeCount > 0 ? `24h volume ${formatUsd(market.stats.volume24h)}` : "Be the first to trade"}</span>
                   </span>
                   <span className="text-sm text-[#B58A3B]" aria-hidden="true">↗</span>

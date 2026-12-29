@@ -13,6 +13,7 @@ type Token = {
   name: string;
   symbol: string;
   decimals: number;
+  logo_url?: string | null;
 };
 
 const KUBO_TOKEN = "0x02323bf6affe6b9b694a8a8be7fd8994683101347f18c6c619e43197d7a49ca4";
@@ -45,6 +46,7 @@ export default function SmartAccountsPage() {
             name: item.name || "Unknown token",
             symbol: item.symbol || "UNKNOWN",
             decimals: Math.max(0, Math.min(Number(item.decimals ?? 18), 36)),
+            logo_url: typeof item.logo_url === "string" ? item.logo_url : null,
           }));
         if (!list.some((item) => item.address.toLowerCase() === KUBO_TOKEN.toLowerCase())) {
           list.unshift({ address: KUBO_TOKEN, name: "KuboFun", symbol: "KUBO", decimals: 18 });

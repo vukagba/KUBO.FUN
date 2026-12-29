@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import TiltCard from "@/app/creator/TiltCard";
+import { calculateKuboTreasuryShare } from "@/lib/kubo/fee-split";
 
 type Launch = {
   token: string;
@@ -101,11 +102,11 @@ function VolumeChart({ points, format }: { points: { key: string; label: string;
   return (
     <div className="mt-4">
       <p className="h-5 text-sm font-semibold">{shown ? `${shown.label}: ${format(shown.value)}` : `Highest: ${format(max)}`}</p>
-      <div className="mt-4 flex h-56 items-end justify-center gap-1.5 overflow-x-auto border-b-4 border-[#D6B66D]/30 px-2 pt-3">
+      <div className="mt-4 flex h-56 items-end justify-center gap-1.5 overflow-x-auto border-b-4 border-emerald-500/30 px-2 pt-3">
         {points.map((p) => (
           <button key={p.key} type="button" aria-label={`${p.label}: ${format(p.value)}`} onMouseEnter={() => setActive(p.key)} onFocus={() => setActive(p.key)} className="relative flex h-full min-w-[8px] max-w-[64px] flex-1 items-end">
-            <span className="relative block w-full bg-gradient-to-t from-[#8A6A28] to-[#E3C57E] transition-[filter] hover:brightness-110" style={{ height: max ? `${(p.value / max) * 100}%` : 0, minHeight: p.value ? 4 : 0 }}>
-              {p.value > 0 && <><span className="absolute -top-1.5 left-0 h-1.5 w-full origin-bottom -skew-x-[45deg] bg-[#F3DFA8]" /><span className="absolute -right-1.5 top-0 h-full w-1.5 origin-left -skew-y-[45deg] bg-[#6F531D]" /></>}
+            <span className="relative block w-full bg-gradient-to-t from-[#065F46] to-[#34D399] transition-[filter] hover:brightness-110" style={{ height: max ? `${(p.value / max) * 100}%` : 0, minHeight: p.value ? 4 : 0 }}>
+              {p.value > 0 && <><span className="absolute -top-1.5 left-0 h-1.5 w-full origin-bottom -skew-x-[45deg] bg-[#A7F3D0]" /><span className="absolute -right-1.5 top-0 h-full w-1.5 origin-left -skew-y-[45deg] bg-[#064E3B]" /></>}
             </span>
           </button>
         ))}
@@ -135,7 +136,7 @@ export default function MetricsPage() {
       setAllTime({
         volume: trades?.success && trades.usdVolumeCoverage === trades.tradeCount ? trades.usdVolume : null,
         launch: fees?.success ? fees.launchFees.totalUsd : null,
-        pool: fees?.success && fees.collectedPoolFees.totalUsd != null ? fees.collectedPoolFees.totalUsd * 0.5 : null,
+        pool: fees?.success && fees.collectedPoolFees.totalUsd != null ? calculateKuboTreasuryShare(fees.collectedPoolFees.totalUsd) : null,
       });
     }
     void loadAll();
@@ -246,7 +247,7 @@ export default function MetricsPage() {
           <p className="text-xs text-slate-400">Since launch. The period buttons do not change these.</p>
           <div className="mt-3 grid gap-4 md:grid-cols-2">
             <Stat big label="All-time trading volume · USD" value={allTime ? money(allTime.volume) : "Loading…"} detail="Every indexed KuboFun pool trade" />
-            <Stat big label="All-time launchpad revenue · USD" value={allTime ? money(revenue) : "Loading…"} detail={allTime ? `Launch fees ${money(allTime.launch)} + Kubo’s share of collected pool fees ${money(allTime.pool)}` : "Launch fees and collected pool fees"} />
+            <Stat big label="All-time launchpad revenue · estimated USD" value={allTime ? money(revenue) : "Loading…"} detail={allTime ? `Launch fees ${money(allTime.launch)} + Kubo’s 40% share of confirmed pool-fee collections ${money(allTime.pool)}` : "Launch fees and Kubo’s share of confirmed pool-fee collections"} />
           </div>
         </section>
 
@@ -276,7 +277,7 @@ export default function MetricsPage() {
 
         <section className="mt-5 grid gap-4 sm:grid-cols-2">
           <Stat label={`${period.toUpperCase()} estimated treasury trading fees`} value={metrics?.usdVolume == null ? "—" : money(metrics.usdVolume * 0.004)} detail="Estimate: 0.4% of pool volume. Not all of it may be collected yet." />
-          <Stat label={`${period.toUpperCase()} collected pool fees · USD estimate`} value={feeMetrics ? money(feeMetrics.collectedPoolFees.totalUsd) : "—"} detail="Total of confirmed collections, before the creator and treasury split" />
+          <Stat label={`${period.toUpperCase()} collected pool fees · USD estimate`} value={feeMetrics ? money(feeMetrics.collectedPoolFees.totalUsd) : "—"} detail="Total confirmed collection amounts before the published 40% creator / 40% Kubo / 20% Ekubo split" />
         </section>
 
         <p className="mt-4 text-[11px] leading-5 text-slate-500">

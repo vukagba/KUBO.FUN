@@ -1,6 +1,8 @@
-# Kubo direct-Ekubo deployment configuration
+# KuboFun direct-Ekubo deployment configuration
 
-This is a Mainnet-only deployment checklist, not authorization to deploy. Do not deploy contracts or enable launches until the factory and custody contracts compile, pass automated tests and simulations, receive independent review, and you explicitly approve Mainnet deployment.
+> **Current status — 29 December 2026:** This is a historical deployment checklist, not the live deployment state. KuboFun's factory is already deployed and in use on Starknet Mainnet at `0x7a88c82355665b3c104bcf2b7bd323789a66a629a188ec59c3d74c5e80b73dd`. Do not use this checklist to redeploy or change production configuration. Verify the live factory, start block and contract class hashes against the current production environment and Starknet before any future maintenance. The factory has undergone an audit; this document is not the audit report.
+
+This is a Mainnet-only historical deployment checklist, not authorization to deploy. The factory is already deployed and launches are enabled in production. For any future redeployment or upgrade, require reproducible builds, automated tests, simulations, independent review of the exact source and explicit project-owner approval.
 
 ## Required environment
 
@@ -9,7 +11,7 @@ This is a Mainnet-only deployment checklist, not authorization to deploy. Do not
 | \`NEXT_PUBLIC_KUBO_DIRECT_EKUBO_FACTORY_ADDRESS\` | Factory address used by the browser wallet |
 | \`KUBO_DIRECT_EKUBO_FACTORY_ADDRESS\` | Same factory address for server-side event indexing |
 | \`KUBO_FACTORY_START_BLOCK\` | Block where the factory was deployed |
-| \`NEXT_PUBLIC_KUBO_DIRECT_EKUBO_READY\` | Must remain \`false\` until all launch checks are approved |
+| \`NEXT_PUBLIC_KUBO_DIRECT_EKUBO_READY\` | Production is currently \`true\`; only change it for an explicitly approved maintenance or incident response after verifying the live factory |
 
 Never put private keys, wallet credentials, or API secrets in public environment variables.
 
@@ -82,7 +84,7 @@ The factory constructor is Mainnet-only and pins Ekubo Core, canonical Ekubo Pos
 - The isolated fork-test branch is based directly on production contract source `a150044a8fed3e508a3fce15231fb46f1f59bee5`; it changes only fork-test files and test/debug configuration.
 - Covers pinned Mainnet dependencies, factory deployment, STRK and native-USDC pool creation, Core buy/sell, TWAP history and manipulation resistance, buyback guard and queue preservation, chunked buybacks, and launched-token burns.
 - **Ekubo Router V3.0.13 integration is now PASS:** the advanced fork scenario quotes and executes both buy and sell directions against the newly created Kubo custom-extension pool, then clears output with a 95% minimum and checks token/quote balance deltas. This closes the prior Router fork gate.
-- This is fork simulation evidence only. No Mainnet declaration, deployment, or funds movement occurred.
+- This is fork simulation evidence only. At the time this historical checklist was recorded, no Mainnet declaration, deployment, or funds movement had occurred. The factory has since been deployed and is in use.
 
 **Frontend**
 - `npm test`: 14 passed, 0 failed, on release branch source before the final type-only swap selector correction.
@@ -106,7 +108,7 @@ The frontend now has a Kubo-specific market-data path under implementation revie
 - The trade UI shows the latest 30 indexed swaps in the API's recent 24-hour window, with the fixed 1% pool fee. Trader addresses are resolved from the Starknet transaction sender where RPC transaction lookup succeeds; unresolved attribution is shown as unavailable rather than guessed. Wallet trades and top-trader views use the same pool-specific event feed.
 - This is implementation progress, not yet a passing end-to-end UI validation. The release gate below remains open until the final branch is built and these paths are exercised against a live indexed Kubo pool or a controlled fork fixture.
 
-These are source-review observations, not an independent audit or proof against all vulnerabilities.
+These are source-review observations, not an audit or proof against all vulnerabilities.
 
 ### Still required before Mainnet
 
@@ -119,7 +121,7 @@ These are source-review observations, not an independent audit or proof against 
    ```
 
    Record per-test L1 gas, L1 data gas, L2 gas, Sierra gas, syscall counts, and the per-contract/per-selector gas table. These are fork-simulation estimates, not a substitute for a wallet transaction estimate or actual Mainnet receipt.
-4. **Independent security review:** obtain a separate review of factory authorization, token address derivation, token burner authority, custody NFT ownership, fee accounting, reward epochs/cursors, buyback accounting, and TWAP manipulation assumptions. Use the scope and invariants in [the security review handoff](./SECURITY_REVIEW_HANDOFF.md); an internal source review is not a substitute for an independent auditor.
+4. **Independent security review:** obtain a separate review of factory authorization, token address derivation, token burner authority, custody NFT ownership, fee accounting, reward epochs/cursors, buyback accounting, and TWAP manipulation assumptions. Use the scope and invariants in [the security review handoff](./SECURITY_REVIEW_HANDOFF.md); an internal source review is not a substitute for an auditor.
 5. **Final artifacts and deployment manifest:** rebuild the exact final release contract source, then record Sierra and CASM class hashes, artifact filenames, SHA-256 checksums, dependency versions, and the exact constructor calldata. Existing class hashes are historical build outputs and must not be reused after any contract-source change.
 6. **Owner/treasury and operations:** confirm the final owner and treasury addresses, independently verify constructor calldata, and prepare production RPC/indexer reliability checks, monitoring, alerts, and an incident-response procedure.
 
