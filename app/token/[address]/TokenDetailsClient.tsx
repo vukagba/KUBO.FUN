@@ -59,6 +59,13 @@ export type OwnLaunch = {
   transactionHash: string;
 };
 
+export type InitialPoolStats = {
+  priceChange24h: number | null;
+  volume24h: number | null;
+  tradeCount: number;
+  liquidityUsd: number | null;
+};
+
 type MarketQuote = {
   outputAmountSTRK: number;
   strkUsdPrice: number | null;
@@ -158,17 +165,19 @@ function TokenDetailsContent({
   address,
   initialToken,
   initialLaunch,
+  initialPoolStats,
 }: {
   address: string;
   initialToken: Token | null;
   initialLaunch: OwnLaunch | null;
+  initialPoolStats: InitialPoolStats | null;
 }) {
   const [token, setToken] = useState<Token | null>(initialToken);
   const [marketQuote, setMarketQuote] = useState<MarketQuote | null>(null);
   const [dexData, setDexData] = useState<DexScreenerData | null>(null);
   const [ownLaunch, setOwnLaunch] = useState<OwnLaunch | null>(initialLaunch);
-  const [native24hChange, setNative24hChange] = useState<number | null>(null);
-  const [kuboVolume24hUsd, setKuboVolume24hUsd] = useState<number | null>(null);
+  const [native24hChange, setNative24hChange] = useState<number | null>(initialPoolStats?.priceChange24h ?? null);
+  const [kuboVolume24hUsd, setKuboVolume24hUsd] = useState<number | null>(initialPoolStats?.volume24h ?? null);
   const [loading, setLoading] = useState(!initialToken);
   const [error, setError] = useState("");
   const [copyMessage, setCopyMessage] = useState("");
@@ -952,10 +961,12 @@ export default function TokenDetailsClient({
   address,
   initialToken,
   initialLaunch,
+  initialPoolStats,
 }: {
   address: string;
   initialToken: Token | null;
   initialLaunch: OwnLaunch | null;
+  initialPoolStats: InitialPoolStats | null;
 }) {
-  return <TokenDetailsContent address={address} initialToken={initialToken} initialLaunch={initialLaunch} />;
+  return <TokenDetailsContent address={address} initialToken={initialToken} initialLaunch={initialLaunch} initialPoolStats={initialPoolStats} />;
 }
