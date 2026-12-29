@@ -843,6 +843,20 @@ html.light #global-sidebar nav a[href="/#create-token"]:hover {
 }
 
 
+/* KuboFun theme-page accent contrast: keep gold and status text readable on light surfaces. */
+html[data-theme="light"] .kubofun-theme-page [class*="text-[#D6B66C]"] {
+  color: #785B21 !important;
+}
+html[data-theme="light"] .kubofun-theme-page [class*="text-emerald-"] {
+  color: #047857 !important;
+}
+html[data-theme="light"] .kubofun-theme-page [class*="text-rose-"] {
+  color: #BE123C !important;
+}
+html[data-theme="light"] .kubofun-theme-page [class*="text-amber-"] {
+  color: #92400E !important;
+}
+
 /* KUBOFUN DASHBOARD, CREATE MODAL AND CREATOR FEE THEME FIX */
 html[data-theme="light"] .kubofun-theme-page {
   background: #f5f3ee !important;
