@@ -40,3 +40,15 @@ export function resolveTokenMarketData({dexData,ekuboPrice,ekuboLiquidity,execut
   const liquiditySource=dexLiquidity!==null?"dexscreener":indexedEkuboLiquidity!==null?"ekubo":"unavailable";
   return {tokenPrice,tokenPriceSource,marketCapUsd,marketCapSource,liquidityUsd,liquiditySource};
 }
+
+/** Preserve tiny positive liquidity values instead of rounding them down to a misleading $0.00. */
+export function formatLiquidityUsd(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "N/A";
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0) return "N/A";
+  if (amount > 0 && amount < 0.005) return "<$0.01";
+  return "$" + amount.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
