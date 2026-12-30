@@ -19,17 +19,17 @@ export const metadata: Metadata = {
     default: "KuboFun — Starknet Token Launchpad & Markets",
     template: "%s | KuboFun",
   },
-  description: "Launch tokens, discover Starknet markets and trade through Ekubo liquidity on Starknet Mainnet with KuboFun.",
+  description: "Launch tokens, discover Starknet markets and trade through Ekubo liquidity on Starknet Mainnet. KuboFun also features a live TWAP integration with AVNU.",
   openGraph: {
     type: "website",
     siteName: "KuboFun",
     title: "KuboFun — Starknet Token Launchpad & Markets",
-    description: "Launch tokens, discover Starknet markets and trade through Ekubo liquidity on Starknet Mainnet with KuboFun.",
+    description: "Launch tokens, discover Starknet markets and trade through Ekubo liquidity on Starknet Mainnet. KuboFun also features a live TWAP integration with AVNU.",
   },
   twitter: {
     card: "summary_large_image",
     title: "KuboFun — Starknet Token Launchpad & Markets",
-    description: "Launch tokens, discover Starknet markets and trade through Ekubo liquidity on Starknet Mainnet with KuboFun.",
+    description: "Launch tokens, discover Starknet markets and trade through Ekubo liquidity on Starknet Mainnet. KuboFun also features a live TWAP integration with AVNU.",
   },
 };
 
