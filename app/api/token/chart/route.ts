@@ -236,6 +236,12 @@ export async function GET(request: Request) {
     const tradeCount = candles
       .filter((candle) => candle.time >= end - 86_400)
       .reduce((sum, candle) => sum + candle.trades, 0);
+    const baseline = candles
+      .filter((candle) => candle.time <= end - 86_400)
+      .at(-1)?.close ?? null;
+    const priceChange24h = baseline && baseline > 0
+      ? ((currentPrice / baseline) - 1) * 100
+      : null;
 
     return Response.json({
       success: true,
@@ -250,7 +256,7 @@ export async function GET(request: Request) {
       sells24h: 0,
       buyVolume24h: 0,
       sellVolume24h: 0,
-      priceChange24h: null,
+      priceChange24h,
       candles,
       chartInterval: effectiveInterval,
     }, { headers: { "Cache-Control": "no-store" } });
