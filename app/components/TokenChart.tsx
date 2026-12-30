@@ -267,8 +267,8 @@ export default function TokenChart({
   const formatPercent = (value: number | null) => value == null ? "—" : (value >= 0 ? "+" : "") + value.toFixed(2) + "%";
 
   const latestLabel = useMemo(
-    () => currentPrice == null ? "Waiting for first trade" : `${isKuboPool ? "" : "$"}${formatPrice(currentPrice)}`,
-    [currentPrice, isKuboPool]
+    () => currentPrice == null ? "Waiting for first trade" : `${formatPrice(currentPrice)}`,
+    [currentPrice]
   );
 
   return (
@@ -350,8 +350,8 @@ export default function TokenChart({
             </div>
           )}
           <div className="grid grid-cols-2 gap-3 border-t border-white/10 px-5 py-4 sm:grid-cols-4">
-            <div><p className="text-[10px] font-semibold text-slate-400">24H BUYS</p><p className="mt-1 text-sm font-bold text-[#D8B65C]">{buys24h.toLocaleString()} <span className="font-normal text-slate-400">· {formatVolume(buyVolume24h)} STRK</span></p></div>
-            <div><p className="text-[10px] font-semibold text-slate-400">24H SELLS</p><p className="mt-1 text-sm font-bold text-red-600">{sells24h.toLocaleString()} <span className="font-normal text-slate-400">· {formatVolume(sellVolume24h)} STRK</span></p></div>
+            <div><p className="text-[10px] font-semibold text-slate-400">24H BUYS</p><p className="mt-1 text-sm font-bold text-[#D8B65C]">{isKuboPool ? buys24h.toLocaleString() : "—"} <span className="font-normal text-slate-400">· {isKuboPool ? formatVolume(buyVolume24h) + " USD" : "—"}</span></p></div>
+            <div><p className="text-[10px] font-semibold text-slate-400">24H SELLS</p><p className="mt-1 text-sm font-bold text-red-600">{isKuboPool ? sells24h.toLocaleString() : "—"} <span className="font-normal text-slate-400">· {isKuboPool ? formatVolume(sellVolume24h) + " USD" : "—"}</span></p></div>
             <div><p className="text-[10px] font-semibold text-slate-400">TOTAL TRADES</p><p className="mt-1 text-sm font-bold text-[#F4F0E6]">{tradeCount.toLocaleString()}</p></div>
             <div><p className="text-[10px] font-semibold text-slate-400">QUOTE ASSET</p><p className="mt-1 text-sm font-bold text-[#F4F0E6]">{isKuboPool ? quoteAsset : "USD"}</p></div>
           </div>
