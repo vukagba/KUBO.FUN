@@ -170,7 +170,11 @@ export async function GET(request: Request) {
     }
 
     const quoteDecimals = selected.quote.decimals;
-    const ratioScale = 10 ** (tokenDecimals - quoteDecimals);
+    // Ekubo's raw pair ratio is token1/token0, so decimal scaling follows
+    // the canonical pool order rather than always following the requested token.
+    const ratioScale = selected.tokenIsToken0
+      ? 10 ** (tokenDecimals - quoteDecimals)
+      : 10 ** (quoteDecimals - tokenDecimals);
     const ratio = selected.sqrtRatio * selected.sqrtRatio * ratioScale;
     const currentPrice = selected.tokenIsToken0
       ? ratio * selected.quote.usdPrice
