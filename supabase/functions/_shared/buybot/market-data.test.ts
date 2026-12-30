@@ -1,0 +1,14 @@
+import { calculatePairTvlUsd, resolveTokenMarketData } from "./market-data.ts";
+function eq(actual:unknown,expected:unknown,label:string){if(actual!==expected)throw new Error(`${label}: expected ${String(expected)}, got ${String(actual)}`);}
+Deno.test("pair TVL sums both priced reserves",()=>eq(calculatePairTvlUsd([{token:"0x1",balance:"100"},{token:"0x2",balance:"20"}],new Map([["0x1",0.01],["0x2",0.5]])),11,"TVL"));
+Deno.test("pair TVL stays unavailable if one reserve is unpriced",()=>eq(calculatePairTvlUsd([{token:"0x1",balance:"100"},{token:"0x2",balance:"20"}],new Map([["0x1",0.01]])),null,"TVL"));
+Deno.test("DexScreener price has priority",()=>{const x=resolveTokenMarketData({dexData:{price:2},ekuboPrice:1.5,executionPrice:1,tokenDecimals:18});eq(x.tokenPrice,2,"price");eq(x.tokenPriceSource,"dexscreener","source");});
+Deno.test("Ekubo price is second priority",()=>{const x=resolveTokenMarketData({ekuboPrice:0.25,executionPrice:0.2,tokenDecimals:18});eq(x.tokenPrice,0.25,"price");eq(x.tokenPriceSource,"ekubo","source");});
+Deno.test("execution price is clearly labelled as fallback",()=>{const x=resolveTokenMarketData({executionPrice:0.125,tokenDecimals:18});eq(x.tokenPrice,0.125,"price");eq(x.tokenPriceSource,"trade_execution","source");});
+Deno.test("Factory supply creates an explicitly estimated FDV",()=>{const x=resolveTokenMarketData({ekuboPrice:0.25,totalSupplyRaw:(1000n*10n**18n).toString(),tokenDecimals:18});eq(x.marketCapUsd,"250.00000000","FDV");eq(x.marketCapSource,"factory_total_supply_estimate","source");});
+Deno.test("DexScreener market cap remains authoritative",()=>{const x=resolveTokenMarketData({dexData:{price:2,marketCap:12345},ekuboPrice:1,totalSupplyRaw:(1000n*10n**18n).toString(),tokenDecimals:18});eq(x.marketCapUsd,"12345","market cap");eq(x.marketCapSource,"dexscreener","source");});
+
+Deno.test("tiny token prices retain significant digits in Telegram output", async () => {
+  const { formatTokenPrice } = await import("./market-data.ts");
+  eq(formatTokenPrice("0.0000000000123456789"), "$0.000000000012345679", "tiny price");
+});
