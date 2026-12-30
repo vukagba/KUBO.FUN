@@ -236,9 +236,10 @@ export async function GET(request: Request) {
     const tradeCount = candles
       .filter((candle) => candle.time >= end - 86_400)
       .reduce((sum, candle) => sum + candle.trades, 0);
-    const baseline = candles
-      .filter((candle) => candle.time <= end - 86_400)
-      .at(-1)?.close ?? null;
+    const baselineCandles = candles.filter((candle) => candle.time <= end - 86_400);
+    const baseline = baselineCandles.length
+      ? baselineCandles[baselineCandles.length - 1].close
+      : null;
     const priceChange24h = baseline && baseline > 0
       ? ((currentPrice / baseline) - 1) * 100
       : null;
