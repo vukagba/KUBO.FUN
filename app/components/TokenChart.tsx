@@ -12,8 +12,6 @@ import {
 } from "lightweight-charts";
 
 const INTERVALS = [
-  { label: "1m", seconds: 60 },
-  { label: "5m", seconds: 300 },
   { label: "15m", seconds: 900 },
   { label: "1H", seconds: 3600 },
   { label: "4H", seconds: 14400 },
