@@ -613,7 +613,7 @@ async function scan() {
     try { dexData = await getDexScreenerMarketData(address); }
     catch (error) { console.warn(`DexScreener lookup failed for ${address}:`, error?.message || error); }
     let ekuboLiquidity = null;
-    if (dexData?.liquidity === null || dexData?.liquidity === undefined) {
+    if (!(Number(dexData?.liquidity) > 0)) {
       const quoteAddress=target.launch?.quote_asset;
       if(quoteAddress){
         try { ekuboLiquidity=await getEkuboPairLiquidityUsd(address,quoteAddress,ekuboUsdPrices); }
