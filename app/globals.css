@@ -1889,3 +1889,16 @@ html.dark .kubofun-partner-avnu-mark, html[data-theme="dark"] .kubofun-partner-a
 .kubofun-ekubo-wordmark-light { display:none; }
 html.dark .kubofun-ekubo-wordmark-dark, html[data-theme="dark"] .kubofun-ekubo-wordmark-dark { display:none; }
 html.dark .kubofun-ekubo-wordmark-light, html[data-theme="dark"] .kubofun-ekubo-wordmark-light { display:block; }
+
+
+/* Native token chart fullscreen and responsive theme surface */
+.kubofun-chart-canvas:fullscreen {
+  width: 100vw !important;
+  height: 100vh !important;
+  padding: 16px;
+  background: #101A2A;
+}
+html[data-theme="light"] .kubofun-chart-canvas:fullscreen,
+html.light .kubofun-chart-canvas:fullscreen {
+  background: #F5F3EE;
+}
