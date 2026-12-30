@@ -129,6 +129,9 @@ export default function ExploreMarkets({
         if (!marketResponse.ok || marketData.success === false) {
           throw new Error(marketData.error || "Market index is temporarily unavailable.");
         }
+        if (factoryOnly && (!launchResponse.ok || launchData?.success !== true || !Array.isArray(launchData.launches))) {
+          throw new Error(launchData?.error || "KuboFun factory launches are temporarily unavailable.");
+        }
         setMarketVolume24hUsd(
           Number(marketData.volume24hUsd) > 0 ? Number(marketData.volume24hUsd) : null,
         );
@@ -291,7 +294,7 @@ export default function ExploreMarkets({
       if (isHiddenToken(token.address)) return false;
       if (factoryOnly && !token.isOurLaunch && !isKubo(token.address)) return false;
       if (view === "new" && !token.isOurLaunch && !token.sources.includes("Launchy")) return false;
-      if (view === "kubofun" && !token.isOurLaunch) return false;
+      if (view === "kubofun" && !token.isOurLaunch && !isKubo(token.address)) return false;
       if (view === "trending" && !isKubo(token.address) && (token.trendScore ?? 0) <= 0 && token.buys24h <= 0 && !(token.isOurLaunch && token.trades24h > 0)) return false;
       if (needle && ![token.name, token.symbol, token.address, ...token.sources].some((value) => value?.toLowerCase().includes(needle))) return false;
       return true;
@@ -352,12 +355,12 @@ export default function ExploreMarkets({
             <p className="mt-1 text-2xl font-semibold tabular-nums">{(factoryOnly ? tokens.filter((token) => token.isOurLaunch || isKubo(token.address)).length : tokens.length).toLocaleString()}</p>
           </div>
           <div className="rounded-2xl border border-white/10 bg-[#202E40] p-4">
-            <p className="text-xs font-medium text-slate-400">24h Volume</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{money(totalVolume)}</p>
+            <p className="text-xs font-medium text-slate-400">{factoryOnly ? "Network" : "24h Volume"}</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{factoryOnly ? "Starknet" : money(totalVolume)}</p>
           </div>
           <div className="rounded-2xl border border-white/10 bg-[#202E40] p-4">
-            <p className="text-xs font-medium text-slate-400">Active data feeds</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{sourceCount}</p>
+            <p className="text-xs font-medium text-slate-400">{factoryOnly ? "KUBO placement" : "Active data feeds"}</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{factoryOnly ? "Pinned first" : sourceCount}</p>
           </div>
           <div className="rounded-2xl border border-white/10 bg-[#202E40] p-4">
             <p className="text-xs font-medium text-slate-400">Current results</p>
