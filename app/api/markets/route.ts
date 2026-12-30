@@ -151,10 +151,10 @@ async function fetchJson(url: string, revalidate = 60) {
 async function loadEkubo(map: Map<string, TokenRecord>) {
   const chainId = "23448594291968334";
   const [tokensData, volumeData, tvlData, priceData] = await Promise.all([
-    fetchJson(`https://prod-api.ekubo.org/tokens?chainId=${chainId}&pageSize=1000&includePrices=true`),
+    fetchJson(`https://prod-api.ekubo.org/tokens?chainId=${chainId}&pageSize=1000&includePrices=true&minVisibilityPriority=-100`),
     fetchJson(`https://prod-api.ekubo.org/overview/volume?chainId=${chainId}`),
     fetchJson(`https://prod-api.ekubo.org/overview/tvl?chainId=${chainId}`).catch(() => null),
-    fetchJson(`https://prod-api.ekubo.org/tokens/prices?chainId=${chainId}`).catch(() => null),
+    fetchJson(`https://prod-api.ekubo.org/tokens/prices?chainId=${chainId}&minVisibilityPriority=-100`).catch(() => null),
   ]);
   const ekuboTokens = Array.isArray(tokensData) ? tokensData : Array.isArray(tokensData?.tokens) ? tokensData.tokens : [];
   const volumeItems = Array.isArray(volumeData?.volumeByToken_24h) ? volumeData.volumeByToken_24h : [];
