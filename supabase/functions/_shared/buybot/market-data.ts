@@ -20,7 +20,7 @@ export function formatTokenPrice(value: unknown): string {
   if (value === null || value === undefined || value === "") return "Not available";
   const amount = Number(value);
   if (!Number.isFinite(amount) || amount <= 0) return "Not available";
-  return `${amount.toLocaleString("en-US", { maximumSignificantDigits: 8 })}`;
+  return "$" + amount.toLocaleString("en-US", { maximumSignificantDigits: 8 });
 }
 
 export function resolveTokenMarketData({dexData,ekuboPrice,ekuboLiquidity,executionPrice,totalSupplyRaw,tokenDecimals}:{
