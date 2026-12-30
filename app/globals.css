@@ -1834,3 +1834,49 @@ html[data-theme="light"] .kubofun-negative-change { color: #BE123C !important; }
 
 /* KuboFun social trading surfaces follow the active global theme. */
 .kubo-social-page{--social-panel:rgba(18,17,14,.94);--social-inset:rgba(8,8,7,.72);--social-border:rgba(201,164,87,.22);--social-text:#f5f0e5;--social-muted:#a8a08f;color:var(--social-text);background:transparent;min-height:100vh}.kubo-social-hero,.kubo-social-card{background:var(--social-panel);border:1px solid var(--social-border);color:var(--social-text);box-shadow:0 14px 40px rgba(0,0,0,.12)}.kubo-social-inset{background:var(--social-inset)}.kubo-social-muted{color:var(--social-muted)}.kubo-social-strong{color:var(--social-text)}.kubo-social-button,.kubo-social-input{border:1px solid var(--social-border);background:var(--social-inset);color:var(--social-text)}.kubo-social-primary{background:linear-gradient(115deg,#d6b66c,#a47b36);color:#111;font-weight:800}.kubo-social-input::placeholder{color:var(--social-muted)}html[data-theme="light"] .kubo-social-page{--social-panel:#fff;--social-inset:#f6f3eb;--social-border:rgba(126,94,35,.22);--social-text:#202018;--social-muted:#68675f;color:var(--social-text)}html[data-theme="light"] .kubo-social-hero,html[data-theme="light"] .kubo-social-card{box-shadow:0 12px 32px rgba(30,25,10,.06)}html[data-theme="light"] .kubo-social-input{background:#fff;color:#202018}html[data-theme="light"] .kubo-social-button{background:#fff;color:#373326}html[data-theme="light"] .kubo-social-primary{color:#17140e}
+
+
+/* Floating ecosystem integration panels — balanced in both global themes. */
+.kubofun-partner-float {
+  isolation: isolate;
+  background: linear-gradient(145deg, rgba(255,255,255,.94), rgba(246,244,237,.86));
+  border-color: rgba(177,145,78,.28);
+  box-shadow: 0 18px 38px -24px rgba(20,30,44,.34), 0 7px 18px -12px rgba(177,145,78,.3), inset 0 1px 0 rgba(255,255,255,.9);
+  transform: perspective(1100px) rotateX(1.2deg);
+  transition: transform .28s ease, box-shadow .28s ease, border-color .28s ease;
+}
+.kubofun-partner-float:hover {
+  transform: perspective(1100px) rotateX(0deg) translateY(-4px);
+  box-shadow: 0 26px 48px -24px rgba(20,30,44,.34), 0 12px 28px -16px rgba(177,145,78,.36), inset 0 1px 0 rgba(255,255,255,.95);
+  border-color: rgba(177,145,78,.48);
+}
+.kubofun-partner-orb { position:absolute; width:190px; height:190px; border-radius:999px; filter:blur(34px); opacity:.22; pointer-events:none; }
+.kubofun-partner-orb-avnu { right:-78px; top:-94px; background:#8b70f0; }
+.kubofun-partner-orb-ekubo { right:-78px; top:-94px; background:#d5a94d; }
+.kubofun-partner-logos { min-height:58px; }
+.kubofun-partner-logo {
+  display:flex; align-items:center; justify-content:center; height:58px; min-width:76px; padding:8px 13px;
+  border:1px solid rgba(177,145,78,.22); border-radius:16px;
+  background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(238,235,226,.84));
+  box-shadow:0 9px 18px -14px rgba(16,26,42,.6), inset 0 1px 0 rgba(255,255,255,.95);
+}
+.kubofun-partner-kubo { width:58px; min-width:58px; padding:7px; }
+.kubofun-partner-avnu-mark { position:relative; min-width:106px; color:#4b3b9a; font-size:27px; font-weight:850; letter-spacing:-.09em; }
+.kubofun-partner-avnu-mark i { position:absolute; width:7px; height:7px; right:12px; top:12px; border-radius:50%; background:#8b70f0; box-shadow:0 0 12px #8b70f0; }
+.kubofun-partner-ekubo-mark { gap:7px; min-width:112px; color:#172a3b; font-size:25px; font-weight:850; letter-spacing:-.07em; }
+.kubofun-partner-ekubo-mark b { color:#c69a43; font-size:22px; }
+html.dark .kubofun-partner-float, html[data-theme="dark"] .kubofun-partner-float {
+  background:linear-gradient(145deg,rgba(35,49,69,.96),rgba(16,26,42,.96));
+  border-color:rgba(214,182,108,.28);
+  box-shadow:0 22px 46px -26px rgba(0,0,0,.85),0 8px 24px -16px rgba(214,182,108,.22),inset 0 1px 0 rgba(255,255,255,.09);
+}
+html.dark .kubofun-partner-logo, html[data-theme="dark"] .kubofun-partner-logo {
+  background:linear-gradient(145deg,rgba(49,64,85,.98),rgba(25,39,58,.98));
+  border-color:rgba(214,182,108,.26);
+  box-shadow:0 10px 20px -14px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.1);
+}
+html.dark .kubofun-partner-ekubo-mark, html[data-theme="dark"] .kubofun-partner-ekubo-mark { color:#f2eee4; }
+html.dark .kubofun-partner-avnu-mark, html[data-theme="dark"] .kubofun-partner-avnu-mark { color:#d7ccff; }
+@media (prefers-reduced-motion: reduce) {
+  .kubofun-partner-float, .kubofun-partner-float:hover { transition:none; transform:none; }
+}
