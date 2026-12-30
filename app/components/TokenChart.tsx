@@ -92,6 +92,18 @@ export default function TokenChart({
 
   const isKuboPool = Boolean(quoteAsset);
   const hasCandles = candles.length > 0;
+  const [isLightTheme, setIsLightTheme] = useState(false);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const syncTheme = () => {
+      setIsLightTheme(root.dataset.theme === "light" || root.classList.contains("light"));
+    };
+    syncTheme();
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -162,17 +174,17 @@ export default function TokenChart({
       width: container.clientWidth,
       height: 440,
       layout: {
-        background: { type: ColorType.Solid, color: "#101A2A" },
-        textColor: "#CBD5E1",
+        background: { type: ColorType.Solid, color: isLightTheme ? "#F5F3EE" : "#101A2A" },
+        textColor: isLightTheme ? "#4B5563" : "#CBD5E1",
         fontFamily: "Arial, sans-serif",
       },
       grid: {
-        vertLines: { color: "rgba(255,255,255,0.07)" },
-        horzLines: { color: "rgba(255,255,255,0.07)" },
+        vertLines: { color: isLightTheme ? "rgba(30,41,59,0.08)" : "rgba(255,255,255,0.07)" },
+        horzLines: { color: isLightTheme ? "rgba(30,41,59,0.08)" : "rgba(255,255,255,0.07)" },
       },
-      rightPriceScale: { borderColor: "rgba(255,255,255,0.12)" },
+      rightPriceScale: { borderColor: isLightTheme ? "rgba(30,41,59,0.18)" : "rgba(255,255,255,0.12)" },
       timeScale: {
-        borderColor: "rgba(255,255,255,0.12)",
+        borderColor: isLightTheme ? "rgba(30,41,59,0.18)" : "rgba(255,255,255,0.12)",
         timeVisible: true,
         secondsVisible: false,
       },
@@ -236,7 +248,7 @@ export default function TokenChart({
       volumeSeriesRef.current = null;
       chart.remove();
     };
-  }, [loading, hasCandles]);
+  }, [loading, hasCandles, isLightTheme]);
 
   useEffect(() => {
     if (!candleSeriesRef.current || !volumeSeriesRef.current) return;
@@ -270,10 +282,10 @@ export default function TokenChart({
   );
 
   return (
-    <section className="mt-8 overflow-hidden rounded-2xl border border-white/10 bg-[#101A2A]">
+    <section className="mt-8 kubofun-trade-surface overflow-hidden rounded-2xl border border-white/10 bg-[#202E40]">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 p-5">
         <div>
-          <h2 className="text-xl font-bold text-[#F4F0E6]">Price chart</h2>
+          <h2 className="text-xl font-bold text-white">Price chart</h2>
           <p className="mt-1 text-xs text-slate-400">
             {isKuboPool ? `KuboFun verified pool history · ${quoteAsset} / USD` : "Native token market chart · USD pricing from Ekubo."}
           </p>
@@ -288,9 +300,9 @@ export default function TokenChart({
 
       <>
           {latestCandle && (
-            <div className="grid grid-cols-2 gap-px border-b border-white/10 bg-[#17263A] sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-px border-b border-white/10 bg-[#202E40] sm:grid-cols-4">
               {[
-                { label: "24H CHANGE", value: formatPercent(priceChange24h), color: priceChange24h == null ? "text-slate-400" : priceChange24h >= 0 ? "text-[#D8B65C]" : "text-red-600" },
+                { label: "24H CHANGE", value: formatPercent(priceChange24h), color: priceChange24h == null ? "text-slate-400" : priceChange24h >= 0 ? "text-[#B58A3B]" : "text-red-600" },
                 { label: "24H VOLUME", value: formatVolume(volume24h) + " USD" },
                 { label: "CANDLE CHANGE", value: formatPercent(candleChange), color: candleChange == null ? "text-slate-400" : candleChange >= 0 ? "text-[#D8B65C]" : "text-red-600" },
                 { label: "OPEN", value: activeCandle ? formatPrice(activeCandle.open) : "—" },
@@ -299,7 +311,7 @@ export default function TokenChart({
                 { label: "CLOSE", value: activeCandle ? formatPrice(activeCandle.close) : "—" },
                 { label: "CANDLE VOLUME", value: activeCandle ? formatVolume(activeCandle.volume) + " USD" : "—" },
               ].map((stat) => (
-                <div key={stat.label} className="bg-[#101A2A] px-4 py-3">
+                <div key={stat.label} className="bg-[#202E40] px-4 py-3">
                   <p className="text-[10px] font-semibold tracking-wide text-slate-400">{stat.label}</p>
                   <p className={"mt-1 truncate text-sm font-bold " + ("color" in stat ? stat.color : "text-[#F4F0E6]")}>{stat.value}</p>
                 </div>
