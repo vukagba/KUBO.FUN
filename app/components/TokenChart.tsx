@@ -302,8 +302,11 @@ export default function TokenChart({
     sma50SeriesRef.current?.setData(movingAverage(50));
     sma20SeriesRef.current?.applyOptions({ visible: showSma20 });
     sma50SeriesRef.current?.applyOptions({ visible: showSma50 });
-    chartRef.current?.timeScale().fitContent();
   }, [candles, isLightTheme, showSma20, showSma50]);
+
+  useEffect(() => {
+    chartRef.current?.timeScale().fitContent();
+  }, [candles, isLightTheme]);
 
   const latestCandle = candles.length ? candles[candles.length - 1] : null;
   const activeCandle = selectedCandle ?? latestCandle;
@@ -330,7 +333,7 @@ export default function TokenChart({
         </div>
         {(
           <div className="text-right">
-            <p className="text-xs text-slate-400">Latest trade price</p>
+            <p className="text-xs text-slate-400">Current price</p>
             <p className="mt-1 text-lg font-bold text-[#F4F0E6]">{latestLabel}</p>
           </div>
         )}
