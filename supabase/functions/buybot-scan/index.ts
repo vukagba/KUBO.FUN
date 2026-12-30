@@ -1,4 +1,4 @@
-import { runBuybotScan } from "./_shared/buybot/worker.ts";
+import { runBuybotScan } from "../_shared/buybot/worker.ts";
 
 const INTERNAL_SECRET = Deno.env.get("BUYBOT_INTERNAL_SECRET") || "";
 const SCAN_BUDGET_MS = 48_000;
