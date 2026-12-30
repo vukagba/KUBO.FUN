@@ -342,7 +342,7 @@ export default function HomepageRedesign() {
             <span className="block text-[#B58A3B]">Build your market.</span>
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-7 text-[var(--muted)] sm:text-lg sm:leading-8">
-            Create tokens on KuboFun and trade through Ekubo liquidity pools on Starknet. Everything you need to bring a token community to market, in one place.
+            Create tokens on KuboFun and trade through Ekubo liquidity pools on Starknet. KuboFun's TWAP integration with AVNU is also live, extending its trading infrastructure across the ecosystem.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <div className="kubo-home-launch">
@@ -425,7 +425,7 @@ export default function HomepageRedesign() {
             { title: "Direct Ekubo markets", body: "Tokens launch into their configured Ekubo market. There is no bonding-curve phase or graduation step." },
             { title: "Fixed-supply launches", body: "A clear one-billion-token supply and published opening-price model make launch economics easier to understand." },
             { title: "Transparent fee split", body: "The 1% pool fee is allocated 40% to creators, 40% to KuboFun and 20% to Ekubo." },
-            { title: "Built-in market tools", body: "Discover Starknet tokens, follow trading activity and manage your portfolio and creator tools in one place." },
+            { title: "Live AVNU TWAP integration", body: "KuboFun’s time-weighted average price (TWAP) integration with AVNU is live, adding another layer to its Starknet trading infrastructure." },
           ].map((item) => (
             <article key={item.title} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
               <h3 className="text-sm font-bold text-[var(--foreground)]">{item.title}</h3>
