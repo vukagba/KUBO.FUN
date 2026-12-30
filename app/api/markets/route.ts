@@ -1,3 +1,5 @@
+import { getPairPriceCandidates, isBetterPairPrice, type PairPriceCandidate } from "@/lib/kubo/market-pricing";
+
 type TokenRecord = {
   name: string;
   symbol: string;
@@ -36,6 +38,7 @@ type DexPair = {
   baseToken?: { address?: string; name?: string; symbol?: string };
   quoteToken?: { address?: string; name?: string; symbol?: string };
   priceUsd?: string;
+  priceNative?: string;
   volume?: { h24?: number };
   txns?: { h24?: { buys?: number; sells?: number } };
   liquidity?: { usd?: number };
@@ -147,14 +150,24 @@ async function fetchJson(url: string, revalidate = 60) {
 
 async function loadEkubo(map: Map<string, TokenRecord>) {
   const chainId = "23448594291968334";
-  const [tokensData, volumeData, tvlData] = await Promise.all([
+  const [tokensData, volumeData, tvlData, priceData] = await Promise.all([
     fetchJson(`https://prod-api.ekubo.org/tokens?chainId=${chainId}&pageSize=1000&includePrices=true`),
     fetchJson(`https://prod-api.ekubo.org/overview/volume?chainId=${chainId}`),
     fetchJson(`https://prod-api.ekubo.org/overview/tvl?chainId=${chainId}`).catch(() => null),
+    fetchJson(`https://prod-api.ekubo.org/tokens/prices?chainId=${chainId}`).catch(() => null),
   ]);
   const ekuboTokens = Array.isArray(tokensData) ? tokensData : Array.isArray(tokensData?.tokens) ? tokensData.tokens : [];
   const volumeItems = Array.isArray(volumeData?.volumeByToken_24h) ? volumeData.volumeByToken_24h : [];
   const tvlItems = Array.isArray(tvlData?.tvlByToken) ? tvlData.tvlByToken : [];
+  const priceMap = new Map<string, number>();
+  if (priceData && typeof priceData === "object" && !Array.isArray(priceData)) {
+    for (const [address, rawPrice] of Object.entries(priceData as Record<string, unknown>)) {
+      const price = Number(rawPrice);
+      if (validAddress(address) && Number.isFinite(price) && price > 0) {
+        priceMap.set(normalizeAddress(address), price);
+      }
+    }
+  }
   const volumeMap = new Map<string, bigint>();
   const tvlMap = new Map<string, bigint>();
 
@@ -182,7 +195,9 @@ async function loadEkubo(map: Map<string, TokenRecord>) {
       symbol: item.symbol,
       decimals: Number(item.decimals ?? 18),
       logo_url: item.logo_url || item.logoUrl || null,
-      usd_price: Number(item.usd_price) > 0 ? Number(item.usd_price) : null,
+      usd_price: Number(item.usd_price) > 0
+        ? Number(item.usd_price)
+        : priceMap.get(normalizeAddress(address)) ?? null,
       total_supply: item.total_supply ?? null,
     }, "Ekubo");
     if (!token) continue;
@@ -276,61 +291,78 @@ async function loadDexScreenerDiscovery(map: Map<string, TokenRecord>) {
 }
 
 async function enrichWithDexScreener(map: Map<string, TokenRecord>) {
-  // Enrich the most active and newly discovered addresses without making an
-  // unbounded number of requests to the public API.
+  // Enrich every discovered Starknet token in bounded batches. The former
+  // 180-token cutoff left active markets without a price simply because they
+  // ranked below the shortlist.
   const candidates = Array.from(map.values())
-    // Prioritise Launchy-discovered tokens (including its trending feed) so fresh
-    // markets are enriched before older tokens with large historical liquidity.
-    .sort((a, b) => Number(b.sources.has("Launchy")) - Number(a.sources.has("Launchy")) || (b.volume24hUsd + b.liquidityUsd * 0.001) - (a.volume24hUsd + a.liquidityUsd * 0.001))
-    .slice(0, 180)
+    .sort((a, b) =>
+      Number(b.sources.has("Launchy")) - Number(a.sources.has("Launchy")) ||
+      (b.volume24hUsd + b.liquidityUsd * 0.001) - (a.volume24hUsd + a.liquidityUsd * 0.001)
+    )
     .map((token) => token.address);
 
+  const bestPrices = new Map<string, PairPriceCandidate>();
   for (let index = 0; index < candidates.length; index += 30) {
     const batch = candidates.slice(index, index + 30);
     try {
       const pairs: DexPair[] = await fetchJson(
         `https://api.dexscreener.com/tokens/v1/starknet/${batch.map(encodeURIComponent).join(",")}`,
-        60
+        30
       );
       for (const pair of Array.isArray(pairs) ? pairs : []) {
         if (pair.chainId?.toLowerCase() !== "starknet") continue;
         const volume = Math.max(0, Number(pair.volume?.h24 || 0) || 0);
         const liquidity = Math.max(0, Number(pair.liquidity?.usd || 0) || 0);
         const trades = Math.max(0, Number(pair.txns?.h24?.buys || 0) + Number(pair.txns?.h24?.sells || 0));
-        const entries = [
-          { data: pair.baseToken, price: Number(pair.priceUsd), image: pair.info?.imageUrl, fdv: Number(pair.fdv) > 0 ? Number(pair.fdv) : null, marketCap: Number(pair.marketCap) > 0 ? Number(pair.marketCap) : null },
-          { data: pair.quoteToken, price: 0, image: undefined, fdv: null, marketCap: null },
-        ];
-        for (const entry of entries) {
-          const address = String(entry.data?.address || "");
-          if (!validAddress(address)) continue;
-          const token = ensureToken(map, address, {
-            name: entry.data?.name,
-            symbol: entry.data?.symbol,
-            logo_url: entry.image || null,
-            usd_price: entry.price > 0 ? entry.price : null,
-            fdv_usd: entry.fdv,
-            market_cap_usd: entry.marketCap,
+        const baseAddress = String(pair.baseToken?.address || "");
+        const baseToken = validAddress(baseAddress)
+          ? ensureToken(map, baseAddress, {
+              name: pair.baseToken?.name,
+              symbol: pair.baseToken?.symbol,
+              logo_url: pair.info?.imageUrl || null,
+            }, "DEX Screener")
+          : null;
+        const quoteAddress = String(pair.quoteToken?.address || "");
+        if (validAddress(quoteAddress)) {
+          ensureToken(map, quoteAddress, {
+            name: pair.quoteToken?.name,
+            symbol: pair.quoteToken?.symbol,
           }, "DEX Screener");
+        }
+
+        for (const candidate of getPairPriceCandidates(pair)) {
+          const current = bestPrices.get(candidate.address);
+          if (isBetterPairPrice(candidate, current)) bestPrices.set(candidate.address, candidate);
+        }
+
+        for (const address of [baseAddress, quoteAddress]) {
+          if (!validAddress(address)) continue;
+          const token = map.get(normalizeAddress(address));
           if (!token) continue;
           token.volume24hUsd = Math.max(token.volume24hUsd, volume);
           token.liquidityUsd = Math.max(token.liquidityUsd, liquidity);
           token.trades24h = Math.max(token.trades24h, trades);
-          token.buys24h = Math.max(token.buys24h, Math.max(0, Number(pair.txns?.h24?.buys || 0)));
-          // Price change belongs to the base token of the pair.
-          if (entry.data === pair.baseToken) {
+          if (address === baseAddress) {
+            token.buys24h = Math.max(token.buys24h, Math.max(0, Number(pair.txns?.h24?.buys || 0)));
             if (typeof pair.priceChange?.h1 === "number") token.change1h ??= pair.priceChange.h1;
             if (typeof pair.priceChange?.h24 === "number") token.change24h ??= pair.priceChange.h24;
           }
           if (pair.dexId) token.dexes.add(pair.dexId);
         }
+        // Keep the base-token metadata enrichment even if a provider returns
+        // incomplete quote-token fields.
+        if (baseToken && pair.info?.imageUrl && !baseToken.logo_url) baseToken.logo_url = pair.info.imageUrl;
       }
     } catch {
-      // Keep other source data if a batch fails or is rate-limited.
+      // A failed/rate-limited batch must not erase prices from other feeds.
     }
   }
-}
 
+  for (const [address, candidate] of bestPrices) {
+    const token = map.get(address);
+    if (token) token.usd_price = candidate.priceUsd;
+  }
+}
 export async function GET() {
   try {
     const map = new Map<string, TokenRecord>();
