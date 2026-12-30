@@ -90,6 +90,13 @@ function GlobalSidebar() {
           </svg>
         </SidebarLink>
 
+        <SidebarLink href="/launches" label="Launches" active={activeLink("/launches")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+            <path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1" />
+            <circle cx="12" cy="12" r="4" />
+          </svg>
+        </SidebarLink>
+
         <SidebarLink href="/community" label="Social Trading" active={activeLink("/community") || activeLink("/trader")}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M15 15a5 5 0 0 1 6 4"/></svg>
         </SidebarLink>

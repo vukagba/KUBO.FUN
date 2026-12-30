@@ -92,15 +92,17 @@ function tokenPrice(value: number | null | undefined) {
 
 export default function ExploreMarkets({
   initialView = "trending",
+  factoryOnly = false,
 }: {
   initialView?: View;
+  factoryOnly?: boolean;
 }) {
   const [tokens, setTokens] = useState<MarketToken[]>([]);
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState("");
   const [view, setView] = useState<View>(initialView);
   const [layoutMode, setLayoutMode] = useState<LayoutMode>("cards");
-  const [sort, setSort] = useState<(typeof sortOptions)[number][0]>("trending");
+  const [sort, setSort] = useState<(typeof sortOptions)[number][0]>(factoryOnly ? "newest" : "trending");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [sourceCount, setSourceCount] = useState(0);
@@ -126,6 +128,9 @@ export default function ExploreMarkets({
         ]);
         if (!marketResponse.ok || marketData.success === false) {
           throw new Error(marketData.error || "Market index is temporarily unavailable.");
+        }
+        if (factoryOnly && (!launchResponse.ok || launchData?.success !== true || !Array.isArray(launchData.launches))) {
+          throw new Error(launchData?.error || "KuboFun factory launches are temporarily unavailable.");
         }
         setMarketVolume24hUsd(
           Number(marketData.volume24hUsd) > 0 ? Number(marketData.volume24hUsd) : null,
@@ -287,8 +292,9 @@ export default function ExploreMarkets({
     const needle = query.trim().toLowerCase();
     let rows = tokens.filter((token) => {
       if (isHiddenToken(token.address)) return false;
+      if (factoryOnly && !token.isOurLaunch && !isKubo(token.address)) return false;
       if (view === "new" && !token.isOurLaunch && !token.sources.includes("Launchy")) return false;
-      if (view === "kubofun" && !token.isOurLaunch) return false;
+      if (view === "kubofun" && !token.isOurLaunch && !isKubo(token.address)) return false;
       if (view === "trending" && !isKubo(token.address) && (token.trendScore ?? 0) <= 0 && token.buys24h <= 0 && !(token.isOurLaunch && token.trades24h > 0)) return false;
       if (needle && ![token.name, token.symbol, token.address, ...token.sources].some((value) => value?.toLowerCase().includes(needle))) return false;
       return true;
@@ -315,7 +321,7 @@ export default function ExploreMarkets({
       return score(b) - score(a) || b.volume24hUsd - a.volume24hUsd || b.buys24h - a.buys24h || Date.parse(b.created_at || "") - Date.parse(a.created_at || "");
     });
     return rows;
-  }, [tokens, query, view, sort]);
+  }, [tokens, query, view, sort, factoryOnly]);
 
   const totalVolume = marketVolume24hUsd;
   const totalPages = Math.max(1, Math.ceil(filtered.length / TOKENS_PER_PAGE));
@@ -327,34 +333,34 @@ export default function ExploreMarkets({
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-col gap-5 border-b border-white/10 pb-7 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-slate-400">Starknet ecosystem</p>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Markets</h1>
-            <p className="mt-2 max-w-2xl text-sm text-slate-300">Explore Starknet tokens and KuboFun launches with direct Ekubo liquidity.</p>
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-slate-400">{factoryOnly ? "KuboFun factory · Starknet Mainnet" : "Starknet ecosystem"}</p>
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{factoryOnly ? "Launches" : "Markets"}</h1>
+            <p className="mt-2 max-w-2xl text-sm text-slate-300">{factoryOnly ? "Tokens deployed directly through the KuboFun factory. KUBO stays pinned at the top." : "Explore Starknet tokens and KuboFun launches with direct Ekubo liquidity."}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link href="/#create-token" className="kubo-primary-cta rounded-xl px-4 py-2.5 text-sm transition-colors">Launch a Token</Link>
           </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center gap-2">
+        {!factoryOnly && <div className="mt-5 flex flex-wrap items-center gap-2">
           <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Source feeds</span>
           <Link href="/markets/sources/ekubo" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">Ekubo</Link>
           <Link href="/markets/sources/dex-screener" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">DEX Screener</Link>
           <Link href="/markets/sources/launchy" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">Launchy</Link>
-        </div>
+        </div>}
 
         <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-white/10 bg-[#202E40] p-4">
-            <p className="text-xs font-medium text-slate-400">Indexed ecosystem tokens</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{tokens.length.toLocaleString()}</p>
+            <p className="text-xs font-medium text-slate-400">{factoryOnly ? "Factory launches" : "Indexed ecosystem tokens"}</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{(factoryOnly ? tokens.filter((token) => token.isOurLaunch || isKubo(token.address)).length : tokens.length).toLocaleString()}</p>
           </div>
           <div className="rounded-2xl border border-white/10 bg-[#202E40] p-4">
-            <p className="text-xs font-medium text-slate-400">24h Volume</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{money(totalVolume)}</p>
+            <p className="text-xs font-medium text-slate-400">{factoryOnly ? "Network" : "24h Volume"}</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{factoryOnly ? "Starknet" : money(totalVolume)}</p>
           </div>
           <div className="rounded-2xl border border-white/10 bg-[#202E40] p-4">
-            <p className="text-xs font-medium text-slate-400">Active data feeds</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{sourceCount}</p>
+            <p className="text-xs font-medium text-slate-400">{factoryOnly ? "KUBO placement" : "Active data feeds"}</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{factoryOnly ? "Pinned first" : sourceCount}</p>
           </div>
           <div className="rounded-2xl border border-white/10 bg-[#202E40] p-4">
             <p className="text-xs font-medium text-slate-400">Current results</p>
@@ -364,13 +370,13 @@ export default function ExploreMarkets({
         </div>
 
         <div className="mt-7 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap gap-2">
+          {!factoryOnly && <div className="flex flex-wrap gap-2">
             {tabs.map(([item, label]) => (
               <button key={item} onClick={() => { setView(item); setCurrentPage(1); }} className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${view === item ? "border-[#D8B66C] bg-[#D8B66C] text-[#101A2A]" : "border-white/15 bg-[#202E40] text-slate-300"}`}>
                 {label}
               </button>
             ))}
-          </div>
+          </div>}
           <div className="flex flex-col gap-2 sm:flex-row">
             <input value={query} onChange={(event) => { setQuery(event.target.value); setCurrentPage(1); }} placeholder="Search name, ticker or address" className="min-w-0 rounded-xl border border-white/15 bg-[#202E40] px-4 py-2.5 text-sm outline-none focus:border-[#D6B66C] sm:w-72" />
           </div>
@@ -510,7 +516,7 @@ export default function ExploreMarkets({
             </div>
           </>
         )}
-        <p className="mt-4 text-[11px] leading-5 text-[#9CA3AF]">Market coverage is based on the connected Starknet indexers and exchange feeds. Tokens without indexed activity or supported market pairs may not appear yet; prices and liquidity are shown only when a source provides them.</p>
+        <p className="mt-4 text-[11px] leading-5 text-[#9CA3AF]">{factoryOnly ? "Only tokens emitted by the configured KuboFun Mainnet factory are included. KUBO is pinned as the official ecosystem token. Market metrics appear only when supported data is available." : "Market coverage is based on the connected Starknet indexers and exchange feeds. Tokens without indexed activity or supported market pairs may not appear yet; prices and liquidity are shown only when a source provides them."}</p>
       </div>
     </main>
   );
