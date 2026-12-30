@@ -123,9 +123,12 @@ export async function GET(request: Request) {
     }
 
     const tokenAddress = normalizeAddress(address);
+    // Dex Screener indexes Starknet contract addresses in 32-byte padded form.
+    // KuboFun pages may provide the same felt without leading zeroes.
+    const dexAddress = `0x${address.slice(2).padStart(64, "0")}`;
 
     const apiUrl =
-      `https://api.dexscreener.com/token-pairs/v1/starknet/${encodeURIComponent(address)}`;
+      `https://api.dexscreener.com/token-pairs/v1/starknet/${encodeURIComponent(dexAddress)}`;
 
     const response = await fetch(apiUrl, {
       headers: { Accept: "application/json" },
