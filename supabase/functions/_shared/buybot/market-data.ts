@@ -16,6 +16,13 @@ export function calculatePairTvlUsd(tvlByToken: unknown, usdPrices: Map<string, 
   }
   return valuedTokens>0&&Number.isFinite(totalUsd)&&totalUsd>0?totalUsd:null;
 }
+export function formatTokenPrice(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "Not available";
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount <= 0) return "Not available";
+  return `${amount.toLocaleString("en-US", { maximumSignificantDigits: 8 })}`;
+}
+
 export function resolveTokenMarketData({dexData,ekuboPrice,ekuboLiquidity,executionPrice,totalSupplyRaw,tokenDecimals}:{
   dexData?:{price?:unknown;marketCap?:unknown;liquidity?:unknown}|null; ekuboPrice?:unknown; ekuboLiquidity?:unknown; executionPrice?:unknown; totalSupplyRaw?:string|bigint|null; tokenDecimals:number;
 }) {
