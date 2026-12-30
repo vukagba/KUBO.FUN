@@ -342,7 +342,7 @@ export default function HomepageRedesign() {
             <span className="block text-[#B58A3B]">Build your market.</span>
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-7 text-[var(--muted)] sm:text-lg sm:leading-8">
-            Create tokens on KuboFun and trade through Ekubo liquidity pools on Starknet. Everything you need to bring a token community to market, in one place.
+            Create tokens on KuboFun and trade through Ekubo liquidity pools on Starknet. KuboFun's TWAP integration with AVNU is also live, extending its trading infrastructure across the ecosystem.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <div className="kubo-home-launch">
@@ -391,6 +391,59 @@ export default function HomepageRedesign() {
         </div>
       </section>
 
+      {/* Ecosystem integrations: compact floating partner surfaces. */}
+      <section className="mx-auto max-w-6xl px-5 pb-12 pt-2" aria-labelledby="ecosystem-integrations-title">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--muted)]">Built with Starknet ecosystem leaders</p>
+            <h2 id="ecosystem-integrations-title" className="mt-1 text-xl font-bold tracking-tight text-[var(--foreground)] sm:text-2xl">The technology behind KuboFun</h2>
+          </div>
+          <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-600">2 live integrations</span>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <article className="kubofun-partner-float kubofun-partner-avnu group relative overflow-hidden rounded-[24px] border p-5 sm:p-6">
+            <div className="kubofun-partner-orb kubofun-partner-orb-avnu" aria-hidden="true" />
+            <div className="relative z-10">
+              <div className="flex items-center justify-between gap-3">
+                <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-600">Live · TWAP</span>
+                <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">Trading infrastructure</span>
+              </div>
+              <div className="kubofun-partner-logos mt-7 flex items-center gap-3">
+                <div className="kubofun-partner-logo kubofun-partner-kubo"><Image src="/kubofun-logo-clear.png" alt="KuboFun" width={64} height={64} className="h-10 w-10 object-contain" /></div>
+                <span className="text-xl font-light text-[var(--muted)]">×</span>
+                <div className="kubofun-partner-logo kubofun-partner-avnu-mark" aria-label="AVNU logo"><img src="https://miro.medium.com/v2/1%2AjF1gnxIb47lAsNi_hoSLJw.png" alt="AVNU" /></div>
+              </div>
+              <h3 className="mt-5 text-lg font-extrabold tracking-tight text-[var(--foreground)]">KuboFun × AVNU</h3>
+              <p className="mt-2 max-w-md text-sm leading-6 text-[var(--muted)]">AVNU’s TWAP integration is live on KuboFun, bringing time-weighted execution capabilities into the trading experience.</p>
+              <div className="mt-5 flex items-center justify-between border-t border-[var(--border)] pt-4">
+                <span className="text-xs font-medium text-[var(--muted)]">Time-weighted order execution</span>
+                <a href="https://avnu.fi" target="_blank" rel="noreferrer" className="text-xs font-bold text-[#8C6B2D] transition hover:translate-x-0.5">Explore AVNU ↗</a>
+              </div>
+            </div>
+          </article>
+          <article className="kubofun-partner-float kubofun-partner-ekubo group relative overflow-hidden rounded-[24px] border p-5 sm:p-6">
+            <div className="kubofun-partner-orb kubofun-partner-orb-ekubo" aria-hidden="true" />
+            <div className="relative z-10">
+              <div className="flex items-center justify-between gap-3">
+                <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-600">Live · Liquidity</span>
+                <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">Market infrastructure</span>
+              </div>
+              <div className="kubofun-partner-logos mt-7 flex items-center gap-3">
+                <div className="kubofun-partner-logo kubofun-partner-kubo"><Image src="/kubofun-logo-clear.png" alt="KuboFun" width={64} height={64} className="h-10 w-10 object-contain" /></div>
+                <span className="text-xl font-light text-[var(--muted)]">×</span>
+                <div className="kubofun-partner-logo kubofun-partner-ekubo-mark" aria-label="Ekubo logo"><img className="kubofun-ekubo-wordmark-dark" src="/ekubo-wordmark-dark.svg" alt="Ekubo" /><img className="kubofun-ekubo-wordmark-light" src="/ekubo-wordmark-light.svg" alt="Ekubo" /></div>
+              </div>
+              <h3 className="mt-5 text-lg font-extrabold tracking-tight text-[var(--foreground)]">KuboFun × Ekubo</h3>
+              <p className="mt-2 max-w-md text-sm leading-6 text-[var(--muted)]">KuboFun markets are powered by Ekubo liquidity pools, supporting on-chain swaps and market activity across Starknet.</p>
+              <div className="mt-5 flex items-center justify-between border-t border-[var(--border)] pt-4">
+                <span className="text-xs font-medium text-[var(--muted)]">Ekubo-powered token markets</span>
+                <a href="https://ekubo.org" target="_blank" rel="noreferrer" className="text-xs font-bold text-[#8C6B2D] transition hover:translate-x-0.5">Explore Ekubo ↗</a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
       {/* Simple explanation of the actual KuboFun launch-to-market flow. */}
       <section className="mx-auto max-w-7xl px-5 pb-14">
         <div className="mb-5 max-w-2xl">
@@ -425,7 +478,7 @@ export default function HomepageRedesign() {
             { title: "Direct Ekubo markets", body: "Tokens launch into their configured Ekubo market. There is no bonding-curve phase or graduation step." },
             { title: "Fixed-supply launches", body: "A clear one-billion-token supply and published opening-price model make launch economics easier to understand." },
             { title: "Transparent fee split", body: "The 1% pool fee is allocated 40% to creators, 40% to KuboFun and 20% to Ekubo." },
-            { title: "Built-in market tools", body: "Discover Starknet tokens, follow trading activity and manage your portfolio and creator tools in one place." },
+            { title: "Live AVNU TWAP integration", body: "KuboFun’s time-weighted average price (TWAP) integration with AVNU is live, adding another layer to its Starknet trading infrastructure." },
           ].map((item) => (
             <article key={item.title} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
               <h3 className="text-sm font-bold text-[var(--foreground)]">{item.title}</h3>
