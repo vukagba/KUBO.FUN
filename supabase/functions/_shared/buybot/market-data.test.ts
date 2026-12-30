@@ -7,3 +7,8 @@ Deno.test("Ekubo price is second priority",()=>{const x=resolveTokenMarketData({
 Deno.test("execution price is clearly labelled as fallback",()=>{const x=resolveTokenMarketData({executionPrice:0.125,tokenDecimals:18});eq(x.tokenPrice,0.125,"price");eq(x.tokenPriceSource,"trade_execution","source");});
 Deno.test("Factory supply creates an explicitly estimated FDV",()=>{const x=resolveTokenMarketData({ekuboPrice:0.25,totalSupplyRaw:(1000n*10n**18n).toString(),tokenDecimals:18});eq(x.marketCapUsd,"250.00000000","FDV");eq(x.marketCapSource,"factory_total_supply_estimate","source");});
 Deno.test("DexScreener market cap remains authoritative",()=>{const x=resolveTokenMarketData({dexData:{price:2,marketCap:12345},ekuboPrice:1,totalSupplyRaw:(1000n*10n**18n).toString(),tokenDecimals:18});eq(x.marketCapUsd,"12345","market cap");eq(x.marketCapSource,"dexscreener","source");});
+
+Deno.test("tiny token prices retain significant digits in Telegram output", async () => {
+  const { formatTokenPrice } = await import("./market-data.ts");
+  eq(formatTokenPrice("0.0000000000123456789"), "$0.00000000001234568", "tiny price");
+});
