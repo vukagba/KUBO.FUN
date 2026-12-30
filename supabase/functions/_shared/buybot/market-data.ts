@@ -35,7 +35,7 @@ export function resolveTokenMarketData({dexData,ekuboPrice,ekuboLiquidity,execut
   if(marketCapUsd===null&&tokenPrice!==null&&totalSupplyRaw!==null&&totalSupplyRaw!==undefined){
     try { const supply=BigInt(totalSupplyRaw); if(supply>0n&&Number.isInteger(tokenDecimals)&&tokenDecimals>=0&&tokenDecimals<=78){marketCapUsd=calculateUsd(supply,tokenDecimals,tokenPrice).formatted;marketCapSource="factory_total_supply_estimate";} } catch { /* Never guess a cap from malformed supply. */ }
   }
-  const dexLiquidity=nonNegativeNumber(dexData?.liquidity), indexedEkuboLiquidity=nonNegativeNumber(ekuboLiquidity);
+  const dexLiquidity=positiveNumber(dexData?.liquidity), indexedEkuboLiquidity=positiveNumber(ekuboLiquidity);
   const liquidityUsd=dexLiquidity??indexedEkuboLiquidity;
   const liquiditySource=dexLiquidity!==null?"dexscreener":indexedEkuboLiquidity!==null?"ekubo":"unavailable";
   return {tokenPrice,tokenPriceSource,marketCapUsd,marketCapSource,liquidityUsd,liquiditySource};
@@ -45,7 +45,7 @@ export function resolveTokenMarketData({dexData,ekuboPrice,ekuboLiquidity,execut
 export function formatLiquidityUsd(value: unknown): string {
   if (value === null || value === undefined || value === "") return "N/A";
   const amount = Number(value);
-  if (!Number.isFinite(amount) || amount < 0) return "N/A";
+  if (!Number.isFinite(amount) || amount <= 0) return "N/A";
   if (amount > 0 && amount < 0.005) return "<$0.01";
   return "$" + amount.toLocaleString("en-US", {
     minimumFractionDigits: 2,
