@@ -129,7 +129,12 @@ export async function GET(request: Request) {
         `https://prod-api.ekubo.org/pair/${CHAIN_ID}/${token0}/${token1}/positions`,
       );
       positionsUrl.searchParams.set("coreAddress", network.ekuboCore);
-      const positionsResponse = await getJson(positionsUrl.toString(), "Ekubo pair lookup");
+      let positionsResponse: any;
+      try {
+        positionsResponse = await getJson(positionsUrl.toString(), "Ekubo pair lookup");
+      } catch {
+        continue;
+      }
       const positions = Array.isArray(positionsResponse.data) ? positionsResponse.data : [];
 
       for (const position of positions) {
