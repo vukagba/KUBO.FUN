@@ -323,7 +323,8 @@ export default function ExploreMarkets({
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     let rows = tokens.filter((token) => {
-      if (isHiddenToken(token.address)) return false;
+      // Factory launches must remain visible even if an address is hidden from general market discovery.
+      if (!factoryOnly && isHiddenToken(token.address)) return false;
       if (factoryOnly && !token.isOurLaunch && !isKubo(token.address)) return false;
       if (view === "new" && !token.isOurLaunch && !token.sources.includes("Launchy")) return false;
       if (view === "kubofun" && !token.isOurLaunch && !isKubo(token.address)) return false;
