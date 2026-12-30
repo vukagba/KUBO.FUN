@@ -1,4 +1,4 @@
-import { calculatePairTvlUsd, resolveTokenMarketData } from "./market-data.ts";
+import { calculatePairTvlUsd, formatLiquidityUsd, resolveTokenMarketData } from "./market-data.ts";
 function eq(actual:unknown,expected:unknown,label:string){if(actual!==expected)throw new Error(`${label}: expected ${String(expected)}, got ${String(actual)}`);}
 Deno.test("pair TVL sums both priced reserves",()=>eq(calculatePairTvlUsd([{token:"0x1",balance:"100"},{token:"0x2",balance:"20"}],new Map([["0x1",0.01],["0x2",0.5]])),11,"TVL"));
 Deno.test("pair TVL stays unavailable if one reserve is unpriced",()=>eq(calculatePairTvlUsd([{token:"0x1",balance:"100"},{token:"0x2",balance:"20"}],new Map([["0x1",0.01]])),null,"TVL"));
@@ -12,3 +12,7 @@ Deno.test("tiny token prices retain significant digits in Telegram output", asyn
   const { formatTokenPrice } = await import("./market-data.ts");
   eq(formatTokenPrice("0.0000000000123456789"), "$0.000000000012345679", "tiny price");
 });
+
+Deno.test("tiny positive liquidity is not displayed as zero", () => eq(formatLiquidityUsd("0.000000004"), "<$0.01", "tiny liquidity"));
+Deno.test("zero liquidity remains explicit", () => eq(formatLiquidityUsd(0), "$0.00", "zero liquidity"));
+Deno.test("missing liquidity remains unavailable", () => eq(formatLiquidityUsd(null), "N/A", "missing liquidity"));
