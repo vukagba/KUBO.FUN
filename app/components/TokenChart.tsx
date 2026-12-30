@@ -162,8 +162,6 @@ export default function TokenChart({
   }, [isDirectToken, isKuboPool, tokenAddress, quoteAsset, positionId, interval]);
 
   useEffect(() => {
-    if (isDirectToken) return;
-
     let cancelled = false;
     setDexPairAddress("");
     setDexPairLoading(true);
@@ -191,7 +189,7 @@ export default function TokenChart({
 
   useEffect(() => {
     const container = chartContainerRef.current;
-    if (!isDirectToken || !hasCandles || !container) return;
+    if (!isDirectToken || dexPairAddress || dexPairLoading || !hasCandles || !container) return;
 
     const chart = createChart(container, {
       width: container.clientWidth,
@@ -271,10 +269,10 @@ export default function TokenChart({
       volumeSeriesRef.current = null;
       chart.remove();
     };
-  }, [isDirectToken, loading, hasCandles]);
+  }, [isDirectToken, loading, hasCandles, dexPairAddress, dexPairLoading]);
 
   useEffect(() => {
-    if (!candleSeriesRef.current || !volumeSeriesRef.current) return;
+    if (dexPairAddress || dexPairLoading || !candleSeriesRef.current || !volumeSeriesRef.current) return;
     candleSeriesRef.current.setData(candles.map((candle) => ({
       time: candle.time as UTCTimestamp,
       open: candle.open,
@@ -288,7 +286,7 @@ export default function TokenChart({
       color: candle.close >= candle.open ? "rgba(22, 163, 74, 0.28)" : "rgba(220, 38, 38, 0.28)",
     })));
     chartRef.current?.timeScale().fitContent();
-  }, [candles, isDirectToken]);
+  }, [candles, isDirectToken, dexPairAddress, dexPairLoading]);
 
   const latestCandle = candles.length ? candles[candles.length - 1] : null;
   const activeCandle = selectedCandle ?? latestCandle;
@@ -321,7 +319,16 @@ export default function TokenChart({
         )}
       </div>
 
-      {isDirectToken ? (
+      {dexPairAddress ? (
+        <iframe
+          key={`${tokenAddress}-${dexPairAddress}`}
+          title="DEX Screener token chart"
+          src={`https://dexscreener.com/starknet/${encodeURIComponent(dexPairAddress)}?embed=1&theme=dark&trades=1&info=1`}
+          className="h-[560px] w-full border-0"
+          loading="lazy"
+          allow="clipboard-write"
+        />
+      ) : isDirectToken ? (
         <>
           {latestCandle && (
             <div className="grid grid-cols-2 gap-px border-b border-white/10 bg-[#17263A] sm:grid-cols-4">
@@ -397,15 +404,6 @@ export default function TokenChart({
         <div className="flex h-[420px] items-center justify-center text-sm text-slate-400">
           Finding DEX Screener trading pair...
         </div>
-      ) : dexPairAddress ? (
-        <iframe
-          key={`${tokenAddress}-${dexPairAddress}`}
-          title="DEX Screener token chart"
-          src={`https://dexscreener.com/starknet/${encodeURIComponent(dexPairAddress)}?embed=1&theme=dark&trades=0&info=0`}
-          className="h-[520px] w-full border-0"
-          loading="lazy"
-          allow="clipboard-write"
-        />
       ) : (
         <div className="flex h-[420px] items-center justify-center px-6 text-center text-sm text-slate-400">
           DEX Screener has no indexed trading pair for this token yet.
