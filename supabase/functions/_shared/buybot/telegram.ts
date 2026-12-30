@@ -101,13 +101,13 @@ function formatHoldingPercent(value) {
   const input = String(value).trim();
   const normalized = input.endsWith("%") ? input.slice(0, -1).trim() : input;
   const amount = Number(normalized);
-  return Number.isFinite(amount) && amount >= 0 ? `${amount.toFixed(6)}%` : null;
+  return Number.isFinite(amount) && amount >= 0 ? `${Number(amount.toFixed(2))}%` : null;
 }
 
 const holdingFormattingRegressionCases = [
-  { value: "1.330149%", expected: "1.330149%" },
-  { value: "0.185100%", expected: "0.185100%" },
-  { value: 0.5, expected: "0.500000%" },
+  { value: "1.330149%", expected: "1.33%" },
+  { value: "0.185100%", expected: "0.19%" },
+  { value: 0.5, expected: "0.5%" },
   { value: null, expected: null },
 ];
 for (const testCase of holdingFormattingRegressionCases) {
