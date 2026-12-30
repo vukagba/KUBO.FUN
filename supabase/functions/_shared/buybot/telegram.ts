@@ -1,7 +1,7 @@
 import { render } from "jsr:@nick/resvg@0.1.0-rc.1";
 import { RpcProvider } from "starknet";
 import { createLeaseManager } from "./lease.ts";
-import { formatLiquidityUsd, formatTokenPrice } from "./market-data.ts";
+import { formatTokenPrice } from "./market-data.ts";
 
 const BOT_TOKEN = Deno.env.get("BUYBOT_TELEGRAM_BOT_TOKEN");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "");
@@ -839,8 +839,6 @@ async function deliverPendingAlertsUnlocked() {
       const buyUsd = formatUsd(alert.buy_amount_usd);
       const price = formatTokenPrice(alert.token_price_usd);
       const priceLabel = alert.payload?.token_price_source === "trade_execution" ? "Execution price" : "Token price";
-      const liquidity = formatLiquidityUsd(alert.payload?.liquidity_usd_raw ?? alert.liquidity_usd);
-      const liquidityLabel = alert.payload?.liquidity_source === "ekubo" ? "Liquidity (Ekubo TVL)" : "Liquidity";
       const marketCapValue = alert.market_cap_usd ?? alert.payload?.market_cap_usd;
       const marketCap = marketCapValue !== null && marketCapValue !== undefined && marketCapValue !== ""
         ? formatUsd(marketCapValue)
@@ -877,7 +875,6 @@ async function deliverPendingAlertsUnlocked() {
         `🪙 Received: <b>${escapeHtml(tokenAmount)} ${symbol}</b>\n` +
         `📈 ${priceLabel}: ${price}\n` +
         `🏷 ${marketCapLabel}: ${marketCap}\n` +
-        `💧 ${liquidityLabel}: ${liquidity}\n\n` +
         `👤 Buyer wallet: ${buyer}\n` +
         `💼 Buyer balance: ${holderBalance} ${symbol}\n` +
         `📊 Holding: ${holdingSummary}\n\n` +
