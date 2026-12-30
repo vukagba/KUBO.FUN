@@ -150,14 +150,24 @@ async function fetchJson(url: string, revalidate = 60) {
 
 async function loadEkubo(map: Map<string, TokenRecord>) {
   const chainId = "23448594291968334";
-  const [tokensData, volumeData, tvlData] = await Promise.all([
+  const [tokensData, volumeData, tvlData, priceData] = await Promise.all([
     fetchJson(`https://prod-api.ekubo.org/tokens?chainId=${chainId}&pageSize=1000&includePrices=true`),
     fetchJson(`https://prod-api.ekubo.org/overview/volume?chainId=${chainId}`),
     fetchJson(`https://prod-api.ekubo.org/overview/tvl?chainId=${chainId}`).catch(() => null),
+    fetchJson(`https://prod-api.ekubo.org/tokens/prices?chainId=${chainId}`).catch(() => null),
   ]);
   const ekuboTokens = Array.isArray(tokensData) ? tokensData : Array.isArray(tokensData?.tokens) ? tokensData.tokens : [];
   const volumeItems = Array.isArray(volumeData?.volumeByToken_24h) ? volumeData.volumeByToken_24h : [];
   const tvlItems = Array.isArray(tvlData?.tvlByToken) ? tvlData.tvlByToken : [];
+  const priceMap = new Map<string, number>();
+  if (priceData && typeof priceData === "object" && !Array.isArray(priceData)) {
+    for (const [address, rawPrice] of Object.entries(priceData as Record<string, unknown>)) {
+      const price = Number(rawPrice);
+      if (validAddress(address) && Number.isFinite(price) && price > 0) {
+        priceMap.set(normalizeAddress(address), price);
+      }
+    }
+  }
   const volumeMap = new Map<string, bigint>();
   const tvlMap = new Map<string, bigint>();
 
@@ -185,7 +195,9 @@ async function loadEkubo(map: Map<string, TokenRecord>) {
       symbol: item.symbol,
       decimals: Number(item.decimals ?? 18),
       logo_url: item.logo_url || item.logoUrl || null,
-      usd_price: Number(item.usd_price) > 0 ? Number(item.usd_price) : null,
+      usd_price: Number(item.usd_price) > 0
+        ? Number(item.usd_price)
+        : priceMap.get(normalizeAddress(address)) ?? null,
       total_supply: item.total_supply ?? null,
     }, "Ekubo");
     if (!token) continue;
