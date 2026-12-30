@@ -119,7 +119,7 @@ export async function GET(request: Request) {
       tokenIsToken0: boolean;
       sqrtRatio: number;
     } | null = null;
-    let bestLiquidity = 0n;
+    let bestLiquidityUsd = 0;
 
     for (const quote of quoteCandidates) {
       const tokenIsToken0 = BigInt(tokenAddress) < BigInt(quote.address);
@@ -147,11 +147,14 @@ export async function GET(request: Request) {
             !state?.sqrt_ratio ||
             BigInt(state.sqrt_ratio) <= 0n
           ) continue;
-          const liquidity = BigInt(position.liquidity ?? state.liquidity ?? "0");
-          if (liquidity <= bestLiquidity) continue;
+          const liquidity = Number(BigInt(position.liquidity ?? state.liquidity ?? "0"));
           const sqrtRatio = Number(BigInt(state.sqrt_ratio)) / Q128;
-          if (!Number.isFinite(sqrtRatio) || sqrtRatio <= 0) continue;
-          bestLiquidity = liquidity;
+          if (!Number.isFinite(liquidity) || liquidity <= 0 || !Number.isFinite(sqrtRatio) || sqrtRatio <= 0) continue;
+          // Estimate comparable USD depth from the quote-token side of each pool.
+          const quoteReserveRaw = tokenIsToken0 ? liquidity * sqrtRatio : liquidity / sqrtRatio;
+          const liquidityUsd = quoteReserveRaw / 10 ** quote.decimals * quote.usdPrice;
+          if (!Number.isFinite(liquidityUsd) || liquidityUsd <= bestLiquidityUsd) continue;
+          bestLiquidityUsd = liquidityUsd;
           selected = { quote, token0, token1, tokenIsToken0, sqrtRatio };
         } catch {
           // Ignore malformed or unrelated Ekubo positions.
