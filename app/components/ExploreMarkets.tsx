@@ -229,6 +229,38 @@ export default function ExploreMarkets({
           });
         }
 
+        // Always include the official KUBO token on the factory Launches page.
+        // It must remain visible even when the market index does not return it.
+        const kuboEntry = [...merged.entries()].find(([, token]) => isKubo(token.address));
+        const existingKubo = kuboEntry?.[1];
+        if (kuboEntry) merged.delete(kuboEntry[0]);
+        const kuboAddress = `0x${KUBO.toString(16)}`;
+        merged.set(kuboAddress, {
+          address: existingKubo?.address || kuboAddress,
+          name: "KuboFun",
+          symbol: "KUBO",
+          decimals: 18,
+          logo_url: existingKubo?.logo_url || "/kubofun-logo-clear.png",
+          fdv_usd: existingKubo?.fdv_usd ?? null,
+          market_cap_usd: existingKubo?.market_cap_usd ?? null,
+          usd_price: existingKubo?.usd_price ?? null,
+          price_strk: existingKubo?.price_strk ?? null,
+          market_cap_strk: existingKubo?.market_cap_strk ?? null,
+          liquidity_strk: existingKubo?.liquidity_strk ?? null,
+          volume24hUsd: existingKubo?.volume24hUsd ?? 0,
+          liquidityUsd: existingKubo?.liquidityUsd ?? null,
+          trades24h: existingKubo?.trades24h ?? 0,
+          buys24h: existingKubo?.buys24h ?? 0,
+          trendScore: existingKubo?.trendScore ?? 0,
+          lastBuyAt: existingKubo?.lastBuyAt ?? null,
+          dexes: existingKubo?.dexes ?? [],
+          sources: Array.from(new Set([...(existingKubo?.sources ?? []), "KuboFun"])),
+          created_at: existingKubo?.created_at || "2026-12-21",
+          source: "KuboFun",
+          isOurLaunch: true,
+          change24h: existingKubo?.change24h ?? null,
+        });
+
         // Render the base market list immediately. Pool summaries enrich it
         // in the background, so slow external market data never blocks the page.
         if (!active) return;
@@ -348,26 +380,6 @@ export default function ExploreMarkets({
           <Link href="/markets/sources/dex-screener" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">DEX Screener</Link>
           <Link href="/markets/sources/launchy" className="rounded-full border border-white/15 bg-[#202E40] px-3 py-1.5 text-xs font-medium hover:bg-[#26364B]">Launchy</Link>
         </div>}
-
-        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-white/10 bg-[#202E40] p-4">
-            <p className="text-xs font-medium text-slate-400">{factoryOnly ? "Factory launches" : "Indexed ecosystem tokens"}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{(factoryOnly ? tokens.filter((token) => token.isOurLaunch || isKubo(token.address)).length : tokens.length).toLocaleString()}</p>
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-[#202E40] p-4">
-            <p className="text-xs font-medium text-slate-400">{factoryOnly ? "Network" : "24h Volume"}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{factoryOnly ? "Starknet" : money(totalVolume)}</p>
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-[#202E40] p-4">
-            <p className="text-xs font-medium text-slate-400">{factoryOnly ? "KUBO placement" : "Active data feeds"}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{factoryOnly ? "Pinned first" : sourceCount}</p>
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-[#202E40] p-4">
-            <p className="text-xs font-medium text-slate-400">Current results</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{filtered.length.toLocaleString()}</p>
-            <p className="mt-1 text-[11px] text-slate-500">After the selected view and search</p>
-          </div>
-        </div>
 
         <div className="mt-7 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           {!factoryOnly && <div className="flex flex-wrap gap-2">
