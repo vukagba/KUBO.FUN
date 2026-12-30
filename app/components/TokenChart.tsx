@@ -259,7 +259,10 @@ export default function TokenChart({
     const resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (entry && chartRef.current) {
-        chartRef.current.applyOptions({ width: Math.max(320, Math.floor(entry.contentRect.width)) });
+        chartRef.current.applyOptions({
+          width: Math.max(320, Math.floor(entry.contentRect.width)),
+          height: Math.max(320, Math.floor(entry.contentRect.height)),
+        });
       }
     });
     resizeObserver.observe(container);
