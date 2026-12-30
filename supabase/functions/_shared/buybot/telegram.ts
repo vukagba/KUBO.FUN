@@ -1,7 +1,7 @@
 import { render } from "jsr:@nick/resvg@0.1.0-rc.1";
 import { RpcProvider } from "starknet";
 import { createLeaseManager } from "./lease.ts";
-import { formatTokenPrice } from "./market-data.ts";
+import { formatLiquidityUsd, formatTokenPrice } from "./market-data.ts";
 
 const BOT_TOKEN = Deno.env.get("BUYBOT_TELEGRAM_BOT_TOKEN");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "");
@@ -98,8 +98,23 @@ function formatDisplayAmount(value) {
 
 function formatHoldingPercent(value) {
   if (value === null || value === undefined || value === "") return null;
-  const amount = Number(value);
-  return Number.isFinite(amount) ? `${amount.toFixed(6)}%` : null;
+  const input = String(value).trim();
+  const normalized = input.endsWith("%") ? input.slice(0, -1).trim() : input;
+  const amount = Number(normalized);
+  return Number.isFinite(amount) && amount >= 0 ? `${amount.toFixed(6)}%` : null;
+}
+
+const holdingFormattingRegressionCases = [
+  { value: "1.330149%", expected: "1.330149%" },
+  { value: "0.185100%", expected: "0.185100%" },
+  { value: 0.5, expected: "0.500000%" },
+  { value: null, expected: null },
+];
+for (const testCase of holdingFormattingRegressionCases) {
+  const actual = formatHoldingPercent(testCase.value);
+  if (actual !== testCase.expected) {
+    throw new Error(`BuyBot holding formatter regression: expected ${testCase.expected}, received ${actual}`);
+  }
 }
 
 const ALERT_LOGO_URL =
@@ -824,7 +839,7 @@ async function deliverPendingAlertsUnlocked() {
       const buyUsd = formatUsd(alert.buy_amount_usd);
       const price = formatTokenPrice(alert.token_price_usd);
       const priceLabel = alert.payload?.token_price_source === "trade_execution" ? "Execution price" : "Token price";
-      const liquidity = formatUsd(alert.liquidity_usd);
+      const liquidity = formatLiquidityUsd(alert.payload?.liquidity_usd_raw ?? alert.liquidity_usd);
       const liquidityLabel = alert.payload?.liquidity_source === "ekubo" ? "Liquidity (Ekubo TVL)" : "Liquidity";
       const marketCapValue = alert.market_cap_usd ?? alert.payload?.market_cap_usd;
       const marketCap = marketCapValue !== null && marketCapValue !== undefined && marketCapValue !== ""
