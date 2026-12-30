@@ -265,7 +265,7 @@ export default function TokenChart({
       color: candle.close >= candle.open ? "rgba(22, 163, 74, 0.28)" : "rgba(220, 38, 38, 0.28)",
     })));
     chartRef.current?.timeScale().fitContent();
-  }, [candles]);
+  }, [candles, isLightTheme]);
 
   const latestCandle = candles.length ? candles[candles.length - 1] : null;
   const activeCandle = selectedCandle ?? latestCandle;
