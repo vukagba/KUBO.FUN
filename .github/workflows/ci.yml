@@ -12,6 +12,7 @@ on:
   push:
     branches:
       - main
+      - fix/buybot-market-data
       - test/twap-noop-regression
       - feat/kubo-direct-ekubo-foundation
       - feat/kubo-zero-capital-4000-mcap
