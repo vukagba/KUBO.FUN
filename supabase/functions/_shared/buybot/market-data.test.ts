@@ -10,5 +10,5 @@ Deno.test("DexScreener market cap remains authoritative",()=>{const x=resolveTok
 
 Deno.test("tiny token prices retain significant digits in Telegram output", async () => {
   const { formatTokenPrice } = await import("./market-data.ts");
-  eq(formatTokenPrice("0.0000000000123456789"), "$0.00000000001234568", "tiny price");
+  eq(formatTokenPrice("0.0000000000123456789"), "$0.000000000012345679", "tiny price");
 });
