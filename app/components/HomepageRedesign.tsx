@@ -411,7 +411,7 @@ export default function HomepageRedesign() {
               <div className="kubofun-partner-logos mt-7 flex items-center gap-3">
                 <div className="kubofun-partner-logo kubofun-partner-kubo"><Image src="/kubofun-logo-clear.png" alt="KuboFun" width={64} height={64} className="h-10 w-10 object-contain" /></div>
                 <span className="text-xl font-light text-[var(--muted)]">×</span>
-                <div className="kubofun-partner-logo kubofun-partner-avnu-mark" aria-label="AVNU logo"><span>avnu</span><i aria-hidden="true" /></div>
+                <div className="kubofun-partner-logo kubofun-partner-avnu-mark" aria-label="AVNU logo"><img src="https://miro.medium.com/v2/1%2AjF1gnxIb47lAsNi_hoSLJw.png" alt="AVNU" /></div>
               </div>
               <h3 className="mt-5 text-lg font-extrabold tracking-tight text-[var(--foreground)]">KuboFun × AVNU</h3>
               <p className="mt-2 max-w-md text-sm leading-6 text-[var(--muted)]">AVNU’s TWAP integration is live on KuboFun, bringing time-weighted execution capabilities into the trading experience.</p>
@@ -431,7 +431,7 @@ export default function HomepageRedesign() {
               <div className="kubofun-partner-logos mt-7 flex items-center gap-3">
                 <div className="kubofun-partner-logo kubofun-partner-kubo"><Image src="/kubofun-logo-clear.png" alt="KuboFun" width={64} height={64} className="h-10 w-10 object-contain" /></div>
                 <span className="text-xl font-light text-[var(--muted)]">×</span>
-                <div className="kubofun-partner-logo kubofun-partner-ekubo-mark" aria-label="Ekubo logo"><span>ekubo</span><b aria-hidden="true">◈</b></div>
+                <div className="kubofun-partner-logo kubofun-partner-ekubo-mark" aria-label="Ekubo logo"><img className="kubofun-ekubo-wordmark-dark" src="/ekubo-wordmark-dark.svg" alt="Ekubo" /><img className="kubofun-ekubo-wordmark-light" src="/ekubo-wordmark-light.svg" alt="Ekubo" /></div>
               </div>
               <h3 className="mt-5 text-lg font-extrabold tracking-tight text-[var(--foreground)]">KuboFun × Ekubo</h3>
               <p className="mt-2 max-w-md text-sm leading-6 text-[var(--muted)]">KuboFun markets are powered by Ekubo liquidity pools, supporting on-chain swaps and market activity across Starknet.</p>
