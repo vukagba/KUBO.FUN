@@ -6,6 +6,7 @@ import {
   CandlestickSeries,
   ColorType,
   HistogramSeries,
+  LineSeries,
   createChart,
   type IChartApi,
   type UTCTimestamp,
@@ -85,10 +86,14 @@ export default function TokenChart({
   const [sells24h, setSells24h] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showSma20, setShowSma20] = useState(false);
+  const [showSma50, setShowSma50] = useState(false);
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<any>(null);
   const volumeSeriesRef = useRef<any>(null);
+  const sma20SeriesRef = useRef<any>(null);
+  const sma50SeriesRef = useRef<any>(null);
 
   const isKuboPool = Boolean(quoteAsset);
   const hasCandles = candles.length > 0;
@@ -201,6 +206,22 @@ export default function TokenChart({
       // Very small token prices would otherwise all show as 0.00.
       priceFormat: { type: "custom", minMove: 0.000000000001, formatter: (price: number) => formatPrice(price) },
     });
+    const sma20Series = chart.addSeries(LineSeries, {
+      color: "#D8B66C",
+      lineWidth: 2,
+      title: "MA 20",
+      lastValueVisible: false,
+      priceLineVisible: false,
+      visible: showSma20,
+    });
+    const sma50Series = chart.addSeries(LineSeries, {
+      color: "#60A5FA",
+      lineWidth: 2,
+      title: "MA 50",
+      lastValueVisible: false,
+      priceLineVisible: false,
+      visible: showSma50,
+    });
 
     const volumeSeries = chart.addSeries(HistogramSeries, {
       priceFormat: { type: "volume" },
@@ -218,6 +239,8 @@ export default function TokenChart({
     chartRef.current = chart;
     candleSeriesRef.current = candleSeries;
     volumeSeriesRef.current = volumeSeries;
+    sma20SeriesRef.current = sma20Series;
+    sma50SeriesRef.current = sma50Series;
 
     chart.subscribeCrosshairMove((param) => {
       if (!param.point || !param.time) {
@@ -246,6 +269,8 @@ export default function TokenChart({
       chartRef.current = null;
       candleSeriesRef.current = null;
       volumeSeriesRef.current = null;
+      sma20SeriesRef.current = null;
+      sma50SeriesRef.current = null;
       chart.remove();
     };
   }, [loading, hasCandles, isLightTheme]);
@@ -264,8 +289,18 @@ export default function TokenChart({
       value: candle.volume,
       color: candle.close >= candle.open ? "rgba(22, 163, 74, 0.28)" : "rgba(220, 38, 38, 0.28)",
     })));
+    const movingAverage = (period: number) => candles.flatMap((candle, index) => {
+      if (index < period - 1) return [];
+      const window = candles.slice(index - period + 1, index + 1);
+      const value = window.reduce((sum, item) => sum + item.close, 0) / period;
+      return [{ time: candle.time as UTCTimestamp, value }];
+    });
+    sma20SeriesRef.current?.setData(movingAverage(20));
+    sma50SeriesRef.current?.setData(movingAverage(50));
+    sma20SeriesRef.current?.applyOptions({ visible: showSma20 });
+    sma50SeriesRef.current?.applyOptions({ visible: showSma50 });
     chartRef.current?.timeScale().fitContent();
-  }, [candles, isLightTheme]);
+  }, [candles, isLightTheme, showSma20, showSma50]);
 
   const latestCandle = candles.length ? candles[candles.length - 1] : null;
   const activeCandle = selectedCandle ?? latestCandle;
@@ -331,9 +366,13 @@ export default function TokenChart({
                 </button>
               ))}
             </div>
-            <span className="text-[11px] text-slate-400">
-              {tradeCount.toLocaleString()} trades in chart window
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => setShowSma20((value) => !value)} className={`rounded-md border px-2.5 py-1.5 text-[11px] font-semibold ${showSma20 ? "border-[#D8B66C] bg-[#D8B66C] text-[#101A2A]" : "border-white/10 bg-[#202E40] text-slate-400 hover:text-white"}`}>MA 20</button>
+              <button type="button" onClick={() => setShowSma50((value) => !value)} className={`rounded-md border px-2.5 py-1.5 text-[11px] font-semibold ${showSma50 ? "border-[#60A5FA] bg-[#60A5FA] text-[#101A2A]" : "border-white/10 bg-[#202E40] text-slate-400 hover:text-white"}`}>MA 50</button>
+              <button type="button" onClick={() => chartRef.current?.timeScale().fitContent()} className="rounded-md border border-white/10 bg-[#202E40] px-2.5 py-1.5 text-[11px] font-semibold text-slate-400 hover:text-white">Reset</button>
+              <button type="button" onClick={() => { const element = chartContainerRef.current; if (!element) return; if (document.fullscreenElement === element) void document.exitFullscreen(); else void element.requestFullscreen(); }} className="rounded-md border border-white/10 bg-[#202E40] px-2.5 py-1.5 text-[11px] font-semibold text-slate-400 hover:text-white">Fullscreen</button>
+              <span className="text-[11px] text-slate-400">{tradeCount.toLocaleString()} trades in chart window</span>
+            </div>
           </div>
 
           {loading ? (
@@ -356,7 +395,7 @@ export default function TokenChart({
                 <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-emerald-600/60" />Volume (USD)</span>
                 <span>{activeCandle ? `${formatRelativeTime(activeCandle.time)} · ${activeCandle.trades} trades` : "Move over a candle for its details"}</span>
               </div>
-              <div ref={chartContainerRef} className="h-[440px] w-full" />
+              <div ref={chartContainerRef} className="kubofun-chart-canvas h-[440px] w-full" />
             </div>
           )}
           <div className="grid grid-cols-2 gap-3 border-t border-white/10 px-5 py-4 sm:grid-cols-4">
