@@ -840,6 +840,7 @@ async function scan() {
             market_cap_source:resolvedMarketData.marketCapSource,
             token_price_source:tokenPriceSource,
             liquidity_source:resolvedMarketData.liquiditySource,
+            liquidity_usd_raw:resolvedMarketData.liquidityUsd?.toString()??null,
             quote_amount_note: "Quote amount is stored in raw token units.",
             quote_token_decimals: soldDecimals,
             quote_token_price_usd: quotePrice.price,
