@@ -1,1 +1,1 @@
-import "./_shared/buybot/telegram.ts";
+import "../_shared/buybot/telegram.ts";
