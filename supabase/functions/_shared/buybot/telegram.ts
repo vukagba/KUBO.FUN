@@ -1,6 +1,7 @@
 import { render } from "jsr:@nick/resvg@0.1.0-rc.1";
 import { RpcProvider } from "starknet";
 import { createLeaseManager } from "./lease.ts";
+import { formatTokenPrice } from "./market-data.ts";
 
 const BOT_TOKEN = Deno.env.get("BUYBOT_TELEGRAM_BOT_TOKEN");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "");
@@ -94,12 +95,6 @@ function formatDisplayAmount(value) {
   return `${(totalCents / 100n).toLocaleString("en-US")}.${(totalCents % 100n).toString().padStart(2, "0")}`;
 }
 
-function formatTokenPrice(value) {
-  if (value === null || value === undefined || value === "") return "Not available";
-  const amount = Number(value);
-  if (!Number.isFinite(amount) || amount <= 0) return "Not available";
-  return `$${amount.toFixed(8)}`;
-}
 
 function formatHoldingPercent(value) {
   if (value === null || value === undefined || value === "") return null;
