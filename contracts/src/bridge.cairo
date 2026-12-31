@@ -152,9 +152,7 @@ pub mod KuboFunStarknetBridge {
             assert(!l2_token.is_zero(), 'L2_TOKEN_ZERO');
 
             let old_l1 = self.l1_token_for_l2_token.read(l2_token);
-            if old_l1 != 0 && old_l1 != l1_token {
-                assert(self.l2_token_for_l1_token.read(old_l1) != l2_token, 'MAPPING_CONFLICT');
-            };
+            assert(old_l1 == 0 || old_l1 == l1_token, 'L2_TOKEN_ALREADY_MAPPED');
             let old_l2 = self.l2_token_for_l1_token.read(l1_token);
             if !old_l2.is_zero() && old_l2 != l2_token {
                 self.enabled_l2_token.write(old_l2, false);
