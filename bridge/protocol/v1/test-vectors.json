@@ -1,0 +1,22 @@
+{
+  "protocolVersion": 1,
+  "hash": "SHA-256",
+  "encoding": "KUBOFUN_NATIVE_BRIDGE_V1 || uint64be(sourceChainId) || bytes32(sourceBridge) || uint64be(destinationChainId) || bytes32(destinationBridge) || bytes32(sourceToken) || bytes32(destinationToken) || bytes32(recipient) || uint256be(amount) || uint64be(nonce)",
+  "vectors": [
+    {
+      "name": "evm-to-evm-basic",
+      "transfer": {
+        "sourceChainId": "1",
+        "sourceBridge": "0x1111111111111111111111111111111111111111",
+        "destinationChainId": "8453",
+        "destinationBridge": "0x2222222222222222222222222222222222222222",
+        "sourceToken": "0x3333333333333333333333333333333333333333",
+        "destinationToken": "0x4444444444444444444444444444444444444444",
+        "recipient": "0x5555555555555555555555555555555555555555",
+        "amount": "1000000000000000000",
+        "nonce": "7"
+      },
+      "encodedBytes": 240
+    }
+  ]
+}
