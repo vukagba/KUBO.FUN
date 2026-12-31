@@ -208,7 +208,9 @@ pub mod KuboFunStarknetBridge {
                 amount.low.into(),
                 nonce,
             ];
-            let _ = send_message_to_l1_syscall(l1_recipient, payload.span()).unwrap_syscall();
+            // The L1 destination is the configured Ethereum bridge contract;
+            // the recipient is carried inside the authenticated message payload.
+            let _ = send_message_to_l1_syscall(self.l1_bridge.read(), payload.span()).unwrap_syscall();
             self.emit(Event::WithdrawnToL1(WithdrawnToL1 {
                 l2_token, l1_token, recipient: l1_recipient, amount, nonce,
             }));
