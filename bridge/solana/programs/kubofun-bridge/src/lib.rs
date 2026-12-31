@@ -2,7 +2,7 @@ use anchor_lang::prelude::*;
 
 // Replace this development placeholder with a freshly generated program ID before
 // building a deployable artifact. Never deploy with an unreviewed program ID.
-declare_id!("Fg6PaFpoGXkYsidMpWxTWqkZ3qYj9Qxk3Zg7qW9xQx");
+declare_id!("11111111111111111111111111111111");
 
 const VALIDATOR_COUNT: usize = 7;
 const CONFIG_SPACE: usize = 8 + 32 + (32 * VALIDATOR_COUNT) + 1 + 1 + 1;
