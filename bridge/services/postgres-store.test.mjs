@@ -46,10 +46,16 @@ test('cursor checkpoint uses compare-and-swap revision and old position', async 
   const store = new PostgresBridgeStore(pool);
   await store.checkpoint({
     chainId: 8453, bridge: 'bridge',
-    expectedCursor: { nextBlock: 100, revision: 4 }, nextBlock: 123, opaque: 'cursor',
+    expectedCursor: { nextBlock: 100, revision: 4 }, nextBlock: 123, opaque: 'cursor', lease: { workerId: 'watcher-1', fencingToken: '7' },
   });
   assert.match(pool.calls[0].sql, /revision=revision\+1/);
-  assert.deepEqual(pool.calls[0].params, [123, 'cursor', 8453, 'bridge', 100, 4]);
+  assert.match(pool.calls[0].sql, /l.fencing_token=\$8/);
+  assert.deepEqual(pool.calls[0].params, [123, 'cursor', 8453, 'bridge', 100, 4, 'watcher-1', '7']);
+});
+
+test('refuses cursor checkpoint without an active worker fencing token', async () => {
+  const store = new PostgresBridgeStore(mockPool());
+  await assert.rejects(store.checkpoint({ chainId: 1, bridge: 'b', expectedCursor: { nextBlock: 1, revision: 0 }, nextBlock: 2 }), /fencing token/);
 });
 
 test('reserves transfer in a database transaction with unique conflict handling', async () => {

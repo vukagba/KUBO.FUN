@@ -5,8 +5,15 @@ export async function runLeasedWorker({ workerId, leaseStore, task, now = Date.n
   if (!Number.isSafeInteger(leaseMs) || leaseMs < 1_000 || leaseMs > 300_000) throw new Error('invalid lease duration');
   const lease = await leaseStore.claim({ workerId, now: now(), leaseMs });
   if (!lease || typeof lease.fencingToken !== 'string' || !lease.fencingToken) return { acquired: false };
+  const assertLease = async () => {
+    if (typeof leaseStore.assertOwned !== 'function' || await leaseStore.assertOwned({ workerId, fencingToken: lease.fencingToken }) !== true) {
+      throw new Error('worker lease was lost; stop before any further side effect');
+    }
+  };
   try {
-    const result = await task({ fencingToken: lease.fencingToken });
+    await assertLease();
+    const result = await task({ fencingToken: lease.fencingToken, assertLease });
+    await assertLease();
     return { acquired: true, result };
   } finally {
     await leaseStore.release({ workerId, fencingToken: lease.fencingToken });
@@ -40,6 +47,15 @@ export class PostgresWorkerLeaseStore {
     );
     if (result.rowCount !== 1) return null;
     return { fencingToken: String(result.rows[0].fencing_token) };
+  }
+  async assertOwned({ workerId, fencingToken }) {
+    const result = await this.#pool.query(
+      `SELECT 1 FROM bridge_watcher_leases
+       WHERE source_chain_id=$1 AND source_bridge=$2 AND holder_id=$3
+         AND fencing_token=$4 AND lease_expires_at > NOW()`,
+      [this.sourceChainId, this.sourceBridge, workerId, fencingToken],
+    );
+    return result.rowCount === 1;
   }
   async release({ workerId, fencingToken }) {
     const result = await this.#pool.query(

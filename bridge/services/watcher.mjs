@@ -13,7 +13,7 @@ export function createBridgeWatcher({ chain, policy, scanner, finalityVerifier, 
   assertDependencies({ chain, policy, scanner, finalityVerifier, journal, cursorStore });
   if (!Number.isSafeInteger(batchSize) || batchSize < 1 || batchSize > 10_000) throw new Error('invalid watcher batch size');
 
-  return async function runOnce() {
+  return async function runOnce({ lease } = {}) {
     const cursor = await cursorStore.load(chain.chainId, policy.sourceBridge);
     if (!cursor || !Number.isSafeInteger(cursor.nextBlock) || cursor.nextBlock < 0) {
       throw new Error('watcher cursor is missing or invalid; initialize it from a trusted deployment block');
@@ -80,6 +80,7 @@ export function createBridgeWatcher({ chain, policy, scanner, finalityVerifier, 
       expectedCursor: cursor,
       nextBlock: batch.nextBlock + 1,
       opaque: batch.nextCursor ?? null,
+      lease,
     });
 
     return {

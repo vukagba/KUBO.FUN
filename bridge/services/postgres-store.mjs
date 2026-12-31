@@ -39,15 +39,19 @@ export class PostgresBridgeStore {
     return cursorFrom(rows[0]);
   }
 
-  async checkpoint({ chainId, bridge, expectedCursor, nextBlock, opaque }) {
+  async checkpoint({ chainId, bridge, expectedCursor, nextBlock, opaque, lease }) {
     if (!Number.isSafeInteger(nextBlock) || nextBlock < 0) throw new Error('invalid next block');
+    if (!lease || typeof lease.workerId !== 'string' || !lease.workerId || typeof lease.fencingToken !== 'string' || !lease.fencingToken) throw new Error('active worker lease and fencing token are required');
     const { rows } = await this.pool.query(
       `UPDATE bridge_watcher_cursors
        SET next_block=$1, opaque_cursor=$2, revision=revision+1, updated_at=now()
        WHERE source_chain_id=$3 AND source_bridge=$4
          AND next_block=$5 AND revision=$6
+         AND EXISTS (SELECT 1 FROM bridge_watcher_leases l
+           WHERE l.source_chain_id=$3 AND l.source_bridge=$4 AND l.holder_id=$7
+             AND l.fencing_token=$8 AND l.lease_expires_at > NOW())
        RETURNING next_block, opaque_cursor, revision`,
-      [nextBlock, opaque ?? null, chainId, bridge, expectedCursor.nextBlock, expectedCursor.revision ?? 0],
+      [nextBlock, opaque ?? null, chainId, bridge, expectedCursor.nextBlock, expectedCursor.revision ?? 0, lease.workerId, lease.fencingToken],
     );
     if (rows.length !== 1) throw new Error('watcher cursor compare-and-swap conflict; reload before retrying');
     return cursorFrom(rows[0]);

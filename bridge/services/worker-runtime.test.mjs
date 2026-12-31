@@ -6,7 +6,7 @@ test('runs task only after lease acquisition and releases with fencing token', a
   const calls = [];
   const result = await runLeasedWorker({
     workerId: 'worker-a',
-    leaseStore: { claim: async args => { calls.push(['claim', args]); return { fencingToken: '12' }; }, release: async args => calls.push(['release', args]) },
+    leaseStore: { claim: async args => { calls.push(['claim', args]); return { fencingToken: '12' }; }, assertOwned: async () => true, release: async args => calls.push(['release', args]) },
     task: async ({ fencingToken }) => ({ token: fencingToken }),
     now: () => 1000,
   });
@@ -16,7 +16,7 @@ test('runs task only after lease acquisition and releases with fencing token', a
 
 test('does not run task when another worker owns lease', async () => {
   let ran = false;
-  const result = await runLeasedWorker({ workerId: 'b', leaseStore: { claim: async () => null, release: async () => {} }, task: async () => { ran = true; } });
+  const result = await runLeasedWorker({ workerId: 'b', leaseStore: { claim: async () => null, assertOwned: async () => true, release: async () => {} }, task: async () => { ran = true; } });
   assert.deepEqual(result, { acquired: false });
   assert.equal(ran, false);
 });
@@ -29,4 +29,6 @@ test('Postgres lease claim uses the existing composite lease key and fencing tok
   assert.match(query.sql, /lease_expires_at <= NOW\(\)/);
   assert.match(query.sql, /fencing_token = bridge_watcher_leases.fencing_token \+ 1/);
   assert.deepEqual(query.params, [1, '0xbridge', 'a', 30_000]);
+  const owned = await store.assertOwned({ workerId: 'a', fencingToken: '3' });
+  assert.equal(owned, true);
 });
