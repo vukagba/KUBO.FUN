@@ -1,0 +1,20 @@
+# Copy into a secure deployment environment; never commit real URLs or secrets.
+ETHEREUM_SEPOLIA_RPC_URL=
+BASE_SEPOLIA_RPC_URL=
+ARBITRUM_SEPOLIA_RPC_URL=
+STARKNET_SEPOLIA_RPC_URL=
+SOLANA_DEVNET_RPC_URL=
+
+# Exactly seven independently administered operator identities.
+BRIDGE_VALIDATOR_THRESHOLD=5
+BRIDGE_VALIDATOR_COUNT=7
+BRIDGE_OPERATOR_1_ID=
+BRIDGE_OPERATOR_2_ID=
+BRIDGE_OPERATOR_3_ID=
+BRIDGE_OPERATOR_4_ID=
+BRIDGE_OPERATOR_5_ID=
+BRIDGE_OPERATOR_6_ID=
+BRIDGE_OPERATOR_7_ID=
+
+# Inject mTLS certificate/key material from a secrets manager at runtime.
+# Never put private keys, seed phrases, KMS credentials or API tokens here.
