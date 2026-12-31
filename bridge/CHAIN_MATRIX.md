@@ -8,13 +8,13 @@ This matrix defines the intended first network set. A chain is not enabled merel
 | Ethereum | Solidity escrow + official Starknet Core messaging | Inbound / outbound | Initial endpoint implemented; 4 Foundry tests pass; testnet E2E and audit remain |
 | Base | Solidity escrow + KuboFun validator quorum | Inbound / outbound | Shared EVM validator endpoint added; tests running; operator network and finality adapter remain |
 | Arbitrum | Solidity escrow + KuboFun validator quorum | Inbound / outbound | Shared EVM validator endpoint added; tests running; operator network and finality adapter remain |
-| Solana | Anchor program + KuboFun validator quorum | Inbound / outbound | Anchor scaffold only; lock/release, validator verification and replay protection not implemented |
+| Solana | Anchor program + KuboFun validator quorum | Inbound / outbound | SPL vault, outbound lock, inbound quorum release, mint allowlist and replay PDA implemented; Rust CI compile check pending; Anchor tests, testnet E2E and audit remain |
 
 ## Solana-specific constraints
 
-Solana assets are held in token accounts controlled by a program-derived vault authority. The program must derive and verify all PDAs, validate token program IDs, use checked token transfers, and reject unsupported Token-2022 extensions. The program must never trust caller-supplied PDA bumps or arbitrary CPI program IDs.
+The current Anchor implementation accepts legacy SPL Token only and creates mint-specific token vault PDAs. Inbound release checks the registered local mint and requires a quorum of distinct configured transaction signers, with signer keys sorted and unique. Each release creates a replay-record PDA. Token-2022 is not enabled. The program ID is still a development placeholder and must be replaced before any deployment.
 
-Validator authorization must cover the exact source chain, source bridge, destination chain, destination bridge, token mapping, amount, recipient, nonce, and protocol version. Validator signers must be unique, configured, and satisfy the current on-chain threshold. A source-chain finality watcher must not sign until the relevant chain's required finality is reached.
+The transfer digest binds protocol version, source and destination chain identifiers, bridge addresses, token addresses, recipient, amount, and nonce. Chain IDs and address encoding must be standardized across all endpoints and validated with shared transfer test vectors. Validator signers must not authorize a transfer until source-chain finality is reached.
 
 ## Chain enablement gate
 
