@@ -10,6 +10,7 @@ export function createRelayer({ journal, submitters, finalityVerifier, policy, n
       const transfer = { ...(record.envelope ?? record), ...record };
       transfer.route ??= routeKey(transfer);
       if (await policy.allow(transfer) !== true) throw new Error('transfer blocked by risk policy');
+      if (record.state === 'retryable-failure') await journal.transition(fingerprint, 'queued');
       const destination = String(transfer.destinationChain ?? transfer.destinationChainId);
       const submitter = submitters[destination];
       if (typeof submitter !== 'function') throw new Error('destination chain submitter is not configured');
