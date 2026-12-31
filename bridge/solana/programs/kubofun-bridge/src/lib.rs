@@ -293,7 +293,7 @@ pub struct RegisterRemoteAsset<'info> {
     #[account(seeds = [b"bridge-config"], bump = config.bump, has_one = authority)]
     pub config: Account<'info, BridgeConfig>,
     pub mint: Account<'info, Mint>,
-    #[account(init, payer = authority, space = REMOTE_ASSET_SPACE, seeds = [b"remote-asset", &source_chain_id.to_le_bytes(), &source_token], bump)]
+    #[account(init, payer = authority, space = REMOTE_ASSET_SPACE, seeds = [b"remote-asset".as_ref(), &source_chain_id.to_le_bytes()[..], &source_token[..]], bump)]
     pub remote_asset: Account<'info, RemoteAssetConfig>,
     pub system_program: Program<'info, System>,
 }
@@ -354,7 +354,7 @@ pub struct Release<'info> {
         payer = payer,
         space = REPLAY_SPACE,
         seeds = [
-            b"processed",
+            b"processed".as_ref(),
             &transfer_digest(
                 PROTOCOL_VERSION,
                 source_chain_id,
@@ -366,7 +366,7 @@ pub struct Release<'info> {
                 recipient.key().as_ref(),
                 amount,
                 nonce
-            )
+            )[..],
         ],
         bump
     )]
