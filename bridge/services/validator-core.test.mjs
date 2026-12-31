@@ -54,3 +54,10 @@ test('accepts Solana base58 identifiers without lowercasing them', () => {
   const solEvent = { ...event, sourceChainId: 1, sourceBridge: solPolicy.sourceBridge, sourceToken: solPolicy.allowedAssets[0].sourceToken };
   assert.equal(validateFinalizedLock(solEvent, solPolicy).sourceBridge, solPolicy.sourceBridge);
 });
+
+test('preserves case-sensitive Solana transaction identifiers', () => {
+  const signature = 'AbCdEfGhIjKlMnOpQrStUvWxYz123456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const solPolicy = { ...policy, sourceChainId: 1, sourceBridge: '11111111111111111111111111111111', allowedAssets: [{ sourceToken: '11111111111111111111111111111111', destinationToken: policy.allowedAssets[0].destinationToken }] };
+  const solEvent = { ...event, sourceChainId: 1, sourceBridge: solPolicy.sourceBridge, sourceToken: solPolicy.allowedAssets[0].sourceToken, sourceTxHash: signature };
+  assert.equal(validateFinalizedLock(solEvent, solPolicy).sourceTxHash, signature);
+});
