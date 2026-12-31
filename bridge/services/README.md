@@ -1,16 +1,18 @@
-# KuboFun Validator and Relayer Services — Step 7
+# KuboFun Validator and Relayer Services — Steps 7–9
 
-## What this step adds
+## What Steps 7–9 add
 
 - A transport-neutral validator core that rejects events unless the source chain marks them finalized and the configured confirmation threshold is met.
 - Exact source bridge, destination bridge, chain, protocol-version, and token-pair allowlist checks.
 - A deterministic internal fingerprint for idempotency.
 - A relayer state machine: verified → queued → submitted → confirmed, with an explicit retryable-failure path.
 - Automated Node.js tests and a GitHub Actions workflow.
+- Canonical protocol v1 transfer encoding and shared SHA-256 digest vector.
+- Chain-specific RPC finality adapters for EVM, Solana and Starknet, with injectable RPC transport for deterministic tests.
 
 ## What it does not do yet
 
-This is not a live validator network or a production relayer. It does not connect to RPC providers, independently observe blocks, sign attestations, store durable transfer state, submit transactions, or manage gas. The included in-memory journal is for tests only.
+These are RPC finality adapters, not autonomous watchers or a production relayer. No live RPC endpoints are configured. The system still does not independently operate validator signers, store durable transfer state, submit transactions, or manage gas. The included in-memory journal is for tests only.
 
 Production components still required:
 
@@ -25,7 +27,11 @@ Production components still required:
 
 The shared transfer encoding is specified in `docs/bridge/PROTOCOL_V1.md`, implemented by `bridge/protocol/v1/protocol-v1.mjs`, and covered by `bridge/protocol/v1/test-vectors.json`. The EVM validator endpoint and Solana program now compute SHA-256 over the same fixed-width big-endian fields and domain string. EVM validators sign the resulting 32-byte digest using EIP-191; Solana validators independently verify that digest before co-signing the release transaction. Starknet ↔ Ethereum native messaging continues to use Starknet Core authentication and consumption.
 
-The Node reference encoder and shared vector are a baseline, not proof of contract parity. CI must pass for the EVM, Solana and reference encoder, and cross-language test vectors must be independently verified before signing keys are connected or any route is enabled. This service core still does not sign or submit transactions.
+The Node reference encoder and shared vector are tested in CI. Solidity and Rust contain matching digest implementations and tests; their CI results must pass before signing keys are connected or any route is enabled. This service core still does not sign or submit transactions.
+
+## Step 9: chain-specific finality adapters
+
+`chain-finality.mjs` provides injected-RPC adapters for EVM receipts/checkpoints or explicit confirmation fallback, Solana finalized signature status, and Starknet transaction status. These helpers verify transaction finality evidence only; independent watchers must still validate bridge emitters, decoded event fields, token mappings, source reorgs, and protocol digest before reserving or signing a transfer. Starknet validator routes require `ACCEPTED_ON_L1`; native Starknet Core message lifecycle must additionally be checked by its dedicated watcher.
 
 ## Required finality behavior
 
@@ -41,5 +47,7 @@ From the repository root:
 
     cd bridge/services
     npm test
+    node --test ../protocol/v1/*.test.mjs
+    node --test chain-finality.test.mjs
 
 These tests cover finality rejection, chain/bridge and asset allowlists, deterministic fingerprints, duplicate reservation, and destination-finality state transitions. They do not replace chain integration or security tests.
