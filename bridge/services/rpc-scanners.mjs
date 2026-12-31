@@ -43,3 +43,19 @@ export function createSolanaLockScanner({ getSignaturesForAddress, getTransactio
     },
   });
 }
+
+export function createStarknetEventScanner({ getEvents, decodeEvent, maxRange = 500 }) {
+  if (typeof getEvents !== 'function' || typeof decodeEvent !== 'function') throw new Error('Starknet scanner callbacks are required');
+  return Object.freeze({
+    async scan({ fromBlock, limit, cursor }) {
+      if (!Number.isSafeInteger(fromBlock) || fromBlock < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > maxRange) {
+        throw new Error('invalid Starknet scan range');
+      }
+      const page = await getEvents({ fromBlock, chunkSize: limit, continuationToken: cursor ?? undefined });
+      if (!page || !Array.isArray(page.events) || !Number.isSafeInteger(page.lastBlockNumber) || page.lastBlockNumber < fromBlock) {
+        throw new Error('invalid Starknet event page');
+      }
+      return { events: page.events.map(decodeEvent), nextBlock: page.lastBlockNumber, nextCursor: page.continuationToken ?? null };
+    },
+  });
+}
