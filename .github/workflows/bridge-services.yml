@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'bridge/services/**'
+      - 'bridge/protocol/v1/**'
       - '.github/workflows/bridge-services.yml'
   push:
     branches: [main]
@@ -23,3 +24,4 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+      - run: node --test ../protocol/v1/*.test.mjs
