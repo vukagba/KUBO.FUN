@@ -37,5 +37,6 @@ test('rejects overflow and malformed addresses', () => {
 test('digest is stable and 32-byte hexadecimal', () => {
   const digest = transferDigestV1(transfer);
   assert.match(digest, /^[0-9a-f]{64}$/);
+  assert.equal(digest, '6d71506025f5bdeeb68d264c808810980318cc6b164361cc165c4de8c5c8649f');
   assert.equal(digest, transferDigestV1({ ...transfer }));
 });
