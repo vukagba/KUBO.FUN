@@ -8,7 +8,7 @@ This matrix defines the intended first network set. A chain is not enabled merel
 | Ethereum | Solidity escrow + official Starknet Core messaging | Inbound / outbound | Initial endpoint implemented; 4 Foundry tests pass; testnet E2E and audit remain |
 | Base | Solidity escrow + KuboFun validator quorum | Inbound / outbound | Shared EVM validator endpoint added; tests running; operator network and finality adapter remain |
 | Arbitrum | Solidity escrow + KuboFun validator quorum | Inbound / outbound | Shared EVM validator endpoint added; tests running; operator network and finality adapter remain |
-| Solana | Anchor program + KuboFun validator quorum | Inbound / outbound | SPL vault, outbound lock, inbound quorum release, mint allowlist and replay PDA implemented; Rust CI compile check pending; Anchor tests, testnet E2E and audit remain |
+| Solana | Anchor program + KuboFun validator quorum | Inbound / outbound | SPL vault, outbound lock, inbound quorum release, remote asset mapping and replay PDA implemented; Rust compile CI passed on the corrected Solana commit; Anchor tests, testnet E2E and audit remain |
 
 ## Solana-specific constraints
 
@@ -19,3 +19,6 @@ The transfer digest binds protocol version, source and destination chain identif
 ## Chain enablement gate
 
 Each network remains disabled until: contracts compile; unit and invariant tests pass; local cross-chain simulation passes in both directions; replay and reorg cases pass; a validator quorum is operated independently; monitoring and emergency pause are exercised; and an external audit is complete.
+## Validator and relayer services
+
+The initial transport-neutral validator core and relayer state machine are in `bridge/services/`. It enforces finalized-source status, configured confirmation thresholds, chain/bridge/token allowlists, idempotent reservation and destination-finality confirmation. Automated unit tests are being run in GitHub Actions. It is not yet a live watcher, signer or transaction relayer. Production storage, independent RPC watchers, KMS/HSM signing, chain-specific finality adapters and destination submission workers remain outstanding. EVM and Solana contract digest formats are currently incompatible and must be unified with shared test vectors before any validator signs production transfers.
