@@ -354,7 +354,6 @@ pub struct Release<'info> {
         seeds = [
             b"processed".as_ref(),
             &transfer_digest(
-                PROTOCOL_VERSION,
                 source_chain_id,
                 &Pubkey::new_from_array(source_bridge),
                 1,
