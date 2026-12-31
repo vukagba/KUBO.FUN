@@ -29,11 +29,12 @@ export function validateFinalizedLock(event, policy) {
   if (event.protocolVersion !== 1) throw new Error('unsupported protocol version');
   if (event.sourceChainId !== policy.sourceChainId) throw new Error('wrong source chain');
   if (event.destinationChainId !== policy.destinationChainId) throw new Error('wrong destination chain');
-  if (event.sourceBridge.toLowerCase() !== policy.sourceBridge.toLowerCase()) throw new Error('wrong source bridge');
-  if (event.destinationBridge.toLowerCase() !== policy.destinationBridge.toLowerCase()) throw new Error('wrong destination bridge');
-  if (!policy.allowedAssets.some((asset) => asset.sourceToken.toLowerCase() === event.sourceToken.toLowerCase() && asset.destinationToken.toLowerCase() === event.destinationToken.toLowerCase())) throw new Error('asset mapping is not allowlisted');
-  if (!HEX.test(event.recipient) || !HEX.test(event.sourceToken) || !HEX.test(event.destinationToken)) throw new Error('invalid hexadecimal address');
-  if (!UINT.test(event.amount) || BigInt(event.amount) <= 0n) throw new Error('invalid amount');
+  if (normalizeAddress(event.sourceBridge) !== normalizeAddress(policy.sourceBridge)) throw new Error('wrong source bridge');
+  if (normalizeAddress(event.destinationBridge) !== normalizeAddress(policy.destinationBridge)) throw new Error('wrong destination bridge');
+  if (!policy.allowedAssets.some((asset) => normalizeAddress(asset.sourceToken) === normalizeAddress(event.sourceToken) && normalizeAddress(asset.destinationToken) === normalizeAddress(event.destinationToken))) throw new Error('asset mapping is not allowlisted');
+  normalizeAddress(event.recipient);
+  const amount = UINT.test(event.amount) ? BigInt(event.amount) : 0n;
+  if (amount <= 0n || amount > MAX_U256) throw new Error('invalid amount');
   if (!UINT.test(event.nonce) || BigInt(event.nonce) <= 0n) throw new Error('invalid nonce');
   if (!event.sourceTxHash || !event.sourceBlockHash || !Number.isSafeInteger(event.sourceBlockNumber) || event.sourceBlockNumber < 0 || !Number.isSafeInteger(event.logIndex) || event.logIndex < 0) throw new Error('missing source transaction evidence');
   if (event.finality !== 'finalized') throw new Error('source event is not finalized');
