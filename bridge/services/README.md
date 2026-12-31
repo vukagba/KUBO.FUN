@@ -6,10 +6,10 @@
 - PostgreSQL transfer journal, cursor and operator-request adapters; proposed schemas remain unapplied.
 - Seven-validator registry, 5-of-7 quorum, epochs, expiring requests and chain-specific signing adapter boundaries.
 - Mutual-TLS operator request handler with explicit remote-validator identity allowlist, bounded bodies, expiry, replay checks and remote KMS/HSM callback.
-- Mutual-TLS HTTPS operator transport with externally injected CA/client certificates and key material.
+- Mutual-TLS HTTPS operator server factory and client transport with externally injected CA/certificates/key material; bounded HTTPS JSON-RPC transport with timeouts and response-ID validation.
 - Bounded EVM log, Solana finalized-signature and Starknet paginated event scanner adapters.
 - Leased worker runtime and PostgreSQL watcher lease adapter with fencing tokens; migration proposal at migrations/003_watcher_lease_fencing.sql.
-- Destination relayer orchestration with idempotency key, risk gate, transient failure classification and finality confirmation.
+- Destination relayer orchestration with idempotency key, persisted destination hashes and finality confirmation. Only definitive pre-broadcast failures are retried; ambiguous outcomes are held for reconciliation to avoid duplicate transfers.
 - Fail-closed global pause, route amount ceilings, explicit asset mapping and atomic UTC-day aggregate cap reservation adapter; migration proposal 004.
 - Structured telemetry, counters, critical alert sink and credential redaction.
 - Deterministic route processor harness composing source finality, journal reservation, quorum and relayer.
