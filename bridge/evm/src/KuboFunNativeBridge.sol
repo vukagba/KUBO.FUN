@@ -26,7 +26,7 @@ interface IERC20Bridge {
 /// @dev This contract is deliberately dependency-free. Only explicitly mapped, standard
 ///      ERC-20 assets are supported. Fee-on-transfer/rebasing tokens are rejected at lock time.
 contract KuboFunNativeBridge {
-    uint256 public constant MAX_FELT = type(uint251).max;
+    uint256 public constant MAX_FELT = (uint256(1) << 251) - 1;
 
     struct Asset {
         uint256 starknetToken;
