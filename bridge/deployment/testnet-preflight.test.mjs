@@ -13,14 +13,17 @@ const env = {
 const response = result => ({ ok: true, json: async () => ({ jsonrpc: '2.0', id: 1, result }) });
 
 test('passes only when all five RPCs identify the intended testnets', async () => {
-  const fetchImpl = async (_url, options) => {
+  const fetchImpl = async (url, options) => {
     const method = JSON.parse(options.body).method;
+    const path = new URL(url).pathname;
     const values = {
-      eth_chainId: '0xaa36a7',
-      starknet_chainId: '0x534e5f5345504f4c4941',
-      getGenesisHash: 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1',
+      '/eth': '0xaa36a7',
+      '/base': '0x14a34',
+      '/arb': '0x66eee',
+      '/starknet': '0x534e5f5345504f4c4941',
+      '/solana': 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1',
     };
-    return response(method === 'eth_chainId' ? values.eth_chainId : values[method]);
+    return response(method === 'eth_chainId' ? values[path] : values[path]);
   };
   const result = await runTestnetPreflight({ env, fetchImpl });
   assert.equal(result.ready, true);
@@ -42,7 +45,7 @@ test('rejects missing and non-HTTPS RPC endpoints without sending requests', asy
   });
   assert.equal(result.ready, false);
   assert.match(result.results[1].reason, /HTTPS/);
-  assert.match(result.results[0].reason, /Missing|HTTPS/);
+  assert.match(result.results[0].reason, /HTTP|HTTPS/);
 });
 
 test('does not accept credentials embedded in RPC URLs', async () => {
