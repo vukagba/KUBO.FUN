@@ -10,6 +10,7 @@ pub mod restricted_child_account;
 pub mod portfolio_manager;
 pub mod portfolio_smart_account_manager;
 pub mod session_policy;
+pub mod bridge;
 
 #[cfg(test)]
 mod tests;
