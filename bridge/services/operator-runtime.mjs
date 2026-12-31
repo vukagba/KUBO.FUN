@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { createServer as createHttpsServer } from 'node:https';
 import { createSigningRequest } from './validator-coordinator.mjs';
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -159,4 +160,18 @@ export class InMemoryOperatorJournal {
     return true;
   }
   async completeRequest() { return true; }
+}
+
+/** Create, but do not listen on, a mutually authenticated HTTPS operator server. */
+export function createOperatorHttpsServer({ tls, handler, createServer = createHttpsServer }) {
+  if (!tls || !tls.key || !tls.cert || !tls.ca) throw new Error('TLS key, certificate and trusted client CA must be injected');
+  if (typeof handler !== 'function' || typeof createServer !== 'function') throw new Error('operator handler and HTTPS server factory are required');
+  return createServer({
+    key: tls.key,
+    cert: tls.cert,
+    ca: tls.ca,
+    requestCert: true,
+    rejectUnauthorized: true,
+    minVersion: 'TLSv1.2',
+  }, handler);
 }
