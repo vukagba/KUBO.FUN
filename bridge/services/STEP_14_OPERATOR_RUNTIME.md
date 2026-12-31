@@ -1,0 +1,22 @@
+# Step 14 — Operator runtime foundation
+
+## Added
+- HTTP request handler for a validator operator's signing endpoint.
+- Mutual-TLS client certificate authorization: the handler requires an encrypted, authorized TLS socket and an exact SHA-256 certificate fingerprint mapped to this validator identity. It does not trust forwarded headers.
+- Canonical request validation, 15-minute expiry inherited from the protocol, per-validator rate limiting, and replay claims through an injected journal.
+- Remote signer callback boundary; no private key bytes are read or stored.
+- Health and readiness routes.
+- RPC finality adapter boundary with chain identity checks, bounded timeout and injected chain-specific proof logic.
+
+## Required deployment wrapper
+Mount `createOperatorHandler` only on a Node HTTPS server configured with `requestCert: true` and `rejectUnauthorized: true`. Provision and rotate certificates out of band. The handler's TLS socket checks are not a substitute for correct server TLS configuration.
+
+## Not yet production-connected
+- No real HTTPS listener, certificates, operator hosts, DNS, mTLS CA, RPC URLs, provider credentials or KMS/HSM integration are provisioned.
+- The included in-memory journal is for tests only. Production requires a durable database adapter with atomic unique request claims and retention.
+- The RPC adapter is injected; each chain still needs a tested live provider implementation and reorg/finality policy.
+- No validator private keys are in this repository.
+- No database migration has been applied and no production service has been deployed.
+
+## Safety
+Do not enable signing on mainnet or accept user funds until seven independent operators are provisioned, durable storage and chain RPC verification are tested, end-to-end testnet transfers pass, and an independent audit is complete.
