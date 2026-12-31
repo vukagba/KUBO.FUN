@@ -46,6 +46,7 @@ contract KuboFunValidatorBridgeTest {
         bridge.setRemoteBridge(SOURCE_CHAIN, sourceBridge);
         token = new ValidatorMockToken();
         bridge.setAsset(SOURCE_CHAIN, address(0x7777), address(token), true);
+        bridge.setAsset(SOURCE_CHAIN, address(0x8888), address(token), true);
         token.mint(address(this), 1_000_000);
         token.approve(address(bridge), type(uint256).max);
     }
