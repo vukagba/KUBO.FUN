@@ -60,9 +60,17 @@ contract KuboFunValidatorBridgeTest {
     function testReleaseRequiresQuorumAndPreventsReplay() public {
         uint256 amount = 20_000;
         uint256 nonce = 7;
-        bytes32 digest = keccak256(abi.encode(
-            address(bridge), block.chainid, SOURCE_CHAIN, sourceBridge,
-            address(0x7777), address(token), user, amount, nonce
+        bytes32 digest = sha256(abi.encodePacked(
+            bytes("KUBOFUN_NATIVE_BRIDGE_V1"),
+            uint64(SOURCE_CHAIN),
+            bytes32(uint256(uint160(sourceBridge))),
+            uint64(block.chainid),
+            bytes32(uint256(uint160(address(bridge)))),
+            bytes32(uint256(uint160(address(0x7777)))),
+            bytes32(uint256(uint160(address(token)))),
+            bytes32(uint256(uint160(user))),
+            amount,
+            uint64(nonce)
         ));
         bytes32 signedDigest = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", digest));
         bytes[] memory signatures = new bytes[](2);
