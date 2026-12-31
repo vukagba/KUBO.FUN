@@ -146,7 +146,6 @@ pub mod kubofun_bridge {
         require!(source_chain_id != 0, BridgeError::InvalidSource);
 
         let transfer_id = transfer_digest(
-            PROTOCOL_VERSION,
             source_chain_id,
             &Pubkey::new_from_array(source_bridge),
             1, // Solana destination-chain domain identifier
@@ -451,4 +450,43 @@ pub enum BridgeError {
     #[msg("Validator quorum was not met.")] InsufficientQuorum,
     #[msg("Arithmetic overflow.")] ArithmeticOverflow,
     #[msg("Remote asset mapping does not match the local mint.")] RemoteAssetMismatch,
+}
+
+
+#[cfg(test)]
+mod protocol_v1_tests {
+    use super::*;
+
+    #[test]
+    fn canonical_v1_digest_matches_shared_vector() {
+        let mut source_bridge_bytes = [0u8; 32];
+        source_bridge_bytes[12..].fill(0x11);
+        let mut destination_bridge = [0u8; 32];
+        destination_bridge[12..].fill(0x22);
+        let mut source_token = [0u8; 32];
+        source_token[12..].fill(0x33);
+        let mut destination_token = [0u8; 32];
+        destination_token[12..].fill(0x44);
+        let mut recipient = [0u8; 32];
+        recipient[12..].fill(0x55);
+
+        let digest = transfer_digest(
+            1,
+            &Pubkey::new_from_array(source_bridge_bytes),
+            8453,
+            &destination_bridge,
+            &source_token,
+            &destination_token,
+            &recipient,
+            1_000_000_000_000_000_000,
+            7,
+        );
+
+        assert_eq!(digest, [
+            0x6d, 0x71, 0x50, 0x60, 0x25, 0xf5, 0xbd, 0xee,
+            0xb6, 0x8d, 0x26, 0x4c, 0x80, 0x88, 0x10, 0x98,
+            0x03, 0x18, 0xcc, 0x6b, 0x16, 0x43, 0x61, 0xcc,
+            0x16, 0x5c, 0x4d, 0xe8, 0xc5, 0xc8, 0x64, 0x9f,
+        ]);
+    }
 }
