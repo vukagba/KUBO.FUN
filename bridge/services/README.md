@@ -21,9 +21,11 @@ Production components still required:
 5. Permissionless relayer workers with idempotent destination submission, fee/gas policy, retries, receipt polling, and reconciliation.
 6. Metrics, alerts, pause coordination, key rotation, and incident response.
 
-## Critical protocol compatibility gate
+## Canonical protocol v1
 
-The current Solidity EVM endpoint computes an EIP-191 signature digest over ABI-encoded fields using Keccak-256. The current Solana program computes a SHA-256 digest over concatenated fields. These are not byte-compatible. Their chain identifiers and address representations also need a single explicit registry. Therefore this service core deliberately does not sign or submit anything. Do not connect real keys or enable transfers until a single versioned binary encoding is implemented in every relevant contract and verified by shared test vectors.
+The shared transfer encoding is specified in `docs/bridge/PROTOCOL_V1.md`, implemented by `bridge/protocol/v1/protocol-v1.mjs`, and covered by `bridge/protocol/v1/test-vectors.json`. The EVM validator endpoint and Solana program now compute SHA-256 over the same fixed-width big-endian fields and domain string. EVM validators sign the resulting 32-byte digest using EIP-191; Solana validators independently verify that digest before co-signing the release transaction. Starknet ↔ Ethereum native messaging continues to use Starknet Core authentication and consumption.
+
+The Node reference encoder and shared vector are a baseline, not proof of contract parity. CI must pass for the EVM, Solana and reference encoder, and cross-language test vectors must be independently verified before signing keys are connected or any route is enabled. This service core still does not sign or submit transactions.
 
 ## Required finality behavior
 
