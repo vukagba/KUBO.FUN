@@ -7,7 +7,7 @@ function poolFor(results) {
   return {
     calls,
     async connect() {
-      return { query: async (sql, params) => { calls.push({ sql, params }); return results.shift() ?? { rowCount: 1, rows: [] }; }, release() {} };
+      return { query: async (sql, params) => { calls.push({ sql, params }); if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(sql)) return { rowCount: 0, rows: [] }; return results.shift() ?? { rowCount: 1, rows: [] }; }, release() {} };
     },
   };
 }
