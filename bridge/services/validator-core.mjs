@@ -1,0 +1,80 @@
+import { createHash } from 'node:crypto';
+
+const HEX = /^0x[0-9a-fA-F]+$/;
+const UINT = /^(0|[1-9][0-9]*)$/;
+
+function stable(value) {
+  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+export function transferFingerprint(envelope) {
+  return createHash('sha256').update(stable(envelope)).digest('hex');
+}
+
+export function validateFinalizedLock(event, policy) {
+  if (!event || !policy) throw new TypeError('event and policy are required');
+  if (event.protocolVersion !== 1) throw new Error('unsupported protocol version');
+  if (event.sourceChainId !== policy.sourceChainId) throw new Error('wrong source chain');
+  if (event.destinationChainId !== policy.destinationChainId) throw new Error('wrong destination chain');
+  if (event.sourceBridge.toLowerCase() !== policy.sourceBridge.toLowerCase()) throw new Error('wrong source bridge');
+  if (event.destinationBridge.toLowerCase() !== policy.destinationBridge.toLowerCase()) throw new Error('wrong destination bridge');
+  if (!policy.allowedAssets.some((asset) => asset.sourceToken.toLowerCase() === event.sourceToken.toLowerCase() && asset.destinationToken.toLowerCase() === event.destinationToken.toLowerCase())) throw new Error('asset mapping is not allowlisted');
+  if (!HEX.test(event.recipient) || !HEX.test(event.sourceToken) || !HEX.test(event.destinationToken)) throw new Error('invalid hexadecimal address');
+  if (!UINT.test(event.amount) || BigInt(event.amount) <= 0n) throw new Error('invalid amount');
+  if (!UINT.test(event.nonce) || BigInt(event.nonce) <= 0n) throw new Error('invalid nonce');
+  if (!event.sourceTxHash || !event.sourceBlockHash || !Number.isSafeInteger(event.sourceBlockNumber) || event.sourceBlockNumber < 0) throw new Error('missing source transaction evidence');
+  if (event.finality !== 'finalized') throw new Error('source event is not finalized');
+  if (!Number.isSafeInteger(event.confirmations) || event.confirmations < policy.minimumConfirmations) throw new Error('source confirmation threshold not met');
+  return Object.freeze({
+    protocolVersion: event.protocolVersion,
+    sourceChainId: event.sourceChainId,
+    sourceBridge: event.sourceBridge.toLowerCase(),
+    destinationChainId: event.destinationChainId,
+    destinationBridge: event.destinationBridge.toLowerCase(),
+    sourceToken: event.sourceToken.toLowerCase(),
+    destinationToken: event.destinationToken.toLowerCase(),
+    recipient: event.recipient.toLowerCase(),
+    amount: event.amount,
+    nonce: event.nonce,
+    sourceTxHash: event.sourceTxHash.toLowerCase(),
+    sourceBlockHash: event.sourceBlockHash.toLowerCase(),
+    sourceBlockNumber: event.sourceBlockNumber,
+    logIndex: event.logIndex,
+  });
+}
+
+export class InMemoryTransferJournal {
+  #records = new Map();
+  reserve(envelope) {
+    const fingerprint = transferFingerprint(envelope);
+    if (this.#records.has(fingerprint)) return { inserted: false, fingerprint, record: this.#records.get(fingerprint) };
+    const record = { fingerprint, envelope, state: 'verified', attempts: 0 };
+    this.#records.set(fingerprint, record);
+    return { inserted: true, fingerprint, record };
+  }
+  transition(fingerprint, nextState) {
+    const record = this.#records.get(fingerprint);
+    if (!record) throw new Error('unknown transfer');
+    const allowed = { verified: ['queued'], queued: ['submitted'], submitted: ['confirmed', 'retryable-failure'], 'retryable-failure': ['queued'] };
+    if (!allowed[record.state]?.includes(nextState)) throw new Error(`invalid transition ${record.state} -> ${nextState}`);
+    if (nextState === 'queued' && record.state === 'retryable-failure') record.attempts += 1;
+    record.state = nextState;
+    return { ...record };
+  }
+  get(fingerprint) { return this.#records.get(fingerprint) ?? null; }
+}
+
+export function assertRelayerReady({ journal, fingerprint, destinationReceipt }) {
+  const record = journal.get(fingerprint);
+  if (!record) throw new Error('transfer not journaled');
+  if (record.state !== 'submitted') throw new Error('transfer is not awaiting destination confirmation');
+  if (!destinationReceipt || destinationReceipt.finality !== 'finalized' || destinationReceipt.success !== true) throw new Error('destination execution is not finalized successfully');
+  return journal.transition(fingerprint, 'confirmed');
+}
+
+// This module deliberately does not sign or submit transactions. Production signing
+// requires chain-specific digest parity, independent KMS/HSM-backed keys, and durable storage.
