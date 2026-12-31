@@ -9,9 +9,10 @@
 - Solana exact-message transaction co-signing adapter boundary.
 - Operator HTTP handler foundation with mutual-TLS peer certificate allowlisting, bounded request bodies, expiry/canonical request checks, replay claims, rate limiting and remote signer callback.
 - Chain RPC finality adapter boundary with request timeouts and chain identity checks.
+- PostgreSQL operator-request journal adapter with atomic replay claims; schema proposal is `migrations/002_operator_requests.sql`.
 
 ## Tests
 From this directory run: `npm test`.
 
 ## Production blockers
-The operator HTTPS listeners, mutual-TLS certificates/CA, RPC providers, EVM recovery library integration, Solana SDK integration, independent operators, KMS/HSM keys, durable operator journal, persistent validator-set storage, testnet end-to-end runs and external audit are not deployed or complete. The included in-memory operator journal is test-only. Do not enable funds.
+The operator HTTPS listeners, mutual-TLS certificates/CA, RPC providers, EVM recovery library integration, Solana SDK integration, independent operators, KMS/HSM keys, durable operator journal, persistent validator-set storage, testnet end-to-end runs and external audit are not deployed or complete. The included in-memory operator journal is test-only. PostgreSQL adapters are implemented but not connected to a live database; both SQL migrations remain unapplied proposals. Do not enable funds.
