@@ -45,6 +45,7 @@ export function createOperatorHandler({
   now = () => Date.now(),
   rateLimit = 30,
   rateWindowMs = 60_000,
+  isReady = () => false,
 }) {
   if (typeof validatorId !== 'string' || !validatorId) throw new Error('validatorId is required');
   if (!certificatePeers || typeof certificatePeers !== 'object') throw new Error('certificate peer allowlist is required');
@@ -52,6 +53,7 @@ export function createOperatorHandler({
   if (typeof journal?.claimRequest !== 'function' || typeof journal?.completeRequest !== 'function') {
     throw new Error('persistent operator journal adapter is required');
   }
+  if (typeof isReady !== 'function') throw new Error('isReady callback must be a function');
   if (!Number.isSafeInteger(rateLimit) || rateLimit < 1 || !Number.isSafeInteger(rateWindowMs) || rateWindowMs < 1) {
     throw new Error('invalid rate limit configuration');
   }
@@ -62,7 +64,7 @@ export function createOperatorHandler({
   if (![...peers.values()].includes(validatorId)) throw new Error('operator certificate must map to this validator identity');
 
   const windows = new Map();
-  const ready = () => true;
+  const ready = () => isReady() === true;
 
   return async function operatorHandler(req, res) {
     const path = new URL(req.url ?? '/', 'https://operator.invalid').pathname;
