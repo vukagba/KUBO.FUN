@@ -40,6 +40,7 @@ function normalizedFingerprint(value) {
 export function createOperatorHandler({
   validatorId,
   certificatePeers,
+  authorizedRequesters,
   signDigest,
   journal,
   now = () => Date.now(),
@@ -49,6 +50,9 @@ export function createOperatorHandler({
 }) {
   if (typeof validatorId !== 'string' || !validatorId) throw new Error('validatorId is required');
   if (!certificatePeers || typeof certificatePeers !== 'object') throw new Error('certificate peer allowlist is required');
+  if (!Array.isArray(authorizedRequesters) || authorizedRequesters.length < 1 || authorizedRequesters.some(id => typeof id !== 'string' || !id || id === validatorId) || new Set(authorizedRequesters).size !== authorizedRequesters.length) {
+    throw new Error('authorizedRequesters must list distinct remote validator identities');
+  }
   if (typeof signDigest !== 'function') throw new Error('remote KMS/HSM signDigest callback is required');
   if (typeof journal?.claimRequest !== 'function' || typeof journal?.completeRequest !== 'function') {
     throw new Error('persistent operator journal adapter is required');
@@ -61,7 +65,10 @@ export function createOperatorHandler({
   const peers = new Map(Object.entries(certificatePeers).map(([fingerprint, id]) => [
     normalizedFingerprint(fingerprint), id,
   ]));
-  if (![...peers.values()].includes(validatorId)) throw new Error('operator certificate must map to this validator identity');
+  const requesterSet = new Set(authorizedRequesters);
+  if (peers.size === 0 || [...peers.values()].some(id => !requesterSet.has(id))) {
+    throw new Error('every client certificate must map to an authorized remote validator');
+  }
 
   const windows = new Map();
   const ready = () => isReady() === true;
@@ -79,7 +86,7 @@ export function createOperatorHandler({
     const cert = socket.getPeerCertificate?.();
     const fingerprint = String(cert?.fingerprint256 ?? '').replaceAll(':', '').toUpperCase();
     const authenticatedValidator = peers.get(fingerprint);
-    if (!authenticatedValidator || authenticatedValidator !== validatorId) return json(res, 403, { error: 'peer_not_authorized' });
+    if (!authenticatedValidator || !requesterSet.has(authenticatedValidator)) return json(res, 403, { error: 'peer_not_authorized' });
 
     const timestamp = now();
     const window = windows.get(authenticatedValidator);
