@@ -12,7 +12,7 @@ function normalizeAddress(value) {
   throw new Error('invalid address encoding');
 }
 
-function stable(value) {
+function normalizeIdentifier(value) {\n  if (typeof value !== 'string' || value.length === 0) throw new Error('invalid identifier');\n  return HEX.test(value) ? value.toLowerCase() : value;\n}\n\nfunction stable(value) {
   if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
   if (value && typeof value === 'object') {
     return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`;
@@ -50,8 +50,8 @@ export function validateFinalizedLock(event, policy) {
     recipient: normalizeAddress(event.recipient),
     amount: event.amount,
     nonce: event.nonce,
-    sourceTxHash: event.sourceTxHash.toLowerCase(),
-    sourceBlockHash: event.sourceBlockHash.toLowerCase(),
+    sourceTxHash: normalizeIdentifier(event.sourceTxHash),
+    sourceBlockHash: normalizeIdentifier(event.sourceBlockHash),
     sourceBlockNumber: event.sourceBlockNumber,
     logIndex: event.logIndex,
   });
