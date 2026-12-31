@@ -1,27 +1,30 @@
 # KuboFun Solana Bridge Program
 
-This is the Solana-side component of KuboFun's independently operated bridge. It is a separate Anchor program; it is not a third-party bridge integration.
+This is KuboFun's own Solana bridge endpoint, not an integration with an external bridge provider.
 
-## Intended flow
+## Implemented in this branch
 
-- Solana → other chains: a user deposits an allowlisted SPL asset into a program-controlled vault. The program emits a transfer event containing the unique transfer ID, source chain, destination chain, mint, amount, recipient, and protocol version. KuboFun validators observe Solana finality and authorize mint/release on the destination chain.
-- Other chains → Solana: KuboFun validators independently verify the source-chain finality and authorize a release from the Solana vault. The program checks the configured threshold of distinct validator transaction signers, validates the transfer ID has not been used, checks the registered mint, and transfers the exact amount to the recipient.
+- Admin initialization with seven distinct validator keys and a configurable threshold; the program starts paused.
+- Admin pause control and validator-set replacement.
+- Explicit SPL mint registration. Registration creates a mint-specific PDA token vault.
+- Solana outbound lock: transfers legacy SPL tokens from the user's token account into the PDA vault and emits a domain-separated transfer ID with destination chain, bridge, token, recipient, amount and nonce.
+- Inbound release: checks the registered local asset, verifies the configured quorum of distinct validator transaction signers, transfers from the PDA vault, and creates a replay-record PDA atomically.
+- All user amounts are integer base units. No arbitrary admin sweep exists.
 
-## Security design
+## Security boundaries and remaining work
 
-- Validator signatures are Solana transaction signatures over the complete transaction message, which includes all instruction data and account metas. The program must verify each supplied validator is a configured signer, is a transaction signer, and appears only once.
-- Validator-set updates are delayed and emitted as events. The initial policy is 5-of-7; it must be configured and verified before use.
-- Every inbound transfer has a replay-protected PDA derived from the transfer ID.
-- Every mint is explicitly registered; Token-2022 assets with unsupported extensions are rejected.
-- The vault authority is a PDA. No private key controls user funds.
-- No admin sweep or arbitrary withdrawal instruction is permitted.
-- Emergency pause blocks new outbound locks and inbound releases.
-- Amounts use integer base units only. Decimal conversion is performed off-chain for display only and is never trusted by the program.
+- This first implementation accepts the legacy SPL Token program only. Token-2022 is intentionally not accepted until extension compatibility is separately reviewed and tested.
+- Validator authorization currently relies on Solana transaction signer privileges: every validator supplied in the remaining account list must be a configured signer, and keys must be strictly sorted and unique. Solana runtime verifies those transaction signatures. This is not an off-chain signature bundle verifier.
+- The inbound source token is included in the signed transfer digest. Before production, the endpoint must additionally enforce a per-source-chain remote-token-to-local-mint registry and matching must be proven across all other bridge implementations.
+- Source/destination chain identifiers and address encoding must be standardized across all KuboFun endpoints before any cross-chain route is enabled.
+- The program ID remains a development placeholder (11111111111111111111111111111111). Generate a dedicated program keypair, update both the Rust declaration and Anchor config, and verify reproducible deployment artifacts before deployment.
+- No Solana integration tests or independent security audit have been completed. The Rust CI compile check is a build gate, not proof of secure operation.
 
-## Build and test
+## Build
 
-Requires Rust, Solana CLI, and Anchor CLI. Build with `anchor build`; run local validator tests with `anchor test`.
+From the repository root:
 
-## Current status
+    cd bridge/solana/programs/kubofun-bridge
+    cargo check
 
-Scaffolding only until the Anchor program, integration tests, and validator transaction verification are implemented and tested. Do not deploy or use this program with real funds.
+Full Anchor local-validator tests and testnet end-to-end flows are still required. Do not deploy or use this program with real funds.
