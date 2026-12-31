@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 const HEX = /^0x[0-9a-fA-F]+$/;
-const UINT = /^(0|[1-9][0-9]*)$/;
+const UINT = /^(0|[1-9][0-9]*)$/;\nconst BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;\nconst MAX_U256 = (1n << 256n) - 1n;\n\nfunction normalizeAddress(value) {\n  if (typeof value !== 'string') throw new Error('invalid address');\n  if (HEX.test(value)) return value.toLowerCase();\n  if (BASE58.test(value)) return value;\n  throw new Error('invalid address encoding');\n}
 
 function stable(value) {
   if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
@@ -26,18 +26,18 @@ export function validateFinalizedLock(event, policy) {
   if (!HEX.test(event.recipient) || !HEX.test(event.sourceToken) || !HEX.test(event.destinationToken)) throw new Error('invalid hexadecimal address');
   if (!UINT.test(event.amount) || BigInt(event.amount) <= 0n) throw new Error('invalid amount');
   if (!UINT.test(event.nonce) || BigInt(event.nonce) <= 0n) throw new Error('invalid nonce');
-  if (!event.sourceTxHash || !event.sourceBlockHash || !Number.isSafeInteger(event.sourceBlockNumber) || event.sourceBlockNumber < 0) throw new Error('missing source transaction evidence');
+  if (!event.sourceTxHash || !event.sourceBlockHash || !Number.isSafeInteger(event.sourceBlockNumber) || event.sourceBlockNumber < 0 || !Number.isSafeInteger(event.logIndex) || event.logIndex < 0) throw new Error('missing source transaction evidence');
   if (event.finality !== 'finalized') throw new Error('source event is not finalized');
   if (!Number.isSafeInteger(event.confirmations) || event.confirmations < policy.minimumConfirmations) throw new Error('source confirmation threshold not met');
   return Object.freeze({
     protocolVersion: event.protocolVersion,
     sourceChainId: event.sourceChainId,
-    sourceBridge: event.sourceBridge.toLowerCase(),
+    sourceBridge: normalizeAddress(event.sourceBridge),
     destinationChainId: event.destinationChainId,
-    destinationBridge: event.destinationBridge.toLowerCase(),
-    sourceToken: event.sourceToken.toLowerCase(),
-    destinationToken: event.destinationToken.toLowerCase(),
-    recipient: event.recipient.toLowerCase(),
+    destinationBridge: normalizeAddress(event.destinationBridge),
+    sourceToken: normalizeAddress(event.sourceToken),
+    destinationToken: normalizeAddress(event.destinationToken),
+    recipient: normalizeAddress(event.recipient),
     amount: event.amount,
     nonce: event.nonce,
     sourceTxHash: event.sourceTxHash.toLowerCase(),
