@@ -24,7 +24,6 @@ export function createBridgeRiskPolicy({ limits, pauseStore, assetAllowlist, dai
         route: transfer.route,
         amount: String(transfer.amount),
         limit: rule.maxDaily,
-        now: now(),
       });
       return reservation?.allowed === true;
     },

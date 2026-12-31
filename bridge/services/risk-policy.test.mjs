@@ -20,7 +20,7 @@ const transfer = { fingerprint: 'fp1', sourceChainId: 1, destinationChainId: 2, 
 test('allows mapped transfer within per-transfer and shared daily ceiling', async () => {
   const p = policy();
   assert.equal(await p.value.allow({ ...transfer, route: '1:2' }), true);
-  assert.deepEqual(p.reservations[0], { fingerprint: 'fp1', route: '1:2', amount: '500', limit: '5000', now: 123 });
+  assert.deepEqual(p.reservations[0], { fingerprint: 'fp1', route: '1:2', amount: '500', limit: '5000' });
 });
 
 test('fails closed while pause state is unknown, paused, or asset is not mapped', async () => {
