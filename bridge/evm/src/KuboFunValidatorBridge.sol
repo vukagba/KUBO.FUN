@@ -130,13 +130,11 @@ contract KuboFunValidatorBridge {
     {
         if (amount == 0 || recipient == address(0) || remoteToken == address(0)) revert InvalidTransfer();
         if (remoteBridge[destinationChainId] == address(0)) revert UnsupportedAsset();
-        bool mapped;
-        // The destination token is allowlisted as a remote asset on this chain.
-        for (uint256 i; i < 1; ++i) {
-            mapped = assetEnabled[destinationChainId][remoteToken]
-                && localTokenForRemoteToken[destinationChainId][remoteToken] == localToken;
-        }
-        if (!mapped) revert UnsupportedAsset();
+        // The destination token is allowlisted and paired with this local escrow token.
+        if (
+            !assetEnabled[destinationChainId][remoteToken]
+                || localTokenForRemoteToken[destinationChainId][remoteToken] != localToken
+        ) revert UnsupportedAsset();
 
         uint256 beforeBalance = IKuboBridgeERC20(localToken).balanceOf(address(this));
         _safeTransferFrom(localToken, msg.sender, address(this), amount);
