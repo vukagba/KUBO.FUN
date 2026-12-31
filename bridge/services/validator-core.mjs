@@ -12,7 +12,12 @@ function normalizeAddress(value) {
   throw new Error('invalid address encoding');
 }
 
-function normalizeIdentifier(value) {\n  if (typeof value !== 'string' || value.length === 0) throw new Error('invalid identifier');\n  return HEX.test(value) ? value.toLowerCase() : value;\n}\n\nfunction stable(value) {
+function normalizeIdentifier(value) {
+  if (typeof value !== 'string' || value.length === 0) throw new Error('invalid identifier');
+  return HEX.test(value) ? value.toLowerCase() : value;
+}
+
+function stable(value) {
   if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
   if (value && typeof value === 'object') {
     return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`;
