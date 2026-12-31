@@ -24,7 +24,7 @@ test('allows mapped transfer within per-transfer and shared daily ceiling', asyn
 
 test('fails closed while pause state is unknown, paused, or asset is not mapped', async () => {
   assert.equal(await policy({ paused: true }).value.allow({ ...transfer, route: '1:2' }), false);
-  assert.equal(await policy({ pauseResult: undefined }).value.allow({ ...transfer, route: '1:2' }), false);
+  assert.equal(await policy({ pauseResult: null }).value.allow({ ...transfer, route: '1:2' }), false);
   assert.equal(await policy({ allowed: false }).value.allow({ ...transfer, route: '1:2' }), false);
 });
 
