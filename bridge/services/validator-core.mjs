@@ -71,6 +71,13 @@ export class InMemoryTransferJournal {
     this.#records.set(fingerprint, record);
     return { inserted: true, fingerprint, record };
   }
+  recordDestinationSubmission(fingerprint, transactionHash) {
+    const record = this.#records.get(fingerprint);
+    if (!record || record.state !== 'submitted' || typeof transactionHash !== 'string' || !transactionHash) throw new Error('transfer is not awaiting a destination submission record');
+    if (record.destinationTxHash && record.destinationTxHash !== transactionHash) throw new Error('destination transaction hash conflict');
+    record.destinationTxHash = transactionHash;
+    return { ...record };
+  }
   transition(fingerprint, nextState) {
     const record = this.#records.get(fingerprint);
     if (!record) throw new Error('unknown transfer');

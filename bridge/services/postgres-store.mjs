@@ -129,6 +129,19 @@ export class PostgresBridgeStore {
     } finally { client.release(); }
   }
 
+  async recordDestinationSubmission(fingerprint, transactionHash) {
+    if (typeof transactionHash !== 'string' || !transactionHash) throw new Error('destination transaction hash is required');
+    const { rows } = await this.pool.query(
+      `UPDATE bridge_transfer_journal SET destination_tx_hash=$2, updated_at=NOW()
+       WHERE fingerprint=$1 AND state='submitted'
+         AND (destination_tx_hash IS NULL OR destination_tx_hash=$2)
+       RETURNING fingerprint,state,destination_tx_hash`,
+      [fingerprint, transactionHash],
+    );
+    if (rows.length !== 1) throw new Error('destination submission hash conflicts with journal state');
+    return rows[0];
+  }
+
   async get(fingerprint) {
     const { rows } = await this.pool.query(
       'SELECT fingerprint,state,attempts,destination_tx_hash,envelope FROM bridge_transfer_journal WHERE fingerprint=$1',
