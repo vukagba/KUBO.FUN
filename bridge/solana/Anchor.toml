@@ -3,7 +3,7 @@ seeds = false
 skip-lint = false
 
 [programs.localnet]
-kubofun_bridge = "Fg6PaFpoGXkYsidMpWxTWqkZ3qYj9Qxk3Zg7qW9xQx"
+kubofun_bridge = "11111111111111111111111111111111"
 
 [provider]
 cluster = "Localnet"
