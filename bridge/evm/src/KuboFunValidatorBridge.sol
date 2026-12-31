@@ -142,10 +142,11 @@ contract KuboFunValidatorBridge {
         if (received != amount) revert FeeOnTransferUnsupported();
 
         uint256 nonce = ++nextNonce;
-        transferId = keccak256(abi.encode(
+        if (block.chainid > type(uint64).max || destinationChainId > type(uint64).max) revert InvalidConfiguration();
+        transferId = _transferDigest(
             block.chainid, address(this), destinationChainId, remoteBridge[destinationChainId],
             localToken, remoteToken, recipient, amount, nonce
-        ));
+        );
         lockedTotals[localToken] += amount;
         emit Locked(transferId, destinationChainId, msg.sender, localToken, remoteToken, recipient, amount, nonce);
     }
@@ -184,6 +185,35 @@ contract KuboFunValidatorBridge {
         releasedTotals[localToken] += amount;
         _safeTransfer(localToken, recipient, amount);
         emit Released(transferId, sourceChainId, recipient, localToken, sourceToken, amount, nonce);
+    }
+
+    function _transferDigest(
+        uint256 sourceChainId,
+        address sourceBridge,
+        uint256 destinationChainId,
+        address destinationBridge,
+        address sourceToken,
+        address destinationToken,
+        address recipient,
+        uint256 amount,
+        uint256 nonce
+    ) private pure returns (bytes32) {
+        if (
+            sourceChainId > type(uint64).max || destinationChainId > type(uint64).max
+                || nonce > type(uint64).max
+        ) revert InvalidTransfer();
+        return sha256(abi.encodePacked(
+            bytes("KUBOFUN_NATIVE_BRIDGE_V1"),
+            uint64(sourceChainId),
+            bytes32(uint256(uint160(sourceBridge))),
+            uint64(destinationChainId),
+            bytes32(uint256(uint160(destinationBridge))),
+            bytes32(uint256(uint160(sourceToken))),
+            bytes32(uint256(uint160(destinationToken))),
+            bytes32(uint256(uint160(recipient))),
+            amount,
+            uint64(nonce)
+        ));
     }
 
     function _verifyQuorum(bytes32 digest, bytes[] calldata signatures) private view {
