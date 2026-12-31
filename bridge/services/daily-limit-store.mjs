@@ -6,10 +6,9 @@ export class PostgresDailyLimitStore {
     this.#pool = pool;
   }
 
-  async reserve({ fingerprint, route, amount, limit, now = Date.now() }) {
+  async reserve({ fingerprint, route, amount, limit }) {
     if (![fingerprint, route, amount, limit].every(value => typeof value === 'string' && value.length > 0) ||
-        !/^[1-9][0-9]*$/.test(amount) || !/^[1-9][0-9]*$/.test(limit) || BigInt(amount) > BigInt(limit) ||
-        !Number.isSafeInteger(now)) throw new Error('invalid daily limit reservation');
+        !/^[1-9][0-9]*$/.test(amount) || !/^[1-9][0-9]*$/.test(limit) || BigInt(amount) > BigInt(limit)) throw new Error('invalid daily limit reservation');
     const client = await this.#pool.connect();
     try {
       await client.query('BEGIN');
@@ -35,7 +34,7 @@ export class PostgresDailyLimitStore {
          ON CONFLICT (route, window_start) DO UPDATE
          SET amount = bridge_daily_limit_totals.amount + EXCLUDED.amount,
              updated_at = NOW()
-         WHERE bridge_daily_limit_totals.amount + EXCLUDED.amount <= $4::numeric
+         WHERE bridge_daily_limit_totals.amount + EXCLUDED.amount <= $3::numeric
          RETURNING amount`,
         [route, amount, limit],
       );
