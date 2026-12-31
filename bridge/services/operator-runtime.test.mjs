@@ -58,3 +58,11 @@ test('health endpoints do not expose signing capability', async () => {
   const res = makeRes(); await handler(req, res);
   assert.equal(res.status, 200); assert.deepEqual(res.body, { status: 'ok' });
 });
+
+test('readiness fails closed unless external dependencies confirm ready', async () => {
+  const handler = createOperatorHandler({ validatorId: 'validator-1', certificatePeers: { [fingerprint]: 'validator-1' }, signDigest: async () => 'sig', journal: new InMemoryOperatorJournal() });
+  const req = new EventEmitter(); req.method = 'GET'; req.url = '/readyz';
+  const res = makeRes(); await handler(req, res);
+  assert.equal(res.status, 503);
+  assert.deepEqual(res.body, { ready: false });
+});
