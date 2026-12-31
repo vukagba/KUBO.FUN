@@ -228,18 +228,19 @@ fn transfer_digest(
     amount: u64,
     nonce: u64,
 ) -> [u8; 32] {
+    let mut amount_bytes = [0u8; 32];
+    amount_bytes[24..].copy_from_slice(&amount.to_be_bytes());
     let digest = anchor_lang::solana_program::hash::hashv(&[
-        b"KUBOFUN_NATIVE_BRIDGE",
-        &[version],
-        &source_chain.to_le_bytes(),
+        b"KUBOFUN_NATIVE_BRIDGE_V1",
+        &source_chain.to_be_bytes(),
         source_bridge.as_ref(),
-        &destination_chain.to_le_bytes(),
+        &destination_chain.to_be_bytes(),
         destination_bridge,
         source_token,
         destination_token,
         recipient,
-        &amount.to_le_bytes(),
-        &nonce.to_le_bytes(),
+        &amount_bytes,
+        &nonce.to_be_bytes(),
     ]);
     digest.to_bytes()
 }
