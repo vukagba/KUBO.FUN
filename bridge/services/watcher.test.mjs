@@ -19,8 +19,8 @@ const event = (overrides = {}) => ({
   ...overrides,
 });
 
-function harness({ events = [event()], evidence = { finalized: true, confirmations: 15, policy: 'finalized' } } = {}) {
-  const saved = [];
+function harness({ events = [event()], evidence = { finalized: true, confirmations: 15, policy: 'finalized' }, preseed = false } = {}) {
+  const saved = preseed ? [{ key: event().sourceTxHash + ':' + event().logIndex, record: event() }] : [];
   const checkpoints = [];
   let cursor = { nextBlock: 100, opaque: null };
   const journal = { reserve: async (record) => {
@@ -70,11 +70,11 @@ test('does not advance cursor when an event fails allowlist validation', async (
 });
 
 test('replayed events are idempotent and still permit cursor progress', async () => {
-  const h = harness();
-  await h.watcher();
+  const h = harness({ preseed: true });
   const result = await h.watcher();
   assert.equal(result.duplicates, 1);
   assert.equal(result.inserted, 0);
+  assert.equal(h.checkpoints.length, 1);
 });
 
 test('rejects an event outside the scanned block range', async () => {
