@@ -1,18 +1,25 @@
-# KuboFun Bridge Services — Steps 7–14
+# KuboFun Bridge Services — Steps 7–20
 
 ## Implemented foundations
-- Finalized-event policy checks, allowlists, transfer fingerprints, journal state machine and destination-finality checks.
-- Injected-RPC finality adapters and bounded replay-safe watcher orchestration.
-- PostgreSQL store adapter and proposed schema; migration remains unapplied.
-- Validator registry, 5-of-7 quorum, epochs and expiring signing requests.
-- EVM EIP-191 signer-recovery adapter boundary and seven-operator quorum fan-out.
-- Solana exact-message transaction co-signing adapter boundary.
-- Operator HTTP handler foundation with mutual-TLS peer certificate allowlisting for explicitly authorized remote validators, bounded request bodies, expiry/canonical request checks, replay claims, process-local rate limiting, fail-closed readiness and remote signer callback.
-- Chain RPC finality adapter boundary with request timeouts and chain identity checks.
-- PostgreSQL operator-request journal adapter with atomic replay claims; schema proposal is `migrations/002_operator_requests.sql`.
+- Finalized-event policy checks, asset/bridge allowlists, deterministic transfer fingerprints and journal state transitions.
+- Injected RPC finality adapters and replay-safe watcher orchestration.
+- PostgreSQL transfer journal, cursor and operator-request adapters; proposed schemas remain unapplied.
+- Seven-validator registry, 5-of-7 quorum, epochs, expiring requests and chain-specific signing adapter boundaries.
+- Mutual-TLS operator request handler with explicit remote-validator identity allowlist, bounded bodies, expiry, replay checks and remote KMS/HSM callback.
+- Mutual-TLS HTTPS operator transport with externally injected CA/client certificates and key material.
+- Bounded EVM log, Solana finalized-signature and Starknet paginated event scanner adapters.
+- Leased worker runtime and PostgreSQL watcher lease adapter with fencing tokens; migration proposal at migrations/003_watcher_lease_fencing.sql.
+- Destination relayer orchestration with idempotency key, risk gate, transient failure classification and finality confirmation.
+- Fail-closed global pause, route amount ceilings and explicit asset mapping policy.
+- Structured telemetry, counters, critical alert sink and credential redaction.
+- Deterministic route processor harness composing source finality, journal reservation, quorum and relayer.
 
 ## Tests
-From this directory run: `npm test`.
+From this directory run: npm test. The GitHub Actions workflow also runs the shared protocol-v1 test vectors.
 
-## Production blockers
-The operator HTTPS listeners, mutual-TLS certificates/CA, RPC providers, EVM recovery library integration, Solana SDK integration, independent operators, KMS/HSM keys, durable operator journal, persistent validator-set storage, testnet end-to-end runs and external audit are not deployed or complete. The included in-memory operator journal is test-only. PostgreSQL adapters are implemented but not connected to a live database; both SQL migrations remain unapplied proposals. Do not enable funds.
+## Important limits
+These are integration foundations, not a live bridge service. Chain-specific event decoders, deployed contract addresses, independent RPC providers, HTTPS listeners, CA/certificates, seven independently administered operator hosts, KMS/HSM keys, destination transaction builders, gas/nonce managers and live monitoring have not been provisioned. The RPC and scanner adapters require deployment-supplied provider/decoder callbacks.
+
+The in-memory journal is test-only. PostgreSQL adapters have mock-pool tests; migrations 001, 002 and 003 are proposals only and have not been applied. Daily aggregate caps require shared atomic accounting and are not yet enforced by the current per-transfer ceiling policy.
+
+The route harness uses injected test doubles; it is not a testnet transfer. Anchor integration tests, Starknet bridge-specific tests, all-route testnet E2E and independent external audit remain mandatory. No production signing or user-fund transfers are enabled.
