@@ -195,6 +195,7 @@ function GlobalSidebar() {
 
 function MobileBottomNav() {
   const pathname = usePathname();
+  const [moreOpen, setMoreOpen] = useState(false);
   if (pathname === "/login" || pathname.startsWith("/login/")) return null;
 
   const items = [
@@ -225,25 +226,89 @@ function MobileBottomNav() {
     },
   ];
 
+  const moreItems = [
+    { href: "/launches", label: "Token Launchpad", description: "Create and explore token launches" },
+    { href: "/community", label: "Social Trading", description: "Community and trader activity" },
+    { href: "/portfolio", label: "Portfolio", description: "View your token portfolio" },
+    { href: "/creator", label: "Creator Dashboard", description: "Manage your creator activity" },
+    { href: "/metrics", label: "Metrics", description: "Explore platform metrics" },
+    { href: "/portfolio-treasury", label: "Portfolio & Treasury", description: "Smart accounts and treasury tools" },
+    { href: "/portfolio-treasury/smart-accounts", label: "Smart Accounts", description: "Manage your smart wallets" },
+    { href: "/airdrop", label: "Airdrop / Multi-send", description: "Send tokens to multiple wallets" },
+  ];
+  const isMoreActive = moreItems.some((item) => pathname === item.href || pathname.startsWith(item.href + "/"));
+
   return (
-    <nav aria-label="Mobile primary navigation" className="fixed inset-x-0 bottom-0 z-[80] border-t border-[var(--border)] bg-[var(--surface)] px-1 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+6px)] shadow-[0_-8px_24px_rgba(0,0,0,0.12)] backdrop-blur-xl md:hidden">
-      <div className="mx-auto flex max-w-xl items-stretch gap-1">
-        {items.map((item) => {
-          const active = item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(item.href + "/");
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-2 transition ${active ? "bg-[var(--accent)]/10 text-[var(--accent)]" : "text-[var(--muted)] hover:text-[var(--foreground)]"}`}
-            >
-              {item.icon}
-              <span className="whitespace-nowrap text-[9px] font-semibold leading-none">{item.label}</span>
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
+    <>
+      {moreOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Close more navigation"
+            onClick={() => setMoreOpen(false)}
+            className="fixed inset-0 z-[85] bg-black/40 md:hidden"
+          />
+          <section
+            aria-label="More KuboFun products"
+            className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-[90] mx-auto max-h-[min(70vh,560px)] max-w-xl overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-2xl md:hidden"
+          >
+            <div className="mb-2 flex items-center justify-between px-1">
+              <div>
+                <h2 className="text-sm font-bold text-[var(--foreground)]">More from KuboFun</h2>
+                <p className="mt-0.5 text-[11px] text-[var(--muted)]">Explore all platform products and tools</p>
+              </div>
+              <button type="button" onClick={() => setMoreOpen(false)} className="rounded-lg px-3 py-2 text-xs font-semibold text-[var(--muted)] hover:bg-[var(--border)]">Close</button>
+            </div>
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              {moreItems.map((item) => {
+                const active = pathname === item.href || pathname.startsWith(item.href + "/");
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMoreOpen(false)}
+                    aria-current={active ? "page" : undefined}
+                    className={`rounded-xl border p-3 transition ${active ? "border-[var(--accent)]/50 bg-[var(--accent)]/10" : "border-[var(--border)] hover:border-[var(--accent)]/40 hover:bg-[var(--accent)]/5"}`}
+                  >
+                    <span className="block text-sm font-semibold text-[var(--foreground)]">{item.label}</span>
+                    <span className="mt-1 block text-[11px] leading-4 text-[var(--muted)]">{item.description}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        </>
+      )}
+      <nav aria-label="Mobile primary navigation" className="fixed inset-x-0 bottom-0 z-[80] border-t border-[var(--border)] bg-[var(--surface)] px-1 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+6px)] shadow-[0_-8px_24px_rgba(0,0,0,0.12)] backdrop-blur-xl md:hidden">
+        <div className="mx-auto flex max-w-xl items-stretch gap-1">
+          {items.map((item) => {
+            const active = item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(item.href + "/");
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMoreOpen(false)}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-2 transition ${active ? "bg-[var(--accent)]/10 text-[var(--accent)]" : "text-[var(--muted)] hover:text-[var(--foreground)]"}`}
+              >
+                {item.icon}
+                <span className="whitespace-nowrap text-[9px] font-semibold leading-none">{item.label}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            aria-expanded={moreOpen}
+            aria-controls="mobile-more-products"
+            onClick={() => setMoreOpen((open) => !open)}
+            className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-2 transition ${moreOpen || isMoreActive ? "bg-[var(--accent)]/10 text-[var(--accent)]" : "text-[var(--muted)] hover:text-[var(--foreground)]"}`}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="h-5 w-5"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+            <span className="whitespace-nowrap text-[9px] font-semibold leading-none">More</span>
+          </button>
+        </div>
+      </nav>
+    </>
   );
 }
 
@@ -448,6 +513,12 @@ function AppShellContent({ children }: { children: ReactNode }) {
                 <li><Link href="/swap" className="hover:text-[var(--accent)]">Swap</Link></li>
                 <li><Link href="/my-trades" className="hover:text-[var(--accent)]">My Trades</Link></li>
                 <li><Link href="/watchlist" className="hover:text-[var(--accent)]">Watchlist</Link></li>
+                <li><Link href="/portfolio" className="hover:text-[var(--accent)]">Portfolio</Link></li>
+                <li><Link href="/launches" className="hover:text-[var(--accent)]">Token Launchpad</Link></li>
+                <li><Link href="/community" className="hover:text-[var(--accent)]">Social Trading</Link></li>
+                <li><Link href="/metrics" className="hover:text-[var(--accent)]">Metrics</Link></li>
+                <li><Link href="/portfolio-treasury" className="hover:text-[var(--accent)]">Portfolio &amp; Treasury</Link></li>
+                <li><Link href="/airdrop" className="hover:text-[var(--accent)]">Airdrop / Multi-send</Link></li>
                 <li><Link href="/creator" className="hover:text-[var(--accent)]">Creator Dashboard</Link></li>
               </ul>
             </div>
