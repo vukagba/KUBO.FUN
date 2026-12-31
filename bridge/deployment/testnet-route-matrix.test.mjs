@@ -14,8 +14,8 @@ test('testnet matrix covers both directions for all four route families', () => 
     'solana-devnet|starknet-sepolia',
     'base-sepolia|starknet-sepolia',
   ].sort());
-  for (const [left, right] of pairs) {
-    const [a, b] = left.split('|');
+  for (const pair of pairs) {
+    const [a, b] = pair.split('|');
     assert.ok(matrix.routes.some(route => route.source === a && route.destination === b));
     assert.ok(matrix.routes.some(route => route.source === b && route.destination === a));
   }
