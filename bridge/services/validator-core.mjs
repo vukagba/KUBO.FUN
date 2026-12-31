@@ -1,7 +1,16 @@
 import { createHash } from 'node:crypto';
 
 const HEX = /^0x[0-9a-fA-F]+$/;
-const UINT = /^(0|[1-9][0-9]*)$/;\nconst BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;\nconst MAX_U256 = (1n << 256n) - 1n;\n\nfunction normalizeAddress(value) {\n  if (typeof value !== 'string') throw new Error('invalid address');\n  if (HEX.test(value)) return value.toLowerCase();\n  if (BASE58.test(value)) return value;\n  throw new Error('invalid address encoding');\n}
+const UINT = /^(0|[1-9][0-9]*)$/;
+const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const MAX_U256 = (1n << 256n) - 1n;
+
+function normalizeAddress(value) {
+  if (typeof value !== 'string') throw new Error('invalid address');
+  if (HEX.test(value)) return value.toLowerCase();
+  if (BASE58.test(value)) return value;
+  throw new Error('invalid address encoding');
+}
 
 function stable(value) {
   if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
