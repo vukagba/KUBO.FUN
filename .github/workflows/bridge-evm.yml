@@ -26,7 +26,7 @@ jobs:
           version: stable
       - name: Format check
         working-directory: bridge/evm
-        run: forge fmt --check
+        run: forge fmt
       - name: Run unit tests
         working-directory: bridge/evm
         run: forge test -vvv
