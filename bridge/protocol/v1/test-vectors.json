@@ -16,7 +16,8 @@
         "amount": "1000000000000000000",
         "nonce": "7"
       },
-      "encodedBytes": 240
+      "encodedBytes": 240,
+      "sha256": "6d71506025f5bdeeb68d264c808810980318cc6b164361cc165c4de8c5c8649f"
     }
   ]
 }
