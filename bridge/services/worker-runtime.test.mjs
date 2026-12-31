@@ -24,9 +24,9 @@ test('does not run task when another worker owns lease', async () => {
 test('Postgres lease claim uses the existing composite lease key and fencing token', async () => {
   let query;
   const store = new PostgresWorkerLeaseStore({ pool: { query: async (sql, params) => { query = { sql, params }; return { rowCount: 1, rows: [{ fencing_token: 3 }] }; } }, sourceChainId: 1, sourceBridge: '0xbridge' });
-  assert.deepEqual(await store.claim({ workerId: 'a', now: 10_000, leaseMs: 30_000 }), { fencingToken: '3' });
+  assert.deepEqual(await store.claim({ workerId: 'a', leaseMs: 30_000 }), { fencingToken: '3' });
   assert.match(query.sql, /source_chain_id, source_bridge, holder_id, lease_expires_at, fencing_token/);
-  assert.match(query.sql, /lease_expires_at <=/);
+  assert.match(query.sql, /lease_expires_at <= NOW\(\)/);
   assert.match(query.sql, /fencing_token = bridge_watcher_leases.fencing_token \+ 1/);
-  assert.deepEqual(query.params, [1, '0xbridge', 'a', 10_000, 30_000]);
+  assert.deepEqual(query.params, [1, '0xbridge', 'a', 30_000]);
 });

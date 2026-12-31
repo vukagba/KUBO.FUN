@@ -24,19 +24,19 @@ export class PostgresWorkerLeaseStore {
     this.sourceChainId = sourceChainId;
     this.sourceBridge = sourceBridge;
   }
-  async claim({ workerId, now, leaseMs }) {
+  async claim({ workerId, leaseMs }) {
     const result = await this.#pool.query(
       `INSERT INTO bridge_watcher_leases
         (source_chain_id, source_bridge, holder_id, lease_expires_at, fencing_token)
-       VALUES ($1, $2, $3, to_timestamp($4 / 1000.0) + ($5 * interval '1 millisecond'), 1)
+       VALUES ($1, $2, $3, NOW() + ($4 * interval '1 millisecond'), 1)
        ON CONFLICT (source_chain_id, source_bridge) DO UPDATE
        SET holder_id = EXCLUDED.holder_id,
            lease_expires_at = EXCLUDED.lease_expires_at,
            fencing_token = bridge_watcher_leases.fencing_token + 1,
            updated_at = NOW()
-       WHERE bridge_watcher_leases.lease_expires_at <= to_timestamp($4 / 1000.0)
+       WHERE bridge_watcher_leases.lease_expires_at <= NOW()
        RETURNING fencing_token`,
-      [this.sourceChainId, this.sourceBridge, workerId, now, leaseMs],
+      [this.sourceChainId, this.sourceBridge, workerId, leaseMs],
     );
     if (result.rowCount !== 1) return null;
     return { fencingToken: String(result.rows[0].fencing_token) };

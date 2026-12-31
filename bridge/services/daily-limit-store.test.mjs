@@ -30,8 +30,8 @@ test('rolls back a reservation that would exceed daily cap', async () => {
 });
 
 test('duplicate fingerprint does not charge daily aggregate twice', async () => {
-  const pool = poolFor([{ rowCount: 0, rows: [] }]);
+  const pool = poolFor([{ rowCount: 0, rows: [] }, { rowCount: 1, rows: [{ route: '1:2', amount: '100' }] }]);
   const store = new PostgresDailyLimitStore({ pool });
   assert.deepEqual(await store.reserve({ fingerprint: 'fp1', route: '1:2', amount: '100', limit: '1000', now: 1 }), { allowed: true, duplicate: true });
-  assert.equal(pool.calls.length, 2);
+  assert.equal(pool.calls.length, 3);
 });
