@@ -1,0 +1,28 @@
+name: KuboFun bridge deployment preflight tests
+
+on:
+  pull_request:
+    paths:
+      - "bridge/deployment/**"
+      - ".github/workflows/bridge-deployment.yml"
+  push:
+    branches:
+      - main
+      - "feat/kubofun-native-bridge"
+    paths:
+      - "bridge/deployment/**"
+      - ".github/workflows/bridge-deployment.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  preflight-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test read-only testnet preflight
+        run: node --test bridge/deployment/*.test.mjs

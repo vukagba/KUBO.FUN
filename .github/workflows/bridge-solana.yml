@@ -1,0 +1,25 @@
+name: Solana bridge program
+
+on:
+  pull_request:
+    paths:
+      - "bridge/solana/**"
+      - ".github/workflows/bridge-solana.yml"
+  push:
+    branches: [main]
+    paths:
+      - "bridge/solana/**"
+      - ".github/workflows/bridge-solana.yml"
+
+jobs:
+  cargo-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bridge/solana/programs/kubofun-bridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Check Solana bridge program
+        run: cargo test

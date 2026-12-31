@@ -1,0 +1,32 @@
+{
+  "environment": "testnet-only",
+  "routes": [
+    { "id": "starknet-ethereum", "source": "starknet-sepolia", "destination": "ethereum-sepolia", "verification": "native-starknet-core" },
+    { "id": "ethereum-starknet", "source": "ethereum-sepolia", "destination": "starknet-sepolia", "verification": "native-starknet-core" },
+    { "id": "starknet-base", "source": "starknet-sepolia", "destination": "base-sepolia", "verification": "validator-5-of-7" },
+    { "id": "base-starknet", "source": "base-sepolia", "destination": "starknet-sepolia", "verification": "validator-5-of-7" },
+    { "id": "starknet-arbitrum", "source": "starknet-sepolia", "destination": "arbitrum-sepolia", "verification": "validator-5-of-7" },
+    { "id": "arbitrum-starknet", "source": "arbitrum-sepolia", "destination": "starknet-sepolia", "verification": "validator-5-of-7" },
+    { "id": "starknet-solana", "source": "starknet-sepolia", "destination": "solana-devnet", "verification": "validator-5-of-7" },
+    { "id": "solana-starknet", "source": "solana-devnet", "destination": "starknet-sepolia", "verification": "validator-5-of-7" }
+  ],
+  "requiredScenarios": [
+    "successful-deposit-and-withdrawal",
+    "exact-amount-and-decimal-mapping",
+    "source-not-finalized",
+    "source-reorg-or-noncanonical-event",
+    "five-of-seven-quorum",
+    "four-of-seven-rejected",
+    "duplicate-attestation-rejected",
+    "expired-attestation-rejected",
+    "wrong-epoch-rejected",
+    "replay-rejected",
+    "duplicate-relay-reconciled",
+    "destination-timeout-no-blind-resubmit",
+    "global-pause-blocks-transfer",
+    "operator-outage-fails-closed",
+    "asset-not-allowlisted",
+    "daily-limit-exceeded",
+    "stuck-transfer-recovery"
+  ]
+}

@@ -1,0 +1,32 @@
+name: KuboFun EVM bridge tests
+
+on:
+  pull_request:
+    paths:
+      - "bridge/evm/**"
+      - ".github/workflows/bridge-evm.yml"
+  push:
+    branches:
+      - main
+      - "feat/kubofun-native-bridge"
+    paths:
+      - "bridge/evm/**"
+      - ".github/workflows/bridge-evm.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  foundry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - name: Format check
+        working-directory: bridge/evm
+        run: forge fmt
+      - name: Run unit tests
+        working-directory: bridge/evm
+        run: forge test -vvv
