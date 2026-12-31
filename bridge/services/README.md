@@ -1,4 +1,4 @@
-# KuboFun Validator and Relayer Services — Steps 7–9
+# KuboFun Validator, Finality and Watcher Services — Steps 7–10
 
 ## What Steps 7–9 add
 
@@ -8,11 +8,11 @@
 - A relayer state machine: verified → queued → submitted → confirmed, with an explicit retryable-failure path.
 - Automated Node.js tests and a GitHub Actions workflow.
 - Canonical protocol v1 transfer encoding and shared SHA-256 digest vector.
-- Chain-specific RPC finality adapters for EVM, Solana and Starknet, with injectable RPC transport for deterministic tests.
+- Chain-specific RPC finality adapters for EVM, Solana and Starknet, with injectable RPC transport for deterministic tests.\n- Step 10 watcher orchestration with bounded scans, independent RPC finality checks, durable-journal interface, replay-safe cursor checkpoints, and failure-safe batch handling.
 
 ## What it does not do yet
 
-These are RPC finality adapters, not autonomous watchers or a production relayer. No live RPC endpoints are configured. The system still does not independently operate validator signers, store durable transfer state, submit transactions, or manage gas. The included in-memory journal is for tests only.
+The watcher runner is orchestration only; chain-specific live scanners, durable database adapters, independent RPC infrastructure and production operations are still required. No live RPC endpoints are configured. The system still does not independently operate validator signers, store durable transfer state, submit transactions, or manage gas. The included in-memory journal is for tests only.
 
 Production components still required:
 
@@ -50,4 +50,4 @@ From the repository root:
     node --test ../protocol/v1/*.test.mjs
     node --test chain-finality.test.mjs
 
-These tests cover finality rejection, chain/bridge and asset allowlists, deterministic fingerprints, duplicate reservation, and destination-finality state transitions. They do not replace chain integration or security tests.
+These tests cover finality rejection, chain/bridge and asset allowlists, deterministic fingerprints, duplicate reservation, and destination-finality state transitions. They do not replace chain integration or security tests.\n\n## Step 10: independent watcher orchestration\n\n`watcher.mjs` accepts a chain-specific scanner, finality verifier, durable journal and cursor store. It never trusts scanner-supplied finality, revalidates each event, reserves verified transfers before checkpointing, and refuses to advance the cursor when any event fails. It is deliberately unable to sign or submit destination transactions. See `WATCHERS.md` for the five-chain deployment requirements.\n
