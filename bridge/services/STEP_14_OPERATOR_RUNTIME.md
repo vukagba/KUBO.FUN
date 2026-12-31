@@ -8,12 +8,14 @@
 - Health and readiness routes.
 - RPC finality adapter boundary with chain identity checks, bounded timeout and injected chain-specific proof logic.
 - PostgreSQL operator-request journal adapter using atomic unique claims and conditional completion; proposed schema is in `migrations/002_operator_requests.sql`.
+- Readiness fails closed (503) until an external health callback confirms dependencies are ready.
 
 ## Required deployment wrapper
 Mount `createOperatorHandler` only on a Node HTTPS server configured with `requestCert: true` and `rejectUnauthorized: true`. Provision and rotate certificates out of band. The handler's TLS socket checks are not a substitute for correct server TLS configuration.
 
 ## Not yet production-connected
 - No real HTTPS listener, certificates, operator hosts, DNS, mTLS CA, RPC URLs, provider credentials or KMS/HSM integration are provisioned.
+- Rate limiting is process-local in this foundation; production multi-instance deployments must use a shared limiter.
 - The included in-memory journal is for tests only. Production requires a durable database adapter with atomic unique request claims and retention.
 - The RPC adapter is injected; each chain still needs a tested live provider implementation and reorg/finality policy.
 - No validator private keys are in this repository.
