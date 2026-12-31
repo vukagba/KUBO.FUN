@@ -197,7 +197,7 @@ contract KuboFunValidatorBridge {
         address recipient,
         uint256 amount,
         uint256 nonce
-    ) private pure returns (bytes32) {
+    ) public pure returns (bytes32) {
         if (
             sourceChainId > type(uint64).max || destinationChainId > type(uint64).max
                 || nonce > type(uint64).max
