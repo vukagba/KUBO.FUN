@@ -168,17 +168,14 @@ contract KuboFunValidatorBridge {
             revert UnsupportedAsset();
         }
 
-        transferId = keccak256(abi.encode(
+        if (block.chainid > type(uint64).max || sourceChainId > type(uint64).max) revert InvalidConfiguration();
+        transferId = _transferDigest(
             sourceChainId, remoteBridge[sourceChainId], block.chainid, address(this),
             sourceToken, localToken, recipient, amount, nonce
-        ));
+        );
         if (consumedTransfers[transferId]) revert Replay();
 
-        bytes32 digest = keccak256(abi.encode(
-            address(this), block.chainid, sourceChainId, remoteBridge[sourceChainId],
-            sourceToken, localToken, recipient, amount, nonce
-        ));
-        bytes32 signedDigest = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", digest));
+        bytes32 signedDigest = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", transferId));
         _verifyQuorum(signedDigest, signatures);
 
         consumedTransfers[transferId] = true;
