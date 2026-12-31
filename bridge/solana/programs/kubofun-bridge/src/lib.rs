@@ -9,6 +9,7 @@ pub const PROTOCOL_VERSION: u8 = 1;
 const CONFIG_SPACE: usize = 8 + 32 + (32 * VALIDATOR_COUNT) + 1 + 1 + 1;
 const ASSET_SPACE: usize = 8 + 32 + 32 + 1;
 const REPLAY_SPACE: usize = 8 + 32 + 1;
+const REMOTE_ASSET_SPACE: usize = 8 + 8 + 32 + 32 + 1 + 1;
 
 #[program]
 pub mod kubofun_bridge {
@@ -58,6 +59,17 @@ pub mod kubofun_bridge {
         Ok(())
     }
 
+    pub fn register_remote_asset(ctx: Context<RegisterRemoteAsset>, source_chain_id: u64, source_token: [u8; 32]) -> Result<()> {
+        require!(source_chain_id != 0, BridgeError::InvalidSource);
+        let mapping = &mut ctx.accounts.remote_asset;
+        mapping.source_chain_id = source_chain_id;
+        mapping.source_token = source_token;
+        mapping.local_mint = ctx.accounts.mint.key();
+        mapping.enabled = true;
+        mapping.bump = ctx.bumps.remote_asset;
+        emit!(RemoteAssetRegistrationChanged { source_chain_id, source_token, local_mint: mapping.local_mint, enabled: true });
+        Ok(())
+    }
     pub fn set_asset_enabled(ctx: Context<SetAssetEnabled>, enabled: bool) -> Result<()> {
         ctx.accounts.asset.enabled = enabled;
         emit!(AssetRegistrationChanged { mint: ctx.accounts.mint.key(), enabled });
@@ -129,6 +141,8 @@ pub mod kubofun_bridge {
     ) -> Result<()> {
         require!(!ctx.accounts.config.paused, BridgeError::Paused);
         require!(ctx.accounts.asset.enabled, BridgeError::AssetDisabled);
+        require!(ctx.accounts.remote_asset.enabled, BridgeError::AssetDisabled);
+        require!(ctx.accounts.remote_asset.local_mint == ctx.accounts.mint.key(), BridgeError::RemoteAssetMismatch);
         require!(amount > 0, BridgeError::InvalidAmount);
         require!(source_chain_id != 0, BridgeError::InvalidSource);
 
@@ -272,6 +286,18 @@ pub struct RegisterAsset<'info> {
 }
 
 #[derive(Accounts)]
+#[instruction(source_chain_id: u64, source_token: [u8; 32])]
+pub struct RegisterRemoteAsset<'info> {
+    #[account(mut)]
+    pub authority: Signer<'info>,
+    #[account(seeds = [b"bridge-config"], bump = config.bump, has_one = authority)]
+    pub config: Account<'info, BridgeConfig>,
+    pub mint: Account<'info, Mint>,
+    #[account(init, payer = authority, space = REMOTE_ASSET_SPACE, seeds = [b"remote-asset", &source_chain_id.to_le_bytes(), &source_token], bump)]
+    pub remote_asset: Account<'info, RemoteAssetConfig>,
+    pub system_program: Program<'info, System>,
+}
+#[derive(Accounts)]
 pub struct SetAssetEnabled<'info> {
     pub authority: Signer<'info>,
     #[account(seeds = [b"bridge-config"], bump = config.bump, has_one = authority)]
@@ -308,6 +334,14 @@ pub struct Release<'info> {
     pub mint: Account<'info, Mint>,
     #[account(seeds = [b"asset", mint.key().as_ref()], bump = asset.bump, has_one = mint)]
     pub asset: Account<'info, AssetConfig>,
+    #[account(
+        seeds = [b"remote-asset", &source_chain_id.to_le_bytes(), &source_token],
+        bump = remote_asset.bump,
+        constraint = remote_asset.source_chain_id == source_chain_id,
+        constraint = remote_asset.source_token == source_token,
+        constraint = remote_asset.local_mint == mint.key()
+    )]
+    pub remote_asset: Account<'info, RemoteAssetConfig>,
     /// CHECK: PDA used only as SPL Token vault authority.
     #[account(seeds = [b"vault-authority"], bump)]
     pub vault_authority: UncheckedAccount<'info>,
@@ -360,6 +394,9 @@ pub struct AssetConfig {
 }
 
 #[account]
+pub struct RemoteAssetConfig { pub source_chain_id: u64, pub source_token: [u8; 32], pub local_mint: Pubkey, pub enabled: bool, pub bump: u8 }
+
+#[account]
 pub struct ReplayRecord {
     pub transfer_id: [u8; 32],
     pub bump: u8,
@@ -373,6 +410,8 @@ pub struct PauseChanged { pub paused: bool, pub authority: Pubkey }
 pub struct ValidatorSetChanged { pub threshold: u8, pub validators: [Pubkey; VALIDATOR_COUNT] }
 #[event]
 pub struct AssetRegistrationChanged { pub mint: Pubkey, pub enabled: bool }
+#[event]
+pub struct RemoteAssetRegistrationChanged { pub source_chain_id: u64, pub source_token: [u8; 32], pub local_mint: Pubkey, pub enabled: bool }
 #[event]
 pub struct TransferLocked {
     pub transfer_id: [u8; 32],
@@ -412,4 +451,5 @@ pub enum BridgeError {
     #[msg("Validator accounts must be strictly sorted and unique.")] ValidatorsNotSorted,
     #[msg("Validator quorum was not met.")] InsufficientQuorum,
     #[msg("Arithmetic overflow.")] ArithmeticOverflow,
+    #[msg("Remote asset mapping does not match the local mint.")] RemoteAssetMismatch,
 }
