@@ -51,3 +51,7 @@ From the repository root:
     node --test chain-finality.test.mjs
 
 These tests cover finality rejection, chain/bridge and asset allowlists, deterministic fingerprints, duplicate reservation, and destination-finality state transitions. They do not replace chain integration or security tests.\n\n## Step 10: independent watcher orchestration\n\n`watcher.mjs` accepts a chain-specific scanner, finality verifier, durable journal and cursor store. It never trusts scanner-supplied finality, revalidates each event, reserves verified transfers before checkpointing, and refuses to advance the cursor when any event fails. It is deliberately unable to sign or submit destination transactions. See `WATCHERS.md` for the five-chain deployment requirements.\n
+
+## Step 11: durable journal and recovery store
+
+`postgres-store.mjs` implements a PostgreSQL-backed transfer journal, row-locked state transitions and compare-and-swap watcher cursors. The proposed schema is in `migrations/001_bridge_journal.sql`; it has **not** been applied. The adapter accepts an injected PostgreSQL pool and does not bundle credentials or a database driver. See `DURABLE_STORAGE.md` for approval and production gates. Tests use a mock pool; live PostgreSQL concurrency and recovery tests remain outstanding.
