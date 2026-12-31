@@ -249,6 +249,7 @@ function MobileBottomNav() {
             className="fixed inset-0 z-[85] bg-black/40 md:hidden"
           />
           <section
+            id="mobile-more-products"
             aria-label="More KuboFun products"
             className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-[90] mx-auto max-h-[min(70vh,560px)] max-w-xl overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-2xl md:hidden"
           >
