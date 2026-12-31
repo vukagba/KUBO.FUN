@@ -143,7 +143,7 @@ contract KuboFunValidatorBridge {
 
         uint256 nonce = ++nextNonce;
         if (block.chainid > type(uint64).max || destinationChainId > type(uint64).max) revert InvalidConfiguration();
-        transferId = _transferDigest(
+        transferId = transferDigest(
             block.chainid, address(this), destinationChainId, remoteBridge[destinationChainId],
             localToken, remoteToken, recipient, amount, nonce
         );
@@ -169,7 +169,7 @@ contract KuboFunValidatorBridge {
         }
 
         if (block.chainid > type(uint64).max || sourceChainId > type(uint64).max) revert InvalidConfiguration();
-        transferId = _transferDigest(
+        transferId = transferDigest(
             sourceChainId, remoteBridge[sourceChainId], block.chainid, address(this),
             sourceToken, localToken, recipient, amount, nonce
         );
@@ -184,7 +184,7 @@ contract KuboFunValidatorBridge {
         emit Released(transferId, sourceChainId, recipient, localToken, sourceToken, amount, nonce);
     }
 
-    function _transferDigest(
+    function transferDigest(
         uint256 sourceChainId,
         address sourceBridge,
         uint256 destinationChainId,
