@@ -255,6 +255,19 @@ pub struct RegisterAsset<'info> {
     pub mint: Account<'info, Mint>,
     #[account(init, payer = authority, space = ASSET_SPACE, seeds = [b"asset", mint.key().as_ref()], bump)]
     pub asset: Account<'info, AssetConfig>,
+    /// CHECK: PDA used only as SPL Token vault authority.
+    #[account(seeds = [b"vault-authority"], bump)]
+    pub vault_authority: UncheckedAccount<'info>,
+    #[account(
+        init,
+        payer = authority,
+        seeds = [b"vault", mint.key().as_ref()],
+        bump,
+        token::mint = mint,
+        token::authority = vault_authority
+    )]
+    pub vault: Account<'info, TokenAccount>,
+    pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
 }
 
@@ -279,7 +292,7 @@ pub struct Lock<'info> {
     pub asset: Account<'info, AssetConfig>,
     #[account(mut, token::mint = mint, token::authority = user)]
     pub user_token_account: Account<'info, TokenAccount>,
-    #[account(mut, token::mint = mint, token::authority = vault_authority)]
+    #[account(mut, seeds = [b"vault", mint.key().as_ref()], bump, token::mint = mint, token::authority = vault_authority)]
     pub vault: Account<'info, TokenAccount>,
     /// CHECK: PDA used only as SPL Token vault authority.
     #[account(seeds = [b"vault-authority"], bump)]
@@ -298,7 +311,7 @@ pub struct Release<'info> {
     /// CHECK: PDA used only as SPL Token vault authority.
     #[account(seeds = [b"vault-authority"], bump)]
     pub vault_authority: UncheckedAccount<'info>,
-    #[account(mut, token::mint = mint, token::authority = vault_authority)]
+    #[account(mut, seeds = [b"vault", mint.key().as_ref()], bump, token::mint = mint, token::authority = vault_authority)]
     pub vault: Account<'info, TokenAccount>,
     #[account(mut, token::mint = mint)]
     pub recipient: Account<'info, TokenAccount>,
