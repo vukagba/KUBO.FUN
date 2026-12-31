@@ -4,11 +4,11 @@ This matrix defines the intended first network set. A chain is not enabled merel
 
 | Network | Program / verification model | Direction | Status |
 |---|---|---|---|
-| Starknet | Cairo escrow and native L1 messaging | Inbound / outbound | Architecture defined; contract not implemented |
-| Ethereum | Solidity vault + official Starknet Core messaging | Inbound / outbound | Architecture defined; contract not implemented |
-| Base | Solidity vault + KuboFun validator quorum | Inbound / outbound | Planned; finality adapter and contracts not implemented |
-| Arbitrum | Solidity vault + KuboFun validator quorum | Inbound / outbound | Planned; finality adapter and contracts not implemented |
-| Solana | Anchor program + KuboFun validator quorum | Inbound / outbound | Anchor project scaffolded; program not implemented |
+| Starknet | Cairo endpoint + native L1 messaging | Inbound / outbound | Initial contracts compile; bridge-specific tests and L1/L2 E2E remain |
+| Ethereum | Solidity escrow + official Starknet Core messaging | Inbound / outbound | Initial endpoint implemented; 4 Foundry tests pass; testnet E2E and audit remain |
+| Base | Solidity escrow + KuboFun validator quorum | Inbound / outbound | Shared EVM validator endpoint added; tests running; operator network and finality adapter remain |
+| Arbitrum | Solidity escrow + KuboFun validator quorum | Inbound / outbound | Shared EVM validator endpoint added; tests running; operator network and finality adapter remain |
+| Solana | Anchor program + KuboFun validator quorum | Inbound / outbound | Anchor scaffold only; lock/release, validator verification and replay protection not implemented |
 
 ## Solana-specific constraints
 
