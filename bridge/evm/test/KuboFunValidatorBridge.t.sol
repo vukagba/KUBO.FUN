@@ -51,6 +51,22 @@ contract KuboFunValidatorBridgeTest {
         token.approve(address(bridge), type(uint256).max);
     }
 
+
+    function testCanonicalV1DigestMatchesSharedVector() public view {
+        bytes32 digest = bridge.transferDigest(
+            1,
+            address(0x1111111111111111111111111111111111111111),
+            8453,
+            address(0x2222222222222222222222222222222222222222),
+            address(0x3333333333333333333333333333333333333333),
+            address(0x4444444444444444444444444444444444444444),
+            address(0x5555555555555555555555555555555555555555),
+            1 ether,
+            7
+        );
+        require(digest == 0x6d71506025f5bdeeb68d264c808810980318cc6b164361cc165c4de8c5c8649f, "protocol vector mismatch");
+    }
+
     function testLockEscrowsTokens() public {
         bytes32 transferId = bridge.lock(address(token), 50_000, SOURCE_CHAIN, address(0x8888), user);
         require(transferId != bytes32(0), "id");
