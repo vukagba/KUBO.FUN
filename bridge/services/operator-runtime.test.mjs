@@ -5,7 +5,13 @@ import { createOperatorHandler, InMemoryOperatorJournal } from './operator-runti
 import { createSigningRequest } from './validator-coordinator.mjs';
 
 const fingerprint = 'AA:'.repeat(31) + 'AA';
+const unknownFingerprint = 'BB:'.repeat(31) + 'BB';
 const digest = 'ab'.repeat(32);
+const baseConfig = {
+  validatorId: 'validator-1',
+  certificatePeers: { [fingerprint]: 'validator-2' },
+  authorizedRequesters: ['validator-2'],
+};
 function makeReq({authorized = true, encrypted = true, fingerprint256 = fingerprint, body = {}} = {}) {
   const req = new EventEmitter();
   req.method = 'POST';
@@ -19,16 +25,22 @@ function makeRes() {
 }
 const validRequest = () => createSigningRequest({ digest, epoch: 3, expiresAt: 5000, now: 1000 });
 
-test('requires TLS-authenticated allowlisted peer', async () => {
-  const handler = createOperatorHandler({ validatorId: 'validator-1', certificatePeers: { [fingerprint]: 'validator-1' }, signDigest: async () => 'sig', journal: new InMemoryOperatorJournal(), now: () => 1000 });
-  for (const req of [makeReq({ encrypted: false }), makeReq({ authorized: false }), makeReq({ fingerprint256: 'BB:'.repeat(31) + 'BB' })]) {
+test('requires TLS-authenticated certificate from an explicitly authorized remote validator', async () => {
+  const handler = createOperatorHandler({ ...baseConfig, signDigest: async () => 'sig', journal: new InMemoryOperatorJournal(), now: () => 1000 });
+  for (const req of [makeReq({ encrypted: false }), makeReq({ authorized: false }), makeReq({ fingerprint256: unknownFingerprint })]) {
     const res = makeRes(); await handler(req, res); assert.ok([401, 403].includes(res.status));
   }
+  assert.throws(() => createOperatorHandler({
+    ...baseConfig,
+    authorizedRequesters: ['validator-1'],
+    signDigest: async () => 'sig',
+    journal: new InMemoryOperatorJournal(),
+  }), /authorizedRequesters/);
 });
 
 test('accepts a valid request once and rejects replay', async () => {
   const journal = new InMemoryOperatorJournal();
-  const handler = createOperatorHandler({ validatorId: 'validator-1', certificatePeers: { [fingerprint]: 'validator-1' }, signDigest: async () => 'sig-1', journal, now: () => 1000 });
+  const handler = createOperatorHandler({ ...baseConfig, signDigest: async () => 'sig-1', journal, now: () => 1000 });
   const request = { ...validRequest() };
   const first = makeRes(); await handler(makeReq({ body: request }), first);
   assert.equal(first.status, 200); assert.equal(first.body.signature, 'sig-1');
@@ -37,15 +49,15 @@ test('accepts a valid request once and rejects replay', async () => {
 });
 
 test('rejects expired and malformed signing requests', async () => {
-  const handler = createOperatorHandler({ validatorId: 'validator-1', certificatePeers: { [fingerprint]: 'validator-1' }, signDigest: async () => 'sig', journal: new InMemoryOperatorJournal(), now: () => 6000 });
+  const handler = createOperatorHandler({ ...baseConfig, signDigest: async () => 'sig', journal: new InMemoryOperatorJournal(), now: () => 6000 });
   const expired = makeRes(); await handler(makeReq({ body: { ...validRequest(), expiresAt: 5000 } }), expired);
   assert.equal(expired.status, 400);
   const malformed = makeRes(); await handler(makeReq({ body: { protocol: 'bad' } }), malformed);
   assert.equal(malformed.status, 400);
 });
 
-test('enforces per-validator rate limit', async () => {
-  const handler = createOperatorHandler({ validatorId: 'validator-1', certificatePeers: { [fingerprint]: 'validator-1' }, signDigest: async () => 'sig', journal: new InMemoryOperatorJournal(), now: () => 1000, rateLimit: 1 });
+test('enforces per-requester rate limit', async () => {
+  const handler = createOperatorHandler({ ...baseConfig, signDigest: async () => 'sig', journal: new InMemoryOperatorJournal(), now: () => 1000, rateLimit: 1 });
   const body = validRequest();
   const first = makeRes(); await handler(makeReq({ body }), first);
   const second = makeRes(); await handler(makeReq({ body: { ...body, requestId: 'different' } }), second);
@@ -53,14 +65,14 @@ test('enforces per-validator rate limit', async () => {
 });
 
 test('health endpoints do not expose signing capability', async () => {
-  const handler = createOperatorHandler({ validatorId: 'validator-1', certificatePeers: { [fingerprint]: 'validator-1' }, signDigest: async () => 'sig', journal: new InMemoryOperatorJournal() });
+  const handler = createOperatorHandler({ ...baseConfig, signDigest: async () => 'sig', journal: new InMemoryOperatorJournal() });
   const req = new EventEmitter(); req.method = 'GET'; req.url = '/healthz';
   const res = makeRes(); await handler(req, res);
   assert.equal(res.status, 200); assert.deepEqual(res.body, { status: 'ok' });
 });
 
 test('readiness fails closed unless external dependencies confirm ready', async () => {
-  const handler = createOperatorHandler({ validatorId: 'validator-1', certificatePeers: { [fingerprint]: 'validator-1' }, signDigest: async () => 'sig', journal: new InMemoryOperatorJournal() });
+  const handler = createOperatorHandler({ ...baseConfig, signDigest: async () => 'sig', journal: new InMemoryOperatorJournal() });
   const req = new EventEmitter(); req.method = 'GET'; req.url = '/readyz';
   const res = makeRes(); await handler(req, res);
   assert.equal(res.status, 503);
