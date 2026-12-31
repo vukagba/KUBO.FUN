@@ -2,8 +2,8 @@
 
 ## Added
 - HTTP request handler for a validator operator's signing endpoint.
-- Mutual-TLS client certificate authorization: the handler requires an encrypted, authorized TLS socket and an exact SHA-256 certificate fingerprint mapped to this validator identity. It does not trust forwarded headers.
-- Canonical request validation, 15-minute expiry inherited from the protocol, per-validator rate limiting, and replay claims through an injected journal.
+- Mutual-TLS client certificate authorization: the handler requires an encrypted, authorized TLS socket and an exact SHA-256 certificate fingerprint mapped to an explicitly allowlisted remote validator identity. The local validator identity is distinct from the caller identity; it does not trust forwarded headers.
+- Canonical request validation, 15-minute expiry inherited from the protocol, per-requester rate limiting, and replay claims through an injected journal.
 - Remote signer callback boundary; no private key bytes are read or stored.
 - Health and readiness routes.
 - RPC finality adapter boundary with chain identity checks, bounded timeout and injected chain-specific proof logic.
