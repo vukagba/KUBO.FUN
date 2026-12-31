@@ -11,6 +11,7 @@ pub mod portfolio_manager;
 pub mod portfolio_smart_account_manager;
 pub mod session_policy;
 pub mod bridge;
+pub mod bridge_wrapped_token;
 
 #[cfg(test)]
 mod tests;
