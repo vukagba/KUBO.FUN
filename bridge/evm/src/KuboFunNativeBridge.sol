@@ -115,6 +115,11 @@ contract KuboFunNativeBridge {
         if (l2Token == 0 || l2Token > MAX_FELT) revert InvalidFelt();
 
         uint256 previousL2Token = assets[l1Token].starknetToken;
+        if (
+            previousL2Token != 0 &&
+            (previousL2Token != l2Token || !enabled) &&
+            IERC20Bridge(l1Token).balanceOf(address(this)) != 0
+        ) revert InvalidValue();
         if (previousL2Token != 0 && l1TokenForStarknetToken[previousL2Token] == l1Token) {
             delete l1TokenForStarknetToken[previousL2Token];
         }
