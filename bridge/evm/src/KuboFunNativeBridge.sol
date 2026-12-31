@@ -46,6 +46,14 @@ contract KuboFunNativeBridge {
     mapping(bytes32 => bool) public consumedMessages;
     mapping(address => uint256) public lockedTotals;
     mapping(address => uint256) public releasedTotals;
+    uint256 private _entered = 1;
+
+    modifier nonReentrant() {
+        if (_entered != 1) revert Unauthorized();
+        _entered = 2;
+        _;
+        _entered = 1;
+    }
 
     event AssetConfigured(address indexed l1Token, uint256 indexed starknetToken, bool enabled);
     event StarknetEndpointConfigured(uint256 indexed bridge, uint256 indexed depositSelector);
@@ -156,7 +164,7 @@ contract KuboFunNativeBridge {
         address l1Token,
         uint256 amount,
         uint256 starknetRecipient
-    ) external payable whenNotPaused returns (uint256 nonce) {
+    ) external payable whenNotPaused nonReentrant returns (uint256 nonce) {
         Asset memory asset = assets[l1Token];
         if (!asset.enabled) revert UnsupportedAsset();
         if (amount == 0 || starknetRecipient == 0 || starknetRecipient > MAX_FELT) revert InvalidValue();
@@ -191,7 +199,7 @@ contract KuboFunNativeBridge {
         address recipient,
         uint256 amount,
         uint256 nonce
-    ) external whenNotPaused {
+    ) external whenNotPaused nonReentrant {
         Asset memory asset = assets[l1Token];
         if (
             !asset.enabled || asset.starknetToken != starknetToken ||
