@@ -30,6 +30,13 @@ test('retains submitted state while destination finality is pending', async () =
   assert.equal(h.record.state, 'submitted');
 });
 
+test('requeues a retryable transfer before a second submission attempt', async () => {
+  const h = harness({ state: 'retryable-failure' });
+  const result = await h.relayer.submit('fp1');
+  assert.equal(result.state, 'confirmed');
+  assert.deepEqual(h.calls.map(x => x[0]), ['queued', 'submitted', 'submit', 'confirmed']);
+});
+
 test('marks known transient submission failure retryable', async () => {
   const h = harness({ error: Object.assign(new Error('timeout'), { code: 'timeout' }) });
   assert.equal((await h.relayer.submit('fp1')).state, 'retryable-failure');

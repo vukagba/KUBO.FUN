@@ -1,4 +1,4 @@
-export function createBridgeRiskPolicy({ limits, pauseStore, assetAllowlist, dailyLimitStore, now = Date.now }) {
+export function createBridgeRiskPolicy({ limits, pauseStore, assetAllowlist, dailyLimitStore }) {
   if (!Array.isArray(limits) || !limits.length || typeof pauseStore?.isPaused !== 'function' ||
       typeof assetAllowlist?.has !== 'function' || typeof dailyLimitStore?.reserve !== 'function') {
     throw new Error('limits, pause store, asset allowlist and atomic daily limit store are required');

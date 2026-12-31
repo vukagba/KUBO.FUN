@@ -11,7 +11,6 @@ function policy({ paused = false, pauseResult = paused, allowed = true, daily = 
       pauseStore: { isPaused: async () => pauseResult },
       assetAllowlist: { has: async () => allowed },
       dailyLimitStore: { reserve: async args => { reservations.push(args); return daily; } },
-      now: () => 123,
     }),
   };
 }
