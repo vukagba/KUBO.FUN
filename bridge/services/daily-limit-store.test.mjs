@@ -18,7 +18,7 @@ test('atomically reserves daily amount under aggregate cap', async () => {
   const result = await store.reserve({ fingerprint: 'fp1', route: '1:2', amount: '100', limit: '1000' });
   assert.equal(result.allowed, true);
   assert.equal(result.dailyTotal, '500');
-  assert.match(pool.calls[1].sql, /amount \+ EXCLUDED.amount <=/);
+  assert.match(pool.calls[2].sql, /amount \+ EXCLUDED.amount <=/);
 });
 
 test('rolls back a reservation that would exceed daily cap', async () => {
