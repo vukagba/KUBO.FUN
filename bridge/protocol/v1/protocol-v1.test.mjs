@@ -20,7 +20,7 @@ test('v1 encoding is exactly 240 bytes with fixed domain and big-endian fields',
   assert.equal(encoded.subarray(0, 24).toString('ascii'), 'KUBOFUN_NATIVE_BRIDGE_V1');
   assert.equal(encoded.subarray(24, 32).toString('hex'), '0000000000000001');
   assert.equal(encoded.subarray(32, 64).toString('hex'), '00'.repeat(12) + '11'.repeat(20));
-  assert.equal(encoded.subarray(200, 232).toString('hex'), '00'.repeat(16) + '0de0b6b3a7640000');
+  assert.equal(encoded.subarray(200, 232).toString('hex'), '00'.repeat(24) + '0de0b6b3a7640000');
   assert.equal(encoded.subarray(232, 240).toString('hex'), '0000000000000007');
 });
 
