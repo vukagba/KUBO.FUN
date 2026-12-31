@@ -37,7 +37,7 @@ test('EVM operator mesh rejects identity substitution and insufficient quorum', 
   const operators = evmKeys.map((validatorId, i) => ({
     validatorId,
     requestSigning: async ({ request: r }) => ({
-      validatorId: i === 0 ? evmKeys[1] : validatorId,
+      validatorId: i < 3 ? evmKeys[6] : validatorId,
       epoch: r.epoch, digest: r.digest, signature: 'sig-' + i,
     }),
   }));
@@ -70,7 +70,7 @@ test('Solana co-signing fails closed below threshold or on bad signatures', asyn
   await assert.rejects(collectSolanaReleaseSignatures({
     validatorPublicKeys: keys,
     buildExactMessage: async () => new Uint8Array([9]),
-    requestTransactionSignature: async ({ validatorId, index }) => validatorId === keys[0] ? 'bad' : 'sig',
+    requestTransactionSignature: async ({ validatorId }) => keys.indexOf(validatorId) < 3 ? 'bad' : 'sig',
     verifyTransactionSignature: async ({ signature }) => signature === 'sig',
   }), /quorum/);
 });
