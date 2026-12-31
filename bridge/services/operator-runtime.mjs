@@ -92,8 +92,9 @@ export function createOperatorHandler({
     try { body = await readJson(req); }
     catch (error) { return json(res, error.status ?? 400, { error: error.message }); }
 
+    let expected;
     try {
-      const expected = createSigningRequest({
+      expected = createSigningRequest({
         digest: body.digest,
         epoch: body.epoch,
         expiresAt: body.expiresAt,
@@ -102,6 +103,11 @@ export function createOperatorHandler({
       if (body.protocol !== expected.protocol || body.requestId !== expected.requestId) {
         return json(res, 400, { error: 'invalid_or_noncanonical_signing_request' });
       }
+    } catch (error) {
+      return json(res, 400, { error: error.message });
+    }
+
+    try {
       const claimed = await journal.claimRequest({
         requestId: expected.requestId,
         validatorId,
@@ -128,9 +134,8 @@ export function createOperatorHandler({
         epoch: expected.epoch,
         signature,
       });
-    } catch (error) {
-      const status = error.message === 'signing request expiry must be within the next 15 minutes' ? 400 : 503;
-      return json(res, status, { error: status === 400 ? error.message : 'signing_unavailable' });
+    } catch {
+      return json(res, 503, { error: 'signing_unavailable' });
     }
   };
 }
