@@ -3,9 +3,8 @@ use starknet::storage::{
     Map, StorageMapReadAccess, StorageMapWriteAccess, StoragePointerReadAccess,
     StoragePointerWriteAccess,
 };
-use starknet::{
-    ContractAddress, get_caller_address, get_contract_address, get_execution_info,
-};
+use starknet::{ContractAddress, get_caller_address, get_contract_address};
+use starknet::SyscallResultTrait;
 use starknet::syscalls::send_message_to_l1_syscall;
 use ekubo::interfaces::erc20::{IERC20Dispatcher, IERC20DispatcherTrait};
 
@@ -44,8 +43,8 @@ pub mod KuboFunStarknetBridge {
     use super::{
         ContractAddress, IERC20Dispatcher, IERC20DispatcherTrait,
         IBridgeMintBurnDispatcher, IBridgeMintBurnDispatcherTrait,
-        get_caller_address, get_contract_address, get_execution_info,
-        send_message_to_l1_syscall, Zero, MAX_FELT,
+        get_caller_address, get_contract_address,
+        send_message_to_l1_syscall, SyscallResultTrait, Zero, MAX_FELT,
         Map, StorageMapReadAccess, StorageMapWriteAccess,
         StoragePointerReadAccess, StoragePointerWriteAccess,
     };
@@ -117,7 +116,9 @@ pub mod KuboFunStarknetBridge {
     #[constructor]
     fn constructor(ref self: ContractState, admin: ContractAddress, l1_bridge: felt252) {
         assert(!admin.is_zero(), 'ADMIN_ZERO');
-        assert(l1_bridge != 0 && l1_bridge <= MAX_FELT, 'L1_BRIDGE_INVALID');
+        assert(!l1_bridge.is_zero(), 'L1_BRIDGE_INVALID');
+        let l1_bridge_u256: u256 = l1_bridge.into();
+        assert(l1_bridge_u256 <= MAX_FELT.into(), 'L1_BRIDGE_INVALID');
         self.admin.write(admin);
         self.l1_bridge.write(l1_bridge);
         self.paused.write(true);
@@ -136,7 +137,9 @@ pub mod KuboFunStarknetBridge {
     impl KuboFunStarknetBridgeImpl of super::IKuboFunStarknetBridge<ContractState> {
         fn set_l1_endpoint(ref self: ContractState, l1_bridge: felt252) {
             only_admin(@self);
-            assert(l1_bridge != 0 && l1_bridge <= MAX_FELT, 'L1_BRIDGE_INVALID');
+            assert(!l1_bridge.is_zero(), 'L1_BRIDGE_INVALID');
+            let l1_bridge_u256: u256 = l1_bridge.into();
+            assert(l1_bridge_u256 <= MAX_FELT.into(), 'L1_BRIDGE_INVALID');
             self.l1_bridge.write(l1_bridge);
             self.emit(Event::L1EndpointUpdated(L1EndpointUpdated { l1_bridge }));
         }
@@ -148,7 +151,9 @@ pub mod KuboFunStarknetBridge {
             enabled: bool,
         ) {
             only_admin(@self);
-            assert(l1_token != 0 && l1_token <= MAX_FELT, 'L1_TOKEN_INVALID');
+            assert(!l1_token.is_zero(), 'L1_TOKEN_INVALID');
+            let l1_token_u256: u256 = l1_token.into();
+            assert(l1_token_u256 <= MAX_FELT.into(), 'L1_TOKEN_INVALID');
             assert(!l2_token.is_zero(), 'L2_TOKEN_ZERO');
 
             let old_l1 = self.l1_token_for_l2_token.read(l2_token);
@@ -181,7 +186,9 @@ pub mod KuboFunStarknetBridge {
             assert_not_paused(@self);
             assert(self.enabled_l2_token.read(l2_token), 'ASSET_DISABLED');
             assert(amount > 0, 'AMOUNT_ZERO');
-            assert(l1_recipient != 0 && l1_recipient <= MAX_FELT, 'L1_RECIPIENT_INVALID');
+            assert(!l1_recipient.is_zero(), 'L1_RECIPIENT_INVALID');
+            let l1_recipient_u256: u256 = l1_recipient.into();
+            assert(l1_recipient_u256 <= MAX_FELT.into(), 'L1_RECIPIENT_INVALID');
 
             // The Ethereum endpoint encodes amount as one uint256/felt payload
             // element. Restrict it to the Starknet felt range to keep both sides
@@ -240,7 +247,9 @@ pub mod KuboFunStarknetBridge {
         assert(self.enabled_l2_token.read(l2_token), 'ASSET_DISABLED');
         assert(self.l2_token_for_l1_token.read(l1_token) == l2_token, 'ASSET_MAPPING_MISMATCH');
         assert(!recipient.is_zero(), 'RECIPIENT_ZERO');
-        assert(amount > 0 && amount <= MAX_FELT, 'AMOUNT_INVALID');
+        assert(!amount.is_zero(), 'AMOUNT_INVALID');
+        let amount_u256: u256 = amount.into();
+        assert(amount_u256 <= MAX_FELT.into(), 'AMOUNT_INVALID');
         assert(nonce != 0, 'NONCE_ZERO');
         assert(!self.consumed_l1_deposit_nonce.read(nonce), 'DEPOSIT_REPLAY');
         self.consumed_l1_deposit_nonce.write(nonce, true);
