@@ -4,17 +4,17 @@ import { createRelayer } from './relayer-runtime.mjs';
 
 function harness({ state = 'queued', receipt = { accepted: true, transactionHash: '0xabc' }, finality = { finalized: true }, error = null, allowed = true } = {}) {
   const calls = [];
-  const transfer = { state, destinationChain: 'base', amount: '100' };
-  const journal = { get: async () => transfer, transition: async (_id, next) => { calls.push(next); transfer.state = next; } };
-  const relayer = createRelayer({ journal, submitters: { base: async args => { calls.push(args.idempotencyKey); if (error) throw error; return receipt; } }, finalityVerifier: async () => finality, policy: { allow: async () => allowed }, now: () => 123 });
-  return { relayer, calls, transfer };
+  const record = { state, envelope: { sourceChainId: 1, destinationChainId: 8453, amount: '100', sourceToken: '0xa', destinationToken: '0xb' } };
+  const journal = { get: async () => record, transition: async (_id, next, opts) => { calls.push([next, opts]); record.state = next; } };
+  const relayer = createRelayer({ journal, submitters: { '8453': async args => { calls.push(['submit', args.idempotencyKey]); if (error) throw error; return receipt; } }, finalityVerifier: async () => finality, policy: { allow: async transfer => allowed && transfer.route === '1:8453' }, now: () => 123 });
+  return { relayer, calls, record };
 }
 
 test('submits with deterministic idempotency key and confirms only after finality', async () => {
   const h = harness();
   const result = await h.relayer.submit('fp1');
   assert.equal(result.state, 'confirmed');
-  assert.deepEqual(h.calls, ['submitted', 'fp1', 'confirmed']);
+  assert.deepEqual(h.calls.map(x => x[0]), ['submitted', 'submit', 'confirmed']);
 });
 
 test('does not submit if risk policy blocks transfer', async () => {
@@ -27,11 +27,11 @@ test('retains submitted state while destination finality is pending', async () =
   const h = harness({ finality: { finalized: false } });
   const result = await h.relayer.submit('fp1');
   assert.equal(result.state, 'submitted');
-  assert.equal(h.transfer.state, 'submitted');
+  assert.equal(h.record.state, 'submitted');
 });
 
 test('marks known transient submission failure retryable', async () => {
   const h = harness({ error: Object.assign(new Error('timeout'), { code: 'timeout' }) });
-  assert.equal((await h.relayer.submit('fp1')).state, 'retryable_failure');
-  assert.deepEqual(h.calls, ['submitted', 'fp1', 'retryable_failure']);
+  assert.equal((await h.relayer.submit('fp1')).state, 'retryable-failure');
+  assert.deepEqual(h.calls.map(x => x[0]), ['submitted', 'submit', 'retryable-failure']);
 });

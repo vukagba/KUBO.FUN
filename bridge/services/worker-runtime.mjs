@@ -13,34 +13,39 @@ export async function runLeasedWorker({ workerId, leaseStore, task, now = Date.n
   }
 }
 
-/** PostgreSQL adapter uses the proposed bridge_watcher_leases schema; it never runs DDL. */
+/** Targets the proposed source-chain/source-bridge lease key. Migration 003 adds fencing_token. */
 export class PostgresWorkerLeaseStore {
   #pool;
-  constructor({ pool, leaseName }) {
-    if (!pool || typeof pool.query !== 'function' || typeof leaseName !== 'string' || !leaseName) throw new Error('pool and leaseName are required');
+  constructor({ pool, sourceChainId, sourceBridge }) {
+    if (!pool || typeof pool.query !== 'function' || !Number.isSafeInteger(sourceChainId) || typeof sourceBridge !== 'string' || !sourceBridge) {
+      throw new Error('pool, sourceChainId and sourceBridge are required');
+    }
     this.#pool = pool;
-    this.leaseName = leaseName;
+    this.sourceChainId = sourceChainId;
+    this.sourceBridge = sourceBridge;
   }
   async claim({ workerId, now, leaseMs }) {
     const result = await this.#pool.query(
-      `INSERT INTO bridge_watcher_leases (lease_name, owner_id, lease_until, fencing_token)
-       VALUES ($1, $2, to_timestamp($3 / 1000.0) + ($4 * interval '1 millisecond'), 1)
-       ON CONFLICT (lease_name) DO UPDATE
-       SET owner_id = EXCLUDED.owner_id,
-           lease_until = EXCLUDED.lease_until,
-           fencing_token = bridge_watcher_leases.fencing_token + 1
-       WHERE bridge_watcher_leases.lease_until <= to_timestamp($3 / 1000.0)
+      `INSERT INTO bridge_watcher_leases
+        (source_chain_id, source_bridge, holder_id, lease_expires_at, fencing_token)
+       VALUES ($1, $2, $3, to_timestamp($4 / 1000.0) + ($5 * interval '1 millisecond'), 1)
+       ON CONFLICT (source_chain_id, source_bridge) DO UPDATE
+       SET holder_id = EXCLUDED.holder_id,
+           lease_expires_at = EXCLUDED.lease_expires_at,
+           fencing_token = bridge_watcher_leases.fencing_token + 1,
+           updated_at = NOW()
+       WHERE bridge_watcher_leases.lease_expires_at <= to_timestamp($4 / 1000.0)
        RETURNING fencing_token`,
-      [this.leaseName, workerId, now, leaseMs],
+      [this.sourceChainId, this.sourceBridge, workerId, now, leaseMs],
     );
     if (result.rowCount !== 1) return null;
     return { fencingToken: String(result.rows[0].fencing_token) };
   }
   async release({ workerId, fencingToken }) {
     const result = await this.#pool.query(
-      `UPDATE bridge_watcher_leases SET lease_until = NOW()
-       WHERE lease_name = $1 AND owner_id = $2 AND fencing_token = $3`,
-      [this.leaseName, workerId, fencingToken],
+      `UPDATE bridge_watcher_leases SET lease_expires_at = NOW(), updated_at = NOW()
+       WHERE source_chain_id = $1 AND source_bridge = $2 AND holder_id = $3 AND fencing_token = $4`,
+      [this.sourceChainId, this.sourceBridge, workerId, fencingToken],
     );
     return result.rowCount === 1;
   }
