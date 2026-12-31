@@ -92,7 +92,6 @@ pub mod kubofun_bridge {
         require!(destination_chain_id != 0, BridgeError::InvalidDestination);
 
         let transfer_id = transfer_digest(
-            PROTOCOL_VERSION,
             1, // Solana source-chain domain identifier
             ctx.program_id,
             destination_chain_id,
@@ -217,7 +216,6 @@ fn validate_validator_set(validators: &[Pubkey; VALIDATOR_COUNT], threshold: u8)
 }
 
 fn transfer_digest(
-    version: u8,
     source_chain: u64,
     source_bridge: &Pubkey,
     destination_chain: u64,
