@@ -6,8 +6,6 @@ import { rpcFetch } from "@/lib/kubo/rpc-fetch";
 
 export const maxDuration = 60;
 
-const CATCH_UP_BUDGET_MS = 48_000;
-const MAX_CATCH_UP_BATCHES = 24;
 
 function normalizeAddress(value: string): string {
   return `0x${BigInt(value).toString(16)}`;
@@ -123,86 +121,41 @@ export async function GET(request: Request) {
       baseFetch: rpcFetch,
     });
 
-    // Keep each RPC scan bounded at 1,000 blocks, but process consecutive
-    // windows in the same scheduled invocation while there is time remaining.
-    // This catches up historical gaps without weakening event pagination limits.
-    const startedAt = Date.now();
-    const batches: Array<Record<string, any>> = [];
-
-    while (
-      batches.length < MAX_CATCH_UP_BATCHES &&
-      (batches.length === 0 || Date.now() - startedAt < CATCH_UP_BUDGET_MS)
-    ) {
-      const result = await runKuboTradeIndexer(provider, factory);
-      const batch = result as Record<string, any>;
-      batches.push(batch);
-
-      if (batch.status !== "saved" || Number(batch.scanned ?? 0) <= 0) {
-        break;
-      }
-    }
-
-    const savedBatches = batches.filter(
-      (batch) => batch.status === "saved",
-    );
-    const firstSaved = savedBatches[0];
-    const lastBatch = batches[batches.length - 1];
-    const totals = savedBatches.reduce(
-      (sum, batch) => ({
-        scanned: sum.scanned + Number(batch.scanned ?? 0),
-        indexed: sum.indexed + Number(batch.indexed ?? 0),
-        rpcEventsReturned:
-          sum.rpcEventsReturned + Number(batch.diagnostics?.rpcEventsReturned ?? 0),
-        swappedEventsMatched:
-          sum.swappedEventsMatched + Number(batch.diagnostics?.swappedEventsMatched ?? 0),
-        poolFeeEventsMatched:
-          sum.poolFeeEventsMatched + Number(batch.diagnostics?.poolFeeEventsMatched ?? 0),
-        launchPairEventsMatched:
-          sum.launchPairEventsMatched + Number(batch.diagnostics?.launchPairEventsMatched ?? 0),
-        extensionEventsMatched:
-          sum.extensionEventsMatched + Number(batch.diagnostics?.extensionEventsMatched ?? 0),
-        validSwapEvents:
-          sum.validSwapEvents + Number(batch.diagnostics?.validSwapEvents ?? 0),
-        malformedEvents:
-          sum.malformedEvents + Number(batch.diagnostics?.malformedEvents ?? 0),
-      }),
-      {
-        scanned: 0,
-        indexed: 0,
-        rpcEventsReturned: 0,
-        swappedEventsMatched: 0,
-        poolFeeEventsMatched: 0,
-        launchPairEventsMatched: 0,
-        extensionEventsMatched: 0,
-        validSwapEvents: 0,
-        malformedEvents: 0,
-      },
-    );
-
+    // One bounded scan per scheduled invocation avoids repeatedly loading
+    // the same launch list and enrichment data while chasing a moving chain tip.
+    // If a historical backlog exists, the next scheduled run continues from the
+    // durable cursor; no blocks or trade events are skipped.
+    const batch = await runKuboTradeIndexer(provider, factory) as Record<string, any>;
+    const diagnostics = batch.diagnostics ?? {};
     const summary = {
-      runs: batches.length,
-      scanned: totals.scanned,
-      indexed: totals.indexed,
-      fromBlock: firstSaved?.fromBlock ?? null,
-      toBlock: lastBatch?.toBlock ?? lastBatch?.lastScannedBlock ?? null,
-      chainTip: lastBatch?.chainTip ?? null,
-      backlogBlocks: lastBatch?.backlogBlocks ?? null,
-      diagnostics: totals,
-      stoppedBecause:
-        batches.length >= MAX_CATCH_UP_BATCHES
-          ? "batch_limit"
-          : Date.now() - startedAt >= CATCH_UP_BUDGET_MS
-            ? "time_budget"
-            : lastBatch?.status ?? "completed",
+      runs: 1,
+      scanned: Number(batch.scanned ?? 0),
+      indexed: Number(batch.indexed ?? 0),
+      fromBlock: batch.fromBlock ?? null,
+      toBlock: batch.toBlock ?? batch.lastScannedBlock ?? null,
+      chainTip: batch.chainTip ?? null,
+      backlogBlocks: batch.backlogBlocks ?? null,
+      diagnostics: {
+        scanned: Number(batch.scanned ?? 0),
+        indexed: Number(batch.indexed ?? 0),
+        rpcEventsReturned: Number(diagnostics.rpcEventsReturned ?? 0),
+        swappedEventsMatched: Number(diagnostics.swappedEventsMatched ?? 0),
+        poolFeeEventsMatched: Number(diagnostics.poolFeeEventsMatched ?? 0),
+        launchPairEventsMatched: Number(diagnostics.launchPairEventsMatched ?? 0),
+        extensionEventsMatched: Number(diagnostics.extensionEventsMatched ?? 0),
+        validSwapEvents: Number(diagnostics.validSwapEvents ?? 0),
+        malformedEvents: Number(diagnostics.malformedEvents ?? 0),
+      },
+      stoppedBecause: batch.status ?? "completed",
     };
 
-    console.info("KuboFun trade indexer catch-up completed", summary);
+    console.info("KuboFun trade indexer run completed", summary);
 
     return Response.json({
       success: true,
       status: "completed",
       result: summary,
-      batches,
+      batches: [batch],
     });
   } catch (error) {
     console.error(
