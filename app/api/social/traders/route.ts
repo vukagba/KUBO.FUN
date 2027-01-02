@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getKuboDevUserIds } from "@/lib/social/dev";
 
+// This endpoint reads the signed-in user\x27s cookies and must run per request.
+export const dynamic = "force-dynamic";
+
 export async function GET() {
  const supabase=await createServerSupabaseClient();
  const {data:{user}}=await supabase.auth.getUser();
