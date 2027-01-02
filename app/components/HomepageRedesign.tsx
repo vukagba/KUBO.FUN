@@ -342,7 +342,7 @@ export default function HomepageRedesign() {
             <span className="block text-[#B58A3B]">Build your market.</span>
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-7 text-[var(--muted)] sm:text-lg sm:leading-8">
-            Create tokens on KuboFun and trade through Ekubo liquidity pools on Starknet. KuboFun's TWAP integration with AVNU is also live, extending its trading infrastructure across the ecosystem.
+            Create tokens on KuboFun and trade through Ekubo liquidity pools on Starknet. KuboFun&apos;s TWAP integration with AVNU is also live, extending its trading infrastructure across the ecosystem.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <div className="kubo-home-launch">

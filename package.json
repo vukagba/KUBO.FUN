@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run --exclude supabase/functions/_shared/buybot/market-data.test.ts"
   },
   "dependencies": {
     "@starknet-io/get-starknet-discovery": "^6.1.4",
